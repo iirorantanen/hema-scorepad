@@ -1,6 +1,9 @@
 // The browser version: a screen in plain HTML and CSS and two adapters. It holds no scoring or timing rule (ADR 0002).
 import java.security.MessageDigest
 
+// The release line in the settings of index.html, as the source has it.
+val developmentBuild = "Development build"
+
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("org.jlleitschuh.gradle.ktlint")
@@ -23,7 +26,16 @@ kotlin {
 tasks.named<Sync>("jsBrowserDistribution") {
     val worker = file("src/jsMain/sw.js")
     inputs.file(worker)
+    // The release number, as .github/workflows/release.yml sets it from the tag. A local build keeps index.html's text.
+    val release = providers.gradleProperty("versionName").orNull
+    inputs.property("versionName", release ?: "")
     doLast {
+        if (release != null) {
+            val page = destinationDir.resolve("index.html")
+            val text = page.readText()
+            check(developmentBuild in text) { "index.html has no \"$developmentBuild\" to put the release number in" }
+            page.writeText(text.replace(developmentBuild, "Release $release"))
+        }
         // The source map is for the browser's developer tools; the scoreboard does not need it.
         val files = destinationDir.walk().filter { it.isFile && it.extension != "map" }.sorted().toList()
         val digest = MessageDigest.getInstance("SHA-256")

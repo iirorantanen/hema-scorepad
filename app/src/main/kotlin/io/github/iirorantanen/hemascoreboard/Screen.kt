@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -165,6 +166,13 @@ private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onD
             )
             BasicText(
                 text = "A change during a bout applies from the next new bout.",
+                modifier = Modifier.padding(top = 12.dp),
+                style = dialogText.copy(color = Color.LightGray),
+            )
+            // The release number, as .github/workflows/release.yml sets it from the tag.
+            val context = LocalContext.current
+            BasicText(
+                text = "Release " + context.packageManager.getPackageInfo(context.packageName, 0).versionName,
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText.copy(color = Color.LightGray),
             )
