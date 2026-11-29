@@ -16,7 +16,7 @@ interface BoutStore {
  * Every change to the bout starts with a call here, so the returned bout is all a screen needs to draw.
  */
 class Scoreboard(private val store: BoutStore, private val giveSignal: (Signal) -> Unit) {
-    var bout: BoutState = store.read()?.let(BoutState::fromText) ?: BoutState()
+    var bout: BoutState = store.read()?.let { BoutState.fromText(it) ?: BoutState.newBoutFromText(it) } ?: BoutState()
         private set
 
     fun handle(action: RefereeAction): BoutState = keep(bout.handle(action))

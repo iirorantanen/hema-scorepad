@@ -14,6 +14,8 @@ A test gives referee actions and elapsed time, plus leaving the foreground or a 
 
 Code that reads text an earlier build stored names the release tag that wrote that text, in a comment or in the commit message. `git tag --contains <commit>`, run on the commit that introduced the earlier form, decides whether a release wrote it. Text only an unreleased build wrote is not read.
 
+A change to the stored text keeps reading every format a release wrote, and only adds to the end of a line or of the text, never changing or reordering what an earlier release wrote. Each released format has a test that reads its text, kept as a literal and named after the first release tag that wrote it.
+
 ## Domain concepts carry their glossary name
 
 Code, tests, docs and commit messages name a domain concept with its term from `GLOSSARY.md`. A concept the glossary lacks gets its entry in the same change. Parts of the display and brand names count as concepts. A glossary entry and the code it names agree when the entry lands: the entry takes the name the code uses, or the code is renamed in the same change.

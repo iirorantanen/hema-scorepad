@@ -230,32 +230,119 @@ class ScoreboardTest {
     }
 
     @Test
-    fun `a bout stored by v1_1 is brought back`() {
-        // Written by the v1.1 release, before deductions.
-        val stored = "180000000000 true 10 true\n120000000000 true 5 true\n170000000000 false false\n" +
+    fun `a bout stored by v0_5 is brought back`() {
+        // Written by v0.5 to v1.1, before deductions.
+        val stored = "180000000000 true 10 true\n120000000000 true 5 true\n170000000000 false true\n" +
             "RED 175000000000 1 0\nBLUE 172000000000 1 1"
 
         val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
 
         assertEquals(
-            listOf(LoggedPoint(Fencer.RED, 2.minutes + 55.seconds, 1, 0), LoggedPoint(Fencer.BLUE, 2.minutes + 52.seconds, 1, 1)),
-            bout.log,
+            BoutState(
+                settings = defaultSettings,
+                nextSettings = Settings(boutLength = 2.minutes, pointCap = 5),
+                log = listOf(LoggedPoint(Fencer.RED, 2.minutes + 55.seconds, 1, 0), LoggedPoint(Fencer.BLUE, 2.minutes + 52.seconds, 1, 1)),
+                timeRemaining = 2.minutes + 50.seconds,
+                sidesSwapped = true,
+            ),
+            bout,
         )
-        assertEquals(Settings(boutLength = 2.minutes, pointCap = 5), bout.nextSettings)
-        assertEquals(2.minutes + 50.seconds, bout.timeRemaining)
     }
 
     @Test
-    fun `a bout stored by v1_2 is Points only, and a tap on a half awards a point`() {
-        // Written by the v1.2 release, before rulesets.
-        val stored = "180000000000 true 10 true\n180000000000 true 10 true\n180000000000 false false\nRED 180000000000 1 0\n" +
-            "RED 180000000000 0 0 deduction"
+    fun `a bout stored by v1_2 is brought back`() {
+        // Written by v1.2, before rulesets: its bout is Points only, so a tap on a half awards a point.
+        val stored = "180000000000 true 10 true\n120000000000 true 5 false\n9000000000 true false\nRED 180000000000 1 0\n" +
+            "RED 175000000000 0 0 deduction"
 
         val scoreboard = Scoreboard(InMemoryBoutStore(stored)) {}
 
-        assertEquals(Ruleset.POINTS_ONLY, scoreboard.bout.settings.ruleset)
-        assertEquals(Ruleset.POINTS_ONLY, scoreboard.bout.nextSettings.ruleset)
+        assertEquals(
+            BoutState(
+                settings = defaultSettings,
+                nextSettings = Settings(boutLength = 2.minutes, pointCap = 5, pointCapOn = false),
+                log = listOf(
+                    LoggedPoint(Fencer.RED, 3.minutes, 1, 0),
+                    LoggedPoint(Fencer.RED, 2.minutes + 55.seconds, 0, 0, deduction = true),
+                ),
+                timeRemaining = 9.seconds,
+                inLastExchange = true,
+            ),
+            scoreboard.bout,
+        )
         assertEquals(1, scoreboard.handle(RefereeAction.AwardPoint(Fencer.RED)).score(Fencer.RED))
+    }
+
+    @Test
+    fun `a bout stored by v1_3 is brought back`() {
+        // Written by v1.3, with rulesets and exchanges.
+        val stored = "180000000000 true 10 true NORDIC_3_2\n120000000000 false 5 true POINTS_ONLY\n8000000000 true true\n" +
+            "exchange 175000000000 1 0 3 2\nexchange 170000000000 1 3 - 3\nexchange 165000000000 1 3 2 2\n" +
+            "BLUE 160000000000 1 2 deduction"
+
+        val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
+
+        assertEquals(
+            BoutState(
+                settings = Settings(ruleset = Ruleset.NORDIC_3_2),
+                nextSettings = Settings(boutLength = 2.minutes, timerOn = false, pointCap = 5),
+                log = listOf(
+                    LoggedPoint(Fencer.RED, 2.minutes + 55.seconds, 1, 0, hits = mapOf(Fencer.RED to 3, Fencer.BLUE to 2)),
+                    LoggedPoint(Fencer.BLUE, 2.minutes + 50.seconds, 1, 3, points = 3, hits = mapOf(Fencer.BLUE to 3)),
+                    LoggedPoint(null, 2.minutes + 45.seconds, 1, 3, points = 0, hits = mapOf(Fencer.RED to 2, Fencer.BLUE to 2)),
+                    LoggedPoint(Fencer.BLUE, 2.minutes + 40.seconds, 1, 2, deduction = true),
+                ),
+                timeRemaining = 8.seconds,
+                inLastExchange = true,
+                sidesSwapped = true,
+            ),
+            bout,
+        )
+    }
+
+    @Test
+    fun `a stored bout whose point log cannot be read gives a bout with its settings, the settings for the next new bout and the side arrangement`() {
+        val stored = "180000000000 true 10 true NORDIC_3_2\n120000000000 false 5 true POINTS_ONLY\n8000000000 true true\n" +
+            "GREEN 175000000000 1 0"
+
+        val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
+
+        assertEquals(
+            BoutState(
+                settings = Settings(ruleset = Ruleset.NORDIC_3_2),
+                nextSettings = Settings(boutLength = 2.minutes, timerOn = false, pointCap = 5),
+                sidesSwapped = true,
+            ),
+            bout,
+        )
+    }
+
+    @Test
+    fun `a stored bout whose settings for the next new bout cannot be read either gives a bout with its settings alone`() {
+        val stored = "120000000000 true 5 true NORDIC_3_2\n120000000000 maybe 5 true POINTS_ONLY\n8000000000 true"
+
+        val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
+
+        assertEquals(BoutState(Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2)), bout)
+    }
+
+    @Test
+    fun `a settings line with words a newer release added after the ones this release knows still reads its settings`() {
+        val stored = "120000000000 true 5 true NORDIC_3_2 later words\n180000000000 false 10 true POINTS_ONLY later\n" +
+            "120000000000 false false"
+
+        val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
+
+        assertEquals(Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2), bout.settings)
+        assertEquals(Settings(timerOn = false), bout.nextSettings)
+    }
+
+    @Test
+    fun `stored text whose settings cannot be read starts from the defaults, though the rest reads`() {
+        val stored = "180000000000 maybe 10 true POINTS_ONLY\n120000000000 true 5 true POINTS_ONLY\n170000000000 false true\n" +
+            "RED 175000000000 1 0"
+
+        assertEquals(BoutState(), Scoreboard(InMemoryBoutStore(stored)) {}.bout)
     }
 
     @Test

@@ -82,7 +82,8 @@ private fun readSettings(text: String): Settings {
     val words = text.split(' ')
     val (boutLength, timerOn, pointCap, pointCapOn) = words
     // v1.2 and earlier wrote four words, before rulesets: those settings are Points only.
-    val ruleset = words.drop(4).let { if (it.isEmpty()) Ruleset.POINTS_ONLY else Ruleset.valueOf(it.single()) }
+    // Words a newer release adds after the ruleset are left unread.
+    val ruleset = if (words.size > 4) Ruleset.valueOf(words[4]) else Ruleset.POINTS_ONLY
     return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
@@ -176,7 +177,7 @@ data class BoutState(
         ).joinToString("\n")
 
     companion object {
-        /** The bout [toText] wrote, paused, or null when the text is not a bout this version wrote. */
+        /** The bout [toText] of any release since v0.5 wrote, paused, or null when the text is not such a bout. */
         fun fromText(text: String): BoutState? = readOrNull {
             val lines = text.lines()
             val (timeRemaining, inLastExchange, sidesSwapped) = lines[2].split(' ')
@@ -206,6 +207,20 @@ data class BoutState(
                 timeRemaining = timeRemaining.toLong().nanoseconds,
                 inLastExchange = inLastExchange.toBooleanStrict(),
                 sidesSwapped = sidesSwapped.toBooleanStrict(),
+            )
+        }
+
+        /**
+         * A bout not begun with the settings [toText] wrote, and the settings for the next new bout and the side arrangement where they read:
+         * for text whose bout [fromText] cannot read. Null when the settings cannot be read either.
+         */
+        internal fun newBoutFromText(text: String): BoutState? {
+            val lines = text.lines()
+            val settings = readOrNull { readSettings(lines[0]) } ?: return null
+            return BoutState(
+                settings = settings,
+                nextSettings = readOrNull { readSettings(lines[1]) } ?: settings,
+                sidesSwapped = readOrNull { lines[2].split(' ')[2].toBooleanStrict() } ?: false,
             )
         }
     }
