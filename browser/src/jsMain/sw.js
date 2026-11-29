@@ -2,9 +2,11 @@
 // The build puts one line above this one (browser/build.gradle.kts): FILES, the files of the site, and VERSION, a hash of their contents.
 //
 // A change to any file gives another VERSION and so another sw.js. The browser fetches sw.js when the scoreboard is opened,
-// and a changed one fills a cache of its own in the background and then waits. It takes over once no page of the version
-// before it is left open, so a new version shows the next time the scoreboard is opened.
-// skipWaiting and clients.claim are left out: they would swap the files under an open page, in the middle of a bout.
+// and the page asks for it again each time it returns to the foreground (Release.kt). A changed one fills a cache of its own
+// in the background and then waits. Swapping the files under an open page in the middle of a bout would break it, so it waits
+// for a page to say its bout has not begun (GLOSSARY.md, Begun): only then does it take over, and that page reloads onto it.
+// A page with a bout that has begun keeps the files it has loaded, fetches nothing more, and reloads at its own next such moment.
+// clients.claim is left out: a page opened before the first service worker has nothing to switch from.
 
 // Every project site of the owner shares the origin, and so its caches: the name carries a prefix of its own (ADR 0004).
 const PREFIX = "hema-scorepad.";
@@ -16,8 +18,12 @@ self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(files)));
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data === "take over") self.skipWaiting();
+});
+
 self.addEventListener("activate", (event) => {
-  // No page of an earlier version is open any more, so the caches of the earlier versions go.
+  // A page still open on an earlier release has loaded every file it needs, so the caches of the earlier releases go.
   event.waitUntil(
     caches.keys().then((names) =>
       Promise.all(names.filter((name) => name.startsWith(PREFIX) && name !== CACHE).map((name) => caches.delete(name))),

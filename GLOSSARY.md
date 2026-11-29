@@ -119,3 +119,7 @@ _Avoid_: Maestro Porco as a name for the mascot (it is the name of the sketch Fi
 **Icon**:
 The picture that stands for the scoreboard in the Android launcher and on a home screen: Fiore's head on black.
 _Avoid_: Logo, app icon
+
+**Release**:
+One published state of the scoreboard, made from a version tag: the Android app and the browser version of the same commit. A browser version that is open switches to a newer release only at a moment the bout has not begun.
+_Avoid_: Version (the Android app and the browser version), update, build

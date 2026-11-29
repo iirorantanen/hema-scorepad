@@ -70,7 +70,14 @@ private fun dialog(id: String) = (element(id) as HTMLDialogElement).also { dialo
  * elapsed time and the page becoming hidden. Holds no scoring rules.
  */
 fun showScreen(scoreboard: Scoreboard) {
-    fun handle(action: RefereeAction) = draw(scoreboard.handle(action))
+    // A reload loses only what a bout that has not begun leaves unstored: hits entered and an open dialog.
+    val switchRelease = switchReleaseWhen {
+        !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null
+    }
+    fun handle(action: RefereeAction) {
+        draw(scoreboard.handle(action))
+        switchRelease()
+    }
     Fencer.entries.forEach { fencer ->
         val half = element(fencer.id)
         // Under a ruleset with hits the bout rules award nothing for a tap on the score: the zones enter hits.
@@ -104,6 +111,7 @@ fun showScreen(scoreboard: Scoreboard) {
     element("confirm-new-bout").onclick = { handle(RefereeAction.NewBout) }
     val settings = dialog("settings-dialog")
     element("settings").onclick = { settings.showModal() }
+    listOf(pointLog, confirmation, settings).forEach { it.addEventListener("close", { switchRelease() }) }
     // The bout rules stop a step below the lowest bout length and point cap, and set both to the defaults of a different ruleset.
     fun change(id: String, changed: Settings.() -> Settings) {
         element(id).onclick = { handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.changed())) }

@@ -742,6 +742,19 @@ class BoutTest {
     }
 
     @Test
+    fun `a bout has begun once an entry stands in its point log or its bout timer has run, and undo can take it back to not begun`() {
+        val pointed = BoutState().handle(RefereeAction.AwardPoint(Fencer.RED)).state
+        val timed = BoutState().handle(RefereeAction.ToggleTimer).state
+            .elapse(1.seconds).state
+            .handle(RefereeAction.ToggleTimer).state
+
+        assertFalse(BoutState().begun)
+        assertTrue(pointed.begun)
+        assertTrue(timed.begun)
+        assertFalse(pointed.handle(RefereeAction.Undo).state.begun)
+    }
+
+    @Test
     fun `a bout whose only point was undone has not begun, so a changed bout length applies to it`() {
         val changed = BoutState().handle(RefereeAction.AwardPoint(Fencer.RED)).state
             .handle(RefereeAction.Undo).state

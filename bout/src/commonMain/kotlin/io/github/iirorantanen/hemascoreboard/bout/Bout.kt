@@ -307,7 +307,7 @@ data class BoutState(
     }
 
     /** False while the point log is empty and the bout timer has not run. */
-    private val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
+    val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
 
     // A fresh state, so nothing else can carry over; only the side arrangement is kept.
     private fun fresh(settings: Settings) = BoutState(settings, sidesSwapped = sidesSwapped)

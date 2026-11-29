@@ -77,7 +77,7 @@ Where the list under [What it does](#what-it-does) names the app or Android, the
 
 - The bout timer pauses when the page is hidden: another tab or another app in front, or the phone locked. The bout comes back paused after the page is reloaded and after the browser is closed.
 - The bout and the settings are saved in the browser, on the phone. Clearing the browser's data for the site clears them. Nothing about a bout leaves the phone: the scoreboard sends nothing, and every file it loads comes from its own address.
-- A release never reloads an open scoreboard. The first opening after a release still shows the version before it, while the browser fetches the new one. The new version shows at the next opening after every tab with the scoreboard, and the scoreboard opened from the home screen, has been closed.
+- An open scoreboard switches to a new release by itself, with no notice. The browser looks for a release each time the scoreboard is opened or comes back to the front, and fetches it in the background. The page then reloads onto it at the first moment the bout has not begun (no entry stands in the point log and the bout timer has not run), no hit is entered and no dialog is open. A bout that has begun keeps its release until a new bout is confirmed or undo takes it back to not begun. The settings and the side arrangement stay the same. Each tab switches on its own. With no network connection nothing changes.
 
 ## Development
 
@@ -132,7 +132,7 @@ python3 -m http.server 8081 --bind 127.0.0.1 --directory browser/build/dist/js/p
 
 Open `http://localhost:8081/` in a browser on the development machine, stop the server and open the address again: the scoreboard opens and awards points. A browser runs a service worker only at `localhost` or over HTTPS, so this check does not work from a phone on the same network.
 
-To check an update, start the server again, change a file of the browser version and build the site again. A page that is open keeps its version, also after a reload. Once every tab that shows the scoreboard is closed, the next one opened shows the new version.
+To check a new release, start the server again, change a file of the browser version and build the site again. Switch to another tab and back: a page on a bout that has not begun reloads onto the new release. A page with an entry in the point log, or a bout timer that has run, keeps its release until a new bout is confirmed or undo takes the bout back to not begun.
 
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It publishes the Android app and the browser version from the commit the tag names, so both are the same version:
 
