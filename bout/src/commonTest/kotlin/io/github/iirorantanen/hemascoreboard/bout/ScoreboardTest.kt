@@ -246,6 +246,46 @@ class ScoreboardTest {
     }
 
     @Test
+    fun `a bout stored by v1_2 is Points only, and a tap on a half awards a point`() {
+        // Written by the v1.2 release, before rulesets.
+        val stored = "180000000000 true 10 true\n180000000000 true 10 true\n180000000000 false false\nRED 180000000000 1 0\n" +
+            "RED 180000000000 0 0 deduction"
+
+        val scoreboard = Scoreboard(InMemoryBoutStore(stored)) {}
+
+        assertEquals(Ruleset.POINTS_ONLY, scoreboard.bout.settings.ruleset)
+        assertEquals(Ruleset.POINTS_ONLY, scoreboard.bout.nextSettings.ruleset)
+        assertEquals(1, scoreboard.handle(RefereeAction.AwardPoint(Fencer.RED)).score(Fencer.RED))
+    }
+
+    @Test
+    fun `hits entered and not confirmed are gone after the next launch, and the confirmed exchanges stay`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = Scoreboard(store) {}
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(ruleset = Ruleset.NORDIC_3_2)))
+        scoreboard.handle(RefereeAction.EnterHit(Fencer.BLUE, 3))
+        scoreboard.handle(RefereeAction.ConfirmExchange)
+        scoreboard.handle(RefereeAction.EnterHit(Fencer.RED, 2))
+
+        val nextLaunch = Scoreboard(store) {}
+
+        assertEquals(emptyMap(), nextLaunch.bout.hits)
+        assertEquals(3, nextLaunch.bout.score(Fencer.BLUE))
+        assertEquals(Ruleset.NORDIC_3_2, nextLaunch.bout.settings.ruleset)
+    }
+
+    @Test
+    fun `a confirmed exchange gives its point signal once, whatever the points`() {
+        val signals = mutableListOf<Signal>()
+        val scoreboard = Scoreboard(InMemoryBoutStore()) { signals += it }
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(ruleset = Ruleset.NORDIC_3_2)))
+        scoreboard.handle(RefereeAction.EnterHit(Fencer.RED, 3))
+        scoreboard.handle(RefereeAction.ConfirmExchange)
+
+        assertEquals(listOf(Signal.RED_POINT), signals)
+    }
+
+    @Test
     fun `a new bout started after the bout timer ran is still new at the next launch`() {
         val store = InMemoryBoutStore()
         val scoreboard = Scoreboard(store) {}

@@ -2,7 +2,9 @@ package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.LoggedPoint
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.reading
@@ -19,6 +21,11 @@ import kotlin.time.Duration.Companion.seconds
 private val Fencer.label get() = when (this) {
     Fencer.RED -> "Red"
     Fencer.BLUE -> "Blue"
+}
+
+private val Ruleset.label get() = when (this) {
+    Ruleset.POINTS_ONLY -> "Points only"
+    Ruleset.NORDIC_3_2 -> "Nordic 3–2"
 }
 
 /** The id of the fencer's half in index.html, and the class that gives the fencer's colour. */
@@ -65,12 +72,24 @@ private fun dialog(id: String) = (element(id) as HTMLDialogElement).also { dialo
 fun showScreen(scoreboard: Scoreboard) {
     fun handle(action: RefereeAction) = draw(scoreboard.handle(action))
     Fencer.entries.forEach { fencer ->
+        val half = element(fencer.id)
+        // Under a ruleset with hits the bout rules award nothing for a tap on the score: the zones enter hits.
         onTapAndHold(
-            element(fencer.id),
+            half.firstElementChild as HTMLElement,
             onTap = { handle(RefereeAction.AwardPoint(fencer)) },
             onHold = { handle(RefereeAction.DeductPoint(fencer)) },
         )
+        // A zone for every hit value of every ruleset; draw shows those of the bout's ruleset.
+        Ruleset.entries.flatMap { it.hits }.distinct().forEach { hit ->
+            val zone = half.lastElementChild!!.appendElement("button") { textContent = hit.toString() } as HTMLElement
+            onTapAndHold(
+                zone,
+                onTap = { handle(RefereeAction.EnterHit(fencer, hit)) },
+                onHold = { handle(RefereeAction.DeductPoint(fencer)) },
+            )
+        }
     }
+    element("confirm-exchange").onclick = { handle(RefereeAction.ConfirmExchange) }
     element("timer").onclick = { handle(RefereeAction.ToggleTimer) }
     element("undo").onclick = { handle(RefereeAction.Undo) }
     val pointLog = dialog("point-log")
@@ -85,9 +104,17 @@ fun showScreen(scoreboard: Scoreboard) {
     element("confirm-new-bout").onclick = { handle(RefereeAction.NewBout) }
     val settings = dialog("settings-dialog")
     element("settings").onclick = { settings.showModal() }
-    // The bout rules stop a step below the lowest bout length and point cap.
+    // The bout rules stop a step below the lowest bout length and point cap, and set both to the defaults of a different ruleset.
     fun change(id: String, changed: Settings.() -> Settings) {
         element(id).onclick = { handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.changed())) }
+    }
+    Ruleset.entries.forEach { ruleset ->
+        element("rulesets").appendElement("button") {
+            id = "ruleset-${ruleset.name.lowercase()}"
+            textContent = ruleset.label
+            setAttribute("aria-label", "Choose the ruleset ${ruleset.label}")
+        }
+        change("ruleset-${ruleset.name.lowercase()}") { copy(ruleset = ruleset) }
     }
     change("bout-length-down") { copy(boutLength = boutLength - 30.seconds) }
     change("bout-length-up") { copy(boutLength = boutLength + 30.seconds) }
@@ -114,19 +141,36 @@ fun showScreen(scoreboard: Scoreboard) {
 }
 
 private fun draw(bout: BoutState) {
+    val hits = bout.settings.ruleset.hits
     Fencer.entries.forEach { fencer ->
         val score = bout.score(fencer).toString()
         val half = element(fencer.id)
-        half.setAttribute("aria-label", "${fencer.label} $score, award a point, hold to deduct a point from ${fencer.label}")
-        half.firstElementChild!!.textContent = score
-        // The style sheet sizes the digits to fit the half.
+        val scoreButton = half.firstElementChild as HTMLElement
+        val award = if (hits.isEmpty()) "award a point, " else ""
+        scoreButton.setAttribute("aria-label", "${fencer.label} $score, ${award}hold to deduct a point from ${fencer.label}")
+        scoreButton.firstElementChild!!.textContent = score
+        // The style sheet sizes the digits to fit the score's part of the half.
         half.style.setProperty("--digits", score.length.toString())
+        val zones = half.lastElementChild as HTMLElement
+        zones.hidden = hits.isEmpty()
+        (0 until zones.children.length).map { zones.children.item(it) as HTMLElement }.forEach { zone ->
+            val hit = zone.textContent!!.toInt()
+            val lit = bout.hits[fencer] == hit
+            zone.hidden = hit !in hits
+            zone.setAttribute("aria-pressed", lit.toString())
+            val action = if (lit) "clear the hit" else "enter the hit"
+            zone.setAttribute("aria-label", "${fencer.label} hit $hit, $action, hold to deduct a point from ${fencer.label}")
+        }
     }
+    val confirm = element("confirm-exchange")
+    confirm.hidden = bout.hits.isEmpty()
+    confirm.setAttribute("aria-label", "Confirm the exchange: ${bout.hits.text()}")
     // The halves are in the page in the order of the side arrangement, so a screen reader meets them left to right.
     val halves = element("halves")
     val left = if (bout.sidesSwapped) Fencer.BLUE else Fencer.RED
-    if (halves.firstElementChild!!.id != left.id) halves.appendChild(halves.firstElementChild!!)
+    if (halves.firstElementChild!!.id != left.id) halves.insertBefore(element(left.id), halves.firstElementChild)
     drawTimer(bout)
+    element("ruleset-value").textContent = bout.nextSettings.ruleset.label
     drawSetting("bout-length", bout.nextSettings.boutLength.reading(), bout.nextSettings.timerOn)
     drawSetting("point-cap", bout.nextSettings.pointCap.toString(), bout.nextSettings.pointCapOn)
 }
@@ -160,7 +204,25 @@ private fun drawTimer(bout: BoutState) {
     if (element("announcement").textContent != announcement) element("announcement").textContent = announcement
 }
 
-/** Every point still standing, oldest first. */
+/** What an entry gave, as the point log shows it. An exchange adds its hits on a second line, so each line stays short. */
+private fun LoggedPoint.label(): String {
+    val given = when (val fencer = fencer) {
+        null -> "No points"
+        else -> fencer.label + if (deduction) {
+            " −1"
+        } else if (hits.isNotEmpty()) {
+            " +$points"
+        } else {
+            ""
+        }
+    }
+    return if (hits.isEmpty()) given else "$given\nHits: ${hits.text()}"
+}
+
+/** Each fencer's hit, as the point log and the confirm control name them. */
+private fun Map<Fencer, Int>.text() = Fencer.entries.joinToString(", ") { "${it.label} ${this[it] ?: "no hit"}" }
+
+/** Every entry still standing, oldest first. */
 private fun drawPointLog(bout: BoutState) {
     element("point-log-title").textContent = if (bout.log.isEmpty()) "No points yet" else "Point log"
     val points = element("points")
@@ -169,10 +231,10 @@ private fun drawPointLog(bout: BoutState) {
         // Two short texts rather than one line, which would wrap on a narrow phone.
         points.appendElement("li") {
             appendElement("span") {
-                className = point.fencer.id
+                className = point.fencer?.id ?: ""
                 // With the bout timer off there is no reading to show.
                 val reading = if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else ""
-                textContent = reading + point.fencer.label + if (point.deduction) " −1" else ""
+                textContent = reading + point.label()
             }
             appendElement("span") { textContent = "Red ${point.red} – Blue ${point.blue}" }
         }

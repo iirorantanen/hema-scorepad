@@ -13,8 +13,8 @@ body {
   -webkit-touch-callout: none;
 }
 /* Lightened from pure red and blue so both stay readable on black. */
-.red { color: #ff5252; }
-.blue { color: #4da3ff; }
+.red { --colour: #ff5252; color: var(--colour); }
+.blue { --colour: #4da3ff; color: var(--colour); }
 
 /* No double-tap zoom, no pinch and no scroll: every touch on the scoreboard is a tap. */
 main { height: 100%; display: flex; flex-direction: column; touch-action: none; }
@@ -31,18 +31,35 @@ button {
 }
 
 /* The gap between the halves shows this background: the divider. */
-#halves { flex: 1; min-height: 0; display: flex; gap: 2px; background: #444; }
-.half {
+#halves { position: relative; flex: 1; min-height: 0; display: flex; gap: 2px; background: #444; }
+.half { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #000; }
+.score {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
+  width: 100%;
   padding: 16px;
-  background: #000;
+  color: inherit;
   container-type: size;
   display: grid;
   place-items: center;
 }
-/* As large as the half allows: a digit is about 0.6 of the font size wide. */
-.half span { font-size: min(130cqw / var(--digits), 80cqh); font-weight: bold; line-height: 1; }
+/* As large as the score's part of the half allows: a digit is about 0.6 of the font size wide. */
+.score span { font-size: min(130cqw / var(--digits), 80cqh); font-weight: bold; line-height: 1; }
+.zones { flex: 1; display: flex; gap: 2px; }
+.zones button { flex: 1; background: #202020; color: inherit; font-size: 3rem; font-weight: bold; }
+.zones button[aria-pressed="true"] { background: var(--colour); color: #000; }
+/* Larger than the other controls: the referee taps it every exchange. */
+#confirm-exchange {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 24px 16px;
+  background: #202020;
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: bold;
+}
 
 /* Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
    "Last exchange" is inside the button, so it adds no dead strip between the halves and the bout timer.

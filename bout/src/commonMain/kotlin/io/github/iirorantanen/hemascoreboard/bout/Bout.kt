@@ -1,5 +1,6 @@
 package io.github.iirorantanen.hemascoreboard.bout
 
+import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.nanoseconds
@@ -7,13 +8,31 @@ import kotlin.time.Duration.Companion.seconds
 
 enum class Fencer { RED, BLUE }
 
+/** The signal for a point gained by the fencer. */
+private val Fencer.signal get() = when (this) {
+    Fencer.RED -> Signal.RED_POINT
+    Fencer.BLUE -> Signal.BLUE_POINT
+}
+
 sealed interface RefereeAction {
     data class AwardPoint(val fencer: Fencer) : RefereeAction
 
     /** Takes one point off the fencer's score. A score never goes below 0. */
     data class DeductPoint(val fencer: Fencer) : RefereeAction
 
-    /** Takes back the most recent entry in the point log, a point or a deduction. There is no redo. */
+    /**
+     * A tap on one of the fencer's zones, under a ruleset with hits: enters that hit, changes the fencer's hit to it,
+     * or clears it when it is the hit already entered. Nothing reaches the score before [ConfirmExchange].
+     */
+    data class EnterHit(val fencer: Fencer, val hit: Int) : RefereeAction
+
+    /** Ends the exchange whose hits are entered: the higher hit minus the lower goes to the fencer with the higher. */
+    data object ConfirmExchange : RefereeAction
+
+    /**
+     * Clears the hits being entered, if any. Otherwise takes back the most recent entry in the point log, a point,
+     * a deduction or an exchange. There is no redo.
+     */
     data object Undo : RefereeAction
 
     /** A tap on the bout timer: starts it, pauses it or resumes it. */
@@ -26,8 +45,9 @@ sealed interface RefereeAction {
     data object NewBout : RefereeAction
 
     /**
-     * Changes the bout length and the point cap. The change applies from the next new bout,
-     * or to this bout when it has not begun: no points stand and the bout timer has not run.
+     * Changes the ruleset, the bout length and the point cap. Choosing a different ruleset sets the bout length and
+     * the point cap, and whether each is on, to that ruleset's defaults. The change applies from the next new bout,
+     * or to this bout when it has not begun: no entry stands and the bout timer has not run.
      * A change stored for the next new bout applies to this bout once undo leaves it not begun.
      * A bout length below 30 seconds or a point cap below 1 is raised to that lowest value.
      */
@@ -37,20 +57,33 @@ sealed interface RefereeAction {
 /** Something the referee should be told about, without looking at the screen. */
 enum class Signal { RED_POINT, BLUE_POINT, DEDUCTION, LAST_EXCHANGE, END_OF_BOUT }
 
-/** The bout length and the point cap. Each can be switched off and keeps its value while off. */
+/**
+ * The rules a bout is scored by. Both rulesets have the [Settings] defaults as their bout length and point cap.
+ * [hits] are the values a hit can have, highest first: none where the referee awards each point directly.
+ */
+enum class Ruleset(val hits: List<Int>) {
+    POINTS_ONLY(emptyList()),
+    NORDIC_3_2(listOf(3, 2)),
+}
+
+/** The ruleset, the bout length and the point cap. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
     val pointCap: Int = 10,
     val pointCapOn: Boolean = true,
+    val ruleset: Ruleset = Ruleset.POINTS_ONLY,
 ) {
     /** The settings written out as one line of a written-out bout. */
-    internal fun toText(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn"
+    internal fun toText(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn $ruleset"
 }
 
 private fun readSettings(text: String): Settings {
-    val (boutLength, timerOn, pointCap, pointCapOn) = text.split(' ')
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict())
+    val words = text.split(' ')
+    val (boutLength, timerOn, pointCap, pointCapOn) = words
+    // v1.2 and earlier wrote four words, before rulesets: those settings are Points only.
+    val ruleset = words.drop(4).let { if (it.isEmpty()) Ruleset.POINTS_ONLY else Ruleset.valueOf(it.single()) }
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
@@ -78,16 +111,35 @@ fun Duration.reading(): String {
 data class BoutUpdate(val state: BoutState, val signals: List<Signal>)
 
 /**
- * One entry in the point log, an awarded point or a deduction: the fencer, the bout timer reading at that moment,
- * and the score after it.
+ * One entry in the point log, an awarded point, a deduction or an exchange: the fencer who gained or lost [points],
+ * the bout timer reading at that moment, and the score after it.
  */
 data class LoggedPoint(
-    val fencer: Fencer,
+    /** Null only for an exchange that gave no points. */
+    val fencer: Fencer?,
     val timeRemaining: Duration,
     val red: Int,
     val blue: Int,
     val deduction: Boolean = false,
+    val points: Int = 1,
+    /** An exchange's hits, one per fencer who landed one. Empty for an awarded point or a deduction. */
+    val hits: Map<Fencer, Int> = emptyMap(),
 )
+
+/**
+ * The entry for an exchange, from the score before it: the higher hit minus the lower goes to the fencer with the
+ * higher, and equal hits give nothing.
+ */
+private fun exchangeEntry(hits: Map<Fencer, Int>, timeRemaining: Duration, red: Int, blue: Int): LoggedPoint {
+    val redHit = hits[Fencer.RED] ?: 0
+    val blueHit = hits[Fencer.BLUE] ?: 0
+    val points = abs(redHit - blueHit)
+    return when {
+        redHit > blueHit -> LoggedPoint(Fencer.RED, timeRemaining, red + points, blue, points = points, hits = hits)
+        blueHit > redHit -> LoggedPoint(Fencer.BLUE, timeRemaining, red, blue + points, points = points, hits = hits)
+        else -> LoggedPoint(null, timeRemaining, red, blue, points = 0, hits = hits)
+    }
+}
 
 data class BoutState(
     /** The settings this bout started with. They hold for the whole bout. */
@@ -102,6 +154,8 @@ data class BoutState(
     val inLastExchange: Boolean = false,
     /** The side arrangement: whether Red and Blue have swapped sides of the display. */
     val sidesSwapped: Boolean = false,
+    /** The hits entered for the exchange not yet confirmed, one per fencer at most. Not written out. */
+    val hits: Map<Fencer, Int> = emptyMap(),
 ) {
     /**
      * The bout written out as text, for the device to store. [fromText] reads it back.
@@ -110,7 +164,14 @@ data class BoutState(
     fun toText(): String = (
         listOf(settings.toText(), nextSettings.toText(), "${timeRemaining.inWholeNanoseconds} $inLastExchange $sidesSwapped") +
             log.map {
-                "${it.fencer} ${it.timeRemaining.inWholeNanoseconds} ${it.red} ${it.blue}" + if (it.deduction) " deduction" else ""
+                val time = it.timeRemaining.inWholeNanoseconds
+                when {
+                    // The fencer and the points are worked out again from the hits when read back.
+                    it.hits.isNotEmpty() ->
+                        "exchange $time ${it.red} ${it.blue} " +
+                            Fencer.entries.joinToString(" ") { fencer -> "${it.hits[fencer] ?: "-"}" }
+                    else -> "${it.fencer} $time ${it.red} ${it.blue}" + if (it.deduction) " deduction" else ""
+                }
             }
         ).joinToString("\n")
 
@@ -119,12 +180,21 @@ data class BoutState(
         fun fromText(text: String): BoutState? = readOrNull {
             val lines = text.lines()
             val (timeRemaining, inLastExchange, sidesSwapped) = lines[2].split(' ')
+            val settings = readSettings(lines[0])
             BoutState(
-                settings = readSettings(lines[0]),
+                settings = settings,
                 nextSettings = readSettings(lines[1]),
                 log = lines.drop(3).map { line ->
                     val words = line.split(' ')
                     val (fencer, time, red, blue) = words
+                    if (fencer == "exchange") {
+                        // One hit per fencer, in the order of Fencer.entries, "-" for none.
+                        val hitWords = words.drop(4)
+                        require(hitWords.size == Fencer.entries.size)
+                        val hits = Fencer.entries.zip(hitWords).filter { it.second != "-" }.associate { it.first to it.second.toInt() }
+                        require(hits.isNotEmpty() && hits.values.all { it in settings.ruleset.hits })
+                        return@map exchangeEntry(hits, time.toLong().nanoseconds, 0, 0).copy(red = red.toInt(), blue = blue.toInt())
+                    }
                     // An awarded point has four words, as v1.1 and earlier wrote every entry; a deduction adds a fifth.
                     val deduction = when (words.drop(4)) {
                         emptyList<String>() -> false
@@ -148,16 +218,16 @@ data class BoutState(
     /** Null when the point cap is off, so no score ever equals it. */
     private val pointCap: Int? get() = settings.pointCap.takeIf { settings.pointCapOn }
 
+    /** Under a ruleset with hits: a fencer's score has reached or passed the point cap, so no hit can be entered. */
+    private val reachedPointCap: Boolean get() = pointCap?.let { cap -> Fencer.entries.any { score(it) >= cap } } ?: false
+
     fun handle(action: RefereeAction): BoutUpdate = when (action) {
-        is RefereeAction.AwardPoint -> if (score(action.fencer) == pointCap) {
+        // Under a ruleset with hits the referee enters hits, not points.
+        is RefereeAction.AwardPoint -> if (settings.ruleset.hits.isNotEmpty() || score(action.fencer) == pointCap) {
             BoutUpdate(this, emptyList())
         } else {
             val red = score(Fencer.RED) + if (action.fencer == Fencer.RED) 1 else 0
             val blue = score(Fencer.BLUE) + if (action.fencer == Fencer.BLUE) 1 else 0
-            val signal = when (action.fencer) {
-                Fencer.RED -> Signal.RED_POINT
-                Fencer.BLUE -> Signal.BLUE_POINT
-            }
             val reachesCap = score(action.fencer) + 1 == pointCap
             // The bout ends once: the second fencer reaching the point cap gives no second signal.
             val alreadyEnded = maxOf(score(Fencer.RED), score(Fencer.BLUE)) == pointCap
@@ -166,7 +236,7 @@ data class BoutState(
                     log = log + LoggedPoint(action.fencer, timeRemaining, red, blue),
                     timerRunning = timerRunning && !reachesCap,
                 ),
-                if (reachesCap && !alreadyEnded) listOf(signal, Signal.END_OF_BOUT) else listOf(signal),
+                if (reachesCap && !alreadyEnded) listOf(action.fencer.signal, Signal.END_OF_BOUT) else listOf(action.fencer.signal),
             )
         }
         is RefereeAction.DeductPoint -> if (score(action.fencer) == 0) {
@@ -179,7 +249,28 @@ data class BoutState(
                 listOf(Signal.DEDUCTION),
             )
         }
-        RefereeAction.Undo -> {
+        is RefereeAction.EnterHit -> if (action.hit !in settings.ruleset.hits || reachedPointCap) {
+            BoutUpdate(this, emptyList())
+        } else {
+            BoutUpdate(
+                copy(hits = if (hits[action.fencer] == action.hit) hits - action.fencer else hits + (action.fencer to action.hit)),
+                emptyList(),
+            )
+        }
+        RefereeAction.ConfirmExchange -> if (hits.isEmpty()) {
+            BoutUpdate(this, emptyList())
+        } else {
+            val entry = exchangeEntry(hits, timeRemaining, score(Fencer.RED), score(Fencer.BLUE))
+            val after = copy(log = log + entry, hits = emptyMap())
+            // No hit can be entered past the point cap, so an exchange that ends there is the first to.
+            BoutUpdate(
+                after.copy(timerRunning = timerRunning && !after.reachedPointCap),
+                listOfNotNull(entry.fencer?.signal, Signal.END_OF_BOUT.takeIf { after.reachedPointCap }),
+            )
+        }
+        RefereeAction.Undo -> if (hits.isNotEmpty()) {
+            BoutUpdate(copy(hits = emptyMap()), emptyList())
+        } else {
             val undone = copy(log = log.dropLast(1))
             // Undoing the only entry leaves a bout that has not begun, so a change stored during it applies now.
             BoutUpdate(if (undone.begun) undone else undone.fresh(nextSettings), emptyList())
@@ -189,9 +280,12 @@ data class BoutState(
         RefereeAction.SwapSides -> BoutUpdate(copy(sidesSwapped = !sidesSwapped), emptyList())
         RefereeAction.NewBout -> BoutUpdate(fresh(nextSettings), emptyList())
         is RefereeAction.ChangeSettings -> {
-            val chosen = action.settings.copy(
-                boutLength = action.settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
-                pointCap = action.settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
+            // A different ruleset brings its own bout length and point cap: both rulesets have the Settings defaults.
+            val ruleset = action.settings.ruleset
+            val settings = if (ruleset == nextSettings.ruleset) action.settings else Settings(ruleset = ruleset)
+            val chosen = settings.copy(
+                boutLength = settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
+                pointCap = settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
             )
             BoutUpdate(if (begun) copy(nextSettings = chosen) else fresh(chosen), emptyList())
         }

@@ -13,12 +13,15 @@
 <script>navigator.serviceWorker?.register("sw.js").catch(() => {})</script>
 </head>
 <body>
-<!-- Screen.kt fills in the scores, the bout timer, the accessible names of the halves and the bout timer, the point log
+<!-- Screen.kt fills in the scores, the zones, the bout timer, the accessible names of the halves and the bout timer, the point log
      and the settings, and puts the halves in the order of the side arrangement. -->
 <main>
   <div id="halves">
-    <button id="red" class="half red"><span></span></button>
-    <button id="blue" class="half blue"><span></span></button>
+    <!-- Each half: the score and, under a ruleset with hits, a zone per hit value. -->
+    <div id="red" class="half red"><button class="score"><span></span></button><div class="zones"></div></div>
+    <div id="blue" class="half blue"><button class="score"><span></span></button><div class="zones"></div></div>
+    <!-- Between the halves, on the line between the scores and the zones, so it covers no zone. -->
+    <button id="confirm-exchange" hidden>Confirm</button>
   </div>
   <button id="timer"><span id="last-exchange" hidden>Last exchange</span><span></span></button>
   <!-- A screen reader says what Screen.kt writes here. It reads the accessible name of the bout timer only on focus. -->
@@ -53,6 +56,8 @@
 <dialog id="settings-dialog" aria-labelledby="settings-title">
   <div>
     <h1 id="settings-title">Settings</h1>
+    <p><label for="ruleset-value">Ruleset</label><output id="ruleset-value"></output></p>
+    <div id="rulesets" class="row"></div>
     <!-- One setting: its value, a step down, a step up, and the switch that turns it off or back on. -->
     <p><label for="bout-length-value">Bout length</label><output id="bout-length-value"></output></p>
     <div class="row">

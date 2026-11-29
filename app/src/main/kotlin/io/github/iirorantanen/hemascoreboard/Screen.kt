@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,7 @@ import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.LoggedPoint
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import kotlin.time.Duration
@@ -64,6 +66,13 @@ private val Fencer.label get() = when (this) {
     Fencer.BLUE -> "Blue"
 }
 
+private val Ruleset.label get() = when (this) {
+    Ruleset.POINTS_ONLY -> "Points only"
+    Ruleset.NORDIC_3_2 -> "Nordic 3–2"
+}
+
+private val darkGrey = Color(0xFF202020)
+
 /** Draws the bout and turns taps into referee actions. Holds no scoring rules. */
 @Composable
 fun Screen(bout: BoutState, onAction: (RefereeAction) -> Unit) {
@@ -73,10 +82,14 @@ fun Screen(bout: BoutState, onAction: (RefereeAction) -> Unit) {
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
-        Row(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
-            Half(left, bout.score(left), onAction)
-            Box(Modifier.width(2.dp).fillMaxHeight().background(Color.DarkGray))
-            Half(right, bout.score(right), onAction)
+        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
+            Row(Modifier.fillMaxSize()) {
+                Half(left, WindowInsetsSides.Start, bout, onAction)
+                Box(Modifier.width(2.dp).fillMaxHeight().background(Color.DarkGray))
+                Half(right, WindowInsetsSides.End, bout, onAction)
+            }
+            // Between the halves, on the line between the scores and the zones, so it covers no zone.
+            if (bout.hits.isNotEmpty()) ConfirmExchange(bout.hits, onAction, Modifier.align(Alignment.Center))
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout.timeRemaining, bout.timerRunning, bout.inLastExchange, onAction)
@@ -117,12 +130,22 @@ fun Screen(bout: BoutState, onAction: (RefereeAction) -> Unit) {
 private val dialogTitle = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 private val dialogText = TextStyle(color = Color.White, fontSize = 18.sp, fontFeatureSettings = "tnum")
 
-/** The bout length and the point cap the referee has chosen. Closes on a tap outside or back. */
+/** The ruleset, the bout length and the point cap the referee has chosen. Closes on a tap outside or back. */
 @Composable
 private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().background(Color(0xFF202020)).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                BasicText(text = "Ruleset", style = dialogText)
+                BasicText(text = settings.ruleset.label, style = dialogText)
+            }
+            // The bout rules set the bout length and the point cap to the defaults of a different ruleset.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Ruleset.entries.forEach { ruleset ->
+                    Control(ruleset.label, "Choose the ruleset ${ruleset.label}") { onChange(settings.copy(ruleset = ruleset)) }
+                }
+            }
             // The bout rules stop a step below the lowest bout length and point cap.
             Setting(
                 name = "Bout length",
@@ -181,7 +204,7 @@ private fun Setting(
 @Composable
 private fun ConfirmNewBout(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().background(Color(0xFF202020)).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
             BasicText(text = "Start a new bout?", style = dialogTitle)
             BasicText(
                 text = "This clears the score, the point log and the bout timer.",
@@ -211,14 +234,32 @@ private fun Control(label: String, onClickLabel: String, onClick: () -> Unit) {
     )
 }
 
-/** Every point still standing, oldest first. Closes on a tap outside or back. */
+/** What an entry gave, as the point log shows it. An exchange adds its hits on a second line, so each line stays short. */
+private fun LoggedPoint.label(): String {
+    val given = when (val fencer = fencer) {
+        null -> "No points"
+        else -> fencer.label + if (deduction) {
+            " −1"
+        } else if (hits.isNotEmpty()) {
+            " +$points"
+        } else {
+            ""
+        }
+    }
+    return if (hits.isEmpty()) given else "$given\nHits: ${hits.text()}"
+}
+
+/** Each fencer's hit, as the point log and the confirm control name them. */
+private fun Map<Fencer, Int>.text() = Fencer.entries.joinToString(", ") { "${it.label} ${this[it] ?: "no hit"}" }
+
+/** Every entry still standing, oldest first. Closes on a tap outside or back. */
 @Composable
 private fun PointLog(log: List<LoggedPoint>, showReadings: Boolean, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF202020))
+                .background(darkGrey)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
@@ -231,9 +272,8 @@ private fun PointLog(log: List<LoggedPoint>, showReadings: Boolean, onDismiss: (
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     BasicText(
                         // With the bout timer off there is no reading to show.
-                        text = (if (showReadings) "${point.timeRemaining.reading()}  " else "") + point.fencer.label +
-                            if (point.deduction) " −1" else "",
-                        style = dialogText.copy(color = point.fencer.colour),
+                        text = (if (showReadings) "${point.timeRemaining.reading()}  " else "") + point.label(),
+                        style = dialogText.copy(color = point.fencer?.colour ?: Color.White),
                     )
                     BasicText(text = "Red ${point.red} – Blue ${point.blue}", style = dialogText)
                 }
@@ -278,32 +318,92 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
     }
 }
 
+/** The fencer's half: the score and, under a ruleset with hits, a zone per hit value below it. [outside] is its edge of the display. */
 @Composable
-private fun RowScope.Half(fencer: Fencer, score: Int, onAction: (RefereeAction) -> Unit) {
+private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, onAction: (RefereeAction) -> Unit) {
+    val score = bout.score(fencer)
+    val hits = bout.settings.ruleset.hits
+    Column(Modifier.weight(1f).fillMaxHeight()) {
+        Box(
+            // combinedClickable comes before the padding so the whole score area is the tap and hold target.
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .combinedClickable(
+                    // Under a ruleset with hits the bout rules award nothing for this tap: the zones enter hits.
+                    onClickLabel = if (hits.isEmpty()) "Award a point to ${fencer.label}" else null,
+                    onLongClickLabel = "Deduct a point from ${fencer.label}",
+                    onLongClick = { onAction(RefereeAction.DeductPoint(fencer)) },
+                    // The deduction signal is the referee's feedback; a long-press buzz before it would blur its pulses.
+                    hapticFeedbackEnabled = false,
+                ) { onAction(RefereeAction.AwardPoint(fencer)) }
+                .safeDrawingPadding()
+                .padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = score.toString(),
+                modifier = Modifier.semantics { contentDescription = "${fencer.label} $score" },
+                style = TextStyle(color = fencer.colour, fontWeight = FontWeight.Bold),
+                // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
+                softWrap = false,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 48.sp, maxFontSize = 400.sp, stepSize = 8.sp),
+            )
+        }
+        if (hits.isNotEmpty()) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    // Clear of a cutout or the navigation bar on the display's edge; the divider side needs no inset.
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(outside)),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                hits.forEach { Zone(fencer, it, lit = bout.hits[fencer] == it, onAction) }
+            }
+        }
+    }
+}
+
+/** One zone of a half: a tap enters that hit for the fencer, or clears it when it is lit. A hold deducts a point. */
+@Composable
+private fun RowScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, onAction: (RefereeAction) -> Unit) {
     Box(
-        // combinedClickable comes before the padding so the whole half is the tap and hold target.
         Modifier
             .weight(1f)
             .fillMaxHeight()
+            .background(if (lit) fencer.colour else darkGrey)
             .combinedClickable(
-                onClickLabel = "Award a point to ${fencer.label}",
+                onClickLabel = if (lit) "Clear ${fencer.label}'s hit of $hit" else "Enter a hit of $hit for ${fencer.label}",
                 onLongClickLabel = "Deduct a point from ${fencer.label}",
                 onLongClick = { onAction(RefereeAction.DeductPoint(fencer)) },
-                // The deduction signal is the referee's feedback; a long-press buzz before it would blur its pulses.
                 hapticFeedbackEnabled = false,
-            ) { onAction(RefereeAction.AwardPoint(fencer)) }
-            .safeDrawingPadding()
-            .padding(16.dp),
+            ) { onAction(RefereeAction.EnterHit(fencer, hit)) }
+            .semantics {
+                contentDescription = "${fencer.label} hit $hit"
+                selected = lit
+            },
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
-            text = score.toString(),
-            modifier = Modifier.semantics { contentDescription = "${fencer.label} $score" },
-            style = TextStyle(color = fencer.colour, fontWeight = FontWeight.Bold),
-            // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
-            softWrap = false,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 48.sp, maxFontSize = 400.sp, stepSize = 8.sp),
+            text = hit.toString(),
+            style = TextStyle(color = if (lit) Color.Black else fencer.colour, fontSize = 48.sp, fontWeight = FontWeight.Bold),
         )
     }
+}
+
+/** Ends the exchange whose hits are entered. Larger than the other controls: the referee taps it every exchange. */
+@Composable
+private fun ConfirmExchange(hits: Map<Fencer, Int>, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
+    BasicText(
+        text = "Confirm",
+        modifier = modifier
+            .background(darkGrey)
+            .clickable(onClickLabel = "Confirm the exchange", role = Role.Button) { onAction(RefereeAction.ConfirmExchange) }
+            // In the name, not only the hint, which a screen reader can be set to skip.
+            .semantics { contentDescription = "Confirm the exchange: ${hits.text()}" }
+            .padding(horizontal = 16.dp, vertical = 24.dp),
+        style = TextStyle(color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold),
+    )
 }

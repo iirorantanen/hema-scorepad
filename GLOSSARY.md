@@ -13,8 +13,24 @@ One sparring match between two fencers, with its own score and bout timer. It en
 _Avoid_: Match, fight, round
 
 **Exchange**:
-One continuous engagement between the fencers, from the referee's start call to the halt. The scoreboard records the points an exchange produces, not the exchange itself.
+One continuous engagement between the fencers, from the referee's start call to the halt. The scoreboard records the points an exchange produces, and under a ruleset with hits also the hits they were worked out from.
 _Avoid_: Pass, phrase, rally
+
+**Hit**:
+What a fencer landed in an exchange, with a value set by the ruleset. The referee enters the hits and the scoreboard works out the points from them.
+_Avoid_: Touch, strike, score as a name for a hit
+
+**Ruleset**:
+The rules a bout is scored by: what the referee enters for an exchange, how that becomes points, and the default bout length and point cap. Every ruleset is built in. Points only is the default, and Nordic 3–2 is the other.
+_Avoid_: Preset, mode, format, rules
+
+**Points only**:
+The ruleset with no hits: the referee awards each point directly.
+_Avoid_: Plain, simple, default ruleset
+
+**Nordic 3–2**:
+The ruleset where a hit is worth 3 or 2, and an exchange gives the higher hit minus the lower to the fencer with the higher one. Equal hits give nothing, and who struck first does not matter. Its defaults are a bout length of 3:00 and a point cap of 10.
+_Avoid_: Nordic alone, NHFL, deductive afterblow as a name for the ruleset
 
 **Last exchange**:
 The final exchange of a bout, called by the referee when ten seconds remain on the bout timer. It is fought to its finish, whether that comes before or after the timer reaches zero.
@@ -25,12 +41,12 @@ The time the bout timer counts down from, chosen by the referee before the bout.
 _Avoid_: Duration, time limit
 
 **Point cap**:
-The score at which a bout ends, chosen by the referee before the bout. No fencer can be awarded a point above it. After one fencer reaches it, the other can still be awarded points up to it, and a bout where both reach it is a tie. It is at least 1. With the point cap switched off, scores are not limited.
+The score at which a bout ends, chosen by the referee before the bout. It is at least 1. With the point cap switched off, scores are not limited. Under Points only no fencer is awarded a point above it; after one fencer reaches it, the other can still be awarded points up to it, and a bout where both reach it is a tie. Under Nordic 3–2 the exchange that reaches it can take the score past it, and after that neither fencer is awarded points.
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The bout length and the point cap as the referee has chosen them. Each can be switched off on its own and keeps its value while off. They are remembered between bouts and between app launches. A change applies to the current bout while the point log is empty and the bout timer has not run, and from the next new bout otherwise.
-_Avoid_: Preferences, options, ruleset, preset
+The ruleset, the bout length and the point cap as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise.
+_Avoid_: Preferences, options
 
 **Fencer**:
 One of the two people sparring in a bout, identified only as Red or Blue.
@@ -45,23 +61,23 @@ The person operating the scoreboard from the sideline while watching the fencers
 _Avoid_: User, judge, scorekeeper
 
 **Point**:
-One unit of score the referee awards directly to a fencer. The scoreboard does not know why the point was given.
-_Avoid_: Hit, touch
+One unit of score. Under Points only the referee awards it directly to a fencer and the scoreboard does not know why; under a ruleset with hits the scoreboard works it out.
+_Avoid_: Touch, hit as a name for a point
 
 **Deduction**:
 One point the referee takes off a fencer's score, recorded in the point log. A score never goes below 0.
 _Avoid_: Penalty, minus point, negative point
 
 **Point log**:
-The list of entries that still stand in a bout: each point awarded and each deduction. Every entry has the fencer, the bout timer reading at that moment and the score after it. An undone entry is not in it, so it always matches the score.
+The list of entries that still stand in a bout: each point awarded, each deduction and, under a ruleset with hits, each exchange with its hits and the points it gave. Every entry has the bout timer reading at that moment and the score after it. An undone entry is not in it, so it always matches the score.
 _Avoid_: History, event log, score history
 
 **Undo**:
-Taking back the most recent entry in the point log, whole, as if it had never been made. It can be repeated until the point log is empty, cannot be reversed, and does not change the bout timer, except that a settings change waiting for the next new bout applies once undo leaves the point log empty in a bout whose bout timer has not run.
+Taking back the most recent entry in the point log, whole, as if it had never been made. It can be repeated until the point log is empty, cannot be reversed, and does not change the bout timer, except that a settings change waiting for the next new bout applies once undo leaves the bout not begun.
 _Avoid_: Revert, correction, remove point
 
 **Signal**:
-Something the scoreboard gives to tell the referee what happened without them looking at the display. There are five: a Red point, a Blue point, a deduction, the last exchange, and the end of the bout when a fencer reaches the point cap.
+Something the scoreboard gives to tell the referee what happened without them reading the display. There are five: a Red point, a Blue point, a deduction, the last exchange, and the end of the bout when a fencer reaches the point cap.
 _Avoid_: Alert, notification, haptic
 
 **Bout timer**:
@@ -69,8 +85,12 @@ A countdown from the bout length that keeps running while points are awarded, un
 _Avoid_: Clock, stopwatch
 
 **Half**:
-The part of the display that belongs to one fencer. It shows that fencer's score in their colour, and the referee awards them a point by tapping anywhere on it and deducts one by touching and holding it. A half is a fencer's and a side is a place: the Red half is on the left side or the right side of the display, and swap sides moves it to the other.
-_Avoid_: Side as a name for a fencer's half, panel, zone, column
+The part of the display that belongs to one fencer. It shows that fencer's score in their colour, and the referee deducts a point by touching and holding it. Under Points only the referee awards a point by tapping anywhere on it; under a ruleset with hits it also holds that fencer's zones. A half is a fencer's and a side is a place: the Red half is on the left side or the right side of the display, and swap sides moves it to the other.
+_Avoid_: Side as a name for a fencer's half, panel, zone or column as a name for a half
+
+**Zone**:
+The part of a half, under a ruleset with hits, where the referee enters one hit value for that fencer: under Nordic 3–2 a half has a 3 zone and a 2 zone. The zone of the hit entered is lit. While a hit is entered, the confirm control between the halves ends the exchange.
+_Avoid_: Button, target, area
 
 **Divider**:
 The line on the display between the two halves.
@@ -87,6 +107,10 @@ _Avoid_: Mirror, flip
 **New bout**:
 Clearing the score, the point log and the bout timer once the referee confirms, so the next bout can start. The side arrangement and the settings are kept.
 _Avoid_: Reset, restart, clear
+
+**Begun**:
+A bout has begun once an entry stands in its point log or its bout timer has run. A new bout has not begun, and undo can take a bout whose bout timer has not run back to not begun.
+_Avoid_: Started, in progress, underway
 
 **Fiore the Boar**:
 The mascot of HEMA Scorepad: a boar's head with a red cap and a yellow feather. Fiore is on the icon and in the README, and is not on the display.
