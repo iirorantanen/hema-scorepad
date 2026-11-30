@@ -60,6 +60,9 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // AGP's Compose Preview tasks refuse to be created without it, which breaks `./gradlew tasks --all`.
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
