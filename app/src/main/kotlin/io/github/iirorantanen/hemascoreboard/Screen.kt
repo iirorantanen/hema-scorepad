@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -103,8 +104,9 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout.timeRemaining, bout.timerRunning, bout.inLastExchange, onAction)
         // Small controls in their own bar. The top padding is a dead strip, so a tap slightly high
-        // on a control, or slightly low on the timer, lands on nothing.
-        Row(
+        // on a control, or slightly low on the timer, lands on nothing. Controls that do not fit
+        // one row at their full size wrap onto a second row of the control bar, and the halves give up its height.
+        FlowRow(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp)
@@ -117,7 +119,8 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
             Control("Log", "Show the point log") { showLog = true }
             Control("Swap", "Swap sides") { onAction(RefereeAction.SwapSides) }
             Control("New bout", "Start a new bout") { showNewBoutConfirmation = true }
-            // A glyph, not the word, so five controls fit in one row.
+            // A glyph, not the word, so five controls fit in one row: measured on 2026-11-30 at 320dp up to
+            // font scale 1.0 and at 411dp up to 1.5, portrait.
             Control("⚙", "Open the settings") { showSettings = true }
         }
     }
@@ -246,8 +249,8 @@ private fun Control(label: String, onClickLabel: String, onClick: () -> Unit) {
     BasicText(
         text = label,
         // 18sp text plus the vertical padding keeps the tap target about 48dp high, and the minimum
-        // width keeps a short label 48dp wide. Narrow horizontal padding so five controls fit across
-        // a 320dp phone at the default font size.
+        // width keeps a short label 48dp wide. Narrow horizontal padding so five controls fit one row
+        // across a 320dp phone at font scale 1.0, measured on 2026-11-30.
         modifier = Modifier
             .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 12.dp)

@@ -74,8 +74,9 @@ button {
 /* The display set above would show a hidden element. */
 [hidden] { display: none !important; }
 
-/* The top padding is a dead strip, so a tap slightly high on a control, or slightly low on the bout timer, lands on nothing. */
-#controls { display: flex; justify-content: space-between; padding-top: 12px; }
+/* The top padding is a dead strip, so a tap slightly high on a control, or slightly low on the bout timer, lands on nothing.
+   Controls that do not fit one row at their full size wrap onto a second row of the control bar, and the halves give up its height. */
+#controls { display: flex; flex-wrap: wrap; justify-content: space-between; padding-top: 12px; }
 
 dialog {
   width: calc(100% - 32px);

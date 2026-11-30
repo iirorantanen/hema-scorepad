@@ -100,6 +100,10 @@ _Avoid_: Button, target, area
 The line on the display between the two halves.
 _Avoid_: Separator, centre line, border
 
+**Control bar**:
+The controls below the bout timer: Undo, Log, Swap, New bout and the settings control (⚙). It takes a second row when its controls do not fit one.
+_Avoid_: Toolbar, menu, button row
+
 **Side arrangement**:
 Which side of the display Red and Blue each appear on.
 _Avoid_: Layout, orientation
