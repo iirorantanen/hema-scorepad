@@ -13,6 +13,8 @@ kotlin {
     js {
         // webpack.config.d/ adjusts the dev server. The module has no tests, and the Karma test task would add karma and karma-webpack
         // to the npm lock (Dependabot alert 6).
+        // Karma is deprecated upstream. The first test of this module goes to the experimental test {} DSL (Kotlin 2.4.20, mocha and
+        // Playwright; webkit() runs Safari's engine), not back to Karma.
         browser { testTask { enabled = false } }
         binaries.executable()
     }
