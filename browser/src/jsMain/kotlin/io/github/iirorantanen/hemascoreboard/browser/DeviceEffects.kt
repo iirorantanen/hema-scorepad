@@ -30,24 +30,51 @@ private fun Signal.timings(): Array<Int> = when (this) {
 // enough for a double that reaches the point cap, and a mash does not vibrate long after the last tap.
 // The oldest waiting gives way, so the end-of-bout signal, always the newest of its burst, still plays.
 private const val MOST_WAITING = 3
-private val waiting = ArrayDeque<Signal>()
+private val waiting = ArrayDeque<Pair<Signal, () -> Boolean>>()
 private var playing = false
 
-/** Gives a signal as vibration, where the browser has a vibration interface. Where it has none, nothing takes its place. */
-fun play(signal: Signal) {
-    if (window.navigator.asDynamic().vibrate == undefined) return
+/**
+ * Gives a signal as vibration, where the browser has a vibration interface, and as a flash while [flashOn] when it starts.
+ * Where the browser has no vibration interface the flash plays alone, or nothing does.
+ */
+fun play(signal: Signal, flashOn: () -> Boolean) {
     if (waiting.size == MOST_WAITING) waiting.removeFirst()
-    waiting.addLast(signal)
+    waiting.addLast(signal to flashOn)
     if (!playing) playNext()
 }
 
 /** Plays each signal to its end before the next. A vibration started while another plays would replace it. */
 private fun playNext() {
-    val timings = waiting.removeFirstOrNull()?.timings()
-    playing = timings != null
-    if (timings == null) return
-    window.navigator.vibrate(timings)
+    val next = waiting.removeFirstOrNull()
+    playing = next != null
+    if (next == null) return
+    val (signal, flashOn) = next
+    val timings = signal.timings()
+    // Asked for with the flash on too.
+    if (window.navigator.asDynamic().vibrate != undefined) window.navigator.vibrate(timings)
+    // The flash follows the vibration's rhythm, so at most three flashes fit in a second (WCAG 2.3.1):
+    // a timing change must keep that. A point flashes once, as one pulse: the half's colour says whose point.
+    if (flashOn()) {
+        val pulses = if (signal.fencer != null) 1 else timings.size
+        var at = 0
+        timings.take(pulses).forEachIndexed { i, ms ->
+            if (i % 2 == 0) {
+                window.setTimeout({ light(signal) }, at)
+                window.setTimeout({ light(null) }, at + ms)
+            }
+            at += ms
+        }
+    }
     window.setTimeout(::playNext, timings.sum() + BETWEEN_SIGNALS_MS)
+}
+
+/** Shows [signal]'s flash in index.html, over the half of the fencer whose point it is or the whole display, or puts it out for null. */
+private fun light(signal: Signal?) {
+    document.querySelector(".flash")?.classList?.remove("flash")
+    if (signal == null) return
+    // The ids of the halves in index.html are the fencers' names.
+    val lit = signal.fencer?.let { document.getElementById(it.name.lowercase()) } ?: document.querySelector("main")
+    lit?.classList?.add("flash")
 }
 
 /**

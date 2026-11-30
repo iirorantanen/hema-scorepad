@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
                     last = now
                 }
             }
-            Screen(bout, viewModel::handle)
+            Screen(bout, viewModel.flash, viewModel::handle)
         }
     }
 

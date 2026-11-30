@@ -30,8 +30,12 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?) : ViewModel() {
     var bout by mutableStateOf(scoreboard.bout)
         private set
 
+    /** The signal whose flash shows on the display at the moment, or null. */
+    var flash by mutableStateOf<Signal?>(null)
+        private set
+
     init {
-        viewModelScope.launch { vibrator?.play(signals) }
+        viewModelScope.launch { play(signals, vibrator, { bout.settings.flashOn }) { flash = it } }
     }
 
     fun handle(action: RefereeAction) {

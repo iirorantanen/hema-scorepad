@@ -50,6 +50,20 @@ class ScoreboardTest {
     }
 
     @Test
+    fun `the flash switched on during a bout is still on at the next launch, and from the next new bout`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = Scoreboard(store) {}
+        scoreboard.handle(RefereeAction.AwardPoint(Fencer.RED))
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(flashOn = true)))
+
+        val nextLaunch = Scoreboard(store) {}
+
+        assertEquals(Settings(flashOn = true), nextLaunch.bout.settings)
+        assertEquals(1, nextLaunch.bout.score(Fencer.RED))
+        assertEquals(Settings(flashOn = true), nextLaunch.handle(RefereeAction.NewBout).settings)
+    }
+
+    @Test
     fun `nothing stored starts with the default settings`() {
         assertEquals(defaultSettings, Scoreboard(InMemoryBoutStore()) {}.bout.settings)
     }
@@ -275,7 +289,7 @@ class ScoreboardTest {
 
     @Test
     fun `a bout stored by v1_3 is brought back`() {
-        // Written by v1.3, with rulesets and exchanges.
+        // Written by v1.3, with rulesets and exchanges, and with no flash switch: the flash is off.
         val stored = "180000000000 true 10 true NORDIC_3_2\n120000000000 false 5 true POINTS_ONLY\n8000000000 true true\n" +
             "exchange 175000000000 1 0 3 2\nexchange 170000000000 1 3 - 3\nexchange 165000000000 1 3 2 2\n" +
             "BLUE 160000000000 1 2 deduction"
@@ -328,12 +342,12 @@ class ScoreboardTest {
 
     @Test
     fun `a settings line with words a newer release added after the ones this release knows still reads its settings`() {
-        val stored = "120000000000 true 5 true NORDIC_3_2 later words\n180000000000 false 10 true POINTS_ONLY later\n" +
+        val stored = "120000000000 true 5 true NORDIC_3_2 true later words\n180000000000 false 10 true POINTS_ONLY false later\n" +
             "120000000000 false false"
 
         val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
 
-        assertEquals(Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2), bout.settings)
+        assertEquals(Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2, flashOn = true), bout.settings)
         assertEquals(Settings(timerOn = false), bout.nextSettings)
     }
 

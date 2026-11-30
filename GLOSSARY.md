@@ -45,7 +45,7 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The ruleset, the bout length and the point cap as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise.
+The ruleset, the bout length, the point cap and the flash switch as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch is the exception: it takes effect at once.
 _Avoid_: Preferences, options
 
 **Fencer**:
@@ -77,8 +77,12 @@ Taking back the most recent entry in the point log, whole, as if it had never be
 _Avoid_: Revert, correction, remove point
 
 **Signal**:
-Something the scoreboard gives to tell the referee what happened without them reading the display. There are five: a Red point, a Blue point, a deduction, the last exchange, and the end of the bout when a fencer reaches the point cap.
+Something the scoreboard gives to tell the referee what happened without them reading the display. There are five: a Red point, a Blue point, a deduction, the last exchange, and the end of the bout when a fencer reaches the point cap. Each is given as a vibration and, with the flash switched on, as a flash.
 _Avoid_: Alert, notification, haptic
+
+**Flash**:
+The form of a signal on the display: the fencer's half or the whole display lighting up for a moment. It is off until the referee switches it on.
+_Avoid_: Blink, highlight, visual signal
 
 **Bout timer**:
 A countdown from the bout length that keeps running while points are awarded, until the referee pauses it or the scoreboard leaves the foreground. A bout brought back at the next app launch has it paused.

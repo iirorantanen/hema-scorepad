@@ -13,6 +13,7 @@
 <script>navigator.serviceWorker?.register("sw.js").catch(() => {})</script>
 </head>
 <body>
+<!-- DeviceEffects.kt puts the class "flash" on a half or on main while a flash shows. -->
 <!-- Screen.kt fills in the scores, the zones, the bout timer, the accessible names of the halves and the bout timer, the point log
      and the settings, and puts the halves in the order of the side arrangement. -->
 <main>
@@ -71,7 +72,9 @@
       <button id="point-cap-up" aria-label="Raise the point cap by 1">+1</button>
       <button id="point-cap-switch"></button>
     </div>
-    <p class="note">A change during a bout applies from the next new bout.</p>
+    <p><label for="flash-value">Flash</label><output id="flash-value"></output></p>
+    <div class="row"><button id="flash-switch"></button></div>
+    <p class="note">A change during a bout applies from the next new bout, except the flash.</p>
     <!-- The release build writes the release number here (browser/build.gradle.kts). -->
     <p class="note">Test build</p>
     <form method="dialog"><button aria-label="Close the settings">Close</button></form>

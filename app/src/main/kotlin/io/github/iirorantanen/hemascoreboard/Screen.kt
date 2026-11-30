@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,6 +53,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LoggedPoint
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
+import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -74,20 +76,26 @@ private val Ruleset.label get() = when (this) {
 
 private val darkGrey = Color(0xFF202020)
 
-/** Draws the bout and turns taps into referee actions. Holds no scoring rules. */
+/** Covers what is drawn with [colour] while it is not null. Drawing only, so a tap during a flash counts as without one. */
+private fun Modifier.flash(colour: Color?) = drawWithContent {
+    drawContent()
+    if (colour != null) drawRect(colour)
+}
+
+/** Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. */
 @Composable
-fun Screen(bout: BoutState, onAction: (RefereeAction) -> Unit) {
+fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
+    Column(Modifier.fillMaxSize().background(Color.Black).flash(Color.White.takeIf { flash != null && flash.fencer == null })) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
             Row(Modifier.fillMaxSize()) {
-                Half(left, WindowInsetsSides.Start, bout, onAction)
+                Half(left, WindowInsetsSides.Start, bout, flash, onAction)
                 Box(Modifier.width(2.dp).fillMaxHeight().background(Color.DarkGray))
-                Half(right, WindowInsetsSides.End, bout, onAction)
+                Half(right, WindowInsetsSides.End, bout, flash, onAction)
             }
             // Between the halves, on the line between the scores and the zones, so it covers no zone.
             if (bout.hits.isNotEmpty()) ConfirmExchange(bout.hits, onAction, Modifier.align(Alignment.Center))
@@ -131,7 +139,7 @@ fun Screen(bout: BoutState, onAction: (RefereeAction) -> Unit) {
 private val dialogTitle = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 private val dialogText = TextStyle(color = Color.White, fontSize = 18.sp, fontFeatureSettings = "tnum")
 
-/** The ruleset, the bout length and the point cap the referee has chosen. Closes on a tap outside or back. */
+/** The ruleset, the bout length, the point cap and the flash switch the referee has chosen. Closes on a tap outside or back. */
 @Composable
 private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
@@ -164,8 +172,9 @@ private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onD
                 onStep = { onChange(settings.copy(pointCap = settings.pointCap + it)) },
                 onSwitch = { onChange(settings.copy(pointCapOn = it)) },
             )
+            Setting(name = "Flash", value = "On", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
             BasicText(
-                text = "A change during a bout applies from the next new bout.",
+                text = "A change during a bout applies from the next new bout, except the flash.",
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText.copy(color = Color.LightGray),
             )
@@ -185,15 +194,15 @@ private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onD
     }
 }
 
-/** One setting: its value, a step down, a step up, and the switch that turns it off or back on. */
+/** One setting: its value, a step down and a step up where it has a [step], and the switch that turns it off or back on. */
 @Composable
 private fun Setting(
     name: String,
     value: String,
-    step: String,
     on: Boolean,
-    onStep: (Int) -> Unit,
     onSwitch: (Boolean) -> Unit,
+    step: String? = null,
+    onStep: (Int) -> Unit = {},
 ) {
     val setting = name.lowercase()
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -201,9 +210,9 @@ private fun Setting(
         BasicText(text = if (on) value else "Off", style = dialogText)
     }
     // The switch stays at the end of the row, whether or not the steps are shown.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (on) Arrangement.SpaceBetween else Arrangement.End) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (on && step != null) Arrangement.SpaceBetween else Arrangement.End) {
         // Hidden while off, where a step would change a value the referee cannot see.
-        if (on) {
+        if (on && step != null) {
             Control("−$step", "Lower the $setting by $step") { onStep(-1) }
             Control("+$step", "Raise the $setting by $step") { onStep(1) }
         }
@@ -333,10 +342,10 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
 
 /** The fencer's half: the score and, under a ruleset with hits, a zone per hit value below it. [outside] is its edge of the display. */
 @Composable
-private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, onAction: (RefereeAction) -> Unit) {
+private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     val score = bout.score(fencer)
     val hits = bout.settings.ruleset.hits
-    Column(Modifier.weight(1f).fillMaxHeight()) {
+    Column(Modifier.weight(1f).fillMaxHeight().flash(fencer.colour.takeIf { flash?.fencer == fencer })) {
         Box(
             // combinedClickable comes before the padding so the whole score area is the tap and hold target.
             Modifier

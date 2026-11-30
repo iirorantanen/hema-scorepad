@@ -9,10 +9,7 @@ import kotlin.time.Duration.Companion.seconds
 enum class Fencer { RED, BLUE }
 
 /** The signal for a point gained by the fencer. */
-private val Fencer.signal get() = when (this) {
-    Fencer.RED -> Signal.RED_POINT
-    Fencer.BLUE -> Signal.BLUE_POINT
-}
+private val Fencer.signal get() = Signal.entries.first { it.fencer == this }
 
 sealed interface RefereeAction {
     data class AwardPoint(val fencer: Fencer) : RefereeAction
@@ -45,17 +42,20 @@ sealed interface RefereeAction {
     data object NewBout : RefereeAction
 
     /**
-     * Changes the ruleset, the bout length and the point cap. Choosing a different ruleset sets the bout length and
+     * Changes the ruleset, the bout length, the point cap and the flash switch. Choosing a different ruleset sets the bout length and
      * the point cap, and whether each is on, to that ruleset's defaults. The change applies from the next new bout,
-     * or to this bout when it has not begun: no entry stands and the bout timer has not run.
+     * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch applies at once.
      * A change stored for the next new bout applies to this bout once undo leaves it not begun.
      * A bout length below 30 seconds or a point cap below 1 is raised to that lowest value.
      */
     data class ChangeSettings(val settings: Settings) : RefereeAction
 }
 
-/** Something the referee should be told about, without looking at the screen. */
-enum class Signal { RED_POINT, BLUE_POINT, DEDUCTION, LAST_EXCHANGE, END_OF_BOUT }
+/**
+ * Something the referee should be told about, without looking at the screen.
+ * [fencer] is the fencer whose point it tells of, whose half its flash lights; for the rest the flash lights the whole display.
+ */
+enum class Signal(val fencer: Fencer? = null) { RED_POINT(Fencer.RED), BLUE_POINT(Fencer.BLUE), DEDUCTION, LAST_EXCHANGE, END_OF_BOUT }
 
 /**
  * The rules a bout is scored by. Both rulesets have the [Settings] defaults as their bout length and point cap.
@@ -66,25 +66,29 @@ enum class Ruleset(val hits: List<Int>) {
     NORDIC_3_2(listOf(3, 2)),
 }
 
-/** The ruleset, the bout length and the point cap. The bout length and the point cap can be switched off and keep their value while off. */
+/** The ruleset, the bout length, the point cap and the flash switch. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
     val pointCap: Int = 10,
     val pointCapOn: Boolean = true,
     val ruleset: Ruleset = Ruleset.POINTS_ONLY,
+    /** Whether each signal is also given as a flash. Unlike the rest, a change takes effect at once, also during a bout. */
+    val flashOn: Boolean = false,
 ) {
     /** The settings written out as one line of a written-out bout. */
-    internal fun toText(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn $ruleset"
+    internal fun toText(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn $ruleset $flashOn"
 }
 
 private fun readSettings(text: String): Settings {
     val words = text.split(' ')
     val (boutLength, timerOn, pointCap, pointCapOn) = words
     // v1.2 and earlier wrote four words, before rulesets: those settings are Points only.
-    // Words a newer release adds after the ruleset are left unread.
     val ruleset = if (words.size > 4) Ruleset.valueOf(words[4]) else Ruleset.POINTS_ONLY
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset)
+    // v1.4 and earlier wrote no flash switch: those settings have the flash off.
+    // Words a newer release adds after the flash switch are left unread.
+    val flashOn = if (words.size > 5) words[5].toBooleanStrict() else false
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
@@ -297,12 +301,14 @@ data class BoutState(
         is RefereeAction.ChangeSettings -> {
             // A different ruleset brings its own bout length and point cap: both rulesets have the Settings defaults.
             val ruleset = action.settings.ruleset
-            val settings = if (ruleset == nextSettings.ruleset) action.settings else Settings(ruleset = ruleset)
+            val settings = if (ruleset == nextSettings.ruleset) action.settings else Settings(ruleset = ruleset, flashOn = action.settings.flashOn)
             val chosen = settings.copy(
                 boutLength = settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
                 pointCap = settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
             )
-            BoutUpdate(if (begun) copy(nextSettings = chosen) else fresh(chosen), emptyList())
+            // The flash switch is not held back: it changes how signals are given, not the bout.
+            val update = if (begun) copy(settings = this.settings.copy(flashOn = chosen.flashOn), nextSettings = chosen) else fresh(chosen)
+            BoutUpdate(update, emptyList())
         }
     }
 

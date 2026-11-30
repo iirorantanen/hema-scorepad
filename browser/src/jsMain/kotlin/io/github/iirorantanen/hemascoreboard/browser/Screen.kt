@@ -130,6 +130,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("point-cap-down") { copy(pointCap = pointCap - 1) }
     change("point-cap-up") { copy(pointCap = pointCap + 1) }
     change("point-cap-switch") { copy(pointCapOn = !pointCapOn) }
+    change("flash-switch") { copy(flashOn = !flashOn) }
     // A long press opens no browser menu.
     document.addEventListener("contextmenu", { it.preventDefault() })
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
@@ -181,14 +182,14 @@ private fun draw(bout: BoutState) {
     element("ruleset-value").textContent = bout.nextSettings.ruleset.label
     drawSetting("bout-length", bout.nextSettings.boutLength.reading(), bout.nextSettings.timerOn)
     drawSetting("point-cap", bout.nextSettings.pointCap.toString(), bout.nextSettings.pointCapOn)
+    drawSetting("flash", "On", bout.nextSettings.flashOn)
 }
 
 /** One setting the referee has chosen, in the settings of index.html. */
 private fun drawSetting(id: String, value: String, on: Boolean) {
     element("$id-value").textContent = if (on) value else "Off"
-    // Hidden while off, where a step would change a value the referee cannot see.
-    element("$id-down").hidden = !on
-    element("$id-up").hidden = !on
+    // Hidden while off, where a step would change a value the referee cannot see. The flash switch has no steps.
+    listOf("down", "up").forEach { (document.getElementById("$id-$it") as HTMLElement?)?.hidden = !on }
     val switch = element("$id-switch")
     switch.textContent = if (on) "Switch off" else "Switch on"
     switch.setAttribute("aria-label", "Switch the ${id.replace('-', ' ')} ${if (on) "off" else "on"}")

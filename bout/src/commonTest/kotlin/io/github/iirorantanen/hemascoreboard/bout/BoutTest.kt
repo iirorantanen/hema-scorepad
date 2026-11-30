@@ -701,6 +701,55 @@ class BoutTest {
     }
 
     @Test
+    fun `the flash switched on during a bout is on at once, and the bout length, the point cap and the point log are untouched`() {
+        val during = BoutState().handle(RefereeAction.ToggleTimer).state
+            .elapse(1.minutes).state
+            .award(Fencer.RED, 2)
+            .handle(RefereeAction.ChangeSettings(Settings(pointCap = 5))).state
+
+        val switched = during.handle(RefereeAction.ChangeSettings(during.nextSettings.copy(flashOn = true)))
+
+        assertEquals(emptyList(), switched.signals)
+        assertEquals(Settings(flashOn = true), switched.state.settings)
+        assertEquals(Settings(pointCap = 5, flashOn = true), switched.state.nextSettings)
+        assertEquals(during.log, switched.state.log)
+        assertEquals(2.minutes, switched.state.timeRemaining)
+        assertTrue(switched.state.timerRunning)
+    }
+
+    @Test
+    fun `a ruleset choice and a new bout leave the flash on`() {
+        val flashOn = BoutState().handle(RefereeAction.ChangeSettings(Settings(flashOn = true))).state
+            .award(Fencer.RED, 1)
+
+        val chosen = flashOn.handle(RefereeAction.ChangeSettings(Settings(ruleset = Ruleset.NORDIC_3_2, flashOn = true))).state
+        val next = chosen.handle(RefereeAction.NewBout).state
+
+        assertEquals(Settings(flashOn = true), chosen.settings)
+        assertEquals(Settings(ruleset = Ruleset.NORDIC_3_2, flashOn = true), next.settings)
+    }
+
+    @Test
+    fun `a ruleset choice before the bout has begun leaves the flash on`() {
+        val chosen = BoutState(Settings(boutLength = 90.seconds, flashOn = true))
+            .handle(RefereeAction.ChangeSettings(Settings(boutLength = 90.seconds, ruleset = Ruleset.NORDIC_3_2, flashOn = true))).state
+
+        assertEquals(Settings(ruleset = Ruleset.NORDIC_3_2, flashOn = true), chosen.settings)
+    }
+
+    @Test
+    fun `the flash switched off during a bout is off at once, and a change stored for the next new bout stays`() {
+        val during = BoutState(Settings(flashOn = true)).award(Fencer.RED, 2)
+            .handle(RefereeAction.ChangeSettings(Settings(pointCap = 5, flashOn = true))).state
+
+        val switched = during.handle(RefereeAction.ChangeSettings(during.nextSettings.copy(flashOn = false))).state
+
+        assertEquals(Settings(), switched.settings)
+        assertEquals(Settings(pointCap = 5), switched.nextSettings)
+        assertEquals(2, switched.score(Fencer.RED))
+    }
+
+    @Test
     fun `a bout with changed settings written out and read back keeps its settings and the change for the next new bout`() {
         val bout = BoutState(Settings(boutLength = 90.seconds, timerOn = false))
             .handle(RefereeAction.AwardPoint(Fencer.RED)).state

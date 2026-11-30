@@ -32,7 +32,9 @@ button {
 
 /* The gap between the halves shows this background: the divider. */
 #halves { position: relative; flex: 1; min-height: 0; display: flex; gap: 2px; background: #444; }
-.half { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #000; }
+.half { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: #000; }
+/* The flash: the fencer's colour over a half, white over the whole display. A tap goes through it to what is below. */
+.flash::after { content: ""; position: absolute; inset: 0; background: var(--colour, #fff); pointer-events: none; }
 .score {
   flex: 1;
   min-height: 0;
