@@ -80,6 +80,10 @@ _Avoid_: Revert, correction, remove point
 Something the scoreboard gives to tell the referee what happened without them reading the display. There are five: a Red point, a Blue point, a deduction, the last exchange, and the end of the bout when a fencer reaches the point cap. Each is given as a vibration and, with the flash switched on, as a flash.
 _Avoid_: Alert, notification, haptic
 
+**Pulse**:
+One vibration within a signal. A Red point is one pulse, a Blue point two, a deduction three, the last exchange one long pulse and the end of the bout three medium ones. The pulses and the gaps between them are the signal's rhythm, and a flash follows it: a point flashes its first pulse only.
+_Avoid_: Buzz, beat, tick
+
 **Flash**:
 The form of a signal on the display: the fencer's half or the whole display lighting up for a moment. It is off until the referee switches it on.
 _Avoid_: Blink, highlight, visual signal

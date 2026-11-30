@@ -110,7 +110,7 @@ The activity is recreated as on a real device. Done when `scripts/emulator.sh ad
 
 ## 8. Read the most recent vibration
 
-A vibration is recorded when it ends, and signals given close together play one after another. The read comes after the last signal has finished: one second after a single point. `DeviceEffects.kt` holds the lengths of the longer signals and the pause between two signals.
+A vibration is recorded when it ends, and signals given close together play one after another. The read comes after the last signal has finished: one second after a single point. `Signal.kt` in the bout module holds the lengths of the longer signals and the pause between two signals.
 
 ```bash
 scripts/emulator.sh adb shell dumpsys vibrator_manager | grep io.github.iirorantanen.hemascoreboard.test | sort | tail -1
@@ -122,7 +122,7 @@ The dump groups vibrations by usage, and `sort` puts them back in time order. In
 - The third field is the outcome. `finished` means the vibration played. `ignored_for_settings` means a device setting suppressed it and nothing played.
 - `played:` lists the steps. A step with `amplitude=1.00` is a pulse and one with `amplitude=0.00` is a pause, each with its length in milliseconds.
 
-A Red point is one pulse, recorded as `[Step=0ms(amplitude=0.00),Step=120ms(amplitude=1.00)]` at the lengths `DeviceEffects.kt` held when this was written. A Blue point is two pulses with a pause between them.
+A Red point is one pulse, recorded as `[Step=0ms(amplitude=0.00),Step=120ms(amplitude=1.00)]` at the lengths `Signal.kt` held when this was written. A Blue point is two pulses with a pause between them.
 
 ## 9. Read the launcher
 

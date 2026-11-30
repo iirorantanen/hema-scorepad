@@ -52,12 +52,6 @@ sealed interface RefereeAction {
 }
 
 /**
- * Something the referee should be told about, without looking at the screen.
- * [fencer] is the fencer whose point it tells of, whose half its flash lights; for the rest the flash lights the whole display.
- */
-enum class Signal(val fencer: Fencer? = null) { RED_POINT(Fencer.RED), BLUE_POINT(Fencer.BLUE), DEDUCTION, LAST_EXCHANGE, END_OF_BOUT }
-
-/**
  * The rules a bout is scored by. Both rulesets have the [Settings] defaults as their bout length and point cap.
  * [hits] are the values a hit can have, highest first: none where the referee awards each point directly.
  */
