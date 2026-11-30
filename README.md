@@ -153,7 +153,7 @@ Publishing the site depends on repository settings. The repository owner sets th
 
 When the second job fails on a setting, the GitHub Release is already published. Correct the setting and re-run the failed job within one day: GitHub keeps the built site for that long.
 
-The store listing for F-Droid is in [`fastlane/metadata/android/en-US/`](fastlane/metadata/android/en-US/): the name, the short and the full description, the icon and the phone screenshots F-Droid shows for the app. F-Droid reads them from the source of the release it publishes. The descriptions follow the list under [What it does](#what-it-does), and the screenshots are taken on the emulator ([`docs/agents/emulator.md`](docs/agents/emulator.md)).
+The store listing for F-Droid is in [`fastlane/metadata/android/en-US/`](fastlane/metadata/android/en-US/): the name, the short and the full description, the icon and the phone screenshots F-Droid shows for the app. F-Droid reads them from the source of the release it publishes. The descriptions are drawn from the [behaviour reference](docs/behaviour.md), and the screenshots are taken on the emulator ([`docs/agents/emulator.md`](docs/agents/emulator.md)).
 
 [`docs/fdroid/io.github.iirorantanen.hemascoreboard.yml`](docs/fdroid/io.github.iirorantanen.hemascoreboard.yml) is a draft of the build recipe F-Droid keeps for the app in its `fdroiddata` repository. From it F-Droid rebuilds each `v*` tag and publishes the APK of that release from GitHub Releases only when the rebuild matches it, signature aside ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). Its build entry holds placeholders until the recipe is submitted.
 
