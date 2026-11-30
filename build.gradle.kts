@@ -21,6 +21,7 @@ allprojects {
 // Remove this once the Kotlin plugin's mocha asks for serialize-javascript 7.1.3 or later on its own.
 // The Kotlin plugin's mocha 11.7.6 asks for minimatch ^9.0.5, which Dependabot alert 6 covers; only minimatch 11.0.1 and later fix it.
 // The 11.x entry in the lock was set by hand too. Remove this once the Kotlin plugin's mocha asks for minimatch 11.0.1 or later on its own.
+// Adding an override and its lock entry: docs/agents/npm-lock.md.
 plugins.withType<NodeJsRootPlugin> {
     the<NpmExtension>().override("serialize-javascript", "^7.1.3")
     the<NpmExtension>().override("minimatch", "^11.0.1")

@@ -12,6 +12,10 @@ The five canonical triage labels, used under their default names. See `docs/agen
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## npm lock
+
+A Dependabot alert on an npm package: the override and the hand-set entry in `kotlin-js-store/package-lock.json`. See `docs/agents/npm-lock.md`.
+
 ## Emulator
 
 Verifying behaviour on a device: launch, rotation, the display, which vibration played. See `docs/agents/emulator.md`.
