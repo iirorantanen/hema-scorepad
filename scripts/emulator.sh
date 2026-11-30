@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 SDK=$(sed -n 's/^sdk.dir=//p' local.properties)
 [ -n "$SDK" ] || { echo "local.properties has no sdk.dir" >&2; exit 1; }
 ADB=$SDK/platform-tools/adb
-APP=io.github.iirorantanen.hemascoreboard
+APP=io.github.iirorantanen.hemascoreboard.test # the test build that installDebug installs
+ACTIVITY=$APP/io.github.iirorantanen.hemascoreboard.MainActivity
 export ANDROID_SERIAL=emulator-5554 # keeps adb on the emulator while a phone is plugged in
 
 case "${1:-}" in
@@ -17,12 +18,12 @@ boot)
     ;;
 install)
     ./gradlew -q :app:installDebug
-    "$ADB" shell am start -W -n "$APP/.MainActivity" | grep Status
+    "$ADB" shell am start -W -n "$ACTIVITY" | grep Status
     ;;
 fresh)
     # A stored bout survives an emulator restart, so a launch alone can open mid-bout.
     "$ADB" shell pm clear "$APP"
-    "$ADB" shell am start -W -n "$APP/.MainActivity" | grep Status
+    "$ADB" shell am start -W -n "$ACTIVITY" | grep Status
     [ "$(scripts/emulator.sh display | grep -cE '\|(Red|Blue) 0$')" = 2 ] || { echo "the display is not at 0-0" >&2; exit 1; }
     ;;
 display)

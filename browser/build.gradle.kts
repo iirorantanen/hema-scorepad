@@ -2,7 +2,7 @@
 import java.security.MessageDigest
 
 // The release line in the settings of index.html, as the source has it.
-val developmentBuild = "Development build"
+val testBuild = "Test build"
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -33,8 +33,8 @@ tasks.named<Sync>("jsBrowserDistribution") {
         if (release != null) {
             val page = destinationDir.resolve("index.html")
             val text = page.readText()
-            check(developmentBuild in text) { "index.html has no \"$developmentBuild\" to put the release number in" }
-            page.writeText(text.replace(developmentBuild, "Release $release"))
+            check(testBuild in text) { "index.html has no \"$testBuild\" to put the release number in" }
+            page.writeText(text.replace(testBuild, "Release $release"))
         }
         // The source map is for the browser's developer tools; the scoreboard does not need it.
         val files = destinationDir.walk().filter { it.isFile && it.extension != "map" }.sorted().toList()

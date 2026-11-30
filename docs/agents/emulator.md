@@ -56,7 +56,7 @@ scripts/emulator.sh install
 
 Done when it prints `Installed on 1 device.` and `Status: ok`.
 
-The scoreboard keeps the bout and the settings between app launches, and they survive an emulator restart. A check that starts from 0–0 and the default settings begins with:
+The app installed is the test build, `io.github.iirorantanen.hemascoreboard.test`, named "Test Scorepad". The scoreboard keeps the bout and the settings between app launches, and they survive an emulator restart. A check that starts from 0–0 and the default settings begins with:
 
 ```bash
 scripts/emulator.sh fresh
@@ -113,7 +113,7 @@ The activity is recreated as on a real device. Done when `scripts/emulator.sh ad
 A vibration is recorded when it ends, and signals given close together play one after another. The read comes after the last signal has finished: one second after a single point. `DeviceEffects.kt` holds the lengths of the longer signals and the pause between two signals.
 
 ```bash
-scripts/emulator.sh adb shell dumpsys vibrator_manager | grep io.github.iirorantanen.hemascoreboard | sort | tail -1
+scripts/emulator.sh adb shell dumpsys vibrator_manager | grep io.github.iirorantanen.hemascoreboard.test | sort | tail -1
 ```
 
 The dump groups vibrations by usage, and `sort` puts them back in time order. In the line:
@@ -135,7 +135,7 @@ scripts/emulator.sh adb shell input keyevent KEYCODE_HOME
 scripts/emulator.sh adb shell input swipe 540 1900 540 600 200
 ```
 
-Done when step 5 prints a line for `Scorepad|Scorepad`.
+Done when step 5 prints a line for `Test Scorepad|Test Scorepad`.
 
 The themed icon, in one colour. The launcher themes icons on the home screen only, so the app gets a shortcut there first. The drag starts at the centre of the app's bounds in the app list:
 
@@ -154,7 +154,7 @@ Restore the launcher afterwards. This removes the shortcut and switches themed i
 scripts/emulator.sh adb shell pm clear com.android.launcher3
 ```
 
-Done when, after `KEYCODE_HOME`, step 5 prints no line for `Scorepad`.
+Done when, after `KEYCODE_HOME`, step 5 prints no line for `Test Scorepad`.
 
 ## 10. Stop
 

@@ -18,9 +18,20 @@ android {
         targetSdk = 36
         versionCode = releaseInput("versionCode")?.toInt() ?: 1
         versionName = releaseInput("versionName") ?: "0.1"
+        manifestPlaceholders["label"] = "Scorepad"
+        buildConfigField("String", "COMMIT", "null")
     }
 
     signingConfigs {
+        // Committed, unlike the release key (ADR 0001): a test build has its own application ID, so this key cannot sign
+        // anything that updates the released app. One key everywhere lets test builds from GitHub and from a development
+        // machine install over each other.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         releaseInput("signingStoreFile")?.let { path ->
             create("release") {
                 storeFile = file(path)
@@ -34,9 +45,19 @@ android {
     buildTypes {
         // Without the signing inputs there is no "release" config and the APK stays unsigned.
         release { signingConfig = signingConfigs.findByName("release") }
+        // The test build: installs next to the released app. Its settings name the commit handed in as -Pcommit, if any.
+        debug {
+            applicationIdSuffix = ".test"
+            manifestPlaceholders["label"] = "Test Scorepad"
+            val commit = providers.gradleProperty("commit").orNull?.take(7)
+            buildConfigField("String", "COMMIT", if (commit == null) "null" else "\"$commit\"")
+        }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {

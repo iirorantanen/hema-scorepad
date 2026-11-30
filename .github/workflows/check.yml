@@ -24,3 +24,18 @@ jobs:
 
       - name: Bout tests, Kotlin format and Android lint
         run: ./gradlew check
+
+      # A test build of each commit on main (README, Development). The release key is not used here.
+      - name: Test build
+        if: github.event_name == 'push'
+        run: |
+          ./gradlew :app:assembleDebug -Pcommit="$GITHUB_SHA"
+          mv app/build/outputs/apk/debug/app-debug.apk "hema-scorepad-test-${GITHUB_SHA::7}.apk"
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          path: hema-scorepad-test-*.apk
+          archive: false # the APK itself, named by its file, not a zip
+          retention-days: 14
+          if-no-files-found: error
