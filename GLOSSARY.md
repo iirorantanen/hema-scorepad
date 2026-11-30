@@ -45,8 +45,20 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The ruleset, the bout length, the point cap and the flash switch as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch is the exception: it takes effect at once.
+The ruleset, the bout length, the point cap, the flash switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch and the theme are the exceptions: they take effect at once.
 _Avoid_: Preferences, options
+
+**Theme**:
+How the display looks: its shades, its background and its font. Standard is the theme the scoreboard has always had, light digits on black; Light and Fencer colours are the others and come with Deluxe. A theme never changes which fencer a colour stands for: Red stays red and Blue stays blue. A flash still tells a point, which lights one half, from every other signal, which lights the whole display.
+_Avoid_: Skin, colour scheme, dark mode, mode
+
+**Deluxe**:
+The extras a Deluxe code unlocks, in both versions of the scoreboard: today the themes Light and Fencer colours. Deluxe changes only how the scoreboard looks or feels, never what it scores, times or signals; everything a referee needs to run a bout is free. Whatever Deluxe gains later comes with the Deluxe code a referee already has.
+_Avoid_: Deluxe version, deluxe edition, pro, premium
+
+**Deluxe code**:
+The code that unlocks Deluxe outside Play: a referee buys it from the shop, or gets it with the Deluxe app on Play, and enters it once. It is the same for every buyer and works in the Android app outside Play and in the browser version. On Play, Deluxe is its own app instead.
+_Avoid_: Licence key, unlock key, serial, theme code
 
 **Fencer**:
 One of the two people sparring in a bout, identified only as Red or Blue.
