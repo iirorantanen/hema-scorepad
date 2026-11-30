@@ -11,7 +11,9 @@ plugins {
 
 kotlin {
     js {
-        browser() // webpack.config.d/ adjusts the dev server
+        // webpack.config.d/ adjusts the dev server. The module has no tests, and the Karma test task would add karma and karma-webpack
+        // to the npm lock (Dependabot alert 6).
+        browser { testTask { enabled = false } }
         binaries.executable()
     }
 
