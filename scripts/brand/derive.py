@@ -19,19 +19,21 @@ ROOT = Path(__file__).resolve().parents[2]
 BRAND = 'docs/brand'
 DRAWABLE = 'app/src/main/res/drawable'
 WEB = 'browser/src/jsMain/resources'
+LISTING = 'fastlane/metadata/android/en-US/images'  # the F-Droid store listing
 # The launcher icon and the icon SVG (#58): the head without its feather is centred and fills the circle of 33 dp that no launcher mask cuts.
 # The ear tips, (70,62) and (230,62), and the chin, (150,220), lie on a circle of radius 99.25 around this centre.
 CX, CY = 150, 120.75
 VIEWPORT = 327  # the units across the 108 dp of a launcher layer, which puts the circle of 33 dp at 99.9 units
 SIDE = VIEWPORT * 2 // 3  # the 72 dp in the middle of a layer: the square a launcher masks, and the icon SVG
 FEATHER = '#f2c94c'
-# The icon of the browser version: the file, its pixels, and the square of the master it shows as x, y and side.
+# The icon of the browser version and of the store listing: the file, its pixels, and the square of the master it shows as x, y and side.
 # A home screen may cut a maskable icon down to the circle of 0.4 of its width around its centre.
 # The head reaches 133 units from the centre of the face, and 0.4 of 336 is 134.
 PNG = {
-    'icon-192.png': (192, 6, -4, 288),
-    'icon-512.png': (512, 6, -4, 288),
-    'icon-maskable-512.png': (512, -18, -28, 336),
+    f'{WEB}/icon-192.png': (192, 6, -4, 288),
+    f'{WEB}/icon-512.png': (512, 6, -4, 288),
+    f'{WEB}/icon-maskable-512.png': (512, -18, -28, 336),
+    f'{LISTING}/icon.png': (512, 6, -4, 288),
 }
 MONO = re.compile(r'(id="fiore-mono" fill-rule="evenodd" d=")[^"]*(")')
 FONT = 'font-family="system-ui, sans-serif" font-weight="700"'
@@ -177,7 +179,7 @@ files = {
 
 def png(*mode):
     """Writes the PNG files of the icon, or with --check names the ones that differ. False when one differs."""
-    squares = [str(v) for name, square in PNG.items() for v in (f'{WEB}/{name}', *square)]
+    squares = [str(v) for name, square in PNG.items() for v in (name, *square)]
     java = ['java', '-Djava.awt.headless=true', 'scripts/brand/Png.java', *mode, f'{BRAND}/fiore.svg']
     return subprocess.run(java + squares, cwd=ROOT).returncode == 0
 

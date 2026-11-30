@@ -1,0 +1,34 @@
+# Draft of metadata/io.github.iirorantanen.hemascoreboard.yml in fdroiddata, for the submission to F-Droid (#53).
+# F-Droid rebuilds each tagged release from source and publishes the release-signed APK from GitHub Releases
+# only when the rebuild matches it (ADR 0005). Field names: F-Droid's Build Metadata Reference.
+Categories:
+  - Sports & Health
+License: MIT
+AuthorName: Iiro Rantanen
+SourceCode: https://github.com/iirorantanen/hema-scorepad
+IssueTracker: https://github.com/iirorantanen/hema-scorepad/issues
+
+RepoType: git
+Repo: https://github.com/iirorantanen/hema-scorepad.git
+# The APK the release workflow publishes; %v is the version name, the tag without its "v".
+Binaries: https://github.com/iirorantanen/hema-scorepad/releases/download/v%v/hema-scorepad-%v.apk
+
+Builds:
+  # PLACEHOLDER: versionName, versionCode and commit are filled in at submission. No release has been tagged
+  # since the version literals in app/build.gradle.kts landed (6bc46f5), and F-Droid reads both from that file.
+  # commit is the full hash of the tagged commit. The version code is above 13, that of v1.4.
+  - versionName: PLACEHOLDER
+    versionCode: 0 # PLACEHOLDER
+    commit: PLACEHOLDER
+    subdir: app
+    gradle:
+      - yes
+
+# SHA-256 of the release certificate (ADR 0001), as apksigner verify --print-certs prints it for the APK of v1.4.
+AllowedAPKSigningKeys: 41e41f084a46e7cbb9ba8bb17d528bc71088986c8e9e6ea06fac44401ea69995
+
+# Every v* tag is a release.
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: PLACEHOLDER # the version name of the build entry
+CurrentVersionCode: 0 # PLACEHOLDER: the version code of the build entry

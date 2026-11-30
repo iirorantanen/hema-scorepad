@@ -129,8 +129,12 @@ The mascot of HEMA Scorepad: a boar's head with a red cap and a yellow feather. 
 _Avoid_: Maestro Porco as a name for the mascot (it is the name of the sketch Fiore was drawn from), logo
 
 **Icon**:
-The picture that stands for the scoreboard in the Android launcher and on a home screen: Fiore's head on black.
+The picture that stands for the scoreboard in the Android launcher, on a home screen and in the store listing: Fiore's head on black.
 _Avoid_: Logo, app icon
+
+**Store listing**:
+What F-Droid shows for the Android app: its name, a short and a full description, the icon and screenshots of the display. It is kept in the repo and read by F-Droid from the source of a release.
+_Avoid_: Store page, app description
 
 **Release**:
 One published state of the scoreboard, made from a version tag: the Android app and the browser version of the same commit. Its number is the tag without the "v", and the settings show it. A browser version that is open switches to a newer release only at a moment the bout has not begun.
