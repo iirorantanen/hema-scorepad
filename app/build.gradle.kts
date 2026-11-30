@@ -10,7 +10,9 @@ fun releaseInput(name: String): String? = providers.gradleProperty(name).orNull
 
 android {
     namespace = "io.github.iirorantanen.hemascoreboard"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 } // Compose 1.13 needs 37.1
+    }
 
     defaultConfig {
         applicationId = "io.github.iirorantanen.hemascoreboard" // the same in every release (ADR 0003)
