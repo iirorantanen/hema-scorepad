@@ -16,8 +16,10 @@ android {
         applicationId = "io.github.iirorantanen.hemascoreboard" // the same in every release (ADR 0003)
         minSdk = 26 // first level with VibrationEffect, so vibration needs no legacy branch (ADR 0003)
         targetSdk = 36
-        versionCode = releaseInput("versionCode")?.toInt() ?: 1
-        versionName = releaseInput("versionName") ?: "0.1"
+        // Literals, one per line: F-Droid reads them from this file without running Gradle (ADR 0005). A release raises both
+        // in a commit and tags that commit with "v" and the version name, which .github/workflows/release.yml checks.
+        versionCode = 11
+        versionName = "1.2"
         manifestPlaceholders["label"] = "Scorepad"
         buildConfigField("String", "COMMIT", "null")
     }

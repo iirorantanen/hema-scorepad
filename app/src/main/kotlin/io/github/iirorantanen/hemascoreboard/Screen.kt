@@ -169,7 +169,7 @@ private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onD
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText.copy(color = Color.LightGray),
             )
-            // The release number, as .github/workflows/release.yml sets it from the tag. A test build names its commit instead.
+            // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
             val context = LocalContext.current
             BasicText(
                 text =

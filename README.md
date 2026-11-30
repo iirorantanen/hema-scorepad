@@ -138,9 +138,16 @@ Open `http://localhost:8081/` in a browser on the development machine, stop the 
 
 To check a new release, start the server again, change a file of the browser version and build the site again. Switch to another tab and back: a page on a bout that has not begun reloads onto the new release. A page with an entry in the point log, or a bout timer that has run, keeps its release until a new bout is confirmed or undo takes the bout back to not begun.
 
+The version code and the version name of a release are written in `defaultConfig` in [`app/build.gradle.kts`](app/build.gradle.kts), as `versionCode` and `versionName`: plain literals, one per line, because F-Droid reads them from the file without running Gradle ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). On `main` they are those of the next release. To make a release, raise the version code by one and set the version name in a commit, then tag that commit with `v` and the version name, and push the tag. For version name 1.2:
+
+```bash
+git tag v1.2
+git push origin v1.2
+```
+
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It publishes the Android app and the browser version from the commit the tag names, so both are the same version:
 
-1. The first job runs the check, `./gradlew check`.
+1. The first job compares the tag, without its `v`, with `versionName` in the build file, and stops with both values named when they differ. It then runs the check, `./gradlew check`.
 2. It builds the site with `./gradlew :browser:jsBrowserDistribution`, and then the signed APK. See [ADR 0001](docs/adr/0001-dedicated-release-signing-key.md) for how releases are signed.
 3. It publishes the APK as a GitHub Release.
 4. A second job publishes the site to GitHub Pages, at <https://iirorantanen.github.io/hema-scorepad/>. That job is handed no signing secret.

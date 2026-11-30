@@ -26,9 +26,9 @@ kotlin {
 tasks.named<Sync>("jsBrowserDistribution") {
     val worker = file("src/jsMain/sw.js")
     inputs.file(worker)
-    // The release number, as .github/workflows/release.yml sets it from the tag. A local build keeps index.html's text.
-    val release = providers.gradleProperty("versionName").orNull
-    inputs.property("versionName", release ?: "")
+    // The release number, as .github/workflows/release.yml hands it in as -Prelease. A local build keeps index.html's text.
+    val release = providers.gradleProperty("release").orNull
+    inputs.property("release", release ?: "")
     doLast {
         if (release != null) {
             val page = destinationDir.resolve("index.html")
