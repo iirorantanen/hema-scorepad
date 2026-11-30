@@ -77,13 +77,13 @@ scripts/emulator.sh display
 
 Each score carries its fencer in the description (`[42,401][495,1631] 1|Red 1`), and the bout timer its reading (`3:00|Bout timer 3:00`). Done when the lines for Red, Blue and the bout timer are printed.
 
-As a screenshot, read as an image. A relative path is taken from the repo root, and `build/` is ignored by git:
+As a screenshot, read as an image. A relative path is taken from the repo root, and `build/` is ignored by git. The screenshot is saved at half the display's size, so a pixel in it is two in the bounds above; `full` as the last argument keeps the display's size, for a measurement in pixels:
 
 ```bash
 scripts/emulator.sh shot build/display.png
 ```
 
-A ticket that asks for the display to be unchanged gets two screenshots in one boot: the first of `HEAD` (`git stash -u`, step 4, the screenshot, `git stash pop`), the second of the change after step 4 again. The two are compared below the status bar, from y = 150 down, because the clock above it changes:
+A ticket that asks for the display to be unchanged gets two `full` screenshots in one boot: the first of `HEAD` (`git stash -u`, step 4, the screenshot, `git stash pop`), the second of the change after step 4 again. The two are compared below the status bar, from y = 150 down, because the clock above it changes:
 
 ```bash
 scripts/emulator.sh compare build/before.png build/after.png

@@ -33,6 +33,8 @@ display)
     ;;
 shot)
     "$ADB" exec-out screencap -p >"$2"
+    # Half size unless "full": compare and pixel measurements need the display's own pixels.
+    [ "${3:-}" = full ] || java -Djava.awt.headless=true scripts/Half.java "$2"
     ;;
 compare)
     java -Djava.awt.headless=true scripts/Compare.java "$2" "$3"
@@ -45,7 +47,7 @@ adb)
     exec "$ADB" "$@"
     ;;
 *)
-    echo "usage: scripts/emulator.sh boot | install | fresh | display | shot <file.png> | compare <a.png> <b.png> | stop | adb <arguments>" >&2
+    echo "usage: scripts/emulator.sh boot | install | fresh | display | shot <file.png> [full] | compare <a.png> <b.png> | stop | adb <arguments>" >&2
     exit 2
     ;;
 esac
