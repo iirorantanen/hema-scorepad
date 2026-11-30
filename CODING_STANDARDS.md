@@ -20,6 +20,6 @@ A change to the stored text keeps reading every format a release wrote, and only
 
 Code, tests, docs and commit messages name a domain concept with its term from `GLOSSARY.md`. A concept the glossary lacks gets its entry in the same change. Parts of the display and brand names count as concepts. A glossary entry and the code it names agree when the entry lands: the entry takes the name the code uses, or the code is renamed in the same change.
 
-## The README describes what the app does now
+## The behaviour reference describes what the scoreboard does now
 
-A change that adds a feature or alters behaviour a referee can see updates `README.md` in the same change. The "What it does" list covers every shipped feature, and the Install and Development sections match the current steps.
+A change that adds a feature or alters behaviour a referee can see updates `docs/behaviour.md`, the behaviour reference, in the same change: it covers every shipped feature. The change updates `README.md` where it alters what the short list under "What it does", the walkthrough under "Refereeing a bout", Install, Browser version or Development says, and the Install and Development sections match the current steps.
