@@ -1,5 +1,7 @@
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin
+import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootPlugin
+import org.jetbrains.kotlin.gradle.targets.js.npm.NpmExtension
 
 plugins {
     id("com.android.application") version "9.5.1" apply false
@@ -13,6 +15,11 @@ plugins {
 allprojects {
     plugins.withType<NodeJsPlugin> { the<NodeJsEnvSpec>().downloadBaseUrl = null }
 }
+
+// The Kotlin plugin's mocha 11.7.6 asks for serialize-javascript ^6.0.2, which Dependabot alerts 2, 3 and 4 cover; 7.1.3 fixes all three.
+// npm ignores overrides while a lock exists, so the 7.x entry in kotlin-js-store/package-lock.json was set by hand.
+// Remove this once the Kotlin plugin's mocha asks for serialize-javascript 7.1.3 or later on its own.
+plugins.withType<NodeJsRootPlugin> { the<NpmExtension>().override("serialize-javascript", "^7.1.3") }
 
 // Fails when a file that holds a copy of Fiore's shapes differs from what the master gives (README, Development).
 val brandCheck by tasks.registering(Exec::class) {
