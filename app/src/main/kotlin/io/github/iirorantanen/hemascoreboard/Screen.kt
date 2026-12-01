@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,6 +90,7 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showLicences by rememberSaveable { mutableStateOf(false) }
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(Color.Black).flash(Color.White.takeIf { flash != null && flash.fencer == null })) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
@@ -126,7 +128,14 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     }
     if (showLog) PointLog(bout.log, showReadings = bout.settings.timerOn) { showLog = false }
     if (showSettings) {
-        SettingsDialog(bout.nextSettings, { onAction(RefereeAction.ChangeSettings(it)) }) { showSettings = false }
+        // The licences open in place of the settings, and closing them returns to the settings.
+        if (showLicences) {
+            Licences { showLicences = false }
+        } else {
+            SettingsDialog(bout.nextSettings, { onAction(RefereeAction.ChangeSettings(it)) }, { showLicences = true }) {
+                showSettings = false
+            }
+        }
     }
     if (showNewBoutConfirmation) {
         ConfirmNewBout(
@@ -144,9 +153,10 @@ private val dialogText = TextStyle(color = Color.White, fontSize = 18.sp, fontFe
 
 /** The ruleset, the bout length, the point cap and the flash switch the referee has chosen. Closes on a tap outside or back. */
 @Composable
-private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onDismiss: () -> Unit) {
+private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onShowLicences: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
+        // Scrolls in landscape on a phone, where the release number and Licences fall below the display.
+        Column(Modifier.fillMaxWidth().background(darkGrey).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 BasicText(text = "Ruleset", style = dialogText)
@@ -193,6 +203,27 @@ private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onD
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText.copy(color = Color.LightGray),
             )
+            Control("Licences", "Show the licences", onShowLicences)
+        }
+    }
+}
+
+/** The licence texts of the scoreboard and of the libraries it contains, from app/build.gradle.kts. Only the text scrolls. */
+@Composable
+private fun Licences(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val text = remember { context.assets.open("licences.txt").bufferedReader().use { it.readText() } }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
+            BasicText(text = "Licences", style = dialogTitle)
+            BasicText(
+                text = text,
+                modifier = Modifier.weight(1f, fill = false).padding(top = 12.dp).verticalScroll(rememberScrollState()),
+                style = dialogText.copy(fontSize = 14.sp),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Control("Close", "Close the licences", onDismiss)
+            }
         }
     }
 }

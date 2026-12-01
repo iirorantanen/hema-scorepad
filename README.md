@@ -70,7 +70,7 @@ An iPhone gives no vibration, so a signal shows there only with the flash switch
 
 ## Development
 
-Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the measure of which bout rules those tests run, the Kotlin format check, Android lint and the comparison of the artwork with its master) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `main`, on every pull request and before a release build.
+Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `main`, on every pull request and before a release build.
 
 ```bash
 git config core.hooksPath .githooks

@@ -77,7 +77,19 @@
     <p class="note">A change during a bout applies from the next new bout, except the flash.</p>
     <!-- The release build writes the release number here (browser/build.gradle.kts). -->
     <p class="note">Test build</p>
+    <button id="licences" aria-label="Show the licences">Licences</button>
     <form method="dialog"><button aria-label="Close the settings">Close</button></form>
+  </div>
+</dialog>
+<!-- Opens over the settings, so closing it returns to them. Only the text scrolls. -->
+<dialog id="licences-dialog" aria-labelledby="licences-title">
+  <div>
+    <h1 id="licences-title">Licences</h1>
+    <!-- The build puts the licence texts in place of the line below (browser/build.gradle.kts). -->
+    <pre id="licences-text" tabindex="0">
+@licences@
+</pre>
+    <form method="dialog"><button aria-label="Close the licences">Close</button></form>
   </div>
 </dialog>
 </body>

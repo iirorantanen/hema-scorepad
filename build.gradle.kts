@@ -31,5 +31,19 @@ plugins.withType<NodeJsRootPlugin> {
 val brandCheck by tasks.registering(Exec::class) {
     commandLine("python3", "scripts/brand/derive.py", "--check")
 }
+// The Licences of the browser version name only Kotlin (GLOSSARY.md): every npm package is a tool of the build, marked dev in the lock,
+// apart from the project's own modules. Fails, naming the package, when the lock gains another one, which the site could contain.
+val npmLockCheck = tasks.register("npmLockCheck") {
+    val lock = file("kotlin-js-store/package-lock.json")
+    inputs.file(lock)
+    mustRunAfter("kotlinStorePackageLock") // which fails when the npm lock of the build differs from this one
+    doLast {
+        @Suppress("UNCHECKED_CAST")
+        val packages = (groovy.json.JsonSlurper().parse(lock) as Map<String, Any>)["packages"] as Map<String, Map<String, Any>>
+        val own = Regex("(node_modules|packages)/hema-scorepad-[^/]+")
+        val shipped = packages.filter { (key, entry) -> key != "" && entry["dev"] != true && !own.matches(key) }.keys
+        if (shipped.isNotEmpty()) throw GradleException("npm packages not marked dev in $lock: " + shipped.joinToString())
+    }
+}
 // The ktlint plugin adds the root check task after this script has run.
-tasks.matching { it.name == "check" }.configureEach { dependsOn(brandCheck) }
+tasks.matching { it.name == "check" }.configureEach { dependsOn(brandCheck, npmLockCheck) }
