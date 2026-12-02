@@ -65,8 +65,10 @@ button {
   color: #fff;
   white-space: nowrap;
 }
-.zones { flex: 1; display: flex; gap: 2px; }
-.zones button { flex: 1; background: #202020; color: inherit; font-size: 3rem; font-weight: bold; }
+/* The 3 zone above the 2 zone, each the full width of the half. */
+.zones { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; container-type: size; }
+/* As large as 3rem, smaller when a zone, half the zones less half the gap and the button's 12px padding at each end, is shorter. */
+.zones button { flex: 1; min-height: 0; background: #202020; color: inherit; font-size: min(3rem, 50cqh - 25px); font-weight: bold; line-height: 1; }
 .zones button[aria-pressed="true"] { background: var(--colour); color: #000; }
 /* Larger than the other controls: the referee taps it every exchange. */
 #confirm-exchange {

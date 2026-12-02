@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -421,7 +422,10 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
     }
 }
 
-/** The fencer's half: the score and, under a ruleset with hits, a zone per hit value below it. [outside] is its edge of the display. */
+/**
+ * The fencer's half: the score and, under a ruleset with hits, a zone per hit value below it, stacked in the ruleset's
+ * order. [outside] is its edge of the display.
+ */
 @Composable
 private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     val score = bout.score(fencer)
@@ -461,13 +465,13 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
             )
         }
         if (hits.isNotEmpty()) {
-            Row(
+            Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     // Clear of a cutout or the navigation bar on the display's edge; the divider side needs no inset.
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(outside)),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 hits.forEach { Zone(fencer, it, lit = bout.hits[fencer] == it, onAction) }
             }
@@ -477,11 +481,11 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
 
 /** One zone of a half: a tap enters that hit for the fencer, or clears it when it is lit. A hold deducts a point. */
 @Composable
-private fun RowScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, onAction: (RefereeAction) -> Unit) {
+private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, onAction: (RefereeAction) -> Unit) {
     Box(
         Modifier
             .weight(1f)
-            .fillMaxHeight()
+            .fillMaxWidth()
             .background(if (lit) fencer.colour else darkGrey)
             .combinedClickable(
                 onClickLabel = if (lit) "Clear ${fencer.label}'s hit of $hit" else "Enter a hit of $hit for ${fencer.label}",
@@ -497,7 +501,11 @@ private fun RowScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, onAction: (Ref
     ) {
         BasicText(
             text = hit.toString(),
-            style = TextStyle(color = if (lit) Color.Black else fencer.colour, fontSize = 48.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = if (lit) Color.Black else fencer.colour, fontWeight = FontWeight.Bold),
+            softWrap = false,
+            maxLines = 1,
+            // 48sp where the zone has room for it, smaller in a short zone, as in landscape on a phone.
+            autoSize = TextAutoSize.StepBased(maxFontSize = 48.sp),
         )
     }
 }
