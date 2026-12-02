@@ -24,8 +24,16 @@ _Avoid_: Pass, phrase, rally
 What a fencer landed in an exchange, with a value set by the ruleset. The referee enters the hits and the scoreboard works out the points from them.
 _Avoid_: Touch, strike, score as a name for a hit
 
+**Double**:
+An exchange in which, by the referee's call, both fencers hit each other at the same moment, neither hit an answer to the other. It gives both fencers the same, as the ruleset says: under Points only and Nordic 3–2, no points. A bout has one count of doubles, not one per fencer. The scoreboard records doubles only with the doubles switch on, and it is off until the referee switches it on.
+_Avoid_: Double hit, mutual hit, simultaneous hit, double kill, afterblow as a name for a double
+
+**Afterblow**:
+A hit a fencer lands just after being hit, in answer to it. The scoreboard does not record which hit was an afterblow: under Nordic 3–2 it enters as a hit like any other.
+_Avoid_: Double as a name for an afterblow
+
 **Ruleset**:
-The rules a bout is scored by: what the referee enters for an exchange, how that becomes points, and the default bout length and point cap. Every ruleset is built in. Points only is the default, and Nordic 3–2 is the other.
+The rules a bout is scored by: what the referee enters for an exchange, how that becomes points, what a double gives, and the default bout length and point cap. Every ruleset is built in. Points only is the default, and Nordic 3–2 is the other.
 _Avoid_: Preset, mode, format, rules
 
 **Points only**:
@@ -49,7 +57,7 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the volume buttons switch and the theme are the exceptions: they take effect at once.
+The ruleset, the bout length, the point cap, the flash switch, the volume buttons switch, the doubles switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the volume buttons switch and the theme are the exceptions: they take effect at once.
 _Avoid_: Preferences, options
 
 **Theme**:
@@ -85,7 +93,7 @@ One point the referee takes off a fencer's score, recorded in the point log. A s
 _Avoid_: Penalty, minus point, negative point
 
 **Point log**:
-The list of entries that still stand in a bout: each point awarded, each deduction and, under a ruleset with hits, each exchange with its hits and the points it gave. Every entry has the bout timer reading at that moment and the score after it. An undone entry is not in it, so it always matches the score.
+The list of entries that still stand in a bout: each point awarded, each deduction, each double and, under a ruleset with hits, each exchange with its hits and the points it gave. Every entry has the bout timer reading at that moment and the score after it. An undone entry is not in it, so it always matches the score.
 _Avoid_: History, event log, score history
 
 **Undo**:
@@ -93,11 +101,11 @@ Taking back the most recent entry in the point log, whole, as if it had never be
 _Avoid_: Revert, correction, remove point
 
 **Signal**:
-Something the scoreboard gives to tell the referee what happened without them reading the display. There are five: a Red point, a Blue point, a deduction, the last exchange, and the end of the bout when a fencer reaches the point cap. Each is given as a vibration and, with the flash switched on, as a flash.
+Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap. Each is given as a vibration and, with the flash switched on, as a flash.
 _Avoid_: Alert, notification, haptic
 
 **Pulse**:
-One vibration within a signal. A Red point is one pulse, a Blue point two, a deduction three, the last exchange one long pulse and the end of the bout three medium ones. The pulses and the gaps between them are the signal's rhythm, and a flash follows it: a point flashes its first pulse only.
+One vibration within a signal. A Red point is one pulse, a Blue point two, a deduction three, a double two medium pulses, the last exchange one long pulse and the end of the bout three medium ones. The pulses and the gaps between them are the signal's rhythm, and a flash follows it: a point flashes its first pulse only.
 _Avoid_: Buzz, beat, tick
 
 **Flash**:
