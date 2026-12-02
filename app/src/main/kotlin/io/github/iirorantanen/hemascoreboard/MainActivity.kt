@@ -2,14 +2,24 @@ package io.github.iirorantanen.hemascoreboard
 
 import android.os.Bundle
 import android.os.Vibrator
+import android.view.KeyEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.VolumeButton
+import io.github.iirorantanen.hemascoreboard.bout.fencerFor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.nanoseconds
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +52,58 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Screen(bout, viewModel.flash, viewModel::handle)
+        }
+    }
+
+    // The hold of each volume button that is down, waiting to deduct. A button mirrors its half: a press awards on
+    // release, and a hold deducts when Android's long-press time is reached, the hold time of the half.
+    private val holds = mutableMapOf<VolumeButton, Job>()
+
+    private fun volumeButton(keyCode: Int) = when (keyCode) {
+        KeyEvent.KEYCODE_VOLUME_UP -> VolumeButton.UP
+        KeyEvent.KEYCODE_VOLUME_DOWN -> VolumeButton.DOWN
+        else -> null
+    }
+
+    /** The fencer the bout rules give the volume button at the moment, or null while the volume buttons do not score. */
+    @Suppress("DEPRECATION") // Activity.getDisplay needs API 30.
+    private fun fencer(button: VolumeButton): Fencer? = viewModel.bout.fencerFor(button, windowManager.defaultDisplay.rotation)
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val button = volumeButton(keyCode)
+        // Unhandled, a volume button changes the volume. A button that scored when it went down changes none until it is released.
+        if (button == null || (fencer(button) == null && button !in holds)) return super.onKeyDown(keyCode, event)
+        // Android repeats the event of a button held down. Only the first event starts the hold, so one hold is one deduction.
+        if (event.repeatCount == 0) {
+            holds[button]?.cancel()
+            holds[button] = lifecycleScope.launch {
+                delay(ViewConfiguration.getLongPressTimeout().toLong())
+                fencer(button)?.let { viewModel.handle(RefereeAction.DeductPoint(it)) }
+            }
+        }
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        val button = volumeButton(keyCode)
+        val fencer = button?.let(::fencer)
+        val hold = holds.remove(button)
+        if (hold == null && fencer == null) return super.onKeyUp(keyCode, event)
+        // A hold that is still waiting was a press. One that has deducted awards nothing on release, and nor does
+        // the release Android makes up when a dialog or another app comes in front with the button still down.
+        if (hold?.isActive == true) {
+            hold.cancel()
+            if (!event.isCanceled) fencer?.let { viewModel.handle(RefereeAction.AwardPoint(it)) }
+        }
+        return true
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // A dialog or another app in front gets the key events from here on, the release included: a button down now does nothing.
+        if (!hasFocus) {
+            holds.values.forEach(Job::cancel)
+            holds.clear()
         }
     }
 

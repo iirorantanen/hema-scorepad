@@ -64,6 +64,19 @@ class ScoreboardTest {
     }
 
     @Test
+    fun `the volume buttons switched on during a bout are still on at the next launch`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = Scoreboard(store) {}
+        scoreboard.handle(RefereeAction.AwardPoint(Fencer.RED))
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(pointCap = 5, flashOn = true, volumeButtonsOn = true)))
+
+        val nextLaunch = Scoreboard(store) {}
+
+        assertEquals(Settings(flashOn = true, volumeButtonsOn = true), nextLaunch.bout.settings)
+        assertEquals(Settings(pointCap = 5, flashOn = true, volumeButtonsOn = true), nextLaunch.bout.nextSettings)
+    }
+
+    @Test
     fun `nothing stored starts with the default settings`() {
         assertEquals(defaultSettings, Scoreboard(InMemoryBoutStore()) {}.bout.settings)
     }
@@ -315,6 +328,26 @@ class ScoreboardTest {
     }
 
     @Test
+    fun `a bout stored by v1_5 is brought back`() {
+        // Written by v1.5, with the flash switch and with no volume buttons switch: the volume buttons are off.
+        val stored = "180000000000 true 10 true POINTS_ONLY true\n120000000000 true 5 false NORDIC_3_2 true\n" +
+            "170000000000 false false\nRED 175000000000 1 0"
+
+        val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
+
+        assertEquals(
+            BoutState(
+                settings = Settings(flashOn = true),
+                nextSettings = Settings(boutLength = 2.minutes, pointCap = 5, pointCapOn = false, ruleset = Ruleset.NORDIC_3_2, flashOn = true),
+                log = listOf(LoggedPoint(Fencer.RED, 2.minutes + 55.seconds, 1, 0)),
+                timeRemaining = 2.minutes + 50.seconds,
+            ),
+            bout,
+        )
+        assertFalse(bout.settings.volumeButtonsOn)
+    }
+
+    @Test
     fun `a stored bout whose point log cannot be read gives a bout with its settings, the settings for the next new bout and the side arrangement`() {
         val stored = "180000000000 true 10 true NORDIC_3_2\n120000000000 false 5 true POINTS_ONLY\n8000000000 true true\n" +
             "GREEN 175000000000 1 0"
@@ -342,12 +375,15 @@ class ScoreboardTest {
 
     @Test
     fun `a settings line with words a newer release added after the ones this release knows still reads its settings`() {
-        val stored = "120000000000 true 5 true NORDIC_3_2 true later words\n180000000000 false 10 true POINTS_ONLY false later\n" +
+        val stored = "120000000000 true 5 true NORDIC_3_2 true true later words\n180000000000 false 10 true POINTS_ONLY false false later\n" +
             "120000000000 false false"
 
         val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
 
-        assertEquals(Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2, flashOn = true), bout.settings)
+        assertEquals(
+            Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2, flashOn = true, volumeButtonsOn = true),
+            bout.settings,
+        )
         assertEquals(Settings(timerOn = false), bout.nextSettings)
     }
 

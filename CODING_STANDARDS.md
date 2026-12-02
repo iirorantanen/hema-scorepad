@@ -4,7 +4,7 @@ Read at review. Every rule here is a judgement call; a rule a script can decide 
 
 ## The bout module owns the rules
 
-Rules for scoring, timing, saving the bout and giving signals live in the `bout` module, behind its Scoreboard. Reading stored text, the defaults and the lowest values are rules too. Code outside the module decides nothing about the bout: the Screen draws the bout the Scoreboard holds and turns taps into referee actions, the activity forwards them with elapsed time and leaving the foreground, and an adapter only moves text to storage or a signal to vibration.
+Rules for scoring, timing, saving the bout and giving signals live in the `bout` module, behind its Scoreboard. Reading stored text, the defaults and the lowest values are rules too. Code outside the module decides nothing about the bout: the Screen draws the bout the Scoreboard holds and turns taps into referee actions, the activity forwards them with elapsed time and leaving the foreground and turns a press and a hold of a volume button into referee actions, and an adapter only moves text to storage or a signal to vibration.
 
 ## Tests state referee-visible behaviour
 

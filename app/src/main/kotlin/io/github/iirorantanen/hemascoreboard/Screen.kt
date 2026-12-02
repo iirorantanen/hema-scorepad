@@ -1,5 +1,6 @@
 package io.github.iirorantanen.hemascoreboard
 
+import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -27,6 +28,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.LoggedPoint
@@ -57,6 +61,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.reading
+import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -126,19 +131,21 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
             Control("⚙", "Open the settings") { showSettings = true }
         }
     }
-    if (showLog) PointLog(bout.log, showReadings = bout.settings.timerOn) { showLog = false }
+    val volumeButtonsScore = bout.volumeButtonsScore
+    if (showLog) PointLog(bout.log, showReadings = bout.settings.timerOn, volumeButtonsScore) { showLog = false }
     if (showSettings) {
         // The licences open in place of the settings, and closing them returns to the settings.
         if (showLicences) {
-            Licences { showLicences = false }
+            Licences(volumeButtonsScore) { showLicences = false }
         } else {
-            SettingsDialog(bout.nextSettings, { onAction(RefereeAction.ChangeSettings(it)) }, { showLicences = true }) {
+            SettingsDialog(bout.nextSettings, volumeButtonsScore, { onAction(RefereeAction.ChangeSettings(it)) }, { showLicences = true }) {
                 showSettings = false
             }
         }
     }
     if (showNewBoutConfirmation) {
         ConfirmNewBout(
+            volumeButtonsScore,
             onConfirm = {
                 showNewBoutConfirmation = false
                 onAction(RefereeAction.NewBout)
@@ -148,13 +155,39 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     }
 }
 
+/**
+ * A dialog of the scoreboard. It is a window of its own and gets the key events while it is open, so the activity
+ * sees no volume button: while [volumeButtonsScore] the dialog keeps them from changing the volume, and they change nothing in the bout.
+ */
+@Composable
+private fun ScoreboardDialog(volumeButtonsScore: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        // shortcut: reaches Android's dialog as the callback of its window, which Compose does not promise. Its key
+        // listener sees a key before anything in the window does, whatever has the focus. If the callback is ever
+        // something else, the volume buttons change the volume while a dialog is open; upgrade when Compose gives the dialog its keys.
+        val dialog = (LocalView.current.parent as? DialogWindowProvider)?.window?.callback as? android.app.Dialog
+        SideEffect {
+            dialog?.setOnKeyListener { _, keyCode, _ ->
+                volumeButtonsScore && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+            }
+        }
+        content()
+    }
+}
+
 private val dialogTitle = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 private val dialogText = TextStyle(color = Color.White, fontSize = 18.sp, fontFeatureSettings = "tnum")
 
-/** The ruleset, the bout length, the point cap and the flash switch the referee has chosen. Closes on a tap outside or back. */
+/** The ruleset, the bout length, the point cap, the flash switch and the volume buttons switch the referee has chosen. Closes on a tap outside or back. */
 @Composable
-private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onShowLicences: () -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
+private fun SettingsDialog(
+    settings: Settings,
+    volumeButtonsScore: Boolean,
+    onChange: (Settings) -> Unit,
+    onShowLicences: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
         // Scrolls in landscape on a phone, where the release number and Licences fall below the display.
         Column(Modifier.fillMaxWidth().background(darkGrey).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
@@ -186,8 +219,15 @@ private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onS
                 onSwitch = { onChange(settings.copy(pointCapOn = it)) },
             )
             Setting(name = "Flash", value = "On", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
+            Setting(
+                name = "Volume buttons",
+                value = "On",
+                on = settings.volumeButtonsOn,
+                onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) },
+            )
+            BasicText(text = "The volume buttons score under Points only.", style = dialogText.copy(color = Color.LightGray))
             BasicText(
-                text = "A change during a bout applies from the next new bout, except the flash.",
+                text = "A change during a bout applies from the next new bout, except the flash and the volume buttons.",
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText.copy(color = Color.LightGray),
             )
@@ -210,10 +250,10 @@ private fun SettingsDialog(settings: Settings, onChange: (Settings) -> Unit, onS
 
 /** The licence texts of the scoreboard and of the libraries it contains, from app/build.gradle.kts. Only the text scrolls. */
 @Composable
-private fun Licences(onDismiss: () -> Unit) {
+private fun Licences(volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val text = remember { context.assets.open("licences.txt").bufferedReader().use { it.readText() } }
-    Dialog(onDismissRequest = onDismiss) {
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
             BasicText(text = "Licences", style = dialogTitle)
             BasicText(
@@ -258,8 +298,8 @@ private fun Setting(
 
 /** Asks before a new bout clears the current one. A tap outside or back cancels. */
 @Composable
-private fun ConfirmNewBout(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
+private fun ConfirmNewBout(volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
             BasicText(text = "Start a new bout?", style = dialogTitle)
             BasicText(
@@ -310,8 +350,8 @@ private fun Map<Fencer, Int>.text() = Fencer.entries.joinToString(", ") { "${it.
 
 /** Every entry still standing, oldest first. Closes on a tap outside or back. */
 @Composable
-private fun PointLog(log: List<LoggedPoint>, showReadings: Boolean, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
+private fun PointLog(log: List<LoggedPoint>, showReadings: Boolean, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()

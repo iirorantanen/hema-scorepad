@@ -46,7 +46,7 @@ On any other output, stop work and report the output.
 scripts/emulator.sh boot
 ```
 
-The emulator keeps running after the command returns, until step 10. The boot takes about 20 seconds. Done when it prints `booted`.
+The emulator keeps running after the command returns, until step 11. The boot takes about 20 seconds. Done when it prints `booted`.
 
 ## 4. Install and launch
 
@@ -108,7 +108,25 @@ scripts/emulator.sh adb shell wm user-rotation lock 0   # portrait
 
 The activity is recreated as on a real device. Done when `scripts/emulator.sh adb shell dumpsys window displays | grep -o 'mCurrentRotation=ROTATION_[0-9]*'` prints `ROTATION_90` for landscape and `ROTATION_0` for portrait.
 
-## 8. Read the most recent vibration
+## 8. Press a volume button
+
+```bash
+scripts/emulator.sh adb shell input keyevent KEYCODE_VOLUME_UP                   # a press
+scripts/emulator.sh adb shell input keyevent --duration 1000 KEYCODE_VOLUME_UP   # a hold
+```
+
+`KEYCODE_VOLUME_DOWN` is the other button. `--longpress` is not a hold: it releases the button at once, and the app measures the hold itself. Done when step 5 shows what the button changed.
+
+Whether a press changed the volume, and whether Android's volume slider shows:
+
+```bash
+scripts/emulator.sh adb shell cmd media_session volume --stream 3 --get
+scripts/emulator.sh adb shell dumpsys window windows | grep -c VolumeDialog
+```
+
+With the slider hidden, the first press only shows it and the second changes the volume, so a check that the volume changes presses twice. The count is 0 with the slider hidden. `wm user-rotation lock 3` is the other landscape, `ROTATION_270`, with the top end of the device at the right of the display.
+
+## 9. Read the most recent vibration
 
 A vibration is recorded when it ends, and signals given close together play one after another. The read comes after the last signal has finished: one second after a single point. `Signal.kt` in the bout module holds the lengths of the longer signals and the pause between two signals.
 
@@ -124,7 +142,7 @@ The dump groups vibrations by usage, and `sort` puts them back in time order. In
 
 A Red point is one pulse, recorded as `[Step=0ms(amplitude=0.00),Step=120ms(amplitude=1.00)]` at the lengths `Signal.kt` held when this was written. A Blue point is two pulses with a pause between them.
 
-## 9. Read the launcher
+## 10. Read the launcher
 
 The launcher is AOSP's, `com.android.launcher3`. It shows the app's label and its icon. Step 5 reads it like the display.
 
@@ -156,7 +174,7 @@ scripts/emulator.sh adb shell pm clear com.android.launcher3
 
 Done when, after `KEYCODE_HOME`, step 5 prints no line for `Test Scorepad`.
 
-## 10. Stop
+## 11. Stop
 
 ```bash
 scripts/emulator.sh stop

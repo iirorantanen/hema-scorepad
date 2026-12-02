@@ -18,7 +18,7 @@ A Dependabot alert on an npm package: the override and the hand-set entry in `ko
 
 ## Emulator
 
-Verifying behaviour on a device: launch, rotation, the display, which vibration played. See `docs/agents/emulator.md`.
+Verifying behaviour on a device: launch, rotation, the display, the volume buttons, which vibration played. See `docs/agents/emulator.md`.
 
 ## Pre-commit hook
 
