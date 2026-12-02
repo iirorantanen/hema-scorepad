@@ -19,13 +19,20 @@ private fun flashStarts(signals: List<Signal>): List<Duration> {
 
 class SignalTest {
     @Test
-    fun `a Red point is one pulse, a Blue point two, a deduction three, the last exchange one and the end of the bout three`() {
+    fun `a Red point is one pulse, a Blue point two, a deduction three, the last exchange one, the end of the bout three and a double two`() {
         val pulses = Signal.entries.associateWith { (it.rhythm.size + 1) / 2 }
 
         assertEquals(
-            mapOf(Signal.RED_POINT to 1, Signal.BLUE_POINT to 2, Signal.DEDUCTION to 3, Signal.LAST_EXCHANGE to 1, Signal.END_OF_BOUT to 3),
+            mapOf(Signal.RED_POINT to 1, Signal.BLUE_POINT to 2, Signal.DEDUCTION to 3, Signal.LAST_EXCHANGE to 1, Signal.END_OF_BOUT to 3, Signal.DOUBLE to 2),
             pulses,
         )
+    }
+
+    @Test
+    fun `a double is two pulses, each as long as a pulse of the end of the bout, with the usual gap`() {
+        val endOfBout = Signal.END_OF_BOUT.rhythm
+
+        assertEquals(endOfBout.take(3), Signal.DOUBLE.rhythm)
     }
 
     @Test
@@ -33,7 +40,7 @@ class SignalTest {
         val flashes = Signal.entries.associateWith { it.flashedPulses }
 
         assertEquals(
-            mapOf(Signal.RED_POINT to 1, Signal.BLUE_POINT to 1, Signal.DEDUCTION to 3, Signal.LAST_EXCHANGE to 1, Signal.END_OF_BOUT to 3),
+            mapOf(Signal.RED_POINT to 1, Signal.BLUE_POINT to 1, Signal.DEDUCTION to 3, Signal.LAST_EXCHANGE to 1, Signal.END_OF_BOUT to 3, Signal.DOUBLE to 2),
             flashes,
         )
     }

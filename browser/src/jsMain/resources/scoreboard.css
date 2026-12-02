@@ -47,6 +47,24 @@ button {
 }
 /* As large as the score's part of the half allows: a digit is about 0.6 of the font size wide. */
 .score span { font-size: min(130cqw / var(--digits), 80cqh); font-weight: bold; line-height: 1; }
+/* In portrait a score fills its half's width, up to the divider, so it shrinks about its centre to clear the double
+   control, and comes no nearer Confirm. The 16px padding of the score already gives part of the room.
+   In landscape it is narrower than its half and centred, clear of the double control. */
+@media (orientation: portrait) {
+  .doubles .score span { font-size: min(130cqw / var(--digits), 80cqh, 100cqh - 2 * (max(48px, 2.75rem) - 16px)); }
+}
+/* On the divider at the top, above Confirm.
+   No taller than a tap target needs: in landscape on a phone, Confirm sits just below it. */
+#double {
+  position: absolute;
+  padding-block: 0;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  background: #202020;
+  color: #fff;
+  white-space: nowrap;
+}
 .zones { flex: 1; display: flex; gap: 2px; }
 .zones button { flex: 1; background: #202020; color: inherit; font-size: 3rem; font-weight: bold; }
 .zones button[aria-pressed="true"] { background: var(--colour); color: #000; }

@@ -132,6 +132,10 @@ _Avoid_: Volume keys, hardware keys, side buttons, rocker
 The line on the display between the two halves.
 _Avoid_: Separator, centre line, border
 
+**Double control**:
+The control on the divider at the top of the display that records a double, shown with the doubles switch on. It reads "Double" and the bout's count of doubles. It is not in the control bar.
+_Avoid_: Double button, double counter
+
 **Control bar**:
 The controls below the bout timer: Undo, Log, Swap, New bout and the settings control (⚙). It takes a second row when its controls do not fit one.
 _Avoid_: Toolbar, menu, button row

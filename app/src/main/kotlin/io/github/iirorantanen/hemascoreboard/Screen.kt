@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -107,6 +110,8 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
             }
             // Between the halves, on the line between the scores and the zones, so it covers no zone.
             if (bout.hits.isNotEmpty()) ConfirmExchange(bout.hits, onAction, Modifier.align(Alignment.Center))
+            // On the divider at the top, above Confirm. Each score keeps clear of it (Half). Swap sides does not move it.
+            if (bout.settings.doublesOn) DoubleControl(bout.doubles, onAction, Modifier.align(Alignment.TopCenter))
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout.timeRemaining, bout.timerRunning, bout.inLastExchange, onAction)
@@ -178,7 +183,7 @@ private fun ScoreboardDialog(volumeButtonsScore: Boolean, onDismiss: () -> Unit,
 private val dialogTitle = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 private val dialogText = TextStyle(color = Color.White, fontSize = 18.sp, fontFeatureSettings = "tnum")
 
-/** The ruleset, the bout length, the point cap, the flash switch and the volume buttons switch the referee has chosen. Closes on a tap outside or back. */
+/** The ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and the doubles switch the referee has chosen. Closes on a tap outside or back. */
 @Composable
 private fun SettingsDialog(
     settings: Settings,
@@ -226,6 +231,7 @@ private fun SettingsDialog(
                 onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) },
             )
             BasicText(text = "The volume buttons score under Points only.", style = dialogText.copy(color = Color.LightGray))
+            Setting(name = "Doubles", value = "On", on = settings.doublesOn, onSwitch = { onChange(settings.copy(doublesOn = it)) })
             BasicText(
                 text = "A change during a bout applies from the next new bout, except the flash and the volume buttons.",
                 modifier = Modifier.padding(top = 12.dp),
@@ -332,6 +338,7 @@ private fun Control(label: String, onClickLabel: String, onClick: () -> Unit) {
 
 /** What an entry gave, as the point log shows it. An exchange adds its hits on a second line, so each line stays short. */
 private fun LoggedPoint.label(): String {
+    if (double) return "Double"
     val given = when (val fencer = fencer) {
         null -> "No points"
         else -> fencer.label + if (deduction) {
@@ -419,8 +426,10 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
 private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     val score = bout.score(fencer)
     val hits = bout.settings.ruleset.hits
+    // The height of the double control, from its padding, minimum height and text in DoubleControl, at the referee's font size.
+    val doubleControlHeight = 8.dp + maxOf(40.dp, with(LocalDensity.current) { 24.sp.toDp() })
     Column(Modifier.weight(1f).fillMaxHeight().flash(fencer.colour.takeIf { flash?.fencer == fencer })) {
-        Box(
+        BoxWithConstraints(
             // combinedClickable comes before the padding so the whole score area is the tap and hold target.
             Modifier
                 .weight(1f)
@@ -437,9 +446,13 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                 .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
+            // A score taller than wide fills the width, up to the divider, so it shrinks about its centre to clear the
+            // double control, and comes no nearer Confirm. A wider one is narrower than its half and centred, clear of it.
+            // The score area's own padding already gives 16dp of the room.
+            val doubleRoom = if (bout.settings.doublesOn && maxHeight > maxWidth) doubleControlHeight - 16.dp else 0.dp
             BasicText(
                 text = score.toString(),
-                modifier = Modifier.semantics { contentDescription = "${fencer.label} $score" },
+                modifier = Modifier.padding(vertical = doubleRoom).semantics { contentDescription = "${fencer.label} $score" },
                 style = TextStyle(color = fencer.colour, fontWeight = FontWeight.Bold),
                 // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
                 softWrap = false,
@@ -501,5 +514,25 @@ private fun ConfirmExchange(hits: Map<Fencer, Int>, onAction: (RefereeAction) ->
             .semantics { contentDescription = "Confirm the exchange: ${hits.text()}" }
             .padding(horizontal = 16.dp, vertical = 24.dp),
         style = TextStyle(color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold),
+    )
+}
+
+/** Records a double, and shows the bout's count of doubles. */
+@Composable
+private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
+    BasicText(
+        text = "Double $doubles",
+        modifier = modifier
+            // Below the status bar or a cutout, as the scores are.
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+            .background(darkGrey)
+            .clickable(onClickLabel = "Record a double", role = Role.Button) { onAction(RefereeAction.RecordDouble) }
+            // In the name, not only the hint, which a screen reader can be set to skip.
+            .semantics { contentDescription = "Double $doubles, record a double" }
+            // Half reserves room for this height above the scores: change both together. No taller than a tap target needs: in landscape on a phone, Confirm sits just below it.
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+            .wrapContentHeight(),
+        style = TextStyle(color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
     )
 }

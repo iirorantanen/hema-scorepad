@@ -97,6 +97,7 @@ fun showScreen(scoreboard: Scoreboard) {
         }
     }
     element("confirm-exchange").onclick = { handle(RefereeAction.ConfirmExchange) }
+    element("double").onclick = { handle(RefereeAction.RecordDouble) }
     element("timer").onclick = { handle(RefereeAction.ToggleTimer) }
     element("undo").onclick = { handle(RefereeAction.Undo) }
     val pointLog = dialog("point-log")
@@ -133,6 +134,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("point-cap-up") { copy(pointCap = pointCap + 1) }
     change("point-cap-switch") { copy(pointCapOn = !pointCapOn) }
     change("flash-switch") { copy(flashOn = !flashOn) }
+    change("doubles-switch") { copy(doublesOn = !doublesOn) }
     // A long press opens no browser menu.
     document.addEventListener("contextmenu", { it.preventDefault() })
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
@@ -176,8 +178,13 @@ private fun draw(bout: BoutState) {
     val confirm = element("confirm-exchange")
     confirm.hidden = bout.hits.isEmpty()
     confirm.setAttribute("aria-label", "Confirm the exchange: ${bout.hits.text()}")
+    val double = element("double")
+    double.hidden = !bout.settings.doublesOn
+    double.textContent = "Double ${bout.doubles}"
+    double.setAttribute("aria-label", "Double ${bout.doubles}, record a double")
     // The halves are in the page in the order of the side arrangement, so a screen reader meets them left to right.
     val halves = element("halves")
+    halves.classList.toggle("doubles", bout.settings.doublesOn)
     val left = if (bout.sidesSwapped) Fencer.BLUE else Fencer.RED
     if (halves.firstElementChild!!.id != left.id) halves.insertBefore(element(left.id), halves.firstElementChild)
     drawTimer(bout)
@@ -185,12 +192,13 @@ private fun draw(bout: BoutState) {
     drawSetting("bout-length", bout.nextSettings.boutLength.reading(), bout.nextSettings.timerOn)
     drawSetting("point-cap", bout.nextSettings.pointCap.toString(), bout.nextSettings.pointCapOn)
     drawSetting("flash", "On", bout.nextSettings.flashOn)
+    drawSetting("doubles", "On", bout.nextSettings.doublesOn)
 }
 
 /** One setting the referee has chosen, in the settings of index.html. */
 private fun drawSetting(id: String, value: String, on: Boolean) {
     element("$id-value").textContent = if (on) value else "Off"
-    // Hidden while off, where a step would change a value the referee cannot see. The flash switch has no steps.
+    // Hidden while off, where a step would change a value the referee cannot see. The flash and doubles switches have no steps.
     listOf("down", "up").forEach { (document.getElementById("$id-$it") as HTMLElement?)?.hidden = !on }
     val switch = element("$id-switch")
     switch.textContent = if (on) "Switch off" else "Switch on"
@@ -217,6 +225,7 @@ private fun drawTimer(bout: BoutState) {
 
 /** What an entry gave, as the point log shows it. An exchange adds its hits on a second line, so each line stays short. */
 private fun LoggedPoint.label(): String {
+    if (double) return "Double"
     val given = when (val fencer = fencer) {
         null -> "No points"
         else -> fencer.label + if (deduction) {

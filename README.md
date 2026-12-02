@@ -13,7 +13,8 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - A signal follows each point, or each exchange that gives points: one vibration for Red, two for Blue, so the referee keeps watching the fencers.
 - A bout timer counts down from the bout length, with a signal for the last exchange.
 - A point cap ends the bout with a signal and stops the bout timer.
-- Undo takes back the most recent entry, and the point log lists every point, deduction and exchange that stands.
+- Doubles, switched on in the settings, are recorded with one tap and counted on the display.
+- Undo takes back the most recent entry, and the point log lists every point, deduction, exchange and double that stands.
 - The bout is saved on the device only, and survives an interruption such as a phone call.
 
 The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard does.
@@ -25,10 +26,11 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 3. Tap the bout timer to start it, and tap it again to pause or resume it.
 4. Under Points only, tap a fencer's half to award a point: one vibration for Red, two for Blue.
 5. Under Nordic 3–2, tap the 3 or 2 zone of each fencer who landed a hit in the exchange, then tap Confirm. The fencer with the higher hit gets the difference: 3 against 2 gives one point.
-6. To deduct a point, touch and hold that fencer's half: three vibrations.
-7. Tap Undo to take back the most recent entry, and Log to see the point log.
-8. When ten seconds remain, one long vibration signals the last exchange. When a fencer reaches the point cap, the bout timer stops and three medium vibrations signal the end of the bout.
-9. Tap New bout and confirm it to start the next bout with the same settings and side arrangement.
+6. With Doubles switched on in the settings, tap Double at the top of the display to record a double: two medium vibrations, and no points.
+7. To deduct a point, touch and hold that fencer's half: three vibrations.
+8. Tap Undo to take back the most recent entry, and Log to see the point log.
+9. When ten seconds remain, one long vibration signals the last exchange. When a fencer reaches the point cap, the bout timer stops and three medium vibrations signal the end of the bout.
+10. Tap New bout and confirm it to start the next bout with the same settings and side arrangement.
 
 ## Install
 

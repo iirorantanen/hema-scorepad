@@ -23,6 +23,8 @@
     <div id="blue" class="half blue"><button class="score"><span></span></button><div class="zones"></div></div>
     <!-- Between the halves, on the line between the scores and the zones, so it covers no zone. -->
     <button id="confirm-exchange" hidden>Confirm</button>
+    <!-- The double control, on the divider at the top. Shown with the doubles switch on. -->
+    <button id="double" hidden></button>
   </div>
   <button id="timer"><span id="last-exchange" hidden>Last exchange</span><span></span></button>
   <!-- A screen reader says what Screen.kt writes here. It reads the accessible name of the bout timer only on focus. -->
@@ -74,6 +76,8 @@
     </div>
     <p><label for="flash-value">Flash</label><output id="flash-value"></output></p>
     <div class="row"><button id="flash-switch"></button></div>
+    <p><label for="doubles-value">Doubles</label><output id="doubles-value"></output></p>
+    <div class="row"><button id="doubles-switch"></button></div>
     <p class="note">A change during a bout applies from the next new bout, except the flash.</p>
     <!-- The release build writes the release number here (browser/build.gradle.kts). -->
     <p class="note">Test build</p>

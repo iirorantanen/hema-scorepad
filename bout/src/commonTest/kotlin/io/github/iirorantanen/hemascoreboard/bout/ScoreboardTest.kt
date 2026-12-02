@@ -329,7 +329,7 @@ class ScoreboardTest {
 
     @Test
     fun `a bout stored by v1_5 is brought back`() {
-        // Written by v1.5, with the flash switch and with no volume buttons switch: the volume buttons are off.
+        // Written by v1.5, with the flash switch and with no volume buttons switch or doubles switch: both are off.
         val stored = "180000000000 true 10 true POINTS_ONLY true\n120000000000 true 5 false NORDIC_3_2 true\n" +
             "170000000000 false false\nRED 175000000000 1 0"
 
@@ -345,6 +345,7 @@ class ScoreboardTest {
             bout,
         )
         assertFalse(bout.settings.volumeButtonsOn)
+        assertFalse(bout.settings.doublesOn)
     }
 
     @Test
@@ -375,13 +376,13 @@ class ScoreboardTest {
 
     @Test
     fun `a settings line with words a newer release added after the ones this release knows still reads its settings`() {
-        val stored = "120000000000 true 5 true NORDIC_3_2 true true later words\n180000000000 false 10 true POINTS_ONLY false false later\n" +
+        val stored = "120000000000 true 5 true NORDIC_3_2 true true true later words\n180000000000 false 10 true POINTS_ONLY false false false later\n" +
             "120000000000 false false"
 
         val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
 
         assertEquals(
-            Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2, flashOn = true, volumeButtonsOn = true),
+            Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2, flashOn = true, volumeButtonsOn = true, doublesOn = true),
             bout.settings,
         )
         assertEquals(Settings(timerOn = false), bout.nextSettings)

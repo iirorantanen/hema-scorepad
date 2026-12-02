@@ -27,8 +27,14 @@ sealed interface RefereeAction {
     data object ConfirmExchange : RefereeAction
 
     /**
+     * Records a double, with the doubles switch on: no points under either built-in ruleset, and hits entered are cleared.
+     * Does nothing once neither fencer can be awarded a point.
+     */
+    data object RecordDouble : RefereeAction
+
+    /**
      * Clears the hits being entered, if any. Otherwise takes back the most recent entry in the point log, a point,
-     * a deduction or an exchange. There is no redo.
+     * a deduction, an exchange or a double. There is no redo.
      */
     data object Undo : RefereeAction
 
@@ -42,7 +48,7 @@ sealed interface RefereeAction {
     data object NewBout : RefereeAction
 
     /**
-     * Changes the ruleset, the bout length, the point cap, the flash switch and the volume buttons switch. Choosing a different ruleset sets the bout length and
+     * Changes the ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and the doubles switch. Choosing a different ruleset sets the bout length and
      * the point cap, and whether each is on, to that ruleset's defaults. The change applies from the next new bout,
      * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch and the volume buttons switch apply at once.
      * A change stored for the next new bout applies to this bout once undo leaves it not begun.
@@ -60,7 +66,7 @@ enum class Ruleset(val hits: List<Int>) {
     NORDIC_3_2(listOf(3, 2)),
 }
 
-/** The ruleset, the bout length, the point cap, the flash switch and the volume buttons switch. The bout length and the point cap can be switched off and keep their value while off. */
+/** The ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and the doubles switch. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
@@ -71,9 +77,11 @@ data class Settings(
     val flashOn: Boolean = false,
     /** Whether the volume buttons score. Like the flash switch, a change takes effect at once, also during a bout. */
     val volumeButtonsOn: Boolean = false,
+    /** Whether the referee can record doubles. Held back during a bout like the rest. */
+    val doublesOn: Boolean = false,
 ) {
     /** The settings written out as one line of a written-out bout. */
-    internal fun toText(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn $ruleset $flashOn $volumeButtonsOn"
+    internal fun toText(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn $ruleset $flashOn $volumeButtonsOn $doublesOn"
 }
 
 private fun readSettings(text: String): Settings {
@@ -84,9 +92,11 @@ private fun readSettings(text: String): Settings {
     // v1.4 and earlier wrote no flash switch: those settings have the flash off.
     val flashOn = if (words.size > 5) words[5].toBooleanStrict() else false
     // v1.5 and earlier wrote no volume buttons switch: those settings have it off.
-    // Words a newer release adds after the volume buttons switch are left unread.
     val volumeButtonsOn = if (words.size > 6) words[6].toBooleanStrict() else false
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn)
+    // v1.5 and earlier wrote no doubles switch: those settings have it off.
+    // Words a newer release adds after the doubles switch are left unread.
+    val doublesOn = if (words.size > 7) words[7].toBooleanStrict() else false
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
@@ -114,11 +124,11 @@ fun Duration.reading(): String {
 data class BoutUpdate(val state: BoutState, val signals: List<Signal>)
 
 /**
- * One entry in the point log, an awarded point, a deduction or an exchange: the fencer who gained or lost [points],
+ * One entry in the point log, an awarded point, a deduction, an exchange or a double: the fencer who gained or lost [points],
  * the bout timer reading at that moment, and the score after it.
  */
 data class LoggedPoint(
-    /** Null only for an exchange that gave no points. */
+    /** Null only for an exchange that gave no points and for a double. */
     val fencer: Fencer?,
     val timeRemaining: Duration,
     val red: Int,
@@ -127,6 +137,8 @@ data class LoggedPoint(
     val points: Int = 1,
     /** An exchange's hits, one per fencer who landed one. Empty for an awarded point or a deduction. */
     val hits: Map<Fencer, Int> = emptyMap(),
+    /** A double: no fencer, no points and no hits. */
+    val double: Boolean = false,
 )
 
 /**
@@ -173,6 +185,7 @@ data class BoutState(
                     it.hits.isNotEmpty() ->
                         "exchange $time ${it.red} ${it.blue} " +
                             Fencer.entries.joinToString(" ") { fencer -> "${it.hits[fencer] ?: "-"}" }
+                    it.double -> "double $time ${it.red} ${it.blue}"
                     else -> "${it.fencer} $time ${it.red} ${it.blue}" + if (it.deduction) " deduction" else ""
                 }
             }
@@ -190,6 +203,10 @@ data class BoutState(
                 log = lines.drop(3).map { line ->
                     val words = line.split(' ')
                     val (fencer, time, red, blue) = words
+                    if (fencer == "double") {
+                        require(words.size == 4)
+                        return@map LoggedPoint(null, time.toLong().nanoseconds, red.toInt(), blue.toInt(), points = 0, double = true)
+                    }
                     if (fencer == "exchange") {
                         // One hit per fencer, in the order of Fencer.entries, "-" for none.
                         val hitWords = words.drop(4)
@@ -238,6 +255,16 @@ data class BoutState(
     /** Under a ruleset with hits: a fencer's score has reached or passed the point cap, so no hit can be entered. */
     private val reachedPointCap: Boolean get() = pointCap?.let { cap -> Fencer.entries.any { score(it) >= cap } } ?: false
 
+    /** The doubles in the point log. */
+    val doubles: Int get() = log.count { it.double }
+
+    /** With the doubles switch on, while either fencer can still be awarded a point. */
+    val doubleCanBeRecorded: Boolean get() = settings.doublesOn &&
+        when {
+            settings.ruleset.hits.isEmpty() -> pointCap?.let { cap -> Fencer.entries.any { score(it) < cap } } ?: true
+            else -> !reachedPointCap
+        }
+
     fun handle(action: RefereeAction): BoutUpdate = when (action) {
         // Under a ruleset with hits the referee enters hits, not points.
         is RefereeAction.AwardPoint -> if (settings.ruleset.hits.isNotEmpty() || score(action.fencer) == pointCap) {
@@ -285,6 +312,12 @@ data class BoutState(
                 listOfNotNull(entry.fencer?.signal, Signal.END_OF_BOUT.takeIf { after.reachedPointCap }),
             )
         }
+        RefereeAction.RecordDouble -> if (!doubleCanBeRecorded) {
+            BoutUpdate(this, emptyList())
+        } else {
+            val entry = LoggedPoint(null, timeRemaining, score(Fencer.RED), score(Fencer.BLUE), points = 0, double = true)
+            BoutUpdate(copy(log = log + entry, hits = emptyMap()), listOf(Signal.DOUBLE))
+        }
         RefereeAction.Undo -> if (hits.isNotEmpty()) {
             BoutUpdate(copy(hits = emptyMap()), emptyList())
         } else {
@@ -299,7 +332,7 @@ data class BoutState(
         is RefereeAction.ChangeSettings -> {
             // A different ruleset brings its own bout length and point cap: both rulesets have the Settings defaults.
             val ruleset = action.settings.ruleset
-            val settings = if (ruleset == nextSettings.ruleset) action.settings else Settings(ruleset = ruleset, flashOn = action.settings.flashOn, volumeButtonsOn = action.settings.volumeButtonsOn)
+            val settings = if (ruleset == nextSettings.ruleset) action.settings else Settings(ruleset = ruleset, flashOn = action.settings.flashOn, volumeButtonsOn = action.settings.volumeButtonsOn, doublesOn = action.settings.doublesOn)
             val chosen = settings.copy(
                 boutLength = settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
                 pointCap = settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
