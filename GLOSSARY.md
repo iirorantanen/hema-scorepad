@@ -45,7 +45,7 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The ruleset, the bout length, the point cap, the flash switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch and the theme are the exceptions: they take effect at once.
+The ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the volume buttons switch and the theme are the exceptions: they take effect at once.
 _Avoid_: Preferences, options
 
 **Theme**:
@@ -111,6 +111,10 @@ _Avoid_: Side as a name for a fencer's half, panel, zone or column as a name for
 **Zone**:
 The part of a half, under a ruleset with hits, where the referee enters one hit value for that fencer: under Nordic 3–2 a half has a 3 zone and a 2 zone. The zone of the hit entered is lit. While a hit is entered, the confirm control between the halves ends the exchange.
 _Avoid_: Button, target, area
+
+**Volume buttons**:
+The two buttons on the edge of the phone that raise and lower its volume. In the Android app, with the volume buttons switch on and under Points only, each stands for the half on one side of the display: a press awards that fencer a point and a hold deducts one. The switch is off until the referee switches it on.
+_Avoid_: Volume keys, hardware keys, side buttons, rocker
 
 **Divider**:
 The line on the display between the two halves.
