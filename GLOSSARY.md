@@ -8,6 +8,10 @@ HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a
 What the referee operates: it keeps the bout, also between app launches, remembers the settings and gives signals. The Android app and the browser version are its two versions. "App" stays the word for the Android app as the thing installed, launched and sent to the background. HEMA Scorepad is its name, and "scoreboard" stays the word for the thing.
 _Avoid_: App as a name for what the referee operates, scorepad as a word for the scoreboard, session
 
+**Edition**:
+A variant of the Android app that installs as an app of its own. There are two: the main edition, from F-Droid and GitHub Releases, and the Play edition, from Google Play, which has no Deluxe. A phone can hold both, each with its own bout and settings.
+_Avoid_: Version as a name for an edition, flavour, variant, Play version, free app
+
 **Bout**:
 One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap or when the last exchange finishes, whichever comes first.
 _Avoid_: Match, fight, round
