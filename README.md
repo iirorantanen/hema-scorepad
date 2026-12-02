@@ -129,12 +129,13 @@ Open `http://localhost:8081/` in a browser on the development machine, stop the 
 
 To check a new release, start the server again, change a file of the browser version and build the site again. Switch to another tab and back: a page on a bout that has not begun reloads onto the new release. A page with an entry in the point log, or a bout timer that has run, keeps its release until a new bout is confirmed or undo takes the bout back to not begun.
 
-The version code and the version name of a release are written in `defaultConfig` in [`app/build.gradle.kts`](app/build.gradle.kts), as `versionCode` and `versionName`: plain literals, one per line, because F-Droid reads them from the file without running Gradle ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). On `main` they are those of the next release. To make a release, raise the version code by one and set the version name in a commit, then tag that commit with `v` and the version name, and push the tag. For version name 1.2:
+The version code and the version name of a release are written in `defaultConfig` in [`app/build.gradle.kts`](app/build.gradle.kts), as `versionCode` and `versionName`: plain literals, one per line, because F-Droid reads them from the file without running Gradle ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). On `main` they are those of the latest release. A release is made with [`scripts/release.sh`](scripts/release.sh), never by editing them by hand. For version name 1.7:
 
 ```bash
-git tag v1.2
-git push origin v1.2
+scripts/release.sh 1.7
 ```
+
+The script stops, changing nothing, unless `main` is checked out with no changes and matches `origin/main`, and the tag does not exist. It raises the version code by one, sets the version name and commits the two on `main`, which runs the pre-commit hook where it is enabled. Then it tags the commit with `v` and the version name, and pushes `main` and the tag together.
 
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It publishes the Android app and the browser version from the commit the tag names, so both are the same version:
 

@@ -39,7 +39,7 @@ jobs:
         run: |
           name=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
           if [ -z "$name" ] || [ "${GITHUB_REF_NAME#v}" != "$name" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME is release ${GITHUB_REF_NAME#v}, but versionName in app/build.gradle.kts is \"$name\". Tag the commit that raises the version code and version name."
+            echo "::error::Tag $GITHUB_REF_NAME is release ${GITHUB_REF_NAME#v}, but versionName in app/build.gradle.kts is \"$name\". Make a release with scripts/release.sh."
             exit 1
           fi
 
