@@ -46,8 +46,12 @@ jobs:
           df -h / | tail -1
           # "|| true": sdkmanager closes the pipe when it is done, which fails `yes` under pipefail.
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;default;x86_64" > /dev/null
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name hema-scoreboard \
-            --package "system-images;android-36;default;x86_64" --device pixel_8
+          # The runner's command-line tools may be older than pixel_8. pixel_7 has the same display, 1080 x 2400 at 420 dpi.
+          avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          grep Pkg.Revision "$ANDROID_HOME/cmdline-tools/latest/source.properties"
+          "$avdmanager" list device -c | grep -i pixel | tr '\n' ' '
+          device=$("$avdmanager" list device -c | grep -x pixel_8 || echo pixel_7)
+          echo no | "$avdmanager" create avd --name hema-scoreboard --package "system-images;android-36;default;x86_64" --device "$device"
           df -h / | tail -1
           "$ANDROID_HOME/emulator/emulator" -accel-check
 
