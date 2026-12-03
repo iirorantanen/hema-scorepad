@@ -1,4 +1,5 @@
-# The same check as .githooks/pre-commit, for clones that have not enabled the hook, and the test of the triage queue rule.
+# The same check as .githooks/pre-commit, for clones that have not enabled the hook, and the tests of the triage queue
+# rule and of the author rule of the Propose ticket night.
 # A push to main runs nothing: its changes were checked on development, and the Release workflow checks the commit a tag releases.
 name: Check
 
@@ -21,6 +22,10 @@ jobs:
       # Which tickets the Triage ticket night may take (scripts/triage-queue.sh). Needs no Java: a wrong rule fails first.
       - name: Triage queue rule
         run: scripts/triage-queue-test.sh
+
+      # Which tickets the Propose ticket night may read (scripts/own-tickets.sh).
+      - name: Own tickets rule
+        run: scripts/own-tickets-test.sh
 
       - uses: actions/setup-java@v6
         with:

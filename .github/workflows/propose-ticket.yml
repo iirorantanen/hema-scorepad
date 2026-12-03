@@ -1,0 +1,86 @@
+# Proposes one ticket, unattended: Claude runs the skill .claude/skills/propose-ticket. It finds one feature, bug fix
+# or refactoring that neither the tracker nor `development` holds yet, and creates one ticket stub for it, labelled
+# `needs-triage`. The Claude GitHub App writes the stub, so the Triage ticket workflow takes it from there.
+# Started every night by the schedule, and by hand by someone with write access: Actions, "Propose ticket",
+# "Run workflow", or `gh workflow run propose-ticket.yml`.
+# Repository settings it needs are in the README, under Development.
+name: Propose ticket
+
+on:
+  # 23:17 UTC, an hour before Triage ticket, which can then triage the stub the same night when nothing older waits.
+  # GitHub disables the schedule of a public repository after 60 days with no activity in the repository.
+  schedule:
+    - cron: "17 23 * * *"
+  workflow_dispatch:
+
+# One run at a time, so two runs never propose the same idea. A second run waits.
+concurrency: propose-ticket
+
+permissions:
+  contents: read
+  issues: read # the last step reads the tracker to link the created ticket in the run's summary
+  id-token: write # the Claude GitHub App's token is fetched with the run's OIDC token
+
+jobs:
+  propose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: development
+          fetch-depth: 0 # the skill searches `git log` for work already done
+          persist-credentials: false
+
+      - name: Note when the run began
+        id: began
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: Propose one ticket with the propose-ticket skill.
+          # The run reads the repository and creates one ticket. "--permission-mode default" makes the allow list
+          # strict: a call that no rule covers is denied. In auto mode, the action's own default, a safety review can
+          # pass such a call. Of the tracker the list holds `gh issue create` and scripts/own-tickets.sh, which prints
+          # no text of an account other than the owner and the Claude GitHub App: `gh issue list` and `gh issue view`
+          # are not on it. `Edit(build/**)` lets the run write one kind of file, the body of the ticket, and so keeps
+          # it from changing the script it may run. The deny list names the commands that edit, comment on, close,
+          # reopen, delete or transfer a ticket, so that a wider allow list later does not let them in.
+          # "opus" is the alias of the latest Opus. Without the two, the run takes the defaults of the subscription's plan.
+          claude_args: |
+            --model opus
+            --effort high
+            --permission-mode default
+            --allowedTools "Bash(scripts/own-tickets.sh),Bash(scripts/own-tickets.sh:*),Bash(gh issue create:*),Bash(gh repo view:*),Bash(git log:*),Bash(git grep:*),Edit(build/**)"
+            --disallowedTools "Bash(gh issue edit:*),Bash(gh issue comment:*),Bash(gh issue close:*),Bash(gh issue reopen:*),Bash(gh issue delete:*),Bash(gh issue transfer:*)"
+
+      # The action hides what Claude wrote, as the log of a run is public. When the run fails, this prints Claude's last
+      # message alone, which names the cause: a refused token or a usage limit, for example.
+      - name: Why Claude stopped
+        if: failure()
+        run: |
+          jq -r '.[] | select(.type == "result") | "\(.subtype): \(.result // "no message")"' "$RUNNER_TEMP/claude-execution-output.json" || true
+
+      # Every ticket the Claude GitHub App created since the run began, read from the tracker and not from what Claude
+      # printed. A tracker that cannot be read leaves the summary empty and does not fail the run. Skipped when the run
+      # stopped before it noted its beginning: with no time to compare, every ticket would count as created.
+      # shortcut: a ticket that a Triage ticket run splits off in the same minutes is linked too; tell the two apart
+      # by the first line of the body once the two workflows run at the same hour.
+      - name: Link the created ticket in the run's summary
+        if: always() && steps.began.outputs.at
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEGAN: ${{ steps.began.outputs.at }}
+        run: |
+          created=$(gh issue list --state all --limit 20 --json number,author,createdAt \
+            --jq '.[] | select(.author.login == "app/claude" and .createdAt >= env.BEGAN) | .number')
+          if [ -n "$created" ]; then
+            for ticket in $created; do
+              printf 'Ticket [#%s](%s)\n\n' "$ticket" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/issues/$ticket" # a line each
+            done
+          else
+            echo "The run created no ticket."
+          fi >> "$GITHUB_STEP_SUMMARY"
