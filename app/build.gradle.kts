@@ -28,8 +28,8 @@ android {
         targetSdk = 36
         // Literals, one per line: F-Droid reads them from this file without running Gradle (ADR 0005). Those of the latest
         // release: scripts/release.sh raises both, commits and tags, which .github/workflows/release.yml checks.
-        versionCode = 15
-        versionName = "1.6"
+        versionCode = 16
+        versionName = "1.7"
         manifestPlaceholders["label"] = "Scorepad"
         buildConfigField("String", "COMMIT", "null")
     }
