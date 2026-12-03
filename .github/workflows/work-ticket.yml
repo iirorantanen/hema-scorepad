@@ -77,7 +77,10 @@ jobs:
           plugins: mattpocock-skills@claude-plugins-official
           # The deny list repeats "The maintainer's part" of the skill for the commands that would do it. The rulesets on main
           # and on v* tags (README, Development) are what enforces it.
+          # "opus" is the alias of the latest Opus. Without the two, the run takes the defaults of the subscription's plan.
           claude_args: |
+            --model opus
+            --effort high
             --mcp-config ${{ runner.temp }}/mcp.json
             --allowedTools "Bash(./gradlew:*),Bash(scripts/emulator.sh:*),Bash(git:*),Bash(gh:*),Bash(curl:*),Bash(python3 -m http.server:*),mcp__playwright"
             --disallowedTools "Bash(gh pr merge:*),Bash(gh release:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh issue close:*),Bash(git tag:*)"
