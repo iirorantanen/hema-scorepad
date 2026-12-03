@@ -32,7 +32,8 @@ jobs:
       - name: Test build
         if: github.event_name == 'push'
         run: |
-          ./gradlew :app:assembleDebug -Pcommit="$GITHUB_SHA"
+          # --stacktrace: packageDebug once failed here with no message and passed on a rerun.
+          ./gradlew :app:assembleDebug -Pcommit="$GITHUB_SHA" --stacktrace
           mv app/build/outputs/apk/debug/app-debug.apk "hema-scorepad-test-${GITHUB_SHA::7}.apk"
 
       - uses: actions/upload-artifact@v7
