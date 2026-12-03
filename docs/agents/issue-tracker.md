@@ -15,6 +15,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **A spec that changes an open ticket**: comment on that ticket, naming the spec and what it changes there. The ticket's reader then finds the spec without searching the tracker.
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **List open Dependabot alerts**: `gh api --paginate 'repos/{owner}/{repo}/dependabot/alerts?state=open' --jq '.[] | {number, package: .dependency.package.name, severity: .security_advisory.severity, summary: .security_advisory.summary}'`. A triage run lists every open alert that no ticket names, beside the unlabeled issues.
+- **Close with a commit**: a commit that finishes a ticket carries `Closes #<number>` on a line of its own. The Close tickets workflow closes the ticket when the commit is pushed to `development`; no `gh issue close` is needed.
 - **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`. On an already-closed issue, `gh issue close --comment` drops the comment and still exits 0.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.

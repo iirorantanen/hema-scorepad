@@ -1,0 +1,30 @@
+# Closes each ticket that a commit pushed to development names with `Closes #<number>` on a line of its own, and says on
+# the ticket which commit. GitHub itself closes such a ticket only when the commit reaches the default branch, `main`,
+# which moves at a release: until then the open ticket blocked every ticket that waits for it.
+# A ticket that is already closed stays as it is and gets no second comment.
+name: Close tickets
+
+on:
+  push:
+    branches: [development]
+
+permissions:
+  issues: write
+
+jobs:
+  close:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Close the tickets the pushed commits name
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The commit messages are read from the event's file and only digits leave jq: a message is text its author chose.
+          # shortcut: reads the commits the push event lists, and GitHub caps that list; read `git log` of the pushed range
+          # from a checkout once a push carries more commits than the event lists.
+          jq -r '.commits[] | .id as $id | .message | scan("(?m)^[Cc]loses #([0-9]+)\\r?$") | "\(.[0]) \($id)"' "$GITHUB_EVENT_PATH" |
+            while read -r ticket commit; do
+              gh issue close "$ticket" --repo "$GITHUB_REPOSITORY" \
+                --comment "Closed by $commit on \`development\`. The change ships with the next release." ||
+                echo "::warning::Could not close #$ticket, which $commit names."
+            done

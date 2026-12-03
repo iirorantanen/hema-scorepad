@@ -73,7 +73,7 @@ Done when every finding is fixed or kept with its reason.
 6. Fetch `origin`. When `development` has moved since the branch was made, `git merge-base --is-ancestor origin/development HEAD` fails: rebase the branch onto `origin/development`, push it with `git push --force-with-lease` and go back to 5, so the checks run on the code that lands.
 7. Merge the pull request by rebase, so each commit lands on `development` with its message, and the `Closes #<number>` line in it, unchanged: `gh pr merge <pr> --rebase --match-head-commit <the commit whose checks passed>`. A merge refused because `development` moved goes back to 6.
 
-The ticket stays open and assigned to the repository owner: it closes at the release that ships the change, and the assignee keeps the next run from taking it again.
+The run does not close the ticket. Once the commit is on `development`, the Close tickets workflow closes each ticket the commit names with `Closes #<number>`, which unblocks the tickets that wait for it. Until then the ticket stays open and assigned to the repository owner, and the assignee keeps the next run from taking it again.
 
 Done when the pull request is merged and its address is the last line the run prints.
 
