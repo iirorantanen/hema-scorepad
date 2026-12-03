@@ -1,9 +1,9 @@
 ---
 name: triage-ticket
-description: Triage one `needs-triage` ticket unattended, into an Agent Brief and `ready-for-agent` or into questions for the maintainer. Use when asked to triage a ticket or the next ticket with no person to ask, with or without a ticket number.
+description: Triage one `needs-triage` ticket unattended, into an Agent Brief and `ready-for-agent` or `ready-for-human`, or into the reserved decisions asked of the maintainer. Use when asked to triage a ticket or the next ticket with no person to ask, with or without a ticket number.
 ---
 
-Triage one ticket with no person to ask. The maintainer's part of a triage is the decisions. The run asks for them on the ticket, the maintainer answers in a comment, and a later run reads the answers.
+Triage one ticket with no person to ask. The run **settles** a decision by taking the option it recommends, and asks the maintainer only a **reserved** decision, one of the kinds listed in step 3. It asks on the ticket, the maintainer answers in a comment, and a later run reads the answers.
 
 The tracker's commands are in `docs/agents/issue-tracker.md`, the labels in `docs/agents/triage-labels.md`, the terms in `GLOSSARY.md`, the decisions already made in `docs/adr/`.
 
@@ -26,7 +26,7 @@ Done when the ticket's number and title are stated, or the run has ended with "n
 ### 2. Gather
 
 - The ticket: body, every comment, labels, and each ticket it names.
-- Earlier triage notes on it, the comments under `## Triage Notes`: a question the maintainer has answered since is a decision made.
+- Earlier triage notes on it, the comments under `## Triage Notes`: a question the maintainer has answered since is a decision made. A decision settled there stays settled, unless a comment of the repository owner's names it: that comment overrules it, and the decision is made as the comment says. A settled decision that rests on the answer to a reserved decision is settled again once that answer is in.
 - The code the ticket would change, found by the terms of `GLOSSARY.md`, and the ADRs of that area.
 - Each statement the ticket makes about what the app does today, checked against the code or `docs/behaviour.md`. For a bug, the code path that produces it.
 - Whether the code already does what the ticket asks, searched by the concept and not only by the ticket's words.
@@ -38,21 +38,34 @@ Done when each statement about today's behaviour is marked "holds" or "does not 
 
 A decision is a choice the maintainer would notice in the result: what the app does, what a display shows, a wording, a term, the scope, which of the Android app and the browser version gets the change. How the code is arranged is the choice of the run that works the ticket, and is no decision here.
 
-A decision is **made** when the ticket's body or a comment of the repository owner's makes it. Every other decision is **open**, and the run makes none: a recommendation of its own that the maintainer has not confirmed is an open decision.
+A decision is **made** when the ticket's body or a comment of the repository owner's makes it. Every other decision the run settles or asks:
 
-Done when every decision is listed as made, with the place that makes it, or as open, with the options found and the one recommended with its reason. Every item the ticket lists under "Open for triage" is on the list.
+- **Reserved** is a decision of one of these kinds. The run asks it of the maintainer.
+  1. a decision a later ticket cannot take back once a release is out: what the app stores, a permission, an application ID, what a release gives away or takes away;
+  2. a decision that changes what the project says of itself or sells: the privacy text, the store listing, Deluxe and its price, the licence, the name;
+  3. a decision that goes against something written down: an ADR, `GLOSSARY.md`, `.out-of-scope/`, a principle in the behaviour reference, or the ticket itself;
+  4. whether to build at all, and what the referee gets where the ticket does not say.
+- **Settled** is every other decision, a matter of taste with no precedent in the app included. The run settles it by taking the option it recommends, and records the options and the reason in the triage notes.
+
+A statement the ticket rests on that does not hold is a reserved decision of kind 3, and is asked: the work would go against the ticket itself. Where the ticket does not say what the referee gets, the question proposes one smallest version, what the referee sees and does, as the recommended option, so that "as recommended" is an answer.
+
+Done when every decision is listed as made, with the place that makes it; as settled, with the options found and the one taken with its reason; or as reserved, with its kind, the options found and the one recommended with its reason. Every item the ticket lists under "Open for triage" is on the list.
 
 ### 4. Apply one outcome
 
+The first row that fits the ticket applies.
+
 | What the run found | Outcome |
 |---|---|
-| No decision is open, the work fits one pull request a person can review, and it needs nothing under "The maintainer's part" of `.claude/skills/work-ticket/SKILL.md` | **Promote** |
-| A decision is open | **Ask** |
-| Anything else: the code already does it, `.out-of-scope/` rejects the concept, a statement the ticket rests on does not hold, the work needs the maintainer's part, or it needs a split | **Recommend** |
+| The code already does it, `.out-of-scope/` rejects the concept, or the work does not fit one pull request a person can review | **Recommend** |
+| A reserved decision is open | **Ask** |
+| No reserved decision is open, and the work needs something under "The maintainer's part" of `.claude/skills/work-ticket/SKILL.md` besides the merge and the closing, which every ticket needs | **Promote** to `ready-for-human` |
+| No reserved decision is open | **Promote** to `ready-for-agent` |
 
 **Promote.** The run that works the ticket reads the body as its spec, so the body becomes the brief:
 
-1. Replace the body (`gh issue edit <number> --body-file <file>`, the file under `build/`) with: the line above, a paragraph naming where each decision was made (the maintainer's comment and its date, the term in `GLOSSARY.md`, the ADR) and the tickets this one relates to, then the brief:
+1. Comment under `## Triage Notes`, in the form of the Ask outcome below with no reserved decision: the ticket is promoted, each decision made with the place that makes it, and each decision settled with its options and its reason. The body it replaces stays in the ticket's edit history.
+2. Replace the body (`gh issue edit <number> --body-file <file>`, the file under `build/`) with: the line above, a paragraph naming where each decision came from (the maintainer's comment and its date, the term in `GLOSSARY.md`, the ADR, or "settled in triage" with a link to the triage notes that settle it) and the tickets this one relates to, then the brief:
 
    ```markdown
    ## Agent Brief
@@ -72,28 +85,33 @@ Done when every decision is listed as made, with the place that makes it, or as 
    **Out of scope:**
    ```
 
-   The brief states behaviour and leaves the way to build it open. It names types, functions and glossary terms, and no file path or line number, which go stale while the ticket waits. Each acceptance criterion can be checked on its own. Every decision of step 3 is in the brief. A decision that defines a term or that an ADR should record is in it as a change to `GLOSSARY.md` or as a named new file under `docs/adr/`.
-2. Add a blocker edge for each open ticket the work depends on.
-3. Leave exactly one of `bug` and `enhancement` on the ticket, and replace its state label with `ready-for-agent`.
-4. Comment under `## Triage Notes`: the ticket was promoted, with the list of decisions and where each was made. The body it replaced stays in the ticket's edit history.
+   A brief for `ready-for-human` has one more line under the summary, `**Not delegated:**`, naming what the work needs under "The maintainer's part" of the `work-ticket` skill.
 
-**Ask.** Comment, and replace the state label with `needs-info`. The body stays as it is.
+   The brief states behaviour and leaves the way to build it open. It names types, functions and glossary terms, and no file path or line number, which go stale while the ticket waits. Each acceptance criterion can be checked on its own. Every decision of step 3 is in the brief. A decision that defines a term or that an ADR should record is in it as a change to `GLOSSARY.md` or as a named new file under `docs/adr/`.
+3. Add a blocker edge for each open ticket the work depends on.
+4. Leave exactly one of `bug` and `enhancement` on the ticket, and replace its state label with `ready-for-agent` or `ready-for-human`.
+
+**Ask.** Comment, and replace the state label with `needs-info`. The body stays as it is. The settled decisions are recorded beside the reserved ones, so that one answer finishes the triage.
 
 ```markdown
 ## Triage Notes
 
 **Established so far:**
 
-- each decision made, and each finding of step 2 the brief will need
+- each decision made, with the place that makes it, and each finding of step 2 the brief will need
 
-**Open decisions (@<repository owner>):**
+**Settled in triage:**
 
-1. The question. Options: A, B. Recommended: A, because ...
+- The decision: A. Options: A, B. Taken because ...
+
+**Reserved decisions (@<repository owner>):**
+
+1. The question. Kind 2. Options: A, B. Recommended: A, because ...
 ```
 
-Each question can be answered in a line, and "as recommended" is an answer.
+Each question can be answered in a line, and "as recommended" is an answer. A comment of the repository owner's that names a settled decision overrules it.
 
-**Recommend.** Comment under `## Triage Notes` with the finding, the file or search that shows it, and the outcome recommended: closing as already done, `wontfix`, `ready-for-human`, a correction of the ticket, or a split with the title and a line of scope for each new ticket. Replace the state label with `needs-triage`.
+**Recommend.** Comment under `## Triage Notes` with the finding, the file or search that shows it, and the outcome recommended: closing as already done, `wontfix`, or a split with the title and a line of scope for each new ticket. Replace the state label with `needs-triage`.
 
 Done when the ticket carries one state label and one category label, and the address of the `## Triage Notes` comment is the last line the run prints.
 
@@ -101,6 +119,7 @@ Done when the ticket carries one state label and one category label, and the add
 
 The run changes one ticket and nothing else. It leaves these to the maintainer:
 
-- closing a ticket, and the labels `wontfix` and `ready-for-human`
+- the reserved decisions of step 3
+- closing a ticket, and the label `wontfix`
 - creating a ticket, a split included
 - every file of the repository, `.out-of-scope/`, `GLOSSARY.md` and `docs/adr/` included
