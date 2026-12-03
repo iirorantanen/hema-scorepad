@@ -114,6 +114,8 @@ fun showScreen(scoreboard: Scoreboard) {
     element("settings").onclick = { settings.showModal() }
     val licences = dialog("licences-dialog")
     element("licences").onclick = { licences.showModal() }
+    val privacy = dialog("privacy-dialog")
+    element("privacy").onclick = { privacy.showModal() }
     listOf(pointLog, confirmation, settings).forEach { it.addEventListener("close", { switchRelease() }) }
     // The bout rules stop a step below the lowest bout length and point cap, and set both to the defaults of a different ruleset.
     fun change(id: String, changed: Settings.() -> Settings) {

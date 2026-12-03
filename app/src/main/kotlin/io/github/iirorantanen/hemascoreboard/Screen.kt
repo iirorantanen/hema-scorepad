@@ -99,7 +99,7 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var showLicences by rememberSaveable { mutableStateOf(false) }
+    var settingsText by rememberSaveable { mutableStateOf<SettingsText?>(null) }
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(Color.Black).flash(Color.White.takeIf { flash != null && flash.fencer == null })) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
@@ -140,11 +140,12 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     val volumeButtonsScore = bout.volumeButtonsScore
     if (showLog) PointLog(bout.log, showReadings = bout.settings.timerOn, volumeButtonsScore) { showLog = false }
     if (showSettings) {
-        // The licences open in place of the settings, and closing them returns to the settings.
-        if (showLicences) {
-            Licences(volumeButtonsScore) { showLicences = false }
+        // The licences and the privacy text open in place of the settings, and closing them returns to the settings.
+        val text = settingsText
+        if (text != null) {
+            SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
         } else {
-            SettingsDialog(bout.nextSettings, volumeButtonsScore, { onAction(RefereeAction.ChangeSettings(it)) }, { showLicences = true }) {
+            SettingsDialog(bout.nextSettings, volumeButtonsScore, { onAction(RefereeAction.ChangeSettings(it)) }, { settingsText = it }) {
                 showSettings = false
             }
         }
@@ -190,11 +191,11 @@ private fun SettingsDialog(
     settings: Settings,
     volumeButtonsScore: Boolean,
     onChange: (Settings) -> Unit,
-    onShowLicences: () -> Unit,
+    onShowText: (SettingsText) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        // Scrolls in landscape on a phone, where the release number and Licences fall below the display.
+        // Scrolls in landscape on a phone, where the release number, Licences and Privacy fall below the display.
         Column(Modifier.fillMaxWidth().background(darkGrey).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -250,26 +251,34 @@ private fun SettingsDialog(
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText.copy(color = Color.LightGray),
             )
-            Control("Licences", "Show the licences", onShowLicences)
+            Row {
+                SettingsText.entries.forEach { text -> Control(text.title, "Show the ${text.what}") { onShowText(text) } }
+            }
         }
     }
 }
 
-/** The licence texts of the scoreboard and of the libraries it contains, from app/build.gradle.kts. Only the text scrolls. */
+/** A text the settings open in place of themselves: app/build.gradle.kts writes its [asset]. */
+private enum class SettingsText(val title: String, val what: String, val asset: String) {
+    LICENCES("Licences", "licences", "licences.txt"),
+    PRIVACY("Privacy", "privacy text", "privacy.txt"),
+}
+
+/** The licence texts or the privacy text. Only the text scrolls. */
 @Composable
-private fun Licences(volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
+private fun SettingsTextDialog(settingsText: SettingsText, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val text = remember { context.assets.open("licences.txt").bufferedReader().use { it.readText() } }
+    val text = remember(settingsText) { context.assets.open(settingsText.asset).bufferedReader().use { it.readText() } }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
-            BasicText(text = "Licences", style = dialogTitle)
+            BasicText(text = settingsText.title, style = dialogTitle)
             BasicText(
                 text = text,
                 modifier = Modifier.weight(1f, fill = false).padding(top = 12.dp).verticalScroll(rememberScrollState()),
                 style = dialogText.copy(fontSize = 14.sp),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Control("Close", "Close the licences", onDismiss)
+                Control("Close", "Close the ${settingsText.what}", onDismiss)
             }
         }
     }

@@ -26,16 +26,24 @@ kotlin {
 
 // The Licences in the settings (GLOSSARY.md): index.html gets the MIT licence of the scoreboard and the Apache-2.0 text of the one library
 // the site contains, the Kotlin standard library, in place of a line. Its npm packages are tools of the build (build.gradle.kts, npmLockCheck).
+// The Privacy in the settings and the page privacy.html get privacy.txt, the one source of the privacy text (app/build.gradle.kts), in
+// place of a line, with its addresses as links.
 tasks.named<ProcessResources>("jsProcessResources") {
     val mit = rootProject.file("LICENSE")
     val apache = rootProject.file("licences/Apache-2.0.txt")
-    inputs.files(mit, apache)
-    filesMatching("index.html") {
+    val privacy = rootProject.file("privacy.txt")
+    inputs.files(mit, apache, privacy)
+    fun html(text: String) = text.trimEnd().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    filesMatching(listOf("index.html", "privacy.html")) {
         filter { line ->
-            if (line != "@licences@") return@filter line
-            val text = "HEMA Scorepad is under the MIT licence.\n\n${mit.readText().trimEnd()}\n\n" +
-                "It contains a library from Kotlin, under the Apache License, Version 2.0.\n\n${apache.readText().trimStart('\n')}"
-            text.trimEnd().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            when (line) {
+                "@licences@" -> html(
+                    "HEMA Scorepad is under the MIT licence.\n\n${mit.readText().trimEnd()}\n\n" +
+                        "It contains a library from Kotlin, under the Apache License, Version 2.0.\n\n${apache.readText().trimStart('\n')}",
+                )
+                "@privacy@" -> Regex("https://\\S+").replace(html(privacy.readText())) { """<a href="${it.value}">${it.value}</a>""" }
+                else -> line
+            }
         }
     }
 }
