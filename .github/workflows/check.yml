@@ -1,9 +1,10 @@
 # The same check as .githooks/pre-commit, for clones that have not enabled the hook.
+# A push to main runs nothing: its changes were checked on development, and the Release workflow checks the commit a tag releases.
 name: Check
 
 on:
   push:
-    branches: [main]
+    branches: [development]
   pull_request:
 
 permissions:
@@ -23,12 +24,16 @@ jobs:
           java-version: "21"
 
       # Caches the Gradle dependencies: Maven Central answers shared runners with 429, which Gradle reports as "plugin not found".
+      # By default only the default branch, main, saves the cache, and this workflow does not run there: development saves it,
+      # and a pull request into development reads it.
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/development' }}
 
       - name: Bout tests, Kotlin format and Android lint
         run: ./gradlew check
 
-      # A test build of each commit on main (README, Development). The release key is not used here.
+      # A test build of each commit on development (README, Development). The release key is not used here.
       - name: Test build
         if: github.event_name == 'push'
         run: |

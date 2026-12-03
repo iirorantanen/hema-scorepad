@@ -72,7 +72,7 @@ An iPhone gives no vibration, so a signal shows there only with the flash switch
 
 ## Development
 
-Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `main`, on every pull request and before a release build.
+Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `development`, on every pull request and before a release build.
 
 ```bash
 git config core.hooksPath .githooks
@@ -110,7 +110,9 @@ Build the app and install it on a connected device or emulator:
 
 This installs a test build: "Test Scorepad", with the application ID `io.github.iirorantanen.hemascoreboard.test`. It installs next to the released app as an app of its own, so it does not see the bout or the settings the released app saved. Its settings show "Test build" where a release shows its number.
 
-Every push to `main` makes a test build once the check has passed. It is downloaded from that run of the [Check workflow](.github/workflows/check.yml), under Artifacts, as `hema-scorepad-test-<short commit>.apk`, for 14 days; the download needs a GitHub login. Its settings show "Test build" and the first seven characters of the commit. Test builds from GitHub and from a development machine are signed with the same debug key, `app/debug.keystore`, so one installs over the other. A pull request makes no test build.
+Every push to `development` makes a test build once the check has passed. It is downloaded from that run of the [Check workflow](.github/workflows/check.yml), under Artifacts, as `hema-scorepad-test-<short commit>.apk`, for 14 days; the download needs a GitHub login. Its settings show "Test build" and the first seven characters of the commit. Test builds from GitHub and from a development machine are signed with the same debug key, `app/debug.keystore`, so one installs over the other. A pull request makes no test build.
+
+Once a week Dependabot opens pull requests against `development` that update the Gradle libraries and the GitHub Actions, as [`.github/dependabot.yml`](.github/dependabot.yml) sets. The maintainer merges them by hand. GitHub reads that file from the default branch, `main`, so the target applies from the next release; until then a Dependabot pull request against `main` is retargeted to `development` by hand. GitHub documents that Dependabot opens a security update against the default branch whatever the file sets, so such a pull request is retargeted by hand too.
 
 Serve the browser version of the scoreboard on the development machine. The command prints the address, `http://localhost:8080/` while that port is free, and a second address that a phone on the same network can open. It keeps running and builds the page again after a change to the code:
 
