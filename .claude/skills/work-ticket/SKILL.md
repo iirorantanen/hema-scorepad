@@ -96,4 +96,5 @@ The run leaves these to the maintainer, and work that needs one of them stops ea
 - a tag or a release, the signing key and every secret
 - closing a ticket, and any ticket labelled `ready-for-human`
 - a library the ticket does not name
-- `.github/workflows/` and `docs/adr/`, unless the ticket names the file
+- every file under `.github/workflows/`: GitHub refuses a push from the Claude GitHub App that changes one
+- `docs/adr/`, unless the ticket names the file
