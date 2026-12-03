@@ -151,6 +151,23 @@ val licences = tasks.register<Licences>("licences") {
 }
 tasks.named("check") { dependsOn(licences) }
 
+// The Privacy in the settings (GLOSSARY.md): privacy.txt, the one source of the privacy text, as an asset of every build.
+// The browser version and the page privacy.html are built from the same file (browser/build.gradle.kts).
+abstract class Privacy : DefaultTask() {
+    @get:InputFile abstract val source: RegularFileProperty
+
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction fun copy() {
+        source.get().asFile.copyTo(outputDir.file("privacy.txt").get().asFile, overwrite = true)
+    }
+}
+
+val privacy = tasks.register<Privacy>("privacy") {
+    source = rootProject.layout.projectDirectory.file("privacy.txt")
+    outputDir = layout.buildDirectory.dir("generated/privacy")
+}
+
 androidComponents {
     onVariants { variant ->
         // The release build's libraries, whichever build gets the text. Project modules, such as :bout, are the scoreboard's own.
@@ -162,5 +179,6 @@ androidComponents {
             licences.configure { inputs.files(libraries.artifactFiles) }
         }
         variant.sources.assets?.addGeneratedSourceDirectory(licences, Licences::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(privacy, Privacy::outputDir)
     }
 }

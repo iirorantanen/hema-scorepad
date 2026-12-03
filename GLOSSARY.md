@@ -179,3 +179,7 @@ _Avoid_: Preview, nightly, beta, pre-release
 **Licences**:
 The licence texts of the scoreboard and of the libraries it contains, opened from the settings beside the release number. The scoreboard is under the MIT licence; the libraries in the Android app and the browser version are under the Apache License, Version 2.0.
 _Avoid_: Credits, acknowledgements, open-source notices, about
+
+**Privacy**:
+The privacy text: what the scoreboard does with data, which is to collect none, and where to ask about it. Opened from the settings beside the Licences, and published as the page `privacy.html` of the site. Its one source is `privacy.txt`.
+_Avoid_: Privacy policy, data policy, terms

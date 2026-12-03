@@ -118,6 +118,8 @@ dialog form, .row { display: flex; }
 dialog form { padding-top: 12px; }
 dialog form > :last-child, .row > :last-child { margin-inline-start: auto; }
 /* The text scrolls between the title and Close, so Close stays in reach. */
-#licences-dialog[open], #licences-dialog > div { display: flex; flex-direction: column; }
-#licences-dialog > div { min-height: 0; }
-#licences-text { min-height: 0; overflow-y: auto; margin: 12px 0 0; font: 0.875rem system-ui, sans-serif; white-space: pre-wrap; }
+#licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div { display: flex; flex-direction: column; }
+#licences-dialog > div, #privacy-dialog > div { min-height: 0; }
+/* The browser's default link blue is unreadable on the dark grey; the underline marks the link. */
+#privacy-text a { color: inherit; }
+#licences-text, #privacy-text { min-height: 0; overflow-y: auto; margin: 12px 0 0; font: 0.875rem system-ui, sans-serif; white-space: pre-wrap; }

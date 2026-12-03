@@ -48,7 +48,7 @@ The browser version is the scoreboard at a web address:
 
 <https://iirorantanen.github.io/hema-scorepad/>
 
-It needs no install and no account. It is made for current Safari on an iPhone and current Chrome on an Android phone.
+It needs no install and no account, and collects no data: see the [privacy text](https://iirorantanen.github.io/hema-scorepad/privacy.html). It is made for current Safari on an iPhone and current Chrome on an Android phone.
 Open the address once with a network connection. The browser then keeps the files of the scoreboard, and the scoreboard opens with no network connection, in a sports hall for example.
 
 Add the scoreboard to the home screen. Opened from there it fills the screen, with no address bar.
