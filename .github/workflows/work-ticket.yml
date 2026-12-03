@@ -1,10 +1,15 @@
 # Works one `ready-for-agent` ticket into one pull request, unattended: Claude runs the skill .claude/skills/work-ticket.
-# Started by hand only, by someone with write access: Actions, "Work ticket", "Run workflow", or `gh workflow run work-ticket.yml -f ticket=76`.
+# Started every night by the schedule, which takes the next ticket, and by hand by someone with write access: Actions,
+# "Work ticket", "Run workflow", or `gh workflow run work-ticket.yml -f ticket=76`.
 # The pull request comes from the Claude GitHub App, so the Check workflow runs on it and the maintainer can review it.
 # Repository settings it needs are in the README, under Development.
 name: Work ticket
 
 on:
+  # 01:17 UTC, in Helsinki 03:17 in winter and 04:17 in summer. Off the hour, when GitHub starts scheduled runs late.
+  # GitHub disables the schedule of a public repository after 60 days with no activity in the repository.
+  schedule:
+    - cron: "17 1 * * *"
   workflow_dispatch:
     inputs:
       ticket:
@@ -21,7 +26,34 @@ permissions:
   id-token: write # the Claude GitHub App's token is fetched with the run's OIDC token
 
 jobs:
+  # A scheduled run goes on to work a ticket only when no pull request from a factory/ branch is open, drafts included,
+  # and a ticket is ready: the maintainer's reviewing sets the pace, and an empty night starts neither the emulator nor Claude.
+  # A run started by hand skips this job and always goes on.
+  night:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          waiting=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json headRefName \
+            --jq '[.[] | select(.headRefName | startswith("factory/"))] | length')
+          # Step 1 of the skill without the blockers: a night whose only ready tickets are blocked starts Claude, which ends with "no ticket to take".
+          ready=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label ready-for-agent \
+            --search "no:assignee author:$GITHUB_REPOSITORY_OWNER" --json number --jq length)
+          echo "Open factory/ pull requests: $waiting. Ready tickets: $ready."
+          if [ "$waiting" -eq 0 ] && [ "$ready" -gt 0 ]; then echo "go=true" >> "$GITHUB_OUTPUT"; fi
+
   work:
+    needs: night
+    # "!cancelled()": without a status function, a skipped `night` skips this job too.
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.night.outputs.go == 'true') }}
     runs-on: ubuntu-24.04 # image ships the Android SDK and its command-line tools, not the emulator or a system image
     timeout-minutes: 60
     steps:

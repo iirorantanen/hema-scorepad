@@ -162,6 +162,8 @@ A ticket labelled `ready-for-agent` can be worked with no person at the keyboard
 gh workflow run work-ticket.yml -f ticket=76
 ```
 
+The workflow also starts by itself every night at 01:17 UTC and takes the lowest-numbered ready ticket that the repository owner wrote. A night does nothing while a pull request from a `factory/` branch is open, drafts included, or when no ticket is ready. GitHub disables the schedule of a public repository after 60 days with no activity in the repository: Actions, "Work ticket", "Enable workflow" turns it on again.
+
 The log of a run is public, as the repository is. The workflow depends on repository settings. The repository owner sets them once:
 
 - The [Claude GitHub App](https://github.com/apps/claude) is installed on the repository. The pull request comes from it, so the Check workflow runs on the pull request and the owner can review it.
