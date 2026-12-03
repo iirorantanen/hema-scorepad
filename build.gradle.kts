@@ -45,5 +45,9 @@ val npmLockCheck = tasks.register("npmLockCheck") {
         if (shipped.isNotEmpty()) throw GradleException("npm packages not marked dev in $lock: " + shipped.joinToString())
     }
 }
+// Fails when scripts/release.sh, run against a throwaway remote, leaves the remote other than a release should (README, Development).
+val releaseScriptCheck by tasks.registering(Exec::class) {
+    commandLine("sh", "scripts/release-test.sh")
+}
 // The ktlint plugin adds the root check task after this script has run.
-tasks.matching { it.name == "check" }.configureEach { dependsOn(brandCheck, npmLockCheck) }
+tasks.matching { it.name == "check" }.configureEach { dependsOn(brandCheck, npmLockCheck, releaseScriptCheck) }
