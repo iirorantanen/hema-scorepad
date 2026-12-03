@@ -1,6 +1,6 @@
 ---
 name: triage-ticket
-description: Triage one `needs-triage` ticket unattended, into an Agent Brief and `ready-for-agent` or `ready-for-human`, or into the reserved decisions asked of the maintainer. Use when asked to triage a ticket or the next ticket with no person to ask, with or without a ticket number.
+description: Triage one `needs-triage` ticket unattended, into an Agent Brief and `ready-for-agent` or `ready-for-human`, into a ticket closed as done or as rejected, or into the reserved decisions asked of the maintainer. A ticket too large for one pull request is split on the way. Use when asked to triage a ticket or the next ticket with no person to ask, with or without a ticket number.
 ---
 
 Triage one ticket with no person to ask. The run **settles** a decision by taking the option it recommends, and asks the maintainer only a **reserved** decision, one of the kinds listed in step 3. It asks on the ticket, the maintainer answers in a comment, and a later run reads the answers.
@@ -29,10 +29,10 @@ Done when the ticket's number and title are stated, or the run has ended with "n
 - Earlier triage notes on it, the comments under `## Triage Notes`: a question the maintainer has answered since is a decision made. A decision settled there stays settled, unless a comment of the repository owner's names it: that comment overrules it, and the decision is made as the comment says. A settled decision that rests on the answer to a reserved decision is settled again once that answer is in.
 - The code the ticket would change, found by the terms of `GLOSSARY.md`, and the ADRs of that area.
 - Each statement the ticket makes about what the app does today, checked against the code or `docs/behaviour.md`. For a bug, the code path that produces it.
-- Whether the code already does what the ticket asks, searched by the concept and not only by the ticket's words.
+- Each behaviour the ticket asks for, checked against `development`, the branch a ticket is worked on, and searched by the concept and not only by the ticket's words.
 - Whether `.out-of-scope/` holds a rejection of the same concept.
 
-Done when each statement about today's behaviour is marked "holds" or "does not hold" with the file that shows it, and the last two searches each have an answer with the places searched.
+Done when each statement about today's behaviour and each behaviour the ticket asks for is marked "holds" or "does not hold" with the file that shows it or the places searched, and the search of `.out-of-scope/` has an answer with the entries read.
 
 ### 3. List the decisions
 
@@ -44,23 +44,62 @@ A decision is **made** when the ticket's body or a comment of the repository own
   1. a decision a later ticket cannot take back once a release is out: what the app stores, a permission, an application ID, what a release gives away or takes away;
   2. a decision that changes what the project says of itself or sells: the privacy text, the store listing, Deluxe and its price, the licence, the name;
   3. a decision that goes against something written down: an ADR, `GLOSSARY.md`, `.out-of-scope/`, a principle in the behaviour reference, or the ticket itself;
-  4. whether to build at all, and what the referee gets where the ticket does not say.
+  4. whether to build at all, and what the referee gets where the ticket does not say;
+  5. a split into more than three new tickets.
 - **Settled** is every other decision, a matter of taste with no precedent in the app included. The run settles it by taking the option it recommends, and records the options and the reason in the triage notes.
 
 A statement the ticket rests on that does not hold is a reserved decision of kind 3, and is asked: the work would go against the ticket itself. Where the ticket does not say what the referee gets, the question proposes one smallest version, what the referee sees and does, as the recommended option, so that "as recommended" is an answer.
 
+A rejection is the maintainer's. A ticket the run would reject on its own judgement, with no entry in `.out-of-scope/` for the concept, is a reserved decision of kind 4, and is asked with closing as `wontfix` as the recommended option.
+
 Done when every decision is listed as made, with the place that makes it; as settled, with the options found and the one taken with its reason; or as reserved, with its kind, the options found and the one recommended with its reason. Every item the ticket lists under "Open for triage" is on the list.
 
-### 4. Apply one outcome
+### 4. Split a ticket too large for one pull request
+
+A ticket fits when one pull request a person can review does all of it. This step splits a ticket that does not fit. A ticket goes to step 5 whole when it fits, when `.out-of-scope/` rejects it, when every behaviour it asks for holds on `development`, or while whether to build it at all is an open reserved decision.
+
+Cut the ticket into pieces: the smallest piece that is useful by itself, which the ticket keeps, and each other piece, which becomes a new ticket. The cut goes on the list of step 3 as a decision the run settles, with its options and its reason. A cut of kind 5 goes on the list as reserved, with its pieces: the ticket goes to step 5 whole until a comment of the repository owner's makes the cut.
+
+1. Create a ticket for each other piece: `gh issue create --title <title> --body-file <file> --label <category> --label needs-triage`, the file under `build/`. The title names the piece the way the ticket's title names the whole. The body has the form of the repository's stubs:
+
+   ```markdown
+   > *This was generated by AI during triage.*
+
+   <The problem, in a paragraph.>
+
+   - <each behaviour the piece asks for>
+
+   Split out of #<number> in triage (<date>). <How the piece relates to #<number>, in a line.>
+
+   Open for triage:
+
+   - <each decision of step 3 that belongs to the piece and is not made>
+
+   Unrefined stub, to be shaped in triage.
+   ```
+
+2. Add a blocker edge where a piece needs another.
+3. Rewrite the ticket's body to the piece it keeps (`gh issue edit <number> --body-file <file>`): the first line of every body, what the old body says of that piece, and "Split in triage (<date>):" with the number of each new ticket and a line on what it holds.
+
+Step 5 applies an outcome to the ticket as rewritten. A decision of step 3 that belongs to another piece leaves the ticket's list: it is on that piece's "Open for triage" list.
+
+Done when the ticket goes to step 5 whole, or its body holds the piece it keeps and each other piece is an open ticket that names the ticket it was split out of and carries `needs-triage` and one category label.
+
+### 5. Apply one outcome
 
 The first row that fits the ticket applies.
 
 | What the run found | Outcome |
 |---|---|
-| The code already does it, `.out-of-scope/` rejects the concept, or the work does not fit one pull request a person can review | **Recommend** |
+| `.out-of-scope/` rejects the same concept, or a comment of the repository owner's rejects the ticket | **Rejected** |
+| The ticket asks for a behaviour, and every behaviour it asks for holds on `development` | **Done** |
 | A reserved decision is open | **Ask** |
 | No reserved decision is open, and the work needs something under "The maintainer's part" of `.claude/skills/work-ticket/SKILL.md` besides the merge and the closing, which every ticket needs | **Promote** to `ready-for-human` |
 | No reserved decision is open | **Promote** to `ready-for-agent` |
+
+**Rejected.** Comment under `## Triage Notes` with a link to the entry in `.out-of-scope/` or to the comment, and the sentence of it that rejects the ticket. Close the ticket as not planned (`gh issue close <number> --reason "not planned"`), then replace its state label with `wontfix`. The "Prior requests" list of the entry stays as it is: the run writes nothing to `.out-of-scope/`.
+
+**Done.** Comment under `## Triage Notes` with each behaviour the ticket asks for and the file on `development` that shows it. Close the ticket as completed (`gh issue close <number> --reason completed`), then remove its state label.
 
 **Promote.** The run that works the ticket reads the body as its spec, so the body becomes the brief:
 
@@ -111,15 +150,12 @@ The first row that fits the ticket applies.
 
 Each question can be answered in a line, and "as recommended" is an answer. A comment of the repository owner's that names a settled decision overrules it.
 
-**Recommend.** Comment under `## Triage Notes` with the finding, the file or search that shows it, and the outcome recommended: closing as already done, `wontfix`, or a split with the title and a line of scope for each new ticket. Replace the state label with `needs-triage`.
-
-Done when the ticket carries one state label and one category label, and the address of the `## Triage Notes` comment is the last line the run prints.
+Done when the address of the `## Triage Notes` comment is the last line the run prints, and the ticket is in one of three states: open with one state label and one category label; closed as not planned with `wontfix`; or closed as completed with no state label.
 
 ## The maintainer's part
 
-The run changes one ticket and nothing else. It leaves these to the maintainer:
+The run changes the ticket it took and creates the tickets of a split. It leaves these to the maintainer:
 
 - the reserved decisions of step 3
-- closing a ticket, and the label `wontfix`
-- creating a ticket, a split included
+- reopening a ticket
 - every file of the repository, `.out-of-scope/`, `GLOSSARY.md` and `docs/adr/` included

@@ -1,6 +1,7 @@
-# Triages one ticket, unattended: Claude runs the skill .claude/skills/triage-ticket. A ticket whose decisions are all
-# made gets an Agent Brief and `ready-for-agent`, which the Work ticket workflow takes. Every other ticket gets its
-# open decisions as questions to the maintainer, or a recommendation.
+# Triages one ticket, unattended: Claude runs the skill .claude/skills/triage-ticket. A ticket that `development`
+# already satisfies or `.out-of-scope/` rejects is closed, and a ticket too large for one pull request is split. A
+# ticket with a reserved decision open gets it as a question to the maintainer. Every other ticket gets an Agent Brief
+# and `ready-for-agent`, which the Work ticket workflow takes, or `ready-for-human`.
 # Started every night by the schedule, which takes the next ticket in the queue, and by hand by someone with write
 # access: Actions, "Triage ticket", "Run workflow", or `gh workflow run triage-ticket.yml -f ticket=52`.
 # Repository settings it needs are in the README, under Development.
@@ -92,14 +93,15 @@ jobs:
           # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: ${{ inputs.ticket && format('Triage ticket {0} with the triage-ticket skill.', inputs.ticket) || 'Triage the next ticket with the triage-ticket skill.' }}
-          # The run reads the repository and writes to one ticket. The deny list repeats "The maintainer's part" of the
-          # skill for the commands that would do it.
+          # The run reads the repository, writes to the ticket it took and creates the tickets of a split. The deny list
+          # holds reopening, which "The maintainer's part" of the skill names, and the two commands that take a ticket
+          # out of the tracker.
           # "opus" is the alias of the latest Opus. Without the two, the run takes the defaults of the subscription's plan.
           claude_args: |
             --model opus
             --effort high
             --allowedTools "Bash(scripts/triage-queue.sh),Bash(gh issue:*),Bash(gh repo view:*),Bash(git log:*),Bash(git grep:*)"
-            --disallowedTools "Bash(gh issue close:*),Bash(gh issue create:*),Bash(gh issue delete:*),Bash(gh issue transfer:*)"
+            --disallowedTools "Bash(gh issue delete:*),Bash(gh issue reopen:*),Bash(gh issue transfer:*)"
 
       # The action hides what Claude wrote, as the log of a run is public. When the run fails, this prints Claude's last
       # message alone, which names the cause: a refused token or a usage limit, for example.
