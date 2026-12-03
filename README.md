@@ -164,10 +164,16 @@ gh workflow run work-ticket.yml -f ticket=76
 
 The workflow also starts by itself every night at 01:17 UTC and takes the lowest-numbered ready ticket that the repository owner wrote. A night does nothing while a pull request from a `factory/` branch is open, drafts included, or when no ticket is ready. GitHub disables the schedule of a public repository after 60 days with no activity in the repository: Actions, "Work ticket", "Enable workflow" turns it on again.
 
-The log of a run is public, as the repository is. The workflow depends on repository settings. The repository owner sets them once:
+A ticket labelled `needs-triage` is triaged the same way. [`.github/workflows/triage-ticket.yml`](.github/workflows/triage-ticket.yml) runs Claude with the skill in [`.claude/skills/triage-ticket/`](.claude/skills/triage-ticket/SKILL.md) every night at 00:17 UTC, on the lowest-numbered ticket in the queue that [`scripts/triage-queue.sh`](scripts/triage-queue.sh) prints. The run makes no decision of its own. A ticket with a decision left open gets the open decisions as questions in a comment under "Triage Notes", and the label `needs-info`. The maintainer answers in a comment on the ticket, which puts it back in the queue; "as recommended" is an answer. Once every decision is made, a run rewrites the ticket's body as an Agent Brief and labels it `ready-for-agent`, and the Work ticket workflow takes it from there, the same night at the earliest. No person reads the brief before the ticket is worked: the maintainer's review of the pull request is the check. A run closes no ticket and creates none: where it finds that a ticket is already done, should not be built or needs a split, it says so in a comment and leaves the label `needs-triage`. Start a run by hand with a ticket number, or with none for the next in the queue:
+
+```bash
+gh workflow run triage-ticket.yml -f ticket=52
+```
+
+The log of a run is public, as the repository is. Both workflows depend on repository settings. The repository owner sets them once:
 
 - The [Claude GitHub App](https://github.com/apps/claude) is installed on the repository. The pull request comes from it, so the Check workflow runs on the pull request and the owner can review it.
-- The secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from `claude setup-token`. A run counts against the limits of that Claude subscription.
+- The secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from `claude setup-token`. A run counts against the limits of that Claude subscription, and a night can start one run of each workflow.
 - Under Settings, Rules, two rulesets let only the owner push to `main`, and only the owner create, move or delete a `v*` tag, because a tag starts a release with the signing key.
 
 The store listing for F-Droid is in [`fastlane/metadata/android/en-US/`](fastlane/metadata/android/en-US/): the name, the short and the full description, the icon and the phone screenshots F-Droid shows for the app. F-Droid reads them from the source of the release it publishes. The descriptions are drawn from the [behaviour reference](docs/behaviour.md), and the screenshots are taken on the emulator ([`docs/agents/emulator.md`](docs/agents/emulator.md)).

@@ -1,0 +1,81 @@
+# Triages one ticket, unattended: Claude runs the skill .claude/skills/triage-ticket. A ticket whose decisions are all
+# made gets an Agent Brief and `ready-for-agent`, which the Work ticket workflow takes. Every other ticket gets its
+# open decisions as questions to the maintainer, or a recommendation.
+# Started every night by the schedule, which takes the next ticket in the queue, and by hand by someone with write
+# access: Actions, "Triage ticket", "Run workflow", or `gh workflow run triage-ticket.yml -f ticket=52`.
+# Repository settings it needs are in the README, under Development.
+name: Triage ticket
+
+on:
+  # 00:17 UTC, an hour before Work ticket, which can then work a ticket promoted the same night.
+  # GitHub disables the schedule of a public repository after 60 days with no activity in the repository.
+  schedule:
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: "Ticket number. Empty takes the next ticket in the queue."
+        required: false
+        type: string
+
+# One run at a time, so two runs never triage the same ticket. A second run waits.
+concurrency: triage-ticket
+
+permissions:
+  contents: read
+  id-token: write # the Claude GitHub App's token is fetched with the run's OIDC token
+
+jobs:
+  # A scheduled run starts Claude only when the queue holds a ticket. A run started by hand skips this job.
+  night:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          queue=$(scripts/triage-queue.sh)
+          echo "Tickets in the queue:" $queue
+          if [ -n "$queue" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; fi
+
+  triage:
+    needs: night
+    # "!cancelled()": without a status function, a skipped `night` skips this job too.
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.night.outputs.go == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the skill searches `git log` for work already done
+          persist-credentials: false
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: ${{ inputs.ticket && format('Triage ticket {0} with the triage-ticket skill.', inputs.ticket) || 'Triage the next ticket with the triage-ticket skill.' }}
+          # The run reads the repository and writes to one ticket. The deny list repeats "The maintainer's part" of the
+          # skill for the commands that would do it.
+          # "opus" is the alias of the latest Opus. Without the two, the run takes the defaults of the subscription's plan.
+          claude_args: |
+            --model opus
+            --effort high
+            --allowedTools "Bash(scripts/triage-queue.sh),Bash(gh issue:*),Bash(gh repo view:*),Bash(git log:*),Bash(git grep:*)"
+            --disallowedTools "Bash(gh issue close:*),Bash(gh issue create:*),Bash(gh issue delete:*),Bash(gh issue transfer:*)"
+
+      # The action hides what Claude wrote, as the log of a run is public. When the run fails, this prints Claude's last
+      # message alone, which names the cause: a refused token or a usage limit, for example.
+      - name: Why Claude stopped
+        if: failure()
+        run: |
+          jq -r '.[] | select(.type == "result") | "\(.subtype): \(.result // "no message")"' "$RUNNER_TEMP/claude-execution-output.json" || true
