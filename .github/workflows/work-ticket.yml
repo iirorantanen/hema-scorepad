@@ -49,8 +49,10 @@ jobs:
           waiting=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json headRefName \
             --jq '[.[] | select(.headRefName | startswith("factory/"))] | length')
           # Step 1 of the skill without the blockers: a night whose only ready tickets are blocked starts Claude, which ends with "no ticket to take".
-          ready=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label ready-for-agent \
-            --search "no:assignee author:$GITHUB_REPOSITORY_OWNER" --json number --jq length)
+          # A ticket counts when the repository owner or the Claude GitHub App wrote it, as in the skill and in scripts/triage-queue.sh.
+          ready=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label ready-for-agent --limit 200 \
+            --search "no:assignee" --json number,author \
+            --jq '[.[] | select(.author.login == env.GITHUB_REPOSITORY_OWNER or .author.login == "app/claude")] | length')
           echo "Open factory/ pull requests: $waiting. Ready tickets: $ready."
           if [ "$waiting" -eq 0 ] && [ "$ready" -gt 0 ]; then echo "go=true" >> "$GITHUB_OUTPUT"; fi
 
