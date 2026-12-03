@@ -156,6 +156,18 @@ Publishing the site depends on repository settings. The repository owner sets th
 
 When the second job fails on a setting, the GitHub Release is already published. Correct the setting and re-run the failed job within one day: GitHub keeps the built site for that long.
 
+A ticket labelled `ready-for-agent` can be worked with no person at the keyboard. [`.github/workflows/work-ticket.yml`](.github/workflows/work-ticket.yml) runs Claude with the skill in [`.claude/skills/work-ticket/`](.claude/skills/work-ticket/SKILL.md): it takes one ticket, makes the change on a branch `factory/<number>-<name>`, checks it on the emulator and in a browser, puts the pictures on the ticket and opens a pull request. The maintainer reads the pull request and merges it; the run merges nothing. Start a run under Actions, "Work ticket", "Run workflow", with a ticket number, or with none for the lowest-numbered ticket that is ready:
+
+```bash
+gh workflow run work-ticket.yml -f ticket=76
+```
+
+The log of a run is public, as the repository is. The workflow depends on repository settings. The repository owner sets them once:
+
+- The [Claude GitHub App](https://github.com/apps/claude) is installed on the repository. The pull request comes from it, so the Check workflow runs on the pull request and the owner can review it.
+- The secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from `claude setup-token`. A run counts against the limits of that Claude subscription.
+- Under Settings, Rules, two rulesets let only the owner push to `main`, and only the owner create, move or delete a `v*` tag, because a tag starts a release with the signing key.
+
 The store listing for F-Droid is in [`fastlane/metadata/android/en-US/`](fastlane/metadata/android/en-US/): the name, the short and the full description, the icon and the phone screenshots F-Droid shows for the app. F-Droid reads them from the source of the release it publishes. The descriptions are drawn from the [behaviour reference](docs/behaviour.md), and the screenshots are taken on the emulator ([`docs/agents/emulator.md`](docs/agents/emulator.md)).
 
 [`docs/fdroid/io.github.iirorantanen.hemascoreboard.yml`](docs/fdroid/io.github.iirorantanen.hemascoreboard.yml) is a draft of the build recipe F-Droid keeps for the app in its `fdroiddata` repository. From it F-Droid rebuilds each `v*` tag and publishes the APK of that release from GitHub Releases only when the rebuild matches it, signature aside ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). Its build entry holds placeholders until the recipe is submitted.

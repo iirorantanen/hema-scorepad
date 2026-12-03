@@ -1,0 +1,104 @@
+# Works one `ready-for-agent` ticket into one pull request, unattended: Claude runs the skill .claude/skills/work-ticket.
+# Started by hand only, by someone with write access: Actions, "Work ticket", "Run workflow", or `gh workflow run work-ticket.yml -f ticket=76`.
+# The pull request comes from the Claude GitHub App, so the Check workflow runs on it and the maintainer can review it.
+# Repository settings it needs are in the README, under Development.
+name: Work ticket
+
+on:
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: "Ticket number. Empty takes the next ready-for-agent ticket."
+        required: false
+        type: string
+
+# One run at a time, so two runs never take the same ticket. A second run waits.
+concurrency: work-ticket
+
+permissions:
+  contents: read
+  issues: write # the last step comments on the ticket when the run is cut off
+  id-token: write # the Claude GitHub App's token is fetched with the run's OIDC token
+
+jobs:
+  work:
+    runs-on: ubuntu-24.04 # image ships the Android SDK and its command-line tools, not the emulator or a system image
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the skill reads `git log` and compares with origin/main
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # GitHub's rule for hardware acceleration on its Linux runners: the runner's user may open /dev/kvm.
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Step 1 of docs/agents/emulator.md, about 35 seconds. The skill boots the emulator only for a change that needs it.
+      - name: Emulator, system image and virtual device
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          # avdmanager follows XDG_CONFIG_HOME on the runner and the emulator does not: both get one directory.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME"
+          # "|| true": sdkmanager closes the pipe when it is done, which fails `yes` under pipefail.
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;default;x86_64" > /dev/null
+          # The runner's command-line tools (12.0 on 2026-12-03) have no pixel_8. pixel_7 has the same display, 1080 x 2400 at 420 dpi.
+          avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          device=$("$avdmanager" list device -c | grep -x pixel_8 || echo pixel_7)
+          echo no | "$avdmanager" create avd --name hema-scoreboard --package "system-images;android-36;default;x86_64" --device "$device"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+
+      # The browser the skill checks the browser version with (docs/agents/browser-check.md). A tool of the run, in no lock file of the repository.
+      - name: Browser tools
+        run: |
+          cat > "$RUNNER_TEMP/mcp.json" <<'EOF'
+          {"mcpServers": {"playwright": {"command": "npx", "args": ["-y", "@playwright/mcp@0.0.86", "--headless", "--isolated"]}}}
+          EOF
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: ${{ inputs.ticket && format('Work ticket {0} with the work-ticket skill.', inputs.ticket) || 'Take the next ticket with the work-ticket skill.' }}
+          # tdd, code-review and pr, which the skill calls.
+          plugin_marketplaces: https://github.com/anthropics/claude-plugins-official.git
+          plugins: mattpocock-skills@claude-plugins-official
+          # The deny list repeats "The maintainer's part" of the skill for the commands that would do it. The rulesets on main
+          # and on v* tags (README, Development) are what enforces it.
+          claude_args: |
+            --mcp-config ${{ runner.temp }}/mcp.json
+            --allowedTools "Bash(./gradlew:*),Bash(scripts/emulator.sh:*),Bash(git:*),Bash(gh:*),Bash(curl:*),Bash(python3 -m http.server:*),mcp__playwright"
+            --disallowedTools "Bash(gh pr merge:*),Bash(gh release:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh issue close:*),Bash(git tag:*)"
+
+      # Also where the pictures are found when attaching them to the ticket failed.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ticket-pictures
+          path: build/ticket-*/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # A timeout or a crash leaves the ticket claimed with nothing said on it. The skill writes the number it took to the file.
+      - name: Say on the ticket that the run was cut off
+        if: failure() || cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TICKET: ${{ inputs.ticket }}
+        run: |
+          ticket=${TICKET:-$(cat build/work-ticket.number 2>/dev/null || true)}
+          case "$ticket" in '' | *[!0-9]*) exit 0 ;; esac
+          gh issue comment "$ticket" --repo "$GITHUB_REPOSITORY" \
+            --body "The run that worked this ticket was cut off before it finished: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. The ticket is still assigned; remove the assignee to let a run take it again."

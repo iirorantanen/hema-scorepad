@@ -24,6 +24,8 @@ SDK=$(sed -n 's/^sdk.dir=//p' local.properties); echo no | $SDK/cmdline-tools/la
 
 Done when `$SDK/emulator/emulator -list-avds` prints `hema-scoreboard`.
 
+In GitHub Actions, `.github/workflows/work-ticket.yml` has done steps 1 and 2 before the session starts: begin at step 3. Its virtual device is a `pixel_7` where the runner's tools have no `pixel_8`. The display is the same size, 1080 by 2400 at 420 dpi, and bounds are read from step 5 on every machine, never carried over from another.
+
 ## 2. KVM
 
 ```bash

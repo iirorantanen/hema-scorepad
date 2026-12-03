@@ -20,6 +20,10 @@ A Dependabot alert on an npm package: the override and the hand-set entry in `ko
 
 Verifying behaviour on a device: launch, rotation, the display, the volume buttons, which vibration played. See `docs/agents/emulator.md`.
 
+## Browser check
+
+Verifying behaviour of the browser version in a browser: serving the built site, the service worker after a rebuild, reading the page. See `docs/agents/browser-check.md`.
+
 ## Pre-commit hook
 
 Enable it once per clone with `git config core.hooksPath .githooks`. See `README.md`.
