@@ -38,6 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: development
           persist-credentials: false
       - id: check
         env:
@@ -56,6 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: development
           fetch-depth: 0 # the skill searches `git log` for work already done
           persist-credentials: false
 
