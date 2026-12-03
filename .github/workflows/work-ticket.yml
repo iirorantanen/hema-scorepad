@@ -1,7 +1,9 @@
 # Works one `ready-for-agent` ticket into one pull request, unattended: Claude runs the skill .claude/skills/work-ticket.
 # Started every night by the schedule, which takes the next ticket, and by hand by someone with write access: Actions,
 # "Work ticket", "Run workflow", or `gh workflow run work-ticket.yml -f ticket=76`.
-# The pull request comes from the Claude GitHub App, so the Check workflow runs on it and the maintainer can review it.
+# The run works on `development`: its pull request targets `development` and comes from the Claude GitHub App, so the Check
+# workflow runs on it, and the run merges it once the check passes. `main` moves only at a release, which the maintainer makes.
+# GitHub reads this file from the default branch, `main`, for a scheduled run: a change to it takes effect at the next release.
 # Repository settings it needs are in the README, under Development.
 name: Work ticket
 
@@ -27,7 +29,9 @@ permissions:
 
 jobs:
   # A scheduled run goes on to work a ticket only when no pull request from a factory/ branch is open, drafts included,
-  # and a ticket is ready: the maintainer's reviewing sets the pace, and an empty night starts neither the emulator nor Claude.
+  # and a ticket is ready. A run merges its own pull request, so one left open waits for the maintainer: a draft whose check
+  # kept failing, for example, or the work of a run that was cut off. The nights pause until the maintainer has looked.
+  # An empty night starts neither the emulator nor Claude.
   # A run started by hand skips this job and always goes on.
   night:
     if: github.event_name == 'schedule'
@@ -59,7 +63,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the skill reads `git log` and compares with origin/main
+          ref: development # the skill, the code and the base of the factory/ branch
+          fetch-depth: 0 # the skill reads `git log` and compares with origin/development
           persist-credentials: false
 
       - uses: actions/setup-java@v6
@@ -115,7 +120,7 @@ jobs:
             --effort high
             --mcp-config ${{ runner.temp }}/mcp.json
             --allowedTools "Bash(./gradlew:*),Bash(scripts/emulator.sh:*),Bash(git:*),Bash(gh:*),Bash(curl:*),Bash(python3 -m http.server:*),mcp__playwright"
-            --disallowedTools "Bash(gh pr merge:*),Bash(gh release:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh issue close:*),Bash(git tag:*)"
+            --disallowedTools "Bash(gh release:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh issue close:*),Bash(git tag:*)"
 
       # The action hides what Claude wrote, as the log of a run is public. When the run fails, this prints Claude's last
       # message alone, which names the cause: a refused token or a usage limit, for example.

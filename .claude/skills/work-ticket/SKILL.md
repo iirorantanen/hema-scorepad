@@ -3,7 +3,7 @@ name: work-ticket
 description: Work one `ready-for-agent` ticket into one pull request, unattended. Use when asked to work a ticket or take the next ticket, with or without a ticket number.
 ---
 
-Work one ticket into one pull request that the maintainer merges. The run is unattended: a step that cannot reach its "Done when" ends the run by **Stopping early**, with no question to anyone.
+Work one ticket into one pull request against `development`, which the run merges itself once its checks pass. The run is unattended: a step that cannot reach its "Done when" ends the run by **Stopping early**, with no question to anyone.
 
 The tracker's commands are in `docs/agents/issue-tracker.md`, the labels in `docs/agents/triage-labels.md`, the rules a review applies in `CODING_STANDARDS.md`.
 
@@ -21,7 +21,7 @@ Done when the ticket's number and title are stated, or the run has ended with "n
 
 ### 2. Check the work is still to do
 
-Read `git log --grep "#<number>"` and check each acceptance criterion against the code on `main`.
+Read `git log --grep "#<number>"` and check each acceptance criterion against the code on `development`.
 
 Done when each criterion is marked "holds" or "does not hold", with the file or command that shows it. If all hold, comment that list on the ticket, change nothing else and end the run: the maintainer closes the ticket.
 
@@ -29,7 +29,7 @@ Done when each criterion is marked "holds" or "does not hold", with the file or 
 
 Assign the ticket to the repository owner (`gh repo view --json owner --jq .owner.login`). This is the run's first write and the claim that step 1 of another run reads.
 
-Branch `factory/<number>-<slug>` from `origin/main`. In GitHub Actions the branch is made in the checkout. On the maintainer's machine it is made in a sibling worktree, `../hema-scorepad-<number>`, with `local.properties` copied in, so the main checkout stays as it is.
+Branch `factory/<number>-<slug>` from `origin/development`. In GitHub Actions the branch is made in the checkout. On the maintainer's machine it is made in a sibling worktree, `../hema-scorepad-<number>`, with `local.properties` copied in, so the maintainer's own checkout stays as it is.
 
 Done when `git status --short --branch` in the place of work shows the new branch with no changes.
 
@@ -44,7 +44,7 @@ Done when `./gradlew check` passes and each acceptance criterion holds.
 
 ### 5. Check what a referee sees
 
-The paths in `git diff --name-only origin/main` choose the checks:
+The paths in `git diff --name-only origin/development` choose the checks:
 
 | The diff touches | Check | Guide |
 |---|---|---|
@@ -59,19 +59,23 @@ Done when every acceptance criterion a referee can see has a picture that shows 
 
 ### 6. Review once
 
-Run the `code-review` skill on the diff from `origin/main`, with the ticket as the spec. Fix each finding that is right, then repeat `./gradlew check` and the checks of step 5 that the fixes touch. Keep each finding that is rejected, with the reason, for step 7. The review runs once.
+Run the `code-review` skill on the diff from `origin/development`, with the ticket as the spec. Fix each finding that is right, then repeat `./gradlew check` and the checks of step 5 that the fixes touch. Keep each finding that is rejected, with the reason, for step 7. The review runs once.
 
 Done when every finding is fixed or kept with its reason.
 
-### 7. Commit, push and open the pull request
+### 7. Commit, push, open the pull request and merge it
 
 1. One commit, in the form `git log` shows: a Conventional Commits subject, a body that says why, and `Closes #<number>` on a line of its own.
 2. Push the branch.
 3. Put the pictures on the ticket in one comment, as `docs/agents/issue-tracker.md` describes under "Pictures on a ticket".
-4. Open the pull request against `main`. Its body follows the `pr` skill's template, Evidence links the ticket comment, and a last section, `## Judgement calls`, lists every choice the ticket did not make, every decision the brief marks as settled in triage with a link to the triage notes, or to the comment of the repository owner's that overrules it, and every rejected review finding with its reason.
+4. Open the pull request against `development`. Its body follows the `pr` skill's template, Evidence links the ticket comment, and a last section, `## Judgement calls`, lists every choice the ticket did not make, every decision the brief marks as settled in triage with a link to the triage notes, or to the comment of the repository owner's that overrules it, and every rejected review finding with its reason.
 5. Wait for the pull request's checks: `gh pr checks <pr> --watch`. A failing check is fixed and pushed as a further commit.
+6. Fetch `origin`. When `development` has moved since the branch was made, `git merge-base --is-ancestor origin/development HEAD` fails: rebase the branch onto `origin/development`, push it with `git push --force-with-lease` and go back to 5, so the checks run on the code that lands.
+7. Merge the pull request by rebase, so each commit lands on `development` with its message, and the `Closes #<number>` line in it, unchanged: `gh pr merge <pr> --rebase --match-head-commit <the commit whose checks passed>`. A merge refused because `development` moved goes back to 6.
 
-Done when the pull request is open, its checks pass, and its address is the last line the run prints.
+The ticket stays open and assigned to the repository owner: it closes at the release that ships the change, and the assignee keeps the next run from taking it again.
+
+Done when the pull request is merged and its address is the last line the run prints.
 
 ## Stopping early
 
@@ -82,13 +86,13 @@ Every stop leaves a comment on the ticket that says what was found, with the fil
 | The spec leaves a decision open, or a statement in it does not hold | Relabels to `needs-info`, removes the assignee |
 | The work needs something under **The maintainer's part** | Relabels to `needs-info`, removes the assignee |
 | The work does not fit one pull request a person can review | Proposes the split in the comment, relabels to `needs-triage`, removes the assignee |
-| A check keeps failing after the cause was looked for | Pushes the branch and opens a draft pull request that shows the failure; the label and the assignee stay |
+| A check keeps failing after the cause was looked for | Pushes the branch and opens a draft pull request that shows the failure, which it does not merge; the label and the assignee stay |
 
 ## The maintainer's part
 
 The run leaves these to the maintainer, and work that needs one of them stops early:
 
-- merging a pull request, and any push to `main`
+- any push to `main`
 - a tag or a release, the signing key and every secret
 - closing a ticket, and any ticket labelled `ready-for-human`
 - a library the ticket does not name
