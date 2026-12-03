@@ -93,14 +93,17 @@ jobs:
           # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: ${{ inputs.ticket && format('Triage ticket {0} with the triage-ticket skill.', inputs.ticket) || 'Triage the next ticket with the triage-ticket skill.' }}
-          # The run reads the repository, writes to the ticket it took and creates the tickets of a split. The deny list
-          # holds reopening, which "The maintainer's part" of the skill names, and the two commands that take a ticket
-          # out of the tracker.
+          # The run reads the repository, writes to the ticket it took and creates the tickets of a split.
+          # "--permission-mode default" makes the allow list strict: a call that no rule covers is denied. In auto mode,
+          # the action's own default, a safety review can pass such a call. `Edit(build/**)` lets the run write one kind
+          # of file, the body of a ticket or of a comment. The deny list holds reopening, which "The maintainer's part"
+          # of the skill names, and the two commands that take a ticket out of the tracker.
           # "opus" is the alias of the latest Opus. Without the two, the run takes the defaults of the subscription's plan.
           claude_args: |
             --model opus
             --effort high
-            --allowedTools "Bash(scripts/triage-queue.sh),Bash(gh issue:*),Bash(gh repo view:*),Bash(git log:*),Bash(git grep:*)"
+            --permission-mode default
+            --allowedTools "Bash(scripts/triage-queue.sh),Bash(gh issue:*),Bash(gh repo view:*),Bash(git log:*),Bash(git grep:*),Edit(build/**)"
             --disallowedTools "Bash(gh issue delete:*),Bash(gh issue reopen:*),Bash(gh issue transfer:*)"
 
       # The action hides what Claude wrote, as the log of a run is public. When the run fails, this prints Claude's last

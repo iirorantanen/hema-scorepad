@@ -121,12 +121,16 @@ jobs:
           # tdd, code-review and pr, which the skill calls.
           plugin_marketplaces: https://github.com/anthropics/claude-plugins-official.git
           plugins: mattpocock-skills@claude-plugins-official
+          # "--permission-mode acceptEdits" lets the run edit the files of the checkout and makes the allow list strict
+          # for every other call: one that no rule covers is denied. In auto mode, the action's own default, a safety
+          # review can pass such a call.
           # The deny list repeats "The maintainer's part" of the skill for the commands that would do it. The rulesets on main
           # and on v* tags (README, Development) are what enforces it.
           # "opus" is the alias of the latest Opus. Without the two, the run takes the defaults of the subscription's plan.
           claude_args: |
             --model opus
             --effort high
+            --permission-mode acceptEdits
             --mcp-config ${{ runner.temp }}/mcp.json
             --allowedTools "Bash(./gradlew:*),Bash(scripts/emulator.sh:*),Bash(git:*),Bash(gh:*),Bash(curl:*),Bash(python3 -m http.server:*),mcp__playwright"
             --disallowedTools "Bash(gh release:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh issue close:*),Bash(git tag:*)"
