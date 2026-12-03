@@ -6,6 +6,9 @@
 # GitHub reads this file from the default branch, `main`, for a scheduled run: a change to it takes effect at the next release.
 # Repository settings it needs are in the README, under Development.
 name: Work ticket
+# The title of a run in the Actions run list. GitHub sets it when the run starts, so it names only a ticket the run was
+# started with. The run's summary names the ticket of every run.
+run-name: "${{ inputs.ticket && format('Work ticket #{0}', inputs.ticket) || 'Work ticket' }}"
 
 on:
   # 01:17 UTC, in Helsinki 03:17 in winter and 04:17 in summer. Off the hour, when GitHub starts scheduled runs late.
@@ -54,7 +57,11 @@ jobs:
             --search "no:assignee" --json number,author \
             --jq '[.[] | select(.author.login == env.GITHUB_REPOSITORY_OWNER or .author.login == "app/claude")] | length')
           echo "Open factory/ pull requests: $waiting. Ready tickets: $ready."
-          if [ "$waiting" -eq 0 ] && [ "$ready" -gt 0 ]; then echo "go=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$waiting" -eq 0 ] && [ "$ready" -gt 0 ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The run took no ticket. Open factory/ pull requests: $waiting. Ready tickets: $ready." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   work:
     needs: night
@@ -140,14 +147,29 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      # A timeout or a crash leaves the ticket claimed with nothing said on it. The skill writes the number it took to the file.
-      - name: Say on the ticket that the run was cut off
-        if: failure() || cancelled()
+      # The skill writes the number it took to the file.
+      - name: Name the ticket in the run's summary
+        id: ticket
+        if: always()
         env:
-          GH_TOKEN: ${{ github.token }}
           TICKET: ${{ inputs.ticket }}
         run: |
           ticket=${TICKET:-$(cat build/work-ticket.number 2>/dev/null || true)}
-          case "$ticket" in '' | *[!0-9]*) exit 0 ;; esac
-          gh issue comment "$ticket" --repo "$GITHUB_REPOSITORY" \
+          case "$ticket" in
+            '') echo "The run took no ticket." >> "$GITHUB_STEP_SUMMARY" ;;
+            *[!0-9]*) ;; # the run was started with something else than a number: no ticket to link or to comment on
+            *)
+              echo "number=$ticket" >> "$GITHUB_OUTPUT"
+              echo "Ticket [#$ticket]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/issues/$ticket)" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac
+
+      # A timeout or a crash leaves the ticket claimed with nothing said on it.
+      - name: Say on the ticket that the run was cut off
+        if: (failure() || cancelled()) && steps.ticket.outputs.number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TICKET: ${{ steps.ticket.outputs.number }}
+        run: |
+          gh issue comment "$TICKET" --repo "$GITHUB_REPOSITORY" \
             --body "The run that worked this ticket was cut off before it finished: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. If the ticket is assigned, remove the assignee to let a run take it again."

@@ -5,6 +5,9 @@
 # access: Actions, "Triage ticket", "Run workflow", or `gh workflow run triage-ticket.yml -f ticket=52`.
 # Repository settings it needs are in the README, under Development.
 name: Triage ticket
+# The title of a run in the Actions run list. GitHub sets it when the run starts, so it names only a ticket the run was
+# started with. The run's summary names the ticket of every run.
+run-name: "${{ inputs.ticket && format('Triage ticket #{0}', inputs.ticket) || 'Triage ticket' }}"
 
 on:
   # 00:17 UTC, an hour before Work ticket, which can then work a ticket promoted the same night.
@@ -23,6 +26,7 @@ concurrency: triage-ticket
 
 permissions:
   contents: read
+  issues: read # the triage job reads the queue to name the ticket in the run's summary
   id-token: write # the Claude GitHub App's token is fetched with the run's OIDC token
 
 jobs:
@@ -46,7 +50,11 @@ jobs:
         run: |
           queue=$(scripts/triage-queue.sh)
           echo "Tickets in the queue:" $queue
-          if [ -n "$queue" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$queue" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The queue was empty: the run triaged no ticket." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   triage:
     needs: night
@@ -60,6 +68,24 @@ jobs:
           ref: development
           fetch-depth: 0 # the skill searches `git log` for work already done
           persist-credentials: false
+
+      # The ticket the skill takes: the number the run was started with, or the first in the queue.
+      # A queue that cannot be read leaves the summary empty and does not stop the run.
+      - name: Name the ticket in the run's summary
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TICKET: ${{ inputs.ticket }}
+        run: |
+          if [ -z "$TICKET" ]; then
+            queue=$(scripts/triage-queue.sh)
+            TICKET=${queue%%[!0-9]*} # the first number
+          fi
+          if [ -n "$TICKET" ]; then
+            echo "Ticket [#$TICKET]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/issues/$TICKET)"
+          else
+            echo "The queue was empty: the run triaged no ticket."
+          fi >> "$GITHUB_STEP_SUMMARY"
 
       - uses: anthropics/claude-code-action@v1
         with:
