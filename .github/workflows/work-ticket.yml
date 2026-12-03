@@ -85,6 +85,13 @@ jobs:
             --allowedTools "Bash(./gradlew:*),Bash(scripts/emulator.sh:*),Bash(git:*),Bash(gh:*),Bash(curl:*),Bash(python3 -m http.server:*),mcp__playwright"
             --disallowedTools "Bash(gh pr merge:*),Bash(gh release:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh issue close:*),Bash(git tag:*)"
 
+      # The action hides what Claude wrote, as the log of a run is public. When the run fails, this prints Claude's last
+      # message alone, which names the cause: a refused token or a usage limit, for example.
+      - name: Why Claude stopped
+        if: failure()
+        run: |
+          jq -r '.[] | select(.type == "result") | "\(.subtype): \(.result // "no message")"' "$RUNNER_TEMP/claude-execution-output.json" || true
+
       # Also where the pictures are found when attaching them to the ticket failed.
       - uses: actions/upload-artifact@v7
         if: always()
@@ -104,4 +111,4 @@ jobs:
           ticket=${TICKET:-$(cat build/work-ticket.number 2>/dev/null || true)}
           case "$ticket" in '' | *[!0-9]*) exit 0 ;; esac
           gh issue comment "$ticket" --repo "$GITHUB_REPOSITORY" \
-            --body "The run that worked this ticket was cut off before it finished: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. The ticket is still assigned; remove the assignee to let a run take it again."
+            --body "The run that worked this ticket was cut off before it finished: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. If the ticket is assigned, remove the assignee to let a run take it again."
