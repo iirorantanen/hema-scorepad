@@ -1,0 +1,73 @@
+# A probe: does the emulator of docs/agents/emulator.md run on a GitHub-hosted runner? The answer decides whether a run that
+# works a `ready-for-agent` ticket can check its change on a device there. It runs on a pull request that changes this file, and by hand.
+# It holds no secret and builds only the test build.
+name: Emulator probe
+
+on:
+  pull_request:
+    paths: [.github/workflows/emulator-probe.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04 # image ships the Android SDK and its command-line tools, not the emulator or a system image
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # GitHub's rule for hardware acceleration on its Linux runners: the runner's user may open /dev/kvm.
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      # Step 1 of docs/agents/emulator.md. The df lines show how much of the runner's disk the two packages take.
+      - name: Emulator, system image and virtual device
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          # avdmanager follows XDG_CONFIG_HOME on the runner and the emulator does not: both get one directory.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME"
+          df -h / | tail -1
+          # "|| true": sdkmanager closes the pipe when it is done, which fails `yes` under pipefail.
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;default;x86_64" > /dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name hema-scoreboard \
+            --package "system-images;android-36;default;x86_64" --device pixel_8
+          df -h / | tail -1
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+
+      - name: Boot
+        run: time scripts/emulator.sh boot
+
+      - name: Install the test build and read the display
+        run: |
+          time scripts/emulator.sh install
+          scripts/emulator.sh fresh
+          scripts/emulator.sh display
+          mkdir -p build
+          scripts/emulator.sh shot build/emulator-probe.png
+          df -h / | tail -1
+          nproc
+          free -g | sed -n 2p
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/emulator-probe.png
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
