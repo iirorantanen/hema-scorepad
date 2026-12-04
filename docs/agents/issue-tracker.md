@@ -12,6 +12,18 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Count open blockers**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` (open blockers only; 0 means startable). `gh issue view <n> --json blockedBy` also lists closed blockers, so filter it: `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Pictures on a ticket**: write the pictures to `build/ticket-<number>/`, which git ignores, then attach them to a comment with `gh issue comment <number> --body-file <file> --attach '<path>#<alt text>'`, repeating `--attach` per picture (up to 50). A picture the body references as `![alt](<path>)` is replaced in place by its upload; the rest go at the end. Attaching needs push access to the repository and takes images and video only. An approval the owner gives in the session counts as given on the ticket: record it in the summary comment, with the date.
+- **Pictures on a ticket, with the token of the Claude GitHub App**: an unattended run holds that token, and GitHub's upload refuses it. `--attach` then answers "attaching files requires write access to the repository", although the token can push. Such a run commits the pictures to the branch `ticket-pictures`, which holds one directory per ticket, and links them from the comment:
+
+  ```bash
+  git fetch origin ticket-pictures
+  git worktree add --detach build/pictures FETCH_HEAD
+  git -C build/pictures --work-tree=.. add :/ticket-<number>
+  git -C build/pictures commit -m "docs: pictures of ticket #<number>"
+  git -C build/pictures push origin HEAD:refs/heads/ticket-pictures
+  git -C build/pictures rev-parse HEAD
+  ```
+
+  When the fetch finds no such branch, the second command is `git worktree add --orphan -b ticket-pictures build/pictures`. The comment references each picture as `![<alt text>](https://raw.githubusercontent.com/<owner>/<repo>/<commit>/ticket-<number>/<file>)`, where `<commit>` is what the last command prints, so the link keeps showing the same picture. A file name with a space breaks the link: name the pictures without one.
 - **A spec that changes an open ticket**: comment on that ticket, naming the spec and what it changes there. The ticket's reader then finds the spec without searching the tracker.
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **List open Dependabot alerts**: `gh api --paginate 'repos/{owner}/{repo}/dependabot/alerts?state=open' --jq '.[] | {number, package: .dependency.package.name, severity: .security_advisory.severity, summary: .security_advisory.summary}'`. A triage run lists every open alert that no ticket names, beside the unlabeled issues.
