@@ -116,3 +116,25 @@ jobs:
         if: failure()
         run: |
           jq -r '.[] | select(.type == "result") | "\(.subtype): \(.result // "no message")"' "$RUNNER_TEMP/claude-execution-output.json" || true
+
+      # The transcript of the run, for a retro (README, Development): what Claude read, ran and wrote, which the log
+      # leaves out. An artifact of a public repository is public, and a tool result can hold the token of the Claude
+      # subscription, as the action passes the environment of the job to every command Claude runs. The archive is
+      # therefore encrypted to the key in the repository, and only the maintainer's private key opens it.
+      # Claude Code writes ~/.claude/projects as the run goes, so a run that was cut off leaves a transcript too. The
+      # action writes its execution file at the end: tar reports one that is missing and archives the rest.
+      # When gpg fails, there is no file to upload: the plain archive is never written to disk.
+      - name: Encrypt the transcript
+        if: always()
+        continue-on-error: true
+        run: |
+          tar -czf - -C "$HOME/.claude" projects -C "$RUNNER_TEMP" claude-execution-output.json |
+            gpg --batch --recipient-file .github/transcript-key.asc --encrypt --output "$RUNNER_TEMP/transcript.tar.gz.gpg"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: transcript
+          path: ${{ runner.temp }}/transcript.tar.gz.gpg
+          retention-days: 14
+          if-no-files-found: ignore

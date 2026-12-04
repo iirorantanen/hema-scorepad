@@ -183,7 +183,19 @@ A third night workflow proposes the tickets. [`.github/workflows/propose-ticket.
 gh workflow run propose-ticket.yml
 ```
 
-The log of a run is public, as the repository is. The three workflows depend on repository settings. The repository owner sets them once:
+The log of a run is public, as the repository is, and shows none of what Claude read, ran or wrote. Every run of the three workflows saves that as its transcript, subagents included: the artifact `transcript` on the page of the run, kept for 14 days. A run that was cut off saves what Claude Code had written by then. An artifact of a public repository is public too, and a transcript can hold the token of the Claude subscription, which is in the environment of every command Claude runs. The run therefore encrypts the transcript with `gpg` to the public key in [`.github/transcript-key.asc`](.github/transcript-key.asc), and only the maintainer's private key opens it. That key pair does nothing else. When the private key is lost, a new pair replaces it: `gpg --armor --export` writes the public half to the file, and the transcripts encrypted to the old key stay closed.
+
+A transcript is what a retro of a run reads, with the `retro` skill of the mattpocock-skills plugin for example. Download and decrypt it into `build/`, which git ignores, with the number at the end of the run's address:
+
+```bash
+run=47371771682
+gh run download $run -n transcript -D build/transcript-$run
+gpg --decrypt build/transcript-$run/transcript.tar.gz.gpg | tar -xz -C build/transcript-$run
+```
+
+`build/transcript-<run>/projects/` then holds the transcript as Claude Code wrote it, one `.jsonl` file per session. `claude-execution-output.json` beside it holds the same messages as the action collected them, and is there only when the run reached its end.
+
+The three workflows depend on repository settings. The repository owner sets them once:
 
 - The [Claude GitHub App](https://github.com/apps/claude) is installed on the repository. The pull request comes from it, so the Check workflow runs on the pull request, and the app merges it into `development`.
 - The secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from `claude setup-token`. A run counts against the limits of that Claude subscription, and a night can start one run of each workflow.
