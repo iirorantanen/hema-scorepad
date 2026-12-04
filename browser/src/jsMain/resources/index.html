@@ -18,9 +18,9 @@
      and the settings, and puts the halves in the order of the side arrangement. -->
 <main>
   <div id="halves">
-    <!-- Each half: the score and, under a ruleset with hits, a zone per hit value. -->
-    <div id="red" class="half red"><button class="score"><span></span></button><div class="zones"></div></div>
-    <div id="blue" class="half blue"><button class="score"><span></span></button><div class="zones"></div></div>
+    <!-- Each half: the score, the fencer's name above it when the referee entered one, and, under a ruleset with hits, a zone per hit value. -->
+    <div id="red" class="half red"><button class="score"><span></span><span class="name" hidden></span></button><div class="zones"></div></div>
+    <div id="blue" class="half blue"><button class="score"><span></span><span class="name" hidden></span></button><div class="zones"></div></div>
     <!-- Between the halves, on the line between the scores and the zones, so it covers no zone. -->
     <button id="confirm-exchange" hidden>Confirm</button>
     <!-- The double control, on the divider at the top. Shown with the doubles switch on. -->
@@ -58,7 +58,12 @@
 </dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title">
   <div>
-    <h1 id="settings-title">Settings</h1>
+    <!-- Opening the settings focuses the title, not the first name field: a phone's keyboard opens only when the referee taps a field. -->
+    <h1 id="settings-title" tabindex="-1" autofocus>Settings</h1>
+    <p>Fencers</p>
+    <!-- Screen.kt sets the most characters a name has. -->
+    <p><label for="red-name" class="red">Red</label><input id="red-name" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+    <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
     <p><label for="ruleset-value">Ruleset</label><output id="ruleset-value"></output></p>
     <div id="rulesets" class="row"></div>
     <!-- One setting: its value, a step down, a step up, and the switch that turns it off or back on. -->
@@ -78,7 +83,7 @@
     <div class="row"><button id="flash-switch"></button></div>
     <p><label for="doubles-value">Doubles</label><output id="doubles-value"></output></p>
     <div class="row"><button id="doubles-switch"></button></div>
-    <p class="note">A change during a bout applies from the next new bout, except the flash.</p>
+    <p class="note">A change during a bout applies from the next new bout, except the names and the flash.</p>
     <!-- The release build writes the release number here (browser/build.gradle.kts). -->
     <p class="note">Test build</p>
     <div class="row">

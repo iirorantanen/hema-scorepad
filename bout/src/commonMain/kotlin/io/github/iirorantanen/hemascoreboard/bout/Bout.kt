@@ -44,8 +44,15 @@ sealed interface RefereeAction {
     /** Exchanges which side of the display Red and Blue appear on. */
     data object SwapSides : RefereeAction
 
-    /** Clears the score, the point log and the bout timer. The side arrangement and the settings are kept. */
+    /** Clears the score, the point log, the bout timer and the fencers' names. The side arrangement and the settings are kept. */
     data object NewBout : RefereeAction
+
+    /**
+     * Gives the fencer a name, at once, also during a bout, without making a bout begun. The spaces at either end are
+     * dropped, a line break becomes a space, and the name is cut to [LONGEST_NAME] characters. A name of only spaces
+     * clears the fencer's name.
+     */
+    data class NameFencer(val fencer: Fencer, val name: String) : RefereeAction
 
     /**
      * Changes the ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and the doubles switch. Choosing a different ruleset sets the bout length and
@@ -104,6 +111,18 @@ private fun readSettings(text: String): Settings {
 // Longer than the last ten seconds, so the last exchange never starts with the bout.
 private val LOWEST_BOUT_LENGTH = 30.seconds
 private const val LOWEST_POINT_CAP = 1
+
+/** The most characters a fencer's name has: a half is half a phone's width. */
+const val LONGEST_NAME = 24
+
+/**
+ * The name as the bout keeps it, or null for no name. A line break would end the line it is stored on, and a cut
+ * keeps no half of a character, such as an emoji, written in two.
+ */
+private fun fencerName(name: String): String? {
+    val cut = name.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(LONGEST_NAME)
+    return (if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut).trimEnd().ifEmpty { null }
+}
 
 // Stored text can come from another version or be damaged: every conversion then fails with a RuntimeException.
 private inline fun <T> readOrNull(read: () -> T): T? = try {
@@ -171,6 +190,8 @@ data class BoutState(
     val sidesSwapped: Boolean = false,
     /** The hits entered for the exchange not yet confirmed, one per fencer at most. Not written out. */
     val hits: Map<Fencer, Int> = emptyMap(),
+    /** The fencers' names the referee entered, none by default. */
+    val names: Map<Fencer, String> = emptyMap(),
 ) {
     /**
      * The bout written out as text, for the device to store. [fromText] reads it back.
@@ -188,7 +209,9 @@ data class BoutState(
                     it.double -> "double $time ${it.red} ${it.blue}"
                     else -> "${it.fencer} $time ${it.red} ${it.blue}" + if (it.deduction) " deduction" else ""
                 }
-            }
+            } +
+            // After the point log, as v1.7 and earlier wrote no names.
+            names.map { (fencer, name) -> "name $fencer $name" }
         ).joinToString("\n")
 
     companion object {
@@ -197,10 +220,16 @@ data class BoutState(
             val lines = text.lines()
             val (timeRemaining, inLastExchange, sidesSwapped) = lines[2].split(' ')
             val settings = readSettings(lines[0])
+            // v1.7 and earlier wrote no names: those bouts have none.
+            val (nameLines, logLines) = lines.drop(3).partition { it.startsWith("name ") }
             BoutState(
                 settings = settings,
                 nextSettings = readSettings(lines[1]),
-                log = lines.drop(3).map { line ->
+                names = nameLines.associate { line ->
+                    val (_, fencer, name) = line.split(' ', limit = 3)
+                    Fencer.valueOf(fencer) to name
+                },
+                log = logLines.map { line ->
                     val words = line.split(' ')
                     val (fencer, time, red, blue) = words
                     if (fencer == "double") {
@@ -328,7 +357,11 @@ data class BoutState(
         RefereeAction.ToggleTimer ->
             BoutUpdate(copy(timerRunning = !timerRunning && settings.timerOn && timeRemaining > Duration.ZERO), emptyList())
         RefereeAction.SwapSides -> BoutUpdate(copy(sidesSwapped = !sidesSwapped), emptyList())
-        RefereeAction.NewBout -> BoutUpdate(fresh(nextSettings), emptyList())
+        RefereeAction.NewBout -> BoutUpdate(fresh(nextSettings, names = emptyMap()), emptyList())
+        is RefereeAction.NameFencer -> {
+            val name = fencerName(action.name)
+            BoutUpdate(copy(names = if (name == null) names - action.fencer else names + (action.fencer to name)), emptyList())
+        }
         is RefereeAction.ChangeSettings -> {
             // A different ruleset brings its own bout length and point cap: both rulesets have the Settings defaults.
             val ruleset = action.settings.ruleset
@@ -348,8 +381,9 @@ data class BoutState(
     /** False while the point log is empty and the bout timer has not run. */
     val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
 
-    // A fresh state, so nothing else can carry over; only the side arrangement is kept.
-    private fun fresh(settings: Settings) = BoutState(settings, sidesSwapped = sidesSwapped)
+    // A fresh state, so nothing else can carry over; only the side arrangement and the names are kept.
+    private fun fresh(settings: Settings, names: Map<Fencer, String> = this.names) =
+        BoutState(settings, sidesSwapped = sidesSwapped, names = names)
 
     /** Time has passed. The bout never reads a clock; the caller says how much. */
     fun elapse(elapsed: Duration): BoutUpdate {

@@ -73,7 +73,7 @@ The code that unlocks Deluxe outside Play: a referee buys it from the shop, or g
 _Avoid_: Licence key, unlock key, serial, theme code
 
 **Fencer**:
-One of the two people sparring in a bout, identified only as Red or Blue.
+One of the two people sparring in a bout, identified as Red or Blue, and by a name when the referee enters one. The name belongs to the bout: New bout clears it.
 _Avoid_: Player, fighter, left/right fencer
 
 **Red / Blue**:
@@ -149,7 +149,7 @@ Exchanging which side of the display Red and Blue appear on, without changing th
 _Avoid_: Mirror, flip
 
 **New bout**:
-Clearing the score, the point log and the bout timer once the referee confirms, so the next bout can start. The side arrangement and the settings are kept.
+Clearing the score, the point log, the bout timer and the fencers' names once the referee confirms, so the next bout can start. The side arrangement and the settings are kept.
 _Avoid_: Reset, restart, clear
 
 **Begun**:

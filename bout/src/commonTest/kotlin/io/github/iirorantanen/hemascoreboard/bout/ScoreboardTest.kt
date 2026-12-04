@@ -349,6 +349,54 @@ class ScoreboardTest {
     }
 
     @Test
+    fun `a bout stored by v1_6 is brought back, with no names`() {
+        // Written by v1.6 and v1.7, with the volume buttons switch, the doubles switch and doubles, and with no names.
+        val stored = "180000000000 true 10 true POINTS_ONLY false true true\n180000000000 true 10 true POINTS_ONLY false true true\n" +
+            "170000000000 false true\nRED 175000000000 1 0\ndouble 172000000000 1 0"
+
+        val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
+
+        assertEquals(
+            BoutState(
+                settings = Settings(volumeButtonsOn = true, doublesOn = true),
+                log = listOf(
+                    LoggedPoint(Fencer.RED, 2.minutes + 55.seconds, 1, 0),
+                    LoggedPoint(null, 2.minutes + 52.seconds, 1, 0, points = 0, double = true),
+                ),
+                timeRemaining = 2.minutes + 50.seconds,
+                sidesSwapped = true,
+            ),
+            bout,
+        )
+        assertEquals(emptyMap(), bout.names)
+    }
+
+    @Test
+    fun `the names, spaces inside included, come back at the next launch with the score and the point log`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = Scoreboard(store) {}
+        scoreboard.handle(RefereeAction.NameFencer(Fencer.RED, "Anna  Maria von Name"))
+        scoreboard.handle(RefereeAction.AwardPoint(Fencer.BLUE))
+        scoreboard.handle(RefereeAction.NameFencer(Fencer.BLUE, "Bo"))
+
+        val back = Scoreboard(store) {}.bout
+
+        assertEquals(mapOf(Fencer.RED to "Anna  Maria von Name", Fencer.BLUE to "Bo"), back.names)
+        assertEquals(listOf(LoggedPoint(Fencer.BLUE, 3.minutes, 0, 1)), back.log)
+    }
+
+    @Test
+    fun `a name entered in a new bout comes back at the next launch, and the bout is still not begun`() {
+        val store = InMemoryBoutStore()
+        Scoreboard(store) {}.handle(RefereeAction.NameFencer(Fencer.RED, "Anna"))
+
+        val back = Scoreboard(store) {}.bout
+
+        assertEquals(mapOf(Fencer.RED to "Anna"), back.names)
+        assertFalse(back.begun)
+    }
+
+    @Test
     fun `a stored bout whose point log cannot be read gives a bout with its settings, the settings for the next new bout and the side arrangement`() {
         val stored = "180000000000 true 10 true NORDIC_3_2\n120000000000 false 5 true POINTS_ONLY\n8000000000 true true\n" +
             "GREEN 175000000000 1 0"
