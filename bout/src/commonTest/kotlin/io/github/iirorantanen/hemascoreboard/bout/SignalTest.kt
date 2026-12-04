@@ -46,6 +46,13 @@ class SignalTest {
     }
 
     @Test
+    fun `only the last exchange and the end of the bout carry a sound`() {
+        val sounded = Signal.entries.filter { it.sounded }
+
+        assertEquals(listOf(Signal.LAST_EXCHANGE, Signal.END_OF_BOUT), sounded)
+    }
+
+    @Test
     fun `the pause between two signals is longer than any gap inside one, so Red then Blue does not feel like Blue then Red`() {
         val longestGap = Signal.entries.flatMap { it.rhythm.filterIndexed { i, _ -> i % 2 == 1 } }.max()
 

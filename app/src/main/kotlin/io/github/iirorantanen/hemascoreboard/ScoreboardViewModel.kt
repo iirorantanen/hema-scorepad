@@ -35,7 +35,7 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?) : ViewModel() {
         private set
 
     init {
-        viewModelScope.launch { play(signals, vibrator, { bout.settings.flashOn }) { flash = it } }
+        viewModelScope.launch { play(signals, vibrator, { bout.settings.flashOn }, { bout.settings.soundOn }) { flash = it } }
     }
 
     fun handle(action: RefereeAction) {

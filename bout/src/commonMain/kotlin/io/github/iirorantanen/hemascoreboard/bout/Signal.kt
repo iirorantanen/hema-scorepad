@@ -35,6 +35,12 @@ val Signal.rhythm: List<Duration> get() = when (this) {
 val Signal.flashedPulses: Int get() = if (fencer != null) 1 else (rhythm.size + 1) / 2
 
 /**
+ * Whether the signal also plays from the speaker, one tone per pulse, while the sound is on. Only the two that concern
+ * the whole bout: a tone for a point would announce the referee's call before the referee does.
+ */
+val Signal.sounded: Boolean get() = this == Signal.LAST_EXCHANGE || this == Signal.END_OF_BOUT
+
+/**
  * The pause after a signal's rhythm before the next signal waiting starts.
  * Longer than the gap inside a Blue point, so Red then Blue does not feel like Blue then Red.
  */
