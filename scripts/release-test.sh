@@ -131,5 +131,67 @@ SNAPSHOT=$(state)
 release yes
 stopped 7 "the push was refused"
 
-[ "$FAILED" = 0 ] && echo "release-test: the seven cases pass"
+# <arguments>: asks in the clone what release would be made, with no input to answer a question; sets STATUS and OUT.
+plan() {
+    STATUS=0
+    OUT=$(sh "$DIR/clone/scripts/release.sh" --plan "$@" 2>&1 </dev/null) || STATUS=$?
+}
+
+# <case> <what it should print>: the plan was printed, and the remote and the clone are as they were.
+planned() {
+    [ "$STATUS" = 0 ] || fail "$1" "exit status" 0 "$STATUS"
+    [ "$OUT" = "$2" ] || fail "$1" "the plan" "$2" "$OUT"
+    AFTER=$(state)
+    [ "$AFTER" = "$SNAPSHOT" ] || fail "$1" "the remote and the clone" "$SNAPSHOT" "$AFTER"
+}
+
+# 8. A plan with no version name, a guarded file changed: the number after v1.0, then the file, and nothing was asked.
+setup_guarded plan-next
+SNAPSHOT=$(state)
+plan
+planned 8 "1.1
+.github/workflows/new.yml"
+
+# 9. The highest tag is v1.10, above v1.9 by version order though below it by letter: the next number is 1.11.
+setup plan-version-order
+git tag v1.9 v1.0 && git tag v1.10 v1.0 && git push -q origin v1.9 v1.10
+SNAPSHOT=$(state)
+plan
+planned 9 "1.11"
+
+# 10. A plan with a version name: that name.
+setup plan-named
+SNAPSHOT=$(state)
+plan 2.0
+planned 10 "2.0"
+
+# 11. A version name that is no release number: stopped with nothing changed.
+for BAD in 2 v2.0; do
+    setup "plan-bad-$BAD"
+    SNAPSHOT=$(state)
+    plan "$BAD"
+    stopped 11 "usage"
+done
+
+# 12. The tag exists: stopped with nothing changed.
+setup plan-tag-exists
+SNAPSHOT=$(state)
+plan 1.0
+stopped 12 "tag v1.0 exists"
+
+# 13. No version name and no --plan: stopped with nothing changed, so only a plan works out the number.
+setup no-name
+SNAPSHOT=$(state)
+STATUS=0
+OUT=$(sh "$DIR/clone/scripts/release.sh" 2>&1 </dev/null) || STATUS=$?
+stopped 13 "usage"
+
+# 14. A plan with no version name and no version tag to count from: stopped with nothing changed.
+setup plan-no-tag
+git tag -d v1.0 >/dev/null && git push -q origin :refs/tags/v1.0
+SNAPSHOT=$(state)
+plan
+stopped 14 "no version tag to count from"
+
+[ "$FAILED" = 0 ] && echo "release-test: the fourteen cases pass"
 exit "$FAILED"

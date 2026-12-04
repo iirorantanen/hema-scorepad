@@ -132,7 +132,7 @@ Open `http://localhost:8081/` in a browser on the development machine, stop the 
 
 To check a new release, start the server again, change a file of the browser version and build the site again. Switch to another tab and back: a page on a bout that has not begun reloads onto the new release. A page with an entry in the point log, or a bout timer that has run, keeps its release until a new bout is confirmed or undo takes the bout back to not begun.
 
-The version code and the version name of a release are written in `defaultConfig` in [`app/build.gradle.kts`](app/build.gradle.kts), as `versionCode` and `versionName`: plain literals, one per line, because F-Droid reads them from the file without running Gradle ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). `main`, the default branch, is the latest release, and on it they are those of that release. A release is made from `development` with [`scripts/release.sh`](scripts/release.sh), never by editing them by hand, and only after the maintainer has used the test build of that commit. `development` may be broken between releases, and a fault there is fixed forward with a further commit. A fault found in a release is fixed on `development` too, and its fix waits until `development` is fit to release. For version name 1.7, with `development` checked out:
+The version code and the version name of a release are written in `defaultConfig` in [`app/build.gradle.kts`](app/build.gradle.kts), as `versionCode` and `versionName`: plain literals, one per line, because F-Droid reads them from the file without running Gradle ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). `main`, the default branch, is the latest release, and on it they are those of that release. A release is made from `development` with [`scripts/release.sh`](scripts/release.sh), run from a clone or by the Make release workflow below, never by editing them by hand, and only after the maintainer has used the test build of that commit. `development` may be broken between releases, and a fault there is fixed forward with a further commit. A fault found in a release is fixed on `development` too, and its fix waits until `development` is fit to release. For version name 1.7, with `development` checked out:
 
 ```bash
 scripts/release.sh 1.7
@@ -140,7 +140,29 @@ scripts/release.sh 1.7
 
 The script stops, changing nothing, unless `development` is checked out with no changes and matches `origin/development`, the tag does not exist, and `main` on the remote is an ancestor of `development`. Before it changes anything, it lists the files changed since the latest version tag reachable from `development` that are under `.github/`, `scripts/` or `gradle/`, or are named `*.gradle.kts`: the files that run beside the signing key or on the maintainer's machine. With at least one such file it prints them and waits for a typed `yes`; any other answer stops it with nothing changed. With none it asks nothing. The list is worked out before the version commit, so the script's own change to the version literals is not in it. Then it raises the version code by one, sets the version name and commits the two on `development`, which runs the pre-commit hook where it is enabled. It tags the commit with `v` and the version name, and pushes `development`, `main` and the tag in one atomic push, `main` moved forward to the same commit, so either all three reach GitHub or none does. It needs no local `main` branch. When GitHub refuses the push, the script takes back its commit and its tag. The commits that reach `main` close the tickets they name with `Closes #<number>`.
 
-[`scripts/release-test.sh`](scripts/release-test.sh), which `./gradlew check` runs, tests the release script end to end against a throwaway remote: a release with and without a listed file, a `no` to the question, the three ways to start it wrongly, and a push GitHub refuses.
+[`scripts/release-test.sh`](scripts/release-test.sh), which `./gradlew check` runs, tests the release script end to end against a throwaway remote: a release with and without a listed file, a `no` to the question, the three ways to start it wrongly, a push GitHub refuses, and the plan the Make release workflow asks for: the next number, a given one, one that is no release number and one whose tag exists.
+
+The same release is made with no clone by [`.github/workflows/make-release.yml`](.github/workflows/make-release.yml), which runs the release script on the head of `development`. The script it runs is the one on `main`, as the workflow file is, so a change to either takes effect at the next release, and nothing from `development` runs beside the token. The repository owner starts it under Actions, "Make release", "Run workflow", or with `gh`. A run that any other account starts stops with nothing changed.
+
+```bash
+gh workflow run make-release.yml
+```
+
+With "Release number" left empty, the release number is the highest `v*` tag by version order with its last part raised by one: v1.7 gives 1.8, and v1.9 gives 1.10. A number that is given replaces it, and is checked as the script checks its argument:
+
+```bash
+gh workflow run make-release.yml -f number=2.0
+```
+
+The run stops where the script stops, with nothing changed, and its summary names the release and its commit. With at least one listed file the summary shows the list, and before the run changes anything it waits for the owner's approval of the environment `release-approval`, which GitHub asks for on the page of the run. A rejection ends the run with nothing changed. With no listed file the run does not wait. It then makes the version commit in the owner's name, tags it and pushes as the script does from a clone, and the tag starts the Release workflow below. When `development` has moved since the run started, the script stops or GitHub refuses the push, and nothing changes.
+
+`scripts/release.sh --plan` prints what the run works out first, and changes nothing: the version name, then the listed files, one per line. With no version name it takes the next one. Without `--plan` the script always needs the version name.
+
+GitHub shows "Run workflow" for a workflow file on the default branch, `main`, and a run uses that file. The workflow depends on repository settings. The repository owner sets them once:
+
+- A fine-grained personal access token of the owner's, for this repository only, with the repository permissions "Contents" and "Workflows" set to read and write. The two rulesets named below let only the owner push `main` and create a `v*` tag, and GitHub starts no workflow from a tag that a run pushes with its own token, so the run pushes with the owner's. "Workflows" is needed because the push moves `main` over commits that change a workflow file. With an expired token the run stops with nothing changed.
+- Under Settings, Environments, an environment `release` holds the token as the secret `RELEASE_TOKEN`. Its "Deployment branches and tags" is "Selected branches and tags", with one rule of ref type "Branch" and name pattern `main`, and it has no required reviewer. Only a run of a workflow file on `main` reads the token, and only the owner pushes `main`.
+- An environment `release-approval` has the owner as its one required reviewer, with "Prevent self-review" off, as the owner both starts the run and approves it. It holds no secret. GitHub creates an environment that a job names and the repository lacks, with no reviewer, and a run would then not wait: this environment is set up before the token is stored.
 
 Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It publishes the Android app and the browser version from the commit the tag names, so both are the same version:
 

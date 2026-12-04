@@ -1,0 +1,133 @@
+# Makes a release from the head of `development`, as scripts/release.sh does from a clone: the script itself runs here.
+# It is the script of the commit this file comes from, on `main`, so nothing from `development` runs beside the token.
+# Started by the repository owner only: Actions, "Make release", "Run workflow", or `gh workflow run make-release.yml`.
+# The tag it pushes runs .github/workflows/release.yml, which builds and publishes the release.
+# The run's summary names the release and lists the files the script lists. With at least one, the run waits for the
+# owner's approval of the environment `release-approval` before it changes anything.
+# GitHub shows "Run workflow" for the file on the default branch, `main`: a change to it takes effect at the next release.
+# The secret, the two environments and the token's permissions it needs are in the README, under Development.
+name: Make release
+# GitHub sets the title when the run starts, so it names only a number the run was started with. The summary names every release.
+run-name: "${{ inputs.number && format('Make release {0}', inputs.number) || 'Make release' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      number:
+        description: "Release number. Empty takes the next one: the highest version tag, its last part raised by one."
+        required: false
+        type: string
+
+permissions: {} # each job names its own
+
+jobs:
+  # Changes nothing: works out the release number, stops where scripts/release.sh stops, and lists the files.
+  plan:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      number: ${{ steps.plan.outputs.number }}
+      commit: ${{ steps.plan.outputs.commit }}
+      listed: ${{ steps.plan.outputs.listed }}
+    steps:
+      # The rulesets reserve a release to the owner (README, Development), and the Claude GitHub App has write access.
+      - name: Only the owner makes a release
+        if: github.triggering_actor != github.repository_owner
+        run: |
+          echo "::error::Only the repository owner makes a release."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          ref: development
+          fetch-depth: 0 # the script reads the version tags and compares with origin/main
+          persist-credentials: false
+
+      - id: plan
+        env:
+          NUMBER: ${{ inputs.number }}
+        run: |
+          # The script of the run's own commit, in a file git ignores: the script works on the repository it lies in,
+          # and stops on a working tree with changes.
+          echo /scripts/release-main.sh >> .git/info/exclude
+          git show "$GITHUB_SHA:scripts/release.sh" > scripts/release-main.sh
+          plan=$(sh scripts/release-main.sh --plan "$NUMBER")
+          number=$(echo "$plan" | head -n 1)
+          files=$(echo "$plan" | tail -n +2)
+          commit=$(git rev-parse HEAD)
+          {
+            echo "number=$number"
+            echo "commit=$commit"
+            echo "listed=$([ -n "$files" ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          {
+            echo "## Release $number"
+            echo "From commit [\`${commit::7}\`]($url/commit/$commit) of \`development\`. [What it changes on \`main\`]($url/compare/main...$commit)."
+            if [ -n "$files" ]; then
+              echo
+              echo "Changed since the latest release, and run beside the signing key or on the maintainer's machine. The run waits for the approval of the environment \`release-approval\`:"
+              echo
+              echo "$files" | sed 's/.*/- `&`/'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Waits for the owner's approval of the listed files, as the script waits for a typed yes. A rejection ends the run
+  # with nothing changed. With no listed file the job is skipped and the run does not wait.
+  approve:
+    needs: plan
+    if: needs.plan.outputs.listed != 'false' # any other value waits
+    runs-on: ubuntu-24.04
+    environment: release-approval
+    steps:
+      - run: echo "Approved."
+
+  release:
+    name: Release ${{ needs.plan.outputs.number }}
+    needs: [plan, approve]
+    # "!cancelled()": without a status function, a skipped `approve` skips this job too.
+    # The owner again: a job that failed can be run again alone, by anyone with write access.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.approve.result == 'success' || needs.approve.result == 'skipped') && github.triggering_actor == github.repository_owner }}
+    runs-on: ubuntu-24.04
+    # Holds RELEASE_TOKEN and lets only a run on main deploy, so only a workflow file the owner pushed reads the token.
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.commit }} # the commit the files were listed for
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Release
+        env:
+          NUMBER: ${{ needs.plan.outputs.number }}
+          LISTED: ${{ needs.plan.outputs.listed }}
+          # The owner's fine-grained token. The rulesets let only the owner push main and a v* tag, and GitHub starts
+          # no workflow from a tag pushed with the run's own token.
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GIT_AUTHOR_NAME: ${{ github.repository_owner }}
+          GIT_AUTHOR_EMAIL: ${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com
+          GIT_COMMITTER_NAME: ${{ github.repository_owner }}
+          GIT_COMMITTER_EMAIL: ${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com
+        run: |
+          if [ -z "$RELEASE_TOKEN" ]; then
+            echo "::error::The secret RELEASE_TOKEN of the environment release is missing. See the README, under Development."
+            exit 1
+          fi
+          # The script stops when origin/development is no longer this commit.
+          git switch -q -C development
+          # The token reaches git through the environment of this step, in no file and on no command line.
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 -w 0)"
+          echo "::add-mask::${header#AUTHORIZATION: basic }"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" GIT_CONFIG_VALUE_0="$header"
+          # The script of the run's own commit, as in the plan job.
+          echo /scripts/release-main.sh >> .git/info/exclude
+          git show "$GITHUB_SHA:scripts/release.sh" > scripts/release-main.sh
+          # The approval answers the script's question. With no listed file there is no answer, so a file the script
+          # lists only now stops it.
+          if [ "$LISTED" != false ]; then echo yes; fi | sh scripts/release-main.sh "$NUMBER"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          echo "Released [v$NUMBER]($url/tree/v$NUMBER). The [Release workflow]($url/actions/workflows/release.yml) builds and publishes it." >> "$GITHUB_STEP_SUMMARY"
