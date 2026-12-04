@@ -2,6 +2,7 @@ package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LoggedPoint
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
@@ -14,6 +15,7 @@ import kotlinx.dom.appendElement
 import kotlinx.dom.clear
 import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.pointerevents.PointerEvent
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -32,6 +34,9 @@ private val Ruleset.label get() = when (this) {
 private val Fencer.id get() = name.lowercase()
 
 private fun element(id: String) = document.getElementById(id) as HTMLElement
+
+/** The field in the settings where the referee enters the fencer's name. */
+private fun nameField(fencer: Fencer) = element("${fencer.id}-name") as HTMLInputElement
 
 // Android's default long-press time, so a hold feels the same in both versions.
 private const val HOLD_MS = 400
@@ -137,8 +142,13 @@ fun showScreen(scoreboard: Scoreboard) {
     change("point-cap-switch") { copy(pointCapOn = !pointCapOn) }
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
-    // A long press opens no browser menu.
-    document.addEventListener("contextmenu", { it.preventDefault() })
+    Fencer.entries.forEach { fencer ->
+        val field = nameField(fencer)
+        field.maxLength = LONGEST_NAME
+        field.oninput = { handle(RefereeAction.NameFencer(fencer, field.value)) }
+    }
+    // A long press opens no browser menu, except in a name field, where it pastes.
+    document.addEventListener("contextmenu", { if (it.target !is HTMLInputElement) it.preventDefault() })
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     document.addEventListener("visibilitychange", {
@@ -159,11 +169,21 @@ private fun draw(bout: BoutState) {
     val hits = bout.settings.ruleset.hits
     Fencer.entries.forEach { fencer ->
         val score = bout.score(fencer).toString()
+        val name = bout.names[fencer]
         val half = element(fencer.id)
         val scoreButton = half.firstElementChild as HTMLElement
         val award = if (hits.isEmpty()) "award a point, " else ""
-        scoreButton.setAttribute("aria-label", "${fencer.label} $score, ${award}hold to deduct a point from ${fencer.label}")
+        val named = name?.let { "$it, " }.orEmpty()
+        scoreButton.setAttribute("aria-label", "$named${fencer.label} $score, ${award}hold to deduct a point from ${fencer.label}")
         scoreButton.firstElementChild!!.textContent = score
+        (scoreButton.lastElementChild as HTMLElement).apply {
+            hidden = name == null
+            textContent = name.orEmpty()
+        }
+        // The text as typed stays while the bout's name is it without the spaces at either end, which the bout drops.
+        // A name changed elsewhere, as New bout clearing it, shows instead.
+        val field = nameField(fencer)
+        if (field.value.trim() != name.orEmpty()) field.value = name.orEmpty()
         // The style sheet sizes the digits to fit the score's part of the half.
         half.style.setProperty("--digits", score.length.toString())
         val zones = half.lastElementChild as HTMLElement
@@ -187,6 +207,7 @@ private fun draw(bout: BoutState) {
     // The halves are in the page in the order of the side arrangement, so a screen reader meets them left to right.
     val halves = element("halves")
     halves.classList.toggle("doubles", bout.settings.doublesOn)
+    halves.classList.toggle("named", bout.names.isNotEmpty())
     val left = if (bout.sidesSwapped) Fencer.BLUE else Fencer.RED
     if (halves.firstElementChild!!.id != left.id) halves.insertBefore(element(left.id), halves.firstElementChild)
     drawTimer(bout)

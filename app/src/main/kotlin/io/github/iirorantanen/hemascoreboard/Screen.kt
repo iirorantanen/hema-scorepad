@@ -2,6 +2,7 @@ package io.github.iirorantanen.hemascoreboard
 
 import android.view.KeyEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -41,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -52,13 +56,16 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LoggedPoint
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
@@ -145,7 +152,7 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
         if (text != null) {
             SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
         } else {
-            SettingsDialog(bout.nextSettings, volumeButtonsScore, { onAction(RefereeAction.ChangeSettings(it)) }, { settingsText = it }) {
+            SettingsDialog(bout.nextSettings, bout.names, volumeButtonsScore, onAction, { settingsText = it }) {
                 showSettings = false
             }
         }
@@ -185,19 +192,26 @@ private fun ScoreboardDialog(volumeButtonsScore: Boolean, onDismiss: () -> Unit,
 private val dialogTitle = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 private val dialogText = TextStyle(color = Color.White, fontSize = 18.sp, fontFeatureSettings = "tnum")
 
-/** The ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and the doubles switch the referee has chosen. Closes on a tap outside or back. */
+/**
+ * The fencers' names, and the ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and
+ * the doubles switch the referee has chosen. Closes on a tap outside or back.
+ */
 @Composable
 private fun SettingsDialog(
     settings: Settings,
+    names: Map<Fencer, String>,
     volumeButtonsScore: Boolean,
-    onChange: (Settings) -> Unit,
+    onAction: (RefereeAction) -> Unit,
     onShowText: (SettingsText) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val onChange = { changed: Settings -> onAction(RefereeAction.ChangeSettings(changed)) }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         // Scrolls in landscape on a phone, where the release number, Licences and Privacy fall below the display.
         Column(Modifier.fillMaxWidth().background(darkGrey).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
+            BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+            Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), onAction) }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 BasicText(text = "Ruleset", style = dialogText)
                 BasicText(text = settings.ruleset.label, style = dialogText)
@@ -235,7 +249,7 @@ private fun SettingsDialog(
             BasicText(text = "The volume buttons score under Points only.", style = dialogText.copy(color = Color.LightGray))
             Setting(name = "Doubles", value = "On", on = settings.doublesOn, onSwitch = { onChange(settings.copy(doublesOn = it)) })
             BasicText(
-                text = "A change during a bout applies from the next new bout, except the flash and the volume buttons.",
+                text = "A change during a bout applies from the next new bout, except the names, the flash and the volume buttons.",
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText.copy(color = Color.LightGray),
             )
@@ -255,6 +269,38 @@ private fun SettingsDialog(
                 SettingsText.entries.forEach { text -> Control(text.title, "Show the ${text.what}") { onShowText(text) } }
             }
         }
+    }
+}
+
+/** The field where the referee enters the fencer's name. Each change reaches the bout at once. */
+@Composable
+private fun NameField(fencer: Fencer, name: String, onAction: (RefereeAction) -> Unit) {
+    // The text as typed: the bout drops a space at the end, which the referee may be about to follow with a word.
+    // A name changed elsewhere, as New bout clearing it, shows instead.
+    var text by remember { mutableStateOf(name) }
+    val shown = if (text.trim() == name) text else name
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(text = fencer.label, modifier = Modifier.width(64.dp), style = dialogText.copy(color = fencer.colour))
+        BasicTextField(
+            value = shown,
+            onValueChange = {
+                // A full name takes no further character; a longer paste into a shorter one is cut.
+                if (it.length <= LONGEST_NAME || shown.length < LONGEST_NAME) {
+                    text = it.take(LONGEST_NAME)
+                    onAction(RefereeAction.NameFencer(fencer, text))
+                }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .background(Color.Black)
+                .border(1.dp, Color.Gray)
+                .padding(horizontal = 8.dp, vertical = 12.dp)
+                .semantics { contentDescription = "${fencer.label}'s name" },
+            textStyle = dialogText,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            singleLine = true,
+            cursorBrush = SolidColor(Color.White),
+        )
     }
 }
 
@@ -439,8 +485,11 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
 private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     val score = bout.score(fencer)
     val hits = bout.settings.ruleset.hits
+    val name = bout.names[fencer]
     // The height of the double control, from its padding, minimum height and text in DoubleControl, at the referee's font size.
     val doubleControlHeight = 8.dp + maxOf(40.dp, with(LocalDensity.current) { 24.sp.toDp() })
+    // More than half the double control's width, "Double 10" at the referee's font size, less the score area's padding.
+    val doubleControlHalfWidth = with(LocalDensity.current) { 48.sp.toDp() }
     Column(Modifier.weight(1f).fillMaxHeight().flash(fencer.colour.takeIf { flash?.fencer == fencer })) {
         BoxWithConstraints(
             // combinedClickable comes before the padding so the whole score area is the tap and hold target.
@@ -459,19 +508,47 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                 .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
+            val tall = maxHeight > maxWidth
             // A score taller than wide fills the width, up to the divider, so it shrinks about its centre to clear the
             // double control, and comes no nearer Confirm. A wider one is narrower than its half and centred, clear of it.
             // The score area's own padding already gives 16dp of the room.
-            val doubleRoom = if (bout.settings.doublesOn && maxHeight > maxWidth) doubleControlHeight - 16.dp else 0.dp
-            BasicText(
-                text = score.toString(),
-                modifier = Modifier.padding(vertical = doubleRoom).semantics { contentDescription = "${fencer.label} $score" },
-                style = TextStyle(color = fencer.colour, fontWeight = FontWeight.Bold),
-                // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
-                softWrap = false,
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 48.sp, maxFontSize = 400.sp, stepSize = 8.sp),
-            )
+            val doubleRoom = if (bout.settings.doublesOn && tall) doubleControlHeight - 16.dp else 0.dp
+            val nameStyle = TextStyle(color = fencer.colour, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                // On one line above the score. It clears the double control, which it would otherwise meet at the divider:
+                // below it in a tall score area, and beside it in a wide one, which has no height to spare.
+                // A fencer with no name keeps the line empty while the other has one, so the two scores stay level.
+                if (bout.names.isNotEmpty()) {
+                    BasicText(
+                        text = name.orEmpty(),
+                        modifier = Modifier.padding(
+                            top = doubleRoom,
+                            start = if (bout.settings.doublesOn && !tall) doubleControlHalfWidth else 0.dp,
+                            end = if (bout.settings.doublesOn && !tall) doubleControlHalfWidth else 0.dp,
+                        ),
+                        style = nameStyle,
+                        softWrap = false,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicText(
+                    text = score.toString(),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(vertical = if (bout.names.isEmpty()) doubleRoom else 0.dp)
+                        .semantics { contentDescription = "${fencer.label} $score" },
+                    style = TextStyle(color = fencer.colour, fontWeight = FontWeight.Bold),
+                    // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
+                    // Under a name it may go smaller, as in landscape on a phone, where the zones leave little height.
+                    softWrap = false,
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = if (bout.names.isEmpty()) 48.sp else 24.sp, maxFontSize = 400.sp, stepSize = 8.sp),
+                )
+                // As much room below the score as the name takes above it, so in a tall score area the score shrinks
+                // about its centre and comes no nearer Confirm.
+                if (bout.names.isNotEmpty() && tall) BasicText(text = "", modifier = Modifier.padding(bottom = doubleRoom), style = nameStyle)
+            }
         }
         if (hits.isNotEmpty()) {
             Column(
