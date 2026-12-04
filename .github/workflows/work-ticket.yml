@@ -147,12 +147,14 @@ jobs:
       # subscription, as the action passes the environment of the job to every command Claude runs. The archive is
       # therefore encrypted to the key in the repository, and only the maintainer's private key opens it.
       # Claude Code writes ~/.claude/projects as the run goes, so a run that was cut off leaves a transcript too. The
-      # action writes its execution file at the end: tar reports one that is missing and archives the rest.
+      # action writes its execution file at the end: tar reports one that is missing and archives the rest. tar stops
+      # at a directory it cannot enter, so the directory is made when no session began.
       # When gpg fails, there is no file to upload: the plain archive is never written to disk.
       - name: Encrypt the transcript
         if: always()
         continue-on-error: true
         run: |
+          mkdir -p "$HOME/.claude/projects"
           tar -czf - -C "$HOME/.claude" projects -C "$RUNNER_TEMP" claude-execution-output.json |
             gpg --batch --recipient-file .github/transcript-key.asc --encrypt --output "$RUNNER_TEMP/transcript.tar.gz.gpg"
 
