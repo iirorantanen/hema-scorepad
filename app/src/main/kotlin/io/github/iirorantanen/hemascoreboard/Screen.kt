@@ -1,5 +1,6 @@
 package io.github.iirorantanen.hemascoreboard
 
+import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,12 +67,14 @@ import androidx.compose.ui.window.DialogWindowProvider
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
-import io.github.iirorantanen.hemascoreboard.bout.LoggedPoint
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.Signal
+import io.github.iirorantanen.hemascoreboard.bout.hitsText
+import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.reading
+import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -80,16 +83,6 @@ import kotlin.time.Duration.Companion.seconds
 private val Fencer.colour get() = when (this) {
     Fencer.RED -> Color(0xFFFF5252)
     Fencer.BLUE -> Color(0xFF4DA3FF)
-}
-
-private val Fencer.label get() = when (this) {
-    Fencer.RED -> "Red"
-    Fencer.BLUE -> "Blue"
-}
-
-private val Ruleset.label get() = when (this) {
-    Ruleset.POINTS_ONLY -> "Points only"
-    Ruleset.NORDIC_3_2 -> "Nordic 3–2"
 }
 
 private val darkGrey = Color(0xFF202020)
@@ -145,7 +138,7 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
         }
     }
     val volumeButtonsScore = bout.volumeButtonsScore
-    if (showLog) PointLog(bout.log, showReadings = bout.settings.timerOn, volumeButtonsScore) { showLog = false }
+    if (showLog) PointLog(bout, volumeButtonsScore) { showLog = false }
     if (showSettings) {
         // The licences and the privacy text open in place of the settings, and closing them returns to the settings.
         val text = settingsText
@@ -393,49 +386,39 @@ private fun Control(label: String, onClickLabel: String, onClick: () -> Unit) {
     )
 }
 
-/** What an entry gave, as the point log shows it. An exchange adds its hits on a second line, so each line stays short. */
-private fun LoggedPoint.label(): String {
-    if (double) return "Double"
-    val given = when (val fencer = fencer) {
-        null -> "No points"
-        else -> fencer.label + if (deduction) {
-            " −1"
-        } else if (hits.isNotEmpty()) {
-            " +$points"
-        } else {
-            ""
-        }
-    }
-    return if (hits.isEmpty()) given else "$given\nHits: ${hits.text()}"
-}
-
-/** Each fencer's hit, as the point log and the confirm control name them. */
-private fun Map<Fencer, Int>.text() = Fencer.entries.joinToString(", ") { "${it.label} ${this[it] ?: "no hit"}" }
-
-/** Every entry still standing, oldest first. Closes on a tap outside or back. */
+/** Every entry still standing, oldest first, and Share once there is one. Closes on a tap outside or back. */
 @Composable
-private fun PointLog(log: List<LoggedPoint>, showReadings: Boolean, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
+private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
+    val log = bout.log
+    val context = LocalContext.current
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(darkGrey)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-        ) {
+        // Only the entries scroll, so Share stays in reach under a long point log.
+        Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
             BasicText(
                 text = if (log.isEmpty()) "No points yet" else "Point log",
                 style = dialogTitle,
             )
-            log.forEach { point ->
-                // Two short texts rather than one line, which would wrap on a narrow phone.
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    BasicText(
-                        // With the bout timer off there is no reading to show.
-                        text = (if (showReadings) "${point.timeRemaining.reading()}  " else "") + point.label(),
-                        style = dialogText.copy(color = point.fencer?.colour ?: Color.White),
-                    )
-                    BasicText(text = "Red ${point.red} – Blue ${point.blue}", style = dialogText)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                log.forEach { point ->
+                    // Two short texts rather than one line, which would wrap on a narrow phone.
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        BasicText(
+                            // With the bout timer off there is no reading to show. An exchange adds its hits on a
+                            // second line, so each line stays short.
+                            text = (if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else "") + point.label() +
+                                if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}",
+                            style = dialogText.copy(color = point.fencer?.colour ?: Color.White),
+                        )
+                        BasicText(text = "Red ${point.red} – Blue ${point.blue}", style = dialogText)
+                    }
+                }
+            }
+            if (log.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Control("Share", "Share the point log as text") {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, bout.shareText())
+                        context.startActivity(Intent.createChooser(send, null))
+                    }
                 }
             }
         }
@@ -606,7 +589,7 @@ private fun ConfirmExchange(hits: Map<Fencer, Int>, onAction: (RefereeAction) ->
             .background(darkGrey)
             .clickable(onClickLabel = "Confirm the exchange", role = Role.Button) { onAction(RefereeAction.ConfirmExchange) }
             // In the name, not only the hint, which a screen reader can be set to skip.
-            .semantics { contentDescription = "Confirm the exchange: ${hits.text()}" }
+            .semantics { contentDescription = "Confirm the exchange: ${hits.hitsText()}" }
             .padding(horizontal = 16.dp, vertical = 24.dp),
         style = TextStyle(color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold),
     )

@@ -15,7 +15,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - A point cap ends the bout with a signal and stops the bout timer.
 - The sound, switched on in the settings, lets the fencers hear the last exchange and the end of the bout.
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
-- Undo takes back the most recent entry, and the point log lists every point, deduction, exchange and double that stands.
+- Undo takes back the most recent entry, and the point log lists every point, deduction, exchange and double that stands, and can be shared as text.
 - The bout is saved on the device only, and survives an interruption such as a phone call.
 
 The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard does.
