@@ -53,6 +53,34 @@ button {
 @media (orientation: portrait) {
   .doubles .score span { font-size: min(130cqw / var(--digits), 80cqh, 100cqh - 2 * (max(48px, 2.75rem) - 16px)); }
 }
+/* The fencer's name, on one line above the score, cut with an ellipsis where it does not fit the half.
+   More specific than the rules for the score's digits above. */
+.half .score .name {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+/* Room for the name above the score: the score shrinks about its centre, so it comes no nearer Confirm, down to 1.5rem.
+   Both halves keep the room while either fencer has a name, so the two scores stay level. */
+.named .score span:first-child { font-size: max(1.5rem, min(130cqw / var(--digits), 80cqh, 100cqh - 4rem)); }
+/* With the doubles switch on, the name clears the double control, which it would otherwise meet at the divider:
+   below it in portrait, and beside it in landscape, where the score has no height to spare. */
+@media (orientation: portrait) {
+  .doubles .half .score .name { top: max(48px, 2.75rem); }
+  .doubles.named .score span:first-child {
+    font-size: max(1.5rem, min(130cqw / var(--digits), 80cqh, 100cqh - 2 * (max(48px, 2.75rem) - 16px + 2rem)));
+  }
+}
+/* More than half the double control's width, "Double 10", from each edge of the half. */
+@media (orientation: landscape) {
+  .doubles .half .score .name { left: calc(16px + 3rem); right: calc(16px + 3rem); }
+}
 /* On the divider at the top, above Confirm.
    No taller than a tap target needs: in landscape on a phone, Confirm sits just below it. */
 #double {
@@ -113,6 +141,21 @@ dialog h1 { margin: 0; font-size: 1.25rem; }
 #points { margin: 0; padding: 0; list-style: none; white-space: pre; }
 dialog p, #points li { display: flex; justify-content: space-between; margin: 0; padding-top: 12px; }
 .note { color: #ccc; }
+/* Level with a name field beside it. */
+dialog label { align-self: center; }
+/* A fencer's name field. Its text can be selected and edited, which the body forbids elsewhere. */
+dialog input {
+  width: 70%;
+  min-height: 48px;
+  box-sizing: border-box;
+  border: 1px solid #888;
+  padding: 0 8px;
+  background: #000;
+  color: #fff;
+  font: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+}
 /* The last control of a row stays at its end, whether or not the others are shown. */
 dialog form, .row { display: flex; }
 dialog form { padding-top: 12px; }
