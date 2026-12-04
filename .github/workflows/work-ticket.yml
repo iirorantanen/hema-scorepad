@@ -34,7 +34,7 @@ jobs:
   # A scheduled run goes on to work a ticket only when no pull request from a factory/ branch is open, drafts included,
   # and a ticket is ready. A run merges its own pull request, so one left open waits for the maintainer: a draft whose check
   # kept failing, for example, or the work of a run that was cut off. The nights pause until the maintainer has looked.
-  # An empty night starts neither the emulator nor Claude.
+  # An empty night starts no Claude.
   # A run started by hand skips this job and always goes on.
   night:
     if: github.event_name == 'schedule'
@@ -83,28 +83,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      # GitHub's rule for hardware acceleration on its Linux runners: the runner's user may open /dev/kvm.
-      - name: KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      # Step 1 of docs/agents/emulator.md, about 35 seconds. The skill boots the emulator only for a change that needs it.
-      - name: Emulator, system image and virtual device
+      # The SDK path and the one directory of the virtual device, for scripts/emulator.sh. Its "boot" downloads the emulator
+      # and creates the virtual device (steps 1 and 2 of docs/agents/emulator.md), so a run whose change needs no emulator
+      # spends nothing on it.
+      - name: Emulator paths
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           # avdmanager follows XDG_CONFIG_HOME on the runner and the emulator does not: both get one directory.
-          export ANDROID_AVD_HOME="$HOME/.android/avd"
-          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
-          mkdir -p "$ANDROID_AVD_HOME"
-          # "|| true": sdkmanager closes the pipe when it is done, which fails `yes` under pipefail.
-          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;default;x86_64" > /dev/null
-          # The runner's command-line tools (12.0 on 2026-12-03) have no pixel_8. pixel_7 has the same display, 1080 x 2400 at 420 dpi.
-          avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
-          device=$("$avdmanager" list device -c | grep -x pixel_8 || echo pixel_7)
-          echo no | "$avdmanager" create avd --name hema-scoreboard --package "system-images;android-36;default;x86_64" --device "$device"
-          "$ANDROID_HOME/emulator/emulator" -accel-check
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.android/avd"
 
       # The browser the skill checks the browser version with (docs/agents/browser-check.md). A tool of the run, in no lock file of the repository.
       - name: Browser tools

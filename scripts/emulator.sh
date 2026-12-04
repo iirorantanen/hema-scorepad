@@ -11,6 +11,21 @@ export ANDROID_SERIAL=emulator-5554 # keeps adb on the emulator while a phone is
 
 case "${1:-}" in
 boot)
+    # In GitHub Actions, steps 1 and 2 of docs/agents/emulator.md, about 35 seconds, on the first boot of a run only:
+    # a run whose change needs no emulator downloads none. Elsewhere they stay the maintainer's, after a yes.
+    if [ "${GITHUB_ACTIONS:-}" = true ] && ! "$SDK/emulator/emulator" -list-avds 2>/dev/null | grep -qx hema-scoreboard; then
+        # GitHub's rule for hardware acceleration on its Linux runners: the runner's user may open /dev/kvm.
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+        # "|| true": sdkmanager closes the pipe when it is done, which fails `yes` under pipefail.
+        (yes || true) | "$SDK/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;default;x86_64" >/dev/null
+        # The runner's command-line tools (12.0 on 2026-12-03) have no pixel_8. pixel_7 has the same display, 1080 x 2400 at 420 dpi.
+        AVDMANAGER=$SDK/cmdline-tools/latest/bin/avdmanager
+        DEVICE=$("$AVDMANAGER" list device -c | grep -x pixel_8 || echo pixel_7)
+        echo no | "$AVDMANAGER" create avd --name hema-scoreboard --package "system-images;android-36;default;x86_64" --device "$DEVICE" >/dev/null
+        "$SDK/emulator/emulator" -accel-check | grep 'is installed and usable' || { echo "KVM is not usable" >&2; exit 1; }
+    fi
     # setsid: the emulator outlives the shell that started it, until "stop".
     setsid "$SDK/emulator/emulator" -avd hema-scoreboard -no-window -no-audio -no-boot-anim -no-snapshot >/dev/null 2>&1 &
     timeout 180 "$ADB" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
