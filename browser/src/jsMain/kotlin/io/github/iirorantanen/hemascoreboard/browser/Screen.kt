@@ -141,6 +141,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("point-cap-up") { copy(pointCap = pointCap + 1) }
     change("point-cap-switch") { copy(pointCapOn = !pointCapOn) }
     change("flash-switch") { copy(flashOn = !flashOn) }
+    change("sound-switch") { copy(soundOn = !soundOn) }
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
     Fencer.entries.forEach { fencer ->
         val field = nameField(fencer)
@@ -215,13 +216,14 @@ private fun draw(bout: BoutState) {
     drawSetting("bout-length", bout.nextSettings.boutLength.reading(), bout.nextSettings.timerOn)
     drawSetting("point-cap", bout.nextSettings.pointCap.toString(), bout.nextSettings.pointCapOn)
     drawSetting("flash", "On", bout.nextSettings.flashOn)
+    drawSetting("sound", "On", bout.nextSettings.soundOn)
     drawSetting("doubles", "On", bout.nextSettings.doublesOn)
 }
 
 /** One setting the referee has chosen, in the settings of index.html. */
 private fun drawSetting(id: String, value: String, on: Boolean) {
     element("$id-value").textContent = if (on) value else "Off"
-    // Hidden while off, where a step would change a value the referee cannot see. The flash and doubles switches have no steps.
+    // Hidden while off, where a step would change a value the referee cannot see. The flash, sound and doubles switches have no steps.
     listOf("down", "up").forEach { (document.getElementById("$id-$it") as HTMLElement?)?.hidden = !on }
     val switch = element("$id-switch")
     switch.textContent = if (on) "Switch off" else "Switch on"

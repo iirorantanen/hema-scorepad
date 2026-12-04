@@ -757,6 +757,26 @@ class BoutTest {
     }
 
     @Test
+    fun `the sound is off until switched on, applies at once during a bout, and a ruleset choice and a new bout leave it on`() {
+        val during = BoutState().award(Fencer.RED, 2)
+            .handle(RefereeAction.ChangeSettings(Settings(pointCap = 5))).state
+
+        val switched = during.handle(RefereeAction.ChangeSettings(during.nextSettings.copy(soundOn = true))).state
+        val chosen = switched.handle(RefereeAction.ChangeSettings(Settings(ruleset = Ruleset.NORDIC_3_2, soundOn = true))).state
+        val next = chosen.handle(RefereeAction.NewBout).state
+        val switchedOff = switched.handle(RefereeAction.ChangeSettings(switched.nextSettings.copy(soundOn = false))).state
+
+        assertFalse(during.settings.soundOn)
+        assertEquals(Settings(soundOn = true), switched.settings)
+        assertEquals(Settings(pointCap = 5, soundOn = true), switched.nextSettings)
+        assertEquals(2, switched.score(Fencer.RED))
+        assertEquals(Settings(soundOn = true), chosen.settings)
+        assertEquals(Settings(ruleset = Ruleset.NORDIC_3_2, soundOn = true), next.settings)
+        assertEquals(Settings(), switchedOff.settings)
+        assertEquals(Settings(pointCap = 5), switchedOff.nextSettings)
+    }
+
+    @Test
     fun `the flash switched off during a bout is off at once, and a change stored for the next new bout stays`() {
         val during = BoutState(Settings(flashOn = true)).award(Fencer.RED, 2)
             .handle(RefereeAction.ChangeSettings(Settings(pointCap = 5, flashOn = true))).state
