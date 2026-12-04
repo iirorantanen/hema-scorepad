@@ -55,9 +55,9 @@ sealed interface RefereeAction {
     data class NameFencer(val fencer: Fencer, val name: String) : RefereeAction
 
     /**
-     * Changes the ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and the doubles switch. Choosing a different ruleset sets the bout length and
+     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch and the doubles switch. Choosing a different ruleset sets the bout length and
      * the point cap, and whether each is on, to that ruleset's defaults. The change applies from the next new bout,
-     * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch and the volume buttons switch apply at once.
+     * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch and the volume buttons switch apply at once.
      * A change stored for the next new bout applies to this bout once undo leaves it not begun.
      * A bout length below 30 seconds or a point cap below 1 is raised to that lowest value.
      */
@@ -73,7 +73,7 @@ enum class Ruleset(val hits: List<Int>) {
     NORDIC_3_2(listOf(3, 2)),
 }
 
-/** The ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and the doubles switch. The bout length and the point cap can be switched off and keep their value while off. */
+/** The ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch and the doubles switch. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
@@ -86,9 +86,11 @@ data class Settings(
     val volumeButtonsOn: Boolean = false,
     /** Whether the referee can record doubles. Held back during a bout like the rest. */
     val doublesOn: Boolean = false,
+    /** Whether the [sounded] signals also play from the speaker. Like the flash switch, a change takes effect at once, also during a bout. */
+    val soundOn: Boolean = false,
 ) {
     /** The settings written out as one line of a written-out bout. */
-    internal fun toText(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn $ruleset $flashOn $volumeButtonsOn $doublesOn"
+    internal fun toText(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn $ruleset $flashOn $volumeButtonsOn $doublesOn $soundOn"
 }
 
 private fun readSettings(text: String): Settings {
@@ -101,9 +103,11 @@ private fun readSettings(text: String): Settings {
     // v1.5 and earlier wrote no volume buttons switch: those settings have it off.
     val volumeButtonsOn = if (words.size > 6) words[6].toBooleanStrict() else false
     // v1.5 and earlier wrote no doubles switch: those settings have it off.
-    // Words a newer release adds after the doubles switch are left unread.
     val doublesOn = if (words.size > 7) words[7].toBooleanStrict() else false
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn)
+    // v1.7 and earlier wrote no sound switch: those settings have it off.
+    // Words a newer release adds after the sound switch are left unread.
+    val soundOn = if (words.size > 8) words[8].toBooleanStrict() else false
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
@@ -365,14 +369,14 @@ data class BoutState(
         is RefereeAction.ChangeSettings -> {
             // A different ruleset brings its own bout length and point cap: both rulesets have the Settings defaults.
             val ruleset = action.settings.ruleset
-            val settings = if (ruleset == nextSettings.ruleset) action.settings else Settings(ruleset = ruleset, flashOn = action.settings.flashOn, volumeButtonsOn = action.settings.volumeButtonsOn, doublesOn = action.settings.doublesOn)
+            val settings = if (ruleset == nextSettings.ruleset) action.settings else Settings(ruleset = ruleset, flashOn = action.settings.flashOn, volumeButtonsOn = action.settings.volumeButtonsOn, doublesOn = action.settings.doublesOn, soundOn = action.settings.soundOn)
             val chosen = settings.copy(
                 boutLength = settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
                 pointCap = settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
             )
-            // The flash switch and the volume buttons switch are not held back: they change how signals are given and
-            // how points are entered, not the bout.
-            val current = this.settings.copy(flashOn = chosen.flashOn, volumeButtonsOn = chosen.volumeButtonsOn)
+            // The flash switch, the sound switch and the volume buttons switch are not held back: they change how
+            // signals are given and how points are entered, not the bout.
+            val current = this.settings.copy(flashOn = chosen.flashOn, soundOn = chosen.soundOn, volumeButtonsOn = chosen.volumeButtonsOn)
             val update = if (begun) copy(settings = current, nextSettings = chosen) else fresh(chosen)
             BoutUpdate(update, emptyList())
         }

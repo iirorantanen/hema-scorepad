@@ -193,8 +193,8 @@ private val dialogTitle = TextStyle(color = Color.White, fontSize = 20.sp, fontW
 private val dialogText = TextStyle(color = Color.White, fontSize = 18.sp, fontFeatureSettings = "tnum")
 
 /**
- * The fencers' names, and the ruleset, the bout length, the point cap, the flash switch, the volume buttons switch and
- * the doubles switch the referee has chosen. Closes on a tap outside or back.
+ * The fencers' names, and the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume
+ * buttons switch and the doubles switch the referee has chosen. Closes on a tap outside or back.
  */
 @Composable
 private fun SettingsDialog(
@@ -240,6 +240,7 @@ private fun SettingsDialog(
                 onSwitch = { onChange(settings.copy(pointCapOn = it)) },
             )
             Setting(name = "Flash", value = "On", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
+            Setting(name = "Sound", value = "On", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
             Setting(
                 name = "Volume buttons",
                 value = "On",
@@ -249,7 +250,7 @@ private fun SettingsDialog(
             BasicText(text = "The volume buttons score under Points only.", style = dialogText.copy(color = Color.LightGray))
             Setting(name = "Doubles", value = "On", on = settings.doublesOn, onSwitch = { onChange(settings.copy(doublesOn = it)) })
             BasicText(
-                text = "A change during a bout applies from the next new bout, except the names, the flash and the volume buttons.",
+                text = "A change during a bout applies from the next new bout, except the names, the flash, the sound and the volume buttons.",
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText.copy(color = Color.LightGray),
             )

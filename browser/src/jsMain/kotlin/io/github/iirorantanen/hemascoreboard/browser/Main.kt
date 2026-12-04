@@ -4,7 +4,8 @@ import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 
 fun main() {
     lateinit var scoreboard: Scoreboard
-    scoreboard = Scoreboard(BoutStorage) { play(it) { scoreboard.bout.settings.flashOn } }
+    val signals = SignalPlayer({ scoreboard.bout.settings.flashOn }, { scoreboard.bout.settings.soundOn })
+    scoreboard = Scoreboard(BoutStorage, signals::play)
     showScreen(scoreboard)
     keepScreenAwake()
 }

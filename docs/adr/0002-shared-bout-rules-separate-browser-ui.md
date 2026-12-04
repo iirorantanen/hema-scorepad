@@ -9,4 +9,4 @@ The scoreboard gets a browser version next to the Android app, mainly for phones
 
 ## Consequences
 
-- The browser version gives a signal only where the browser can vibrate. On an iPhone there is no signal, and no sound replaces it.
+- The browser version gives a signal only where the browser can vibrate. On an iPhone there is no signal, and no sound replaces it. ADR 0010 replaces this: the browser version plays the sound as the Android app does.
