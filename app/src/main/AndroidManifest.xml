@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The only permission. No INTERNET: nothing leaves the device. -->
+    <!-- The only permission. No INTERNET: the app sends nothing by itself. Sharing the point log goes through the share sheet, which needs none. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- The label is the short name: a launcher cuts "HEMA Scorepad" to "HEMA Sc…" under the icon (#55).
