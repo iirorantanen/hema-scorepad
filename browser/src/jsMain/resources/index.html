@@ -43,7 +43,10 @@
     <h1 id="point-log-title"></h1>
     <ol id="points"></ol>
     <!-- A phone without a back button, and a screen reader, need a control that closes the point log. -->
-    <form method="dialog"><button aria-label="Close the point log">Close</button></form>
+    <form method="dialog">
+      <button type="button" id="share-point-log" aria-label="Share the point log as text">Share</button>
+      <button aria-label="Close the point log">Close</button>
+    </form>
   </div>
 </dialog>
 <dialog id="new-bout-confirmation" aria-labelledby="new-bout-title">

@@ -5,10 +5,10 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 • The scoreboard gives a signal for each point, so the referee can keep watching the fencers: one vibration for Red, two for Blue, three for a deduction. Signals play with the device on silent, though not while vibration is switched off in the Android settings. The flash, switched on in the settings, gives each signal on the display as well. The sound, switched on in the settings, lets the fencers hear the last exchange and the end of the bout.
 • A bout timer counts down from the bout length, 3:00 by default. When ten seconds remain, the scoreboard gives one long vibration and shows "Last exchange".
 • When a fencer reaches the point cap, 10 by default, the scoreboard gives three vibrations and the bout timer stops. The scoreboard never declares a winner.
-• Undo takes back the most recent entry in the point log. The point log lists each point, each deduction and each exchange with the bout timer reading and the score after it.
+• Undo takes back the most recent entry in the point log. The point log lists each point, each deduction and each exchange with the bout timer reading and the score after it, and Share sends it as text to an app the referee chooses.
 • Swap sides puts the Red half and the Blue half where the fencers stand, also mid-bout.
 • The bout length and the point cap can be changed, and each can be switched off. With both off the scoreboard is a plain counter.
 • An interruption, a phone call for example, does not lose the bout: the bout timer pauses, and the bout comes back with its score and point log.
 • The screen stays awake while the app is in the foreground.
 
-The bout is saved on the device only. Nothing leaves the device: the app has no internet permission.
+The bout is saved on the device only. The scoreboard sends nothing by itself: the app has no internet permission. The bout leaves it only when the referee shares the point log, as text, to an app the referee chooses.

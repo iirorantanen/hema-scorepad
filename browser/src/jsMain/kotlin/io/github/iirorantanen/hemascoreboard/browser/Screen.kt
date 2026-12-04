@@ -3,12 +3,14 @@ package io.github.iirorantanen.hemascoreboard.browser
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
-import io.github.iirorantanen.hemascoreboard.bout.LoggedPoint
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
+import io.github.iirorantanen.hemascoreboard.bout.hitsText
+import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.reading
+import io.github.iirorantanen.hemascoreboard.bout.shareText
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.dom.appendElement
@@ -17,18 +19,9 @@ import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.pointerevents.PointerEvent
+import kotlin.js.json
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-
-private val Fencer.label get() = when (this) {
-    Fencer.RED -> "Red"
-    Fencer.BLUE -> "Blue"
-}
-
-private val Ruleset.label get() = when (this) {
-    Ruleset.POINTS_ONLY -> "Points only"
-    Ruleset.NORDIC_3_2 -> "Nordic 3–2"
-}
 
 /** The id of the fencer's half in index.html, and the class that gives the fencer's colour. */
 private val Fencer.id get() = name.lowercase()
@@ -110,6 +103,8 @@ fun showScreen(scoreboard: Scoreboard) {
         drawPointLog(scoreboard.bout)
         pointLog.showModal()
     }
+    // The promise rejects when the referee closes the share sheet without sharing: nothing to do then.
+    element("share-point-log").onclick = { window.navigator.asDynamic().share(json("text" to scoreboard.bout.shareText())).catch { } }
     element("swap").onclick = { handle(RefereeAction.SwapSides) }
     // Asks before a new bout clears the current one. Cancel, a tap outside and back send no referee action.
     val confirmation = dialog("new-bout-confirmation")
@@ -200,7 +195,7 @@ private fun draw(bout: BoutState) {
     }
     val confirm = element("confirm-exchange")
     confirm.hidden = bout.hits.isEmpty()
-    confirm.setAttribute("aria-label", "Confirm the exchange: ${bout.hits.text()}")
+    confirm.setAttribute("aria-label", "Confirm the exchange: ${bout.hits.hitsText()}")
     val double = element("double")
     double.hidden = !bout.settings.doublesOn
     double.textContent = "Double ${bout.doubles}"
@@ -248,28 +243,11 @@ private fun drawTimer(bout: BoutState) {
     if (element("announcement").textContent != announcement) element("announcement").textContent = announcement
 }
 
-/** What an entry gave, as the point log shows it. An exchange adds its hits on a second line, so each line stays short. */
-private fun LoggedPoint.label(): String {
-    if (double) return "Double"
-    val given = when (val fencer = fencer) {
-        null -> "No points"
-        else -> fencer.label + if (deduction) {
-            " −1"
-        } else if (hits.isNotEmpty()) {
-            " +$points"
-        } else {
-            ""
-        }
-    }
-    return if (hits.isEmpty()) given else "$given\nHits: ${hits.text()}"
-}
-
-/** Each fencer's hit, as the point log and the confirm control name them. */
-private fun Map<Fencer, Int>.text() = Fencer.entries.joinToString(", ") { "${it.label} ${this[it] ?: "no hit"}" }
-
 /** Every entry still standing, oldest first. */
 private fun drawPointLog(bout: BoutState) {
     element("point-log-title").textContent = if (bout.log.isEmpty()) "No points yet" else "Point log"
+    // Only where the browser has a share sheet: there is no other way to share.
+    element("share-point-log").hidden = bout.log.isEmpty() || window.navigator.asDynamic().share == undefined
     val points = element("points")
     points.clear()
     bout.log.forEach { point ->
@@ -279,7 +257,8 @@ private fun drawPointLog(bout: BoutState) {
                 className = point.fencer?.id ?: ""
                 // With the bout timer off there is no reading to show.
                 val reading = if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else ""
-                textContent = reading + point.label()
+                // An exchange adds its hits on a second line, so each line stays short.
+                textContent = reading + point.label() + if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}"
             }
             appendElement("span") { textContent = "Red ${point.red} – Blue ${point.blue}" }
         }
