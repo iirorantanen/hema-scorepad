@@ -73,6 +73,7 @@ jobs:
       # The ticket the skill takes: the number the run was started with, or the first in the queue.
       # A queue that cannot be read leaves the summary empty and does not stop the run.
       - name: Name the ticket in the run's summary
+        id: ticket
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,13 +83,16 @@ jobs:
             queue=$(scripts/triage-queue.sh)
             TICKET=${queue%%[!0-9]*} # the first number
           fi
+          echo "number=$TICKET" >> "$GITHUB_OUTPUT"
           if [ -n "$TICKET" ]; then
             echo "Ticket [#$TICKET]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/issues/$TICKET)"
           else
             echo "The queue was empty: the run triaged no ticket."
           fi >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: anthropics/claude-code-action@v1
+      # GitHub shows the summary when the job has ended. The name of this step shows the ticket while the run triages it.
+      - name: "${{ steps.ticket.outputs.number && format('Triage ticket #{0}', steps.ticket.outputs.number) || 'Triage the next ticket' }}"
+        uses: anthropics/claude-code-action@v1
         with:
           # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
