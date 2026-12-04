@@ -113,14 +113,27 @@ jobs:
           {"mcpServers": {"playwright": {"command": "npx", "args": ["-y", "@playwright/mcp@0.0.86", "--headless", "--isolated"]}}}
           EOF
 
+      # The ponytail plugin at the commit of its tag v5.3.3, as a marketplace on the runner's disk. The action installs a
+      # marketplace given by URL at its latest commit, and the plugin's hooks run in the step that holds the tokens.
+      - name: Ponytail
+        run: |
+          git init -q "$RUNNER_TEMP/ponytail"
+          git -C "$RUNNER_TEMP/ponytail" fetch -q --depth 1 https://github.com/DietrichGebert/ponytail.git 7801d061243d7b753bad0e0b3c057cd250b11755
+          git -C "$RUNNER_TEMP/ponytail" checkout -q FETCH_HEAD
+
       - uses: anthropics/claude-code-action@v1
         with:
           # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: ${{ inputs.ticket && format('Work ticket {0} with the work-ticket skill.', inputs.ticket) || 'Take the next ticket with the work-ticket skill.' }}
-          # tdd, code-review and pr, which the skill calls.
-          plugin_marketplaces: https://github.com/anthropics/claude-plugins-official.git
-          plugins: mattpocock-skills@claude-plugins-official
+          # mattpocock-skills: tdd, code-review and pr, which the skill calls. ponytail: its hook starts every session and
+          # subagent with the rule of the smallest complete change.
+          plugin_marketplaces: |
+            https://github.com/anthropics/claude-plugins-official.git
+            ${{ runner.temp }}/ponytail
+          plugins: |
+            mattpocock-skills@claude-plugins-official
+            ponytail@ponytail
           # "--permission-mode acceptEdits" lets the run edit the files of the checkout and makes the allow list strict
           # for every other call: one that no rule covers is denied. In auto mode, the action's own default, a safety
           # review can pass such a call.
