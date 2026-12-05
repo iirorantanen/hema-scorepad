@@ -59,6 +59,7 @@ sealed interface RefereeAction {
      * the point cap, and whether each is on, to that ruleset's defaults. The change applies from the next new bout,
      * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch and the volume buttons switch apply at once.
      * A change stored for the next new bout applies to this bout once undo leaves it not begun.
+     * The hits entered and not confirmed stay, except when a different ruleset applies to a bout not begun: that clears them.
      * A bout length below 30 seconds or a point cap below 1 is raised to that lowest value.
      */
     data class ChangeSettings(val settings: Settings) : RefereeAction
@@ -377,7 +378,12 @@ data class BoutState(
             // The flash switch, the sound switch and the volume buttons switch are not held back: they change how
             // signals are given and how points are entered, not the bout.
             val current = this.settings.copy(flashOn = chosen.flashOn, soundOn = chosen.soundOn, volumeButtonsOn = chosen.volumeButtonsOn)
-            val update = if (begun) copy(settings = current, nextSettings = chosen) else fresh(chosen)
+            val update = if (begun) {
+                copy(settings = current, nextSettings = chosen)
+            } else {
+                // A hit belongs to the ruleset it was entered under, so only a different ruleset clears the hits entered.
+                fresh(chosen).copy(hits = if (chosen.ruleset == this.settings.ruleset) hits else emptyMap())
+            }
             BoutUpdate(update, emptyList())
         }
     }
