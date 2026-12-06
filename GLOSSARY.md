@@ -48,6 +48,10 @@ _Avoid_: Nordic alone, NHFL, deductive afterblow as a name for the ruleset
 A ruleset the referee created and named, its name unique on the device among all rulesets, the built-in ones included. The referee enters points directly under it, as under Points only, or hits of one to three values from 1 to 9. With hits, an exchange gives the higher hit minus the lower, as under Nordic 3–2, or each fencer's hit counts: each fencer gains their own hit. A bout keeps a copy of its custom ruleset, so editing or deleting the ruleset changes no bout in progress.
 _Avoid_: Own ruleset, user ruleset
 
+**Shared ruleset**:
+The text a referee sends to share a custom ruleset with another device, and that the other device adds by paste. It holds the ruleset only.
+_Avoid_: Ruleset code, ruleset file
+
 **Last exchange**:
 The final exchange of a bout, called by the referee when ten seconds remain on the bout timer. It is fought to its finish, whether that comes before or after the timer reaches zero.
 _Avoid_: Final pass, overtime, sudden death

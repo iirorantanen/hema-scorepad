@@ -89,13 +89,16 @@ import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
+import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.shareText
+import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
@@ -198,6 +201,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
     var settingsText by rememberSaveable { mutableStateOf<SettingsText?>(null) }
     var showResults by rememberSaveable { mutableStateOf(false) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
+    var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
@@ -238,14 +242,15 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
     val volumeButtonsScore = bout.volumeButtonsScore
     if (showLog) PointLog(bout, volumeButtonsScore) { showLog = false }
     if (showSettings) {
-        // The licences, the privacy text, Results and the ruleset editor open in place of the settings, and closing them returns to the settings.
+        // The licences, the privacy text, Results, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
         val text = settingsText
         val editing = rulesetEditing
         when {
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
             editing != null -> RulesetEditor(bout, editing, volumeButtonsScore, { rulesetEditing = it }, onAction) { rulesetEditing = null }
-            else -> SettingsDialog(bout, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { rulesetEditing = it }) {
+            addingSharedRuleset -> AddSharedRuleset(bout, volumeButtonsScore, onAction) { addingSharedRuleset = false }
+            else -> SettingsDialog(bout, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { rulesetEditing = it }, { addingSharedRuleset = true }) {
                 showSettings = false
             }
         }
@@ -299,9 +304,11 @@ private fun SettingsDialog(
     onShowText: (SettingsText) -> Unit,
     onShowResults: () -> Unit,
     onEditRuleset: (RulesetEditing) -> Unit,
+    onAddSharedRuleset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val settings = bout.nextSettings
+    val context = LocalContext.current
     val names = bout.names
     val onChange = { changed: Settings -> onAction(RefereeAction.ChangeSettings(changed)) }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
@@ -320,14 +327,19 @@ private fun SettingsDialog(
                 }
             }
             BasicText(text = "A ruleset sets its own bout length and point cap.", style = dialogNote)
-            // The editor opens in place of the settings, as Licences does.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            // The editor and Add shared ruleset open in place of the settings, as Licences does.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (settings.ruleset in bout.customRulesets) {
+                    Control("Share", "Share the ruleset ${settings.ruleset.label} as text") {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, settings.ruleset.sharedText())
+                        context.startActivity(Intent.createChooser(send, null))
+                    }
                     Control("Edit", "Edit the ruleset ${settings.ruleset.label}") { onEditRuleset(RulesetEditing(settings.ruleset, settings.ruleset)) }
                 }
                 Control("New ruleset", "Create a ruleset from ${settings.ruleset.label}") {
                     onEditRuleset(RulesetEditing(settings.ruleset.copy(label = ""), replacing = null))
                 }
+                Control("Add shared ruleset", "Add a ruleset shared from another device", onClick = onAddSharedRuleset)
             }
             // The bout rules stop a step below the lowest bout length and point cap.
             Setting(
@@ -362,7 +374,6 @@ private fun SettingsDialog(
             }
             Heading("About")
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
-            val context = LocalContext.current
             BasicText(
                 text =
                 if (BuildConfig.DEBUG) {
@@ -643,6 +654,47 @@ private fun RulesetEditor(
                 if (replacing != null) Control("Delete", "Delete the ruleset ${replacing.label}") { askDelete = true }
                 Control("Save", "Save the ruleset", enabled = problem == null) {
                     onAction(RefereeAction.SaveRuleset(draft, replacing))
+                    onClose()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Add shared ruleset, in place of the settings: a field for the pasted text, the line the bout reads from it, and Add,
+ * available while the text holds a ruleset to add. Cancel, a tap outside and back return to the settings without adding.
+ */
+@Composable
+private fun AddSharedRuleset(bout: BoutState, volumeButtonsScore: Boolean, onAction: (RefereeAction) -> Unit, onClose: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val reading = bout.readSharedRuleset(text)
+    ScoreboardDialog(volumeButtonsScore, onClose) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            BasicText(text = "Add shared ruleset", style = dialogTitle)
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .background(palette.background)
+                    .border(1.dp, palette.disabled)
+                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                    .semantics { contentDescription = "The shared ruleset" },
+                textStyle = dialogText.copy(fontSize = 14.sp),
+                minLines = 3,
+                cursorBrush = SolidColor(palette.text),
+            )
+            BasicText(
+                text = if (text.isBlank()) "Paste the text of a shared ruleset" else reading.line,
+                modifier = Modifier.padding(top = 12.dp),
+                style = dialogNote,
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Control("Cancel", "Close without adding a ruleset", onClick = onClose)
+                Control("Add", "Add the ruleset", enabled = reading is SharedRulesetReading.Adds) {
+                    onAction(RefereeAction.AddSharedRuleset(text))
                     onClose()
                 }
             }
