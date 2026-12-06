@@ -1,7 +1,9 @@
 package io.github.iirorantanen.hemascoreboard
 
 import android.content.Intent
+import android.os.Build
 import android.view.KeyEvent
+import android.view.WindowInsetsController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -74,6 +78,7 @@ import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.Signal
+import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
@@ -85,13 +90,70 @@ import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-// Lightened from pure red and blue so both stay readable on black.
-private val Fencer.colour get() = when (this) {
-    Fencer.RED -> Color(0xFFFF5252)
-    Fencer.BLUE -> Color(0xFF4DA3FF)
+/**
+ * The colours of a theme. [surface] is behind the dialogs, Confirm, Double and an unlit zone, [dim] the controls and notes,
+ * [disabled] an unavailable control and a paused bout timer, [flash] every flash but a point's. With [filled], each half
+ * is filled with its fencer's colour, where otherwise the fencer's colour is drawn on the [background].
+ */
+private data class Palette(
+    val red: Color,
+    val blue: Color,
+    val background: Color,
+    val surface: Color,
+    val text: Color,
+    val dim: Color,
+    val disabled: Color,
+    val divider: Color,
+    val lastExchange: Color,
+    val flash: Color,
+    val filled: Boolean = false,
+) {
+    fun colour(fencer: Fencer) = if (fencer == Fencer.RED) red else blue
+    fun half(fencer: Fencer) = if (filled) colour(fencer) else background
+
+    /** The fencer's score and name on their half. */
+    fun onHalf(fencer: Fencer) = if (filled) Color.Black else colour(fencer)
+
+    /** A lit zone and a point's flash: white on a filled half, where the fencer's colour would not show. */
+    fun lit(fencer: Fencer) = if (filled) Color.White else colour(fencer)
+    val onLit get() = if (filled) Color.Black else background
 }
 
-private val darkGrey = Color(0xFF202020)
+// The contrast each theme meets is worked out in the pull request of #76: score digits at least 7:1 on their half.
+// Standard's Red is lightened from pure red so it reaches 7:1 on black.
+private val standard = Palette(
+    red = Color(0xFFFF6060),
+    blue = Color(0xFF4DA3FF),
+    background = Color.Black,
+    surface = Color(0xFF202020),
+    text = Color.White,
+    dim = Color.LightGray,
+    disabled = Color.Gray,
+    divider = Color.DarkGray,
+    lastExchange = Color.Yellow,
+    flash = Color.White,
+)
+
+private val Theme.palette get() = when (this) {
+    Theme.STANDARD -> standard
+    Theme.LIGHT -> Palette(
+        red = Color(0xFFB00000),
+        blue = Color(0xFF0D47A1),
+        background = Color.White,
+        surface = Color(0xFFE8E8E8),
+        text = Color.Black,
+        dim = Color(0xFF404040),
+        disabled = Color(0xFF666666),
+        divider = Color(0xFFBBBBBB),
+        lastExchange = Color(0xFF8A5700),
+        flash = Color.Black,
+    )
+    Theme.FENCER_COLOURS -> standard.copy(divider = Color.Black, filled = true)
+}
+
+/** The palette of the theme chosen. Dialogs take it from the screen that opens them. */
+private val LocalPalette = staticCompositionLocalOf { standard }
+private val palette: Palette @Composable get() = LocalPalette.current
 
 /** Covers what is drawn with [colour] while it is not null. Drawing only, so a tap during a flash counts as without one. */
 private fun Modifier.flash(colour: Color?) = drawWithContent {
@@ -102,18 +164,34 @@ private fun Modifier.flash(colour: Color?) = drawWithContent {
 /** Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. */
 @Composable
 fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
+    val theme = bout.settings.theme
+    val view = LocalView.current
+    SideEffect {
+        // From Android 15 the display runs under the transparent status bar: its icons turn dark on Light's white. The navigation
+        // bar keeps its light icons: Android draws its own dark scrim behind them, seen on the emulator at API 36.
+        if (Build.VERSION.SDK_INT >= 35) {
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            view.windowInsetsController?.setSystemBarsAppearance(if (theme == Theme.LIGHT) light else 0, light)
+        }
+    }
+    CompositionLocalProvider(LocalPalette provides theme.palette) { ThemedScreen(bout, flash, onAction) }
+}
+
+@Composable
+private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
+    val palette = palette
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var settingsText by rememberSaveable { mutableStateOf<SettingsText?>(null) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
-    Column(Modifier.fillMaxSize().background(Color.Black).flash(Color.White.takeIf { flash != null && flash.fencer == null })) {
+    Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
             Row(Modifier.fillMaxSize()) {
                 Half(left, WindowInsetsSides.Start, bout, flash, onAction)
-                Box(Modifier.width(2.dp).fillMaxHeight().background(Color.DarkGray))
+                Box(Modifier.width(2.dp).fillMaxHeight().background(palette.divider))
                 Half(right, WindowInsetsSides.End, bout, flash, onAction)
             }
             // Between the halves, on the line between the scores and the zones, so it covers no zone.
@@ -190,12 +268,13 @@ private fun ScoreboardDialog(volumeButtonsScore: Boolean, onDismiss: () -> Unit,
     }
 }
 
-private val dialogTitle = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-private val dialogText = TextStyle(color = Color.White, fontSize = 18.sp, fontFeatureSettings = "tnum")
+private val dialogTitle @Composable get() = TextStyle(color = palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+private val dialogText @Composable get() = TextStyle(color = palette.text, fontSize = 18.sp, fontFeatureSettings = "tnum")
+private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 
 /**
  * The fencers' names, and the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume
- * buttons switch and the doubles switch the referee has chosen. Closes on a tap outside or back.
+ * buttons switch, the doubles switch and the theme the referee has chosen. Closes on a tap outside or back.
  */
 @Composable
 private fun SettingsDialog(
@@ -211,7 +290,7 @@ private fun SettingsDialog(
     val onChange = { changed: Settings -> onAction(RefereeAction.ChangeSettings(changed)) }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         // Scrolls in landscape on a phone, where the release number, Licences and Privacy fall below the display.
-        Column(Modifier.fillMaxWidth().background(darkGrey).verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
             BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
             Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), onAction) }
@@ -259,12 +338,21 @@ private fun SettingsDialog(
                 on = settings.volumeButtonsOn,
                 onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) },
             )
-            BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogText.copy(color = Color.LightGray))
+            BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
             Setting(name = "Doubles", value = "On", on = settings.doublesOn, onSwitch = { onChange(settings.copy(doublesOn = it)) })
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                BasicText(text = "Theme", style = dialogText)
+                BasicText(text = settings.theme.label, style = dialogText)
+            }
+            FlowRow(Modifier.fillMaxWidth()) {
+                Theme.entries.forEach { theme ->
+                    Control(theme.label, "Choose the theme ${theme.label}", selected = theme == settings.theme) { onChange(settings.copy(theme = theme)) }
+                }
+            }
             BasicText(
-                text = "A change during a bout applies from the next new bout, except the names, the flash, the sound and the volume buttons.",
+                text = "A change during a bout applies from the next new bout, except the names, the flash, the sound, the volume buttons and the theme.",
                 modifier = Modifier.padding(top = 12.dp),
-                style = dialogText.copy(color = Color.LightGray),
+                style = dialogNote,
             )
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
             val context = LocalContext.current
@@ -276,7 +364,7 @@ private fun SettingsDialog(
                     "Release " + context.packageManager.getPackageInfo(context.packageName, 0).versionName
                 },
                 modifier = Modifier.padding(top = 12.dp),
-                style = dialogText.copy(color = Color.LightGray),
+                style = dialogNote,
             )
             Row {
                 SettingsText.entries.forEach { text -> Control(text.title, "Show the ${text.what}") { onShowText(text) } }
@@ -293,7 +381,7 @@ private fun NameField(fencer: Fencer, name: String, onAction: (RefereeAction) ->
     var text by remember { mutableStateOf(name) }
     val shown = if (text.trim() == name) text else name
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(text = fencer.label, modifier = Modifier.width(64.dp), style = dialogText.copy(color = fencer.colour))
+        BasicText(text = fencer.label, modifier = Modifier.width(64.dp), style = dialogText.copy(color = palette.colour(fencer)))
         BasicTextField(
             value = shown,
             onValueChange = {
@@ -305,14 +393,14 @@ private fun NameField(fencer: Fencer, name: String, onAction: (RefereeAction) ->
             },
             modifier = Modifier
                 .weight(1f)
-                .background(Color.Black)
-                .border(1.dp, Color.Gray)
+                .background(palette.background)
+                .border(1.dp, palette.disabled)
                 .padding(horizontal = 8.dp, vertical = 12.dp)
                 .semantics { contentDescription = "${fencer.label}'s name" },
             textStyle = dialogText,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             singleLine = true,
-            cursorBrush = SolidColor(Color.White),
+            cursorBrush = SolidColor(palette.text),
         )
     }
 }
@@ -329,7 +417,7 @@ private fun SettingsTextDialog(settingsText: SettingsText, volumeButtonsScore: B
     val context = LocalContext.current
     val text = remember(settingsText) { context.assets.open(settingsText.asset).bufferedReader().use { it.readText() } }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = settingsText.title, style = dialogTitle)
             BasicText(
                 text = text,
@@ -394,7 +482,7 @@ private fun RulesetEditor(
         return
     }
     ScoreboardDialog(volumeButtonsScore, onClose) {
-        Column(Modifier.fillMaxWidth().background(darkGrey).verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = if (replacing == null) "New ruleset" else "Edit ruleset", style = dialogTitle)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(text = "Name", modifier = Modifier.width(64.dp), style = dialogText)
@@ -406,14 +494,14 @@ private fun RulesetEditor(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .background(Color.Black)
-                        .border(1.dp, Color.Gray)
+                        .background(palette.background)
+                        .border(1.dp, palette.disabled)
                         .padding(horizontal = 8.dp, vertical = 12.dp)
                         .semantics { contentDescription = "The ruleset's name" },
                     textStyle = dialogText,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     singleLine = true,
-                    cursorBrush = SolidColor(Color.White),
+                    cursorBrush = SolidColor(palette.text),
                 )
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -459,7 +547,7 @@ private fun RulesetEditor(
                 onSwitch = { edit(draft.copy(pointCapOn = it)) },
             )
             val problem = bout.rulesetNameProblem(draft.label, replacing)
-            if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogText.copy(color = Color.LightGray))
+            if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Control("Cancel", "Close the ruleset editor without saving", onClick = onClose)
                 if (replacing != null) Control("Delete", "Delete the ruleset ${replacing.label}") { askDelete = true }
@@ -476,7 +564,7 @@ private fun RulesetEditor(
 @Composable
 private fun ConfirmDeleteRuleset(ruleset: Ruleset, volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = "Delete ${ruleset.label}?", style = dialogTitle)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Control("Cancel", "Keep the ruleset", onClick = onDismiss)
@@ -518,7 +606,7 @@ private fun Setting(
 @Composable
 private fun ConfirmNewBout(volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = "Start a new bout?", style = dialogTitle)
             BasicText(
                 text = "This clears the score, the point log and the bout timer.",
@@ -548,9 +636,9 @@ private fun Control(label: String, onClickLabel: String, enabled: Boolean = true
         // A chosen option is white and bold, an unavailable control dimmed.
         style = TextStyle(
             color = when {
-                !enabled -> Color.Gray
-                selected == true -> Color.White
-                else -> Color.LightGray
+                !enabled -> palette.disabled
+                selected == true -> palette.text
+                else -> palette.dim
             },
             fontSize = 18.sp,
             fontWeight = if (selected == true) FontWeight.Bold else null,
@@ -566,7 +654,7 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onDismiss: ()
     val context = LocalContext.current
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         // Only the entries scroll, so Share stays in reach under a long point log.
-        Column(Modifier.fillMaxWidth().background(darkGrey).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(
                 text = if (log.isEmpty()) "No points yet" else "Point log",
                 style = dialogTitle,
@@ -583,7 +671,7 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onDismiss: ()
                                 if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}",
                             // On a narrow phone the label wraps rather than pushing the score out.
                             modifier = Modifier.weight(1f).padding(end = 4.dp),
-                            style = dialogText.copy(color = point.fencer?.colour ?: Color.White),
+                            style = dialogText.copy(color = point.fencer?.let { palette.colour(it) } ?: palette.text),
                         )
                         BasicText(text = "Red ${point.red} – Blue ${point.blue}", style = dialogText)
                     }
@@ -620,7 +708,7 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
             BasicText(
                 text = "Last exchange",
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = TextStyle(color = Color.Yellow, fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = palette.lastExchange, fontSize = 24.sp, fontWeight = FontWeight.Bold),
             )
         }
         BasicText(
@@ -628,7 +716,7 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
             modifier = Modifier.semantics { contentDescription = "Bout timer $reading" },
             // Dimmed while paused: the reading alone takes up to a second to show a start.
             style = TextStyle(
-                color = if (running) Color.White else Color.Gray,
+                color = if (running) palette.text else palette.disabled,
                 fontSize = 56.sp,
                 fontWeight = FontWeight.Bold,
                 fontFeatureSettings = "tnum",
@@ -650,7 +738,8 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
     val doubleControlHeight = 8.dp + maxOf(40.dp, with(LocalDensity.current) { 24.sp.toDp() })
     // More than half the double control's width, "Double 10" at the referee's font size, less the score area's padding.
     val doubleControlHalfWidth = with(LocalDensity.current) { 48.sp.toDp() }
-    Column(Modifier.weight(1f).fillMaxHeight().flash(fencer.colour.takeIf { flash?.fencer == fencer })) {
+    val palette = palette
+    Column(Modifier.weight(1f).fillMaxHeight().background(palette.half(fencer)).flash(palette.lit(fencer).takeIf { flash?.fencer == fencer })) {
         BoxWithConstraints(
             // combinedClickable comes before the padding so the whole score area is the tap and hold target.
             Modifier
@@ -673,7 +762,7 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
             // double control, and comes no nearer Confirm. A wider one is narrower than its half and centred, clear of it.
             // The score area's own padding already gives 16dp of the room.
             val doubleRoom = if (bout.settings.doublesOn && tall) doubleControlHeight - 16.dp else 0.dp
-            val nameStyle = TextStyle(color = fencer.colour, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            val nameStyle = TextStyle(color = palette.onHalf(fencer), fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 // On one line above the score. It clears the double control, which it would otherwise meet at the divider:
                 // below it in a tall score area, and beside it in a wide one, which has no height to spare.
@@ -698,7 +787,7 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                         .weight(1f, fill = false)
                         .padding(vertical = if (bout.names.isEmpty()) doubleRoom else 0.dp)
                         .semantics { contentDescription = "${fencer.label} $score" },
-                    style = TextStyle(color = fencer.colour, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = palette.onHalf(fencer), fontWeight = FontWeight.Bold),
                     // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
                     // Under a name it may go smaller, as in landscape on a phone, where the zones leave little height.
                     softWrap = false,
@@ -732,7 +821,7 @@ private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, onAction: (
         Modifier
             .weight(1f)
             .fillMaxWidth()
-            .background(if (lit) fencer.colour else darkGrey)
+            .background(if (lit) palette.lit(fencer) else palette.surface)
             .combinedClickable(
                 onClickLabel = if (lit) "Clear ${fencer.label}'s hit of $hit" else "Enter a hit of $hit for ${fencer.label}",
                 onLongClickLabel = "Deduct a point from ${fencer.label}",
@@ -747,7 +836,7 @@ private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, onAction: (
     ) {
         BasicText(
             text = hit.toString(),
-            style = TextStyle(color = if (lit) Color.Black else fencer.colour, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = if (lit) palette.onLit else palette.colour(fencer), fontWeight = FontWeight.Bold),
             softWrap = false,
             maxLines = 1,
             // 48sp where the zone has room for it, smaller in a short zone, as in landscape on a phone.
@@ -762,12 +851,12 @@ private fun ConfirmExchange(hits: Map<Fencer, Int>, onAction: (RefereeAction) ->
     BasicText(
         text = "Confirm",
         modifier = modifier
-            .background(darkGrey)
+            .background(palette.surface)
             .clickable(onClickLabel = "Confirm the exchange", role = Role.Button) { onAction(RefereeAction.ConfirmExchange) }
             // In the name, not only the hint, which a screen reader can be set to skip.
             .semantics { contentDescription = "Confirm the exchange: ${hits.hitsText()}" }
             .padding(horizontal = 16.dp, vertical = 24.dp),
-        style = TextStyle(color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold),
+        style = TextStyle(color = palette.text, fontSize = 24.sp, fontWeight = FontWeight.Bold),
     )
 }
 
@@ -779,7 +868,7 @@ private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modif
         modifier = modifier
             // Below the status bar or a cutout, as the scores are.
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-            .background(darkGrey)
+            .background(palette.surface)
             .clickable(onClickLabel = "Record a double", role = Role.Button) { onAction(RefereeAction.RecordDouble) }
             // In the name, not only the hint, which a screen reader can be set to skip.
             .semantics { contentDescription = "Double $doubles, record a double" }
@@ -787,6 +876,6 @@ private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modif
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
             .wrapContentHeight(),
-        style = TextStyle(color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
+        style = TextStyle(color = palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
     )
 }
