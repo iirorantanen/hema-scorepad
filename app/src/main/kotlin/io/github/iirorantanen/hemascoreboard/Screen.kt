@@ -27,10 +27,15 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,6 +62,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -213,13 +219,13 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
                 ),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Control("Undo", "Undo the most recent entry") { onAction(RefereeAction.Undo) }
-            Control("Log", "Show the point log") { showLog = true }
-            Control("Swap", "Swap sides") { onAction(RefereeAction.SwapSides) }
-            Control("New bout", "Start a new bout") { showNewBoutConfirmation = true }
+            Control("Undo", "Undo the most recent entry", outlined = false) { onAction(RefereeAction.Undo) }
+            Control("Log", "Show the point log", outlined = false) { showLog = true }
+            Control("Swap", "Swap sides", outlined = false) { onAction(RefereeAction.SwapSides) }
+            Control("New bout", "Start a new bout", outlined = false) { showNewBoutConfirmation = true }
             // A glyph, not the word, so five controls fit in one row: measured on 2026-11-30 at 320dp up to
             // font scale 1.0 and at 411dp up to 1.5, portrait.
-            Control("⚙", "Open the settings") { showSettings = true }
+            Control("⚙", "Open the settings", outlined = false) { showSettings = true }
         }
     }
     val volumeButtonsScore = bout.volumeButtonsScore
@@ -273,8 +279,8 @@ private val dialogText @Composable get() = TextStyle(color = palette.text, fontS
 private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 
 /**
- * The fencers' names, and the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume
- * buttons switch, the doubles switch and the theme the referee has chosen. Closes on a tap outside or back.
+ * The fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap and the doubles switch;
+ * Device, with the flash, sound and volume buttons switches and the theme; About. Closes on a tap outside or back.
  */
 @Composable
 private fun SettingsDialog(
@@ -294,16 +300,16 @@ private fun SettingsDialog(
             BasicText(text = "Settings", style = dialogTitle)
             BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
             Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), onAction) }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                BasicText(text = "Ruleset", style = dialogText)
-                BasicText(text = settings.ruleset.label, style = dialogText)
-            }
+            Heading("Bout")
+            if (bout.begun) BasicText(text = "Applies from the next new bout.", style = dialogNote)
+            BasicText(text = "Ruleset", modifier = Modifier.padding(top = 12.dp), style = dialogText)
             // The bout rules set the bout length and the point cap to the defaults of a different ruleset.
-            FlowRow(Modifier.fillMaxWidth()) {
+            FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                 bout.rulesets.forEach { ruleset ->
-                    Control(ruleset.label, "Choose the ruleset ${ruleset.label}") { onChange(settings.copy(ruleset = ruleset)) }
+                    Choice(ruleset.label, selected = ruleset == settings.ruleset) { onChange(settings.copy(ruleset = ruleset)) }
                 }
             }
+            BasicText(text = "A ruleset sets its own bout length and point cap.", style = dialogNote)
             // The editor opens in place of the settings, as Licences does.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (settings.ruleset in bout.customRulesets) {
@@ -316,44 +322,33 @@ private fun SettingsDialog(
             // The bout rules stop a step below the lowest bout length and point cap.
             Setting(
                 name = "Bout length",
+                on = settings.timerOn,
+                onSwitch = { onChange(settings.copy(timerOn = it)) },
                 value = settings.boutLength.reading(),
                 step = "30 s",
-                on = settings.timerOn,
                 onStep = { onChange(settings.copy(boutLength = settings.boutLength + 30.seconds * it)) },
-                onSwitch = { onChange(settings.copy(timerOn = it)) },
             )
             Setting(
                 name = "Point cap",
+                on = settings.pointCapOn,
+                onSwitch = { onChange(settings.copy(pointCapOn = it)) },
                 value = settings.pointCap.toString(),
                 step = "1",
-                on = settings.pointCapOn,
                 onStep = { onChange(settings.copy(pointCap = settings.pointCap + it)) },
-                onSwitch = { onChange(settings.copy(pointCapOn = it)) },
             )
-            Setting(name = "Flash", value = "On", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
-            Setting(name = "Sound", value = "On", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
-            Setting(
-                name = "Volume buttons",
-                value = "On",
-                on = settings.volumeButtonsOn,
-                onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) },
-            )
+            Setting(name = "Doubles", on = settings.doublesOn, onSwitch = { onChange(settings.copy(doublesOn = it)) })
+            Heading("Device")
+            Setting(name = "Flash", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
+            Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
+            Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
             BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
-            Setting(name = "Doubles", value = "On", on = settings.doublesOn, onSwitch = { onChange(settings.copy(doublesOn = it)) })
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                BasicText(text = "Theme", style = dialogText)
-                BasicText(text = settings.theme.label, style = dialogText)
-            }
-            FlowRow(Modifier.fillMaxWidth()) {
+            BasicText(text = "Theme", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+            FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                 Theme.entries.forEach { theme ->
-                    Control(theme.label, "Choose the theme ${theme.label}", selected = theme == settings.theme) { onChange(settings.copy(theme = theme)) }
+                    Choice(theme.label, selected = theme == settings.theme) { onChange(settings.copy(theme = theme)) }
                 }
             }
-            BasicText(
-                text = "A change during a bout applies from the next new bout, except the names, the flash, the sound, the volume buttons and the theme.",
-                modifier = Modifier.padding(top = 12.dp),
-                style = dialogNote,
-            )
+            Heading("About")
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
             val context = LocalContext.current
             BasicText(
@@ -363,7 +358,7 @@ private fun SettingsDialog(
                 } else {
                     "Release " + context.packageManager.getPackageInfo(context.packageName, 0).versionName
                 },
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(top = 4.dp),
                 style = dialogNote,
             )
             Row {
@@ -504,10 +499,10 @@ private fun RulesetEditor(
                     cursorBrush = SolidColor(palette.text),
                 )
             }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(text = "Enter", modifier = Modifier.weight(1f), style = dialogText)
-                Control("Points", "Enter points directly", selected = draft.hits.isEmpty()) { edit(draft.copy(hits = emptyList())) }
-                Control("Hits", "Enter hits", selected = draft.hits.isNotEmpty()) {
+                Choice("Points", selected = draft.hits.isEmpty()) { edit(draft.copy(hits = emptyList())) }
+                Choice("Hits", selected = draft.hits.isNotEmpty()) {
                     if (draft.hits.isEmpty()) edit(draft.copy(hits = FIRST_HITS))
                 }
             }
@@ -521,30 +516,26 @@ private fun RulesetEditor(
                     }
                 }
                 if (draft.hits.size < MOST_HITS) Control("Add a hit value", "Add a hit value") { edit(draft.copy(hits = draft.hits.addHit())) }
-                FlowRow(Modifier.fillMaxWidth()) {
-                    Control("Higher hit minus lower", "Give the higher hit minus the lower", selected = !draft.eachHitCounts) {
-                        edit(draft.copy(eachHitCounts = false))
-                    }
-                    Control("Each fencer's hit counts", "Give each fencer their own hit", selected = draft.eachHitCounts) {
-                        edit(draft.copy(eachHitCounts = true))
-                    }
+                FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+                    Choice("Higher hit minus lower", selected = !draft.eachHitCounts) { edit(draft.copy(eachHitCounts = false)) }
+                    Choice("Each fencer's hit counts", selected = draft.eachHitCounts) { edit(draft.copy(eachHitCounts = true)) }
                 }
             }
             Setting(
                 name = "Bout length",
+                on = draft.timerOn,
+                onSwitch = { edit(draft.copy(timerOn = it)) },
                 value = draft.boutLength.reading(),
                 step = "30 s",
-                on = draft.timerOn,
                 onStep = { edit(draft.stepped(boutLengthSteps = it)) },
-                onSwitch = { edit(draft.copy(timerOn = it)) },
             )
             Setting(
                 name = "Point cap",
+                on = draft.pointCapOn,
+                onSwitch = { edit(draft.copy(pointCapOn = it)) },
                 value = draft.pointCap.toString(),
                 step = "1",
-                on = draft.pointCapOn,
                 onStep = { edit(draft.stepped(pointCapSteps = it)) },
-                onSwitch = { edit(draft.copy(pointCapOn = it)) },
             )
             val problem = bout.rulesetNameProblem(draft.label, replacing)
             if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
@@ -574,32 +565,82 @@ private fun ConfirmDeleteRuleset(ruleset: Ruleset, volumeButtonsScore: Boolean, 
     }
 }
 
-/** One setting: its value, a step down and a step up where it has a [step], and the switch that turns it off or back on. */
+/**
+ * One setting with a switch: its name and the switch, one tap target, and, where it has a [step], a row below with a step
+ * down, its [value] and a step up. The switch shows the state: a track and a thumb, filled with the text colour while on.
+ */
 @Composable
 private fun Setting(
     name: String,
-    value: String,
     on: Boolean,
     onSwitch: (Boolean) -> Unit,
+    value: String = "",
     step: String? = null,
     onStep: (Int) -> Unit = {},
 ) {
-    val setting = name.lowercase()
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        BasicText(text = name, style = dialogText)
-        BasicText(text = if (on) value else "Off", style = dialogText)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onSwitch)
+            .defaultMinSize(minHeight = 48.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(text = name, modifier = Modifier.weight(1f), style = dialogText)
+        Box(
+            Modifier
+                .padding(horizontal = 4.dp)
+                .size(52.dp, 32.dp)
+                .background(if (on) palette.text else Color.Transparent, CircleShape)
+                .border(2.dp, if (on) palette.text else palette.disabled, CircleShape),
+        ) {
+            Box(
+                Modifier
+                    .align(if (on) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(horizontal = if (on) 6.dp else 8.dp)
+                    .size(if (on) 20.dp else 16.dp)
+                    .background(if (on) palette.surface else palette.disabled, CircleShape),
+            )
+        }
     }
-    // The switch stays at the end of the row, whether or not the steps are shown.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (on && step != null) Arrangement.SpaceBetween else Arrangement.End) {
-        // Hidden while off, where a step would change a value the referee cannot see.
-        if (on && step != null) {
+    // Hidden while off, where a step would change a value the referee cannot see. The value is kept while off.
+    if (on && step != null) {
+        val setting = name.lowercase()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             Control("−$step", "Lower the $setting by $step") { onStep(-1) }
+            BasicText(text = value, modifier = Modifier.width(56.dp), style = dialogText.copy(textAlign = TextAlign.Center))
             Control("+$step", "Raise the $setting by $step") { onStep(1) }
         }
-        Control(if (on) "Switch off" else "Switch on", "Switch the $setting ${if (on) "off" else "on"}") {
-            onSwitch(!on)
-        }
     }
+}
+
+/** One of several, in a row of them: the chosen one filled with the text colour, the others with a grey outline. */
+@Composable
+private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
+    BasicText(
+        text = label,
+        // The padding outside keeps two outlines apart; the tap target is the outlined box, at least 48dp as a Control is.
+        // Narrower than a Control's at the sides, so the three themes fit one row of the settings on a 360dp phone.
+        modifier = Modifier
+            .padding(horizontal = 2.dp, vertical = 4.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .background(if (selected) palette.text else Color.Transparent)
+            .border(1.dp, if (selected) palette.text else palette.disabled)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .padding(horizontal = 6.dp, vertical = 12.dp),
+        style = TextStyle(color = if (selected) palette.surface else palette.dim, fontSize = 18.sp, textAlign = TextAlign.Center),
+    )
+}
+
+/** The heading of a group of the settings: smaller than a setting's name, and grey. */
+@Composable
+private fun Heading(text: String) {
+    BasicText(
+        text = text,
+        modifier = Modifier.padding(top = 24.dp).semantics { heading() },
+        style = dialogNote.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+    )
 }
 
 /** Asks before a new bout clears the current one. A tap outside or back cancels. */
@@ -621,29 +662,22 @@ private fun ConfirmNewBout(volumeButtonsScore: Boolean, onConfirm: () -> Unit, o
     }
 }
 
+/** A text control. In a dialog it has a grey outline, so it does not look like a label or a value; in the control bar it has none. */
 @Composable
-private fun Control(label: String, onClickLabel: String, enabled: Boolean = true, selected: Boolean? = null, onClick: () -> Unit) {
+private fun Control(label: String, onClickLabel: String, enabled: Boolean = true, outlined: Boolean = true, onClick: () -> Unit) {
     BasicText(
         text = label,
         // 18sp text plus the vertical padding keeps the tap target about 48dp high, and the minimum
         // width keeps a short label 48dp wide. Narrow horizontal padding so five controls fit one row
-        // across a 320dp phone at font scale 1.0, measured on 2026-11-30.
+        // across a 320dp phone at font scale 1.0, measured on 2026-11-30. The padding outside an outline keeps two outlines apart.
         modifier = Modifier
+            .then(if (outlined) Modifier.padding(4.dp) else Modifier)
             .clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
-            .semantics { if (selected != null) this.selected = selected }
+            .then(if (outlined) Modifier.border(1.dp, palette.disabled) else Modifier)
             .padding(horizontal = 8.dp, vertical = 12.dp)
             .defaultMinSize(minWidth = 32.dp),
-        // A chosen option is white and bold, an unavailable control dimmed.
-        style = TextStyle(
-            color = when {
-                !enabled -> palette.disabled
-                selected == true -> palette.text
-                else -> palette.dim
-            },
-            fontSize = 18.sp,
-            fontWeight = if (selected == true) FontWeight.Bold else null,
-            textAlign = TextAlign.Center,
-        ),
+        // An unavailable control is dimmed.
+        style = TextStyle(color = if (enabled) palette.dim else palette.disabled, fontSize = 18.sp, textAlign = TextAlign.Center),
     )
 }
 
