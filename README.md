@@ -16,6 +16,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - A point cap ends the bout with a signal and stops the bout timer.
 - The sound, switched on in the settings, lets the fencers hear the last exchange and the end of the bout.
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
+- Three themes, chosen in the settings: Standard, light digits on black; Light, for bright light, outdoors or in a glass hall; and Fencer colours, with each half filled with its fencer's colour.
 - Undo takes back the most recent entry, and the point log lists every point, deduction, exchange and double that stands, and can be shared as text.
 - The bout is saved on the device only, and survives an interruption such as a phone call.
 
@@ -23,7 +24,7 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 
 ## Refereeing a bout
 
-1. Tap ⚙ to open the settings, enter the fencers' names if you like, and choose the ruleset, the bout length and the point cap.
+1. Tap ⚙ to open the settings, enter the fencers' names if you like, and choose the ruleset, the bout length and the point cap. In bright light, choose the theme Light.
 2. Tap Swap if the Red half is not on the Red fencer's side.
 3. Tap the bout timer to start it, and tap it again to pause or resume it.
 4. Under Points only, tap a fencer's half to award a point: one vibration for Red, two for Blue.

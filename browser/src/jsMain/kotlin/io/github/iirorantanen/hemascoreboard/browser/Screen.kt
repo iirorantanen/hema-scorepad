@@ -10,6 +10,7 @@ import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
+import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
@@ -32,6 +33,9 @@ import kotlin.time.Duration.Companion.seconds
 
 /** The id of the fencer's half in index.html, and the class that gives the fencer's colour. */
 private val Fencer.id get() = name.lowercase()
+
+/** The class of the body in index.html that gives the theme's colours, and the end of the id of its button. */
+private val Theme.className get() = name.lowercase().replace('_', '-')
 
 private fun element(id: String) = document.getElementById(id) as HTMLElement
 
@@ -144,6 +148,14 @@ fun showScreen(scoreboard: Scoreboard) {
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
+    Theme.entries.forEach { theme ->
+        val button = element("themes").appendElement("button") {
+            id = "theme-${theme.className}"
+            textContent = theme.label
+            setAttribute("aria-label", "Choose the theme ${theme.label}")
+        }
+        change(button.id) { copy(theme = theme) }
+    }
     Fencer.entries.forEach { fencer ->
         val field = nameField(fencer)
         field.maxLength = LONGEST_NAME
@@ -233,6 +245,12 @@ private fun draw(bout: BoutState) {
     drawSetting("flash", "On", bout.nextSettings.flashOn)
     drawSetting("sound", "On", bout.nextSettings.soundOn)
     drawSetting("doubles", "On", bout.nextSettings.doublesOn)
+    // The style sheet gives each theme's colours by its class on the body.
+    Theme.entries.forEach { theme ->
+        document.body!!.classList.toggle(theme.className, theme == bout.settings.theme)
+        element("theme-${theme.className}").setAttribute("aria-pressed", (theme == bout.settings.theme).toString())
+    }
+    element("theme-value").textContent = bout.settings.theme.label
 }
 
 /** One setting the referee has chosen, in the settings or the ruleset editor of index.html. */

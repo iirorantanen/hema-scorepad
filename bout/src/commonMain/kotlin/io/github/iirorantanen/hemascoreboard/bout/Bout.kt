@@ -55,9 +55,9 @@ sealed interface RefereeAction {
     data class NameFencer(val fencer: Fencer, val name: String) : RefereeAction
 
     /**
-     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch and the doubles switch. Choosing a different ruleset sets the bout length and
+     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch and the theme. Choosing a different ruleset sets the bout length and
      * the point cap, and whether each is on, to that ruleset's defaults, as [SaveRuleset] and [DeleteRuleset] do. The change applies from the next new bout,
-     * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch and the volume buttons switch apply at once.
+     * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch, the volume buttons switch and the theme apply at once.
      * A change stored for the next new bout applies to this bout once undo leaves it not begun.
      * The hits entered and not confirmed stay, except when a ruleset with other hit values or another way of scoring them applies to a bout not begun: that clears them.
      * A bout length below 30 seconds or a point cap below 1 is raised to that lowest value.
@@ -79,7 +79,14 @@ sealed interface RefereeAction {
     data class DeleteRuleset(val ruleset: Ruleset) : RefereeAction
 }
 
-/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch and the doubles switch. The bout length and the point cap can be switched off and keep their value while off. */
+/** How the display looks. It never changes which fencer a colour stands for. */
+enum class Theme(val label: String) {
+    STANDARD("Standard"),
+    LIGHT("Light"),
+    FENCER_COLOURS("Fencer colours"),
+}
+
+/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch and the theme. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
@@ -94,13 +101,15 @@ data class Settings(
     val doublesOn: Boolean = false,
     /** Whether the [sounded] signals also play from the speaker. Like the flash switch, a change takes effect at once, also during a bout. */
     val soundOn: Boolean = false,
+    /** Like the flash switch, a change takes effect at once, also during a bout. */
+    val theme: Theme = Theme.STANDARD,
 ) {
     /** The settings written out as one line of a written-out bout. */
     internal fun toText(): String {
-        // A custom ruleset is named CUSTOM where a built-in one is named, and its words follow the sound switch.
+        // A custom ruleset is named CUSTOM where a built-in one is named, and its words follow the sound switch. The theme comes last.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
-            if (builtIn == null) " ${ruleset.toWords()}" else ""
+            (if (builtIn == null) " ${ruleset.toWords()}" else "") + " ${theme.name}"
     }
 }
 
@@ -121,9 +130,12 @@ private fun readSettings(text: String): Settings {
     // v1.5 and earlier wrote no doubles switch: those settings have it off.
     val doublesOn = if (words.size > 7) words[7].toBooleanStrict() else false
     // v1.7 and earlier wrote no sound switch: those settings have it off.
-    // Words a newer release adds after the sound switch, and after a custom ruleset's words, are left unread.
     val soundOn = if (words.size > 8) words[8].toBooleanStrict() else false
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn)
+    // v1.7 and earlier wrote no theme, nor did the builds with custom rulesets before it: those settings are Standard.
+    // A theme a newer release adds is Standard here, and words it adds after the theme are left unread.
+    val themeAt = 9 + if (words.size > 4 && words[4] == "CUSTOM") RULESET_WORDS else 0
+    val theme = Theme.entries.firstOrNull { words.size > themeAt && it.name == words[themeAt] } ?: Theme.STANDARD
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
@@ -432,9 +444,9 @@ data class BoutState(
             boutLength = settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
             pointCap = settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
         )
-        // The flash switch, the sound switch and the volume buttons switch are not held back: they change how
-        // signals are given and how points are entered, not the bout.
-        val current = this.settings.copy(flashOn = chosen.flashOn, soundOn = chosen.soundOn, volumeButtonsOn = chosen.volumeButtonsOn)
+        // The flash switch, the sound switch, the volume buttons switch and the theme are not held back: they change how
+        // signals are given, how points are entered and how the display looks, not the bout.
+        val current = this.settings.copy(flashOn = chosen.flashOn, soundOn = chosen.soundOn, volumeButtonsOn = chosen.volumeButtonsOn, theme = chosen.theme)
         val update = if (begun) {
             copy(settings = current, nextSettings = chosen)
         } else {

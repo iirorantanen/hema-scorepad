@@ -13,7 +13,7 @@
 <script>navigator.serviceWorker?.register("sw.js").catch(() => {})</script>
 </head>
 <body>
-<!-- DeviceEffects.kt puts the class "flash" on a half or on main while a flash shows. -->
+<!-- DeviceEffects.kt puts the class "flash" on a half or on main while a flash shows. Screen.kt puts the class of the chosen theme on the body. -->
 <!-- Screen.kt fills in the scores, the zones, the bout timer, the accessible names of the halves and the bout timer, the point log
      and the settings, and puts the halves in the order of the side arrangement. -->
 <main>
@@ -94,7 +94,10 @@
     <div class="row"><button id="sound-switch"></button></div>
     <p><label for="doubles-value">Doubles</label><output id="doubles-value"></output></p>
     <div class="row"><button id="doubles-switch"></button></div>
-    <p class="note">A change during a bout applies from the next new bout, except the names, the flash and the sound.</p>
+    <p><label for="theme-value">Theme</label><output id="theme-value"></output></p>
+    <!-- Screen.kt puts a button per theme here. -->
+    <div id="themes" class="row wrap"></div>
+    <p class="note">A change during a bout applies from the next new bout, except the names, the flash, the sound and the theme.</p>
     <!-- The release build writes the release number here (browser/build.gradle.kts). -->
     <p class="note">Test build</p>
     <div class="row">
