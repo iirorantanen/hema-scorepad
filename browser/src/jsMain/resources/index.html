@@ -77,11 +77,15 @@
       <!-- Screen.kt puts a choice per ruleset here, the built-in ones first. -->
       <div id="rulesets" class="row wrap" role="radiogroup" aria-labelledby="ruleset-label"></div>
       <p class="note">A ruleset sets its own bout length and point cap.</p>
-      <!-- The ruleset editor opens over the settings, as the licences do. Edit shows while a custom ruleset is chosen. -->
-      <div class="row">
+      <!-- The ruleset editor and Add shared ruleset open over the settings, as the licences do. Share and Edit show while a custom ruleset is chosen. -->
+      <div class="row wrap">
+        <button id="share-ruleset" hidden>Share</button>
         <button id="edit-ruleset" hidden>Edit</button>
         <button id="new-ruleset">New ruleset</button>
+        <button id="add-shared-ruleset" aria-label="Add a ruleset shared from another device">Add shared ruleset</button>
       </div>
+      <!-- Where the browser has no share sheet, Share copies the shared ruleset and Screen.kt says so here. Never hidden, so a screen reader announces the text. -->
+      <p id="ruleset-copied" class="note" role="status"></p>
       <!-- A setting with a switch: its name and the switch, then, while it is on, a step down, its value and a step up. -->
       <label class="switch">Bout length<input type="checkbox" role="switch" id="bout-length-switch"></label>
       <div id="bout-length-steps" class="row steps">
@@ -152,6 +156,18 @@
       <button aria-label="Close the ruleset editor without saving">Cancel</button>
       <button type="button" id="delete-ruleset">Delete</button>
       <button id="save-ruleset" aria-label="Save the ruleset">Save</button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the settings. Screen.kt shows what the pasted text reads as, and makes Add available while it is a ruleset to add. -->
+<dialog id="shared-ruleset-dialog" aria-labelledby="shared-ruleset-title">
+  <div>
+    <h1 id="shared-ruleset-title" tabindex="-1" autofocus>Add shared ruleset</h1>
+    <textarea id="shared-ruleset-text" rows="4" aria-label="The shared ruleset" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p id="shared-ruleset-line" class="note" role="status"></p>
+    <form method="dialog">
+      <button aria-label="Close without adding a ruleset">Cancel</button>
+      <button id="confirm-shared-ruleset" aria-label="Add the ruleset">Add</button>
     </form>
   </div>
 </dialog>
