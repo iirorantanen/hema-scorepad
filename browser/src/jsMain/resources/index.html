@@ -68,7 +68,13 @@
     <p><label for="red-name" class="red">Red</label><input id="red-name" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
     <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
     <p><label for="ruleset-value">Ruleset</label><output id="ruleset-value"></output></p>
-    <div id="rulesets" class="row"></div>
+    <!-- Screen.kt puts a button per ruleset here, the built-in ones first. -->
+    <div id="rulesets" class="row wrap"></div>
+    <!-- The ruleset editor opens over the settings, as the licences do. Edit shows while a custom ruleset is chosen. -->
+    <div class="row">
+      <button id="edit-ruleset" hidden>Edit</button>
+      <button id="new-ruleset">New ruleset</button>
+    </div>
     <!-- One setting: its value, a step down, a step up, and the switch that turns it off or back on. -->
     <p><label for="bout-length-value">Bout length</label><output id="bout-length-value"></output></p>
     <div class="row">
@@ -96,6 +102,56 @@
       <button id="privacy" aria-label="Show the privacy text">Privacy</button>
     </div>
     <form method="dialog"><button aria-label="Close the settings">Close</button></form>
+  </div>
+</dialog>
+<!-- Opens over the settings, so closing it returns to them. Screen.kt fills it from the ruleset being edited. -->
+<dialog id="ruleset-editor" aria-labelledby="ruleset-editor-title">
+  <div>
+    <h1 id="ruleset-editor-title" tabindex="-1" autofocus></h1>
+    <p><label for="ruleset-name">Name</label><input id="ruleset-name" aria-label="The ruleset's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+    <div class="row wrap">
+      <label>Enter</label>
+      <button id="enter-points" aria-label="Enter points directly">Points</button>
+      <button id="enter-hits" aria-label="Enter hits">Hits</button>
+    </div>
+    <!-- A row per hit value, at most three: the value, −, +, and Remove while there are two or more. Screen.kt hides the rows not used. -->
+    <div id="hit-0" class="row wrap"><span></span><button>−</button><button>+</button><button>Remove</button></div>
+    <div id="hit-1" class="row wrap"><span></span><button>−</button><button>+</button><button>Remove</button></div>
+    <div id="hit-2" class="row wrap"><span></span><button>−</button><button>+</button><button>Remove</button></div>
+    <div class="row wrap"><button id="add-hit">Add a hit value</button></div>
+    <div id="ways" class="row wrap">
+      <button id="higher-minus-lower" aria-label="Give the higher hit minus the lower">Higher hit minus lower</button>
+      <button id="each-hit-counts" aria-label="Give each fencer their own hit">Each fencer's hit counts</button>
+    </div>
+    <p><label for="ruleset-bout-length-value">Bout length</label><output id="ruleset-bout-length-value"></output></p>
+    <div class="row">
+      <button id="ruleset-bout-length-down" aria-label="Lower the bout length by 30 s">−30 s</button>
+      <button id="ruleset-bout-length-up" aria-label="Raise the bout length by 30 s">+30 s</button>
+      <button id="ruleset-bout-length-switch"></button>
+    </div>
+    <p><label for="ruleset-point-cap-value">Point cap</label><output id="ruleset-point-cap-value"></output></p>
+    <div class="row">
+      <button id="ruleset-point-cap-down" aria-label="Lower the point cap by 1">−1</button>
+      <button id="ruleset-point-cap-up" aria-label="Raise the point cap by 1">+1</button>
+      <button id="ruleset-point-cap-switch"></button>
+    </div>
+    <!-- Why Save is unavailable, while it is. -->
+    <p id="ruleset-problem" class="note"></p>
+    <form method="dialog">
+      <button aria-label="Close the ruleset editor without saving">Cancel</button>
+      <button type="button" id="delete-ruleset">Delete</button>
+      <button id="save-ruleset" aria-label="Save the ruleset">Save</button>
+    </form>
+  </div>
+</dialog>
+<!-- Asks before a custom ruleset is deleted, as before a new bout. -->
+<dialog id="delete-ruleset-confirmation" aria-labelledby="delete-ruleset-title">
+  <div>
+    <h1 id="delete-ruleset-title"></h1>
+    <form method="dialog">
+      <button aria-label="Keep the ruleset">Cancel</button>
+      <button id="confirm-delete-ruleset" aria-label="Delete the ruleset">Delete</button>
+    </form>
   </div>
 </dialog>
 <!-- Opens over the settings, so closing it returns to them. Only the text scrolls. -->

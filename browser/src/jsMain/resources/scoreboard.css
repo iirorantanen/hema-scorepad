@@ -139,6 +139,10 @@ dialog {
 dialog > div { padding: 16px; }
 dialog h1 { margin: 0; font-size: 1.25rem; }
 #points { margin: 0; padding: 0; list-style: none; white-space: pre; }
+/* A long label, as "Red +3, Blue +2", keeps clear of the score beside it, and wraps rather than pushing the score out. */
+#points li { gap: 4px; }
+#points li > :first-child { white-space: pre-wrap; }
+#points li > :last-child { flex-shrink: 0; }
 dialog p, #points li { display: flex; justify-content: space-between; margin: 0; padding-top: 12px; }
 .note { color: #ccc; }
 /* Level with a name field beside it. */
@@ -160,6 +164,14 @@ dialog input {
 dialog form, .row { display: flex; }
 dialog form { padding-top: 12px; }
 dialog form > :last-child, .row > :last-child { margin-inline-start: auto; }
+/* A row whose controls stay together, wrapping onto more rows where they do not fit: the ruleset choice and the editor's rows. */
+.wrap { flex-wrap: wrap; }
+.wrap > :last-child { margin-inline-start: 0; }
+/* What names a row of the ruleset editor takes the room its controls leave. */
+.row > label, .row > span { align-self: center; margin-inline-end: auto; }
+/* A chosen option is white and bold, an unavailable control dimmed. */
+dialog button[aria-pressed="true"] { color: #fff; font-weight: bold; }
+dialog button:disabled { color: #888; }
 /* The text scrolls between the title and Close, so Close stays in reach. */
 #licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div { display: flex; flex-direction: column; }
 #licences-dialog > div, #privacy-dialog > div { min-height: 0; }

@@ -7,17 +7,13 @@ val Fencer.label: String get() = when (this) {
     Fencer.BLUE -> "Blue"
 }
 
-val Ruleset.label: String get() = when (this) {
-    Ruleset.POINTS_ONLY -> "Points only"
-    Ruleset.NORDIC_3_2 -> "Nordic 3–2"
-}
-
 /** Each fencer's hit, as the point log and the confirm control name them: "Red 3, Blue no hit". */
 fun Map<Fencer, Int>.hitsText(): String = Fencer.entries.joinToString(", ") { "${it.label} ${this[it] ?: "no hit"}" }
 
-/** What an entry gave, without an exchange's hits: "Red", "Blue −1", "Blue +1", "No points" or "Double". */
+/** What an entry gave, without an exchange's hits: "Red", "Blue −1", "Blue +1", "Red +3, Blue +2", "No points" or "Double". */
 fun LoggedPoint.label(): String = when {
     double -> "Double"
+    eachHitCounts -> Fencer.entries.filter { it in hits }.joinToString(", ") { "${it.label} +${hits[it]}" }
     fencer == null -> "No points"
     deduction -> "${fencer.label} −1"
     hits.isNotEmpty() -> "${fencer.label} +$points"
