@@ -1,0 +1,148 @@
+package io.github.iirorantanen.hemascoreboard.bout
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+private val fourOne = Ruleset("Four one", hits = listOf(4, 1), boutLength = 2.minutes, pointCap = 7)
+private val eachCounts = Ruleset("Each counts", hits = listOf(5, 3, 1), eachHitCounts = true, timerOn = false, pointCap = 5, pointCapOn = false)
+private val counter = Ruleset("Counter 100% 😀", boutLength = 90.seconds, pointCap = 15)
+
+/** A bout with each ruleset saved as a custom ruleset, then Points only chosen again. */
+private fun withRulesets(vararg rulesets: Ruleset): BoutState =
+    rulesets.fold(BoutState()) { bout, ruleset -> bout.handle(RefereeAction.SaveRuleset(ruleset)).state }
+        .let { it.handle(RefereeAction.ChangeSettings(it.nextSettings.copy(ruleset = Ruleset.POINTS_ONLY))).state }
+
+class SharedRulesetTest {
+    @Test
+    fun `the shared text names the ruleset and HEMA Scorepad, then holds the ruleset on one line after the version mark`() {
+        assertEquals(
+            "Four one, a ruleset for HEMA Scorepad\nHSR1 4,1 false 120000000000 true 7 true Four%20one",
+            fourOne.sharedText(),
+        )
+    }
+
+    @Test
+    fun `a shared ruleset reads back as an equal ruleset, from the whole text or the ruleset line alone`() {
+        listOf(fourOne, eachCounts, counter).forEach { ruleset ->
+            val text = ruleset.sharedText()
+            assertEquals(SharedRulesetReading.Adds(ruleset), BoutState().readSharedRuleset(text))
+            assertEquals(SharedRulesetReading.Adds(ruleset), BoutState().readSharedRuleset(text.lines().last()))
+            assertEquals(SharedRulesetReading.Adds(ruleset), BoutState().readSharedRuleset("  $text \n"))
+        }
+    }
+
+    @Test
+    fun `the reading says the name and what the ruleset scores`() {
+        assertEquals("Four one: hits 4, 1, higher hit minus lower", BoutState().readSharedRuleset(fourOne.sharedText()).line)
+        assertEquals("Each counts: hits 5, 3, 1, each fencer's hit counts", BoutState().readSharedRuleset(eachCounts.sharedText()).line)
+        assertEquals("Counter 100% 😀: points entered directly", BoutState().readSharedRuleset(counter.sharedText()).line)
+    }
+
+    @Test
+    fun `adding a shared ruleset lists it last and chooses nothing, before or during a bout`() {
+        val notBegun = withRulesets(fourOne)
+        val begun = notBegun.handle(RefereeAction.AwardPoint(Fencer.RED)).state
+
+        listOf(notBegun, begun).forEach { bout ->
+            val added = bout.handle(RefereeAction.AddSharedRuleset(eachCounts.sharedText())).state
+
+            assertEquals(listOf(fourOne, eachCounts), added.customRulesets)
+            assertEquals(bout.copy(customRulesets = listOf(fourOne, eachCounts)), added)
+        }
+    }
+
+    @Test
+    fun `a shared ruleset whose name is on the device with other rules is added under the name and the next free number`() {
+        val bout = withRulesets(fourOne)
+        val other = fourOne.copy(pointCap = 9)
+
+        assertEquals(SharedRulesetReading.Adds(other.copy(label = "Four one 2")), bout.readSharedRuleset(other.sharedText()))
+        val twice = bout.handle(RefereeAction.AddSharedRuleset(other.sharedText())).state
+        assertEquals(listOf(fourOne, other.copy(label = "Four one 2")), twice.customRulesets)
+        val third = fourOne.copy(pointCap = 8)
+        assertEquals(SharedRulesetReading.Adds(third.copy(label = "Four one 3")), twice.readSharedRuleset(third.sharedText()))
+        val pointsOnly = Ruleset.POINTS_ONLY.copy(pointCap = 5)
+        assertEquals(SharedRulesetReading.Adds(pointsOnly.copy(label = "Points only 2")), bout.readSharedRuleset(pointsOnly.sharedText()))
+    }
+
+    @Test
+    fun `the same shared ruleset pasted again after it was numbered adds nothing and says it is already on the device`() {
+        val other = fourOne.copy(pointCap = 9)
+        val bout = withRulesets(fourOne).handle(RefereeAction.AddSharedRuleset(other.sharedText())).state
+
+        assertEquals(SharedRulesetReading.AlreadyOnDevice(other.copy(label = "Four one 2")), bout.readSharedRuleset(other.sharedText()))
+        assertEquals("Four one 2 is already on the device", bout.readSharedRuleset(other.sharedText()).line)
+        assertEquals(bout, bout.handle(RefereeAction.AddSharedRuleset(other.sharedText())).state)
+    }
+
+    @Test
+    fun `a ruleset line whose spaces a messenger doubled or changed still reads`() {
+        val mangled = fourOne.sharedText().replace(" 7 ", " 7 ").replace(" false ", "  false\t")
+        assertEquals("HSR1 4,1  false\t120000000000 true 7 true Four%20one", mangled.lines().last())
+
+        assertEquals(SharedRulesetReading.Adds(fourOne), BoutState().readSharedRuleset(mangled))
+    }
+
+    @Test
+    fun `a name of 24 characters is cut to leave room for the number`() {
+        val long = fourOne.copy(label = "A very long ruleset name")
+        val bout = withRulesets(long)
+
+        assertEquals(
+            SharedRulesetReading.Adds(long.copy(label = "A very long ruleset na 2", pointCap = 9)),
+            bout.readSharedRuleset(long.copy(pointCap = 9).sharedText()),
+        )
+    }
+
+    @Test
+    fun `a shared ruleset equal in name and rules to one on the device adds nothing and says it is already on the device`() {
+        val bout = withRulesets(fourOne)
+
+        assertEquals(SharedRulesetReading.AlreadyOnDevice(fourOne), bout.readSharedRuleset(fourOne.sharedText()))
+        assertEquals("Four one is already on the device", bout.readSharedRuleset(fourOne.sharedText()).line)
+        assertEquals(bout, bout.handle(RefereeAction.AddSharedRuleset(fourOne.sharedText())).state)
+        assertEquals(SharedRulesetReading.AlreadyOnDevice(Ruleset.NORDIC_3_2), bout.readSharedRuleset(Ruleset.NORDIC_3_2.sharedText()))
+    }
+
+    @Test
+    fun `text that is no shared ruleset is refused, and adds nothing`() {
+        val bout = withRulesets(fourOne)
+        listOf(
+            "",
+            "Four one, a ruleset for HEMA Scorepad",
+            "HSR1",
+            "HSR1 4,1 false",
+            "HSR0 4,1 false 120000000000 true 7 true Four%20one",
+            "HSRx 4,1 false 120000000000 true 7 true Four%20one",
+            // Hits and defaults the ruleset editor does not allow.
+            "HSR1 10,1 false 120000000000 true 7 true Ten",
+            "HSR1 4,1 false 1000000000 true 7 true Short",
+            "HSR1 4,1 false 120000000000 true 0 true No%20cap",
+            "HSR1 4,1 false 120000000000 true 7 true %20",
+        ).forEach { text ->
+            assertEquals(SharedRulesetReading.NotASharedRuleset, bout.readSharedRuleset(text), text)
+            assertEquals(bout, bout.handle(RefereeAction.AddSharedRuleset(text)).state, text)
+        }
+        assertEquals("This is not a shared ruleset", bout.readSharedRuleset("").line)
+    }
+
+    @Test
+    fun `a shared ruleset of a newer form is refused with a line saying a newer release is needed`() {
+        val bout = withRulesets(fourOne)
+        val text = "Five, a ruleset for HEMA Scorepad\nHSR2 something a newer release writes"
+
+        assertEquals(SharedRulesetReading.NeedsNewerRelease, bout.readSharedRuleset(text))
+        assertEquals("This ruleset needs a newer release of HEMA Scorepad", bout.readSharedRuleset(text).line)
+        assertEquals(bout, bout.handle(RefereeAction.AddSharedRuleset(text)).state)
+    }
+
+    @Test
+    fun `an added ruleset is kept at the next launch`() {
+        val store = InMemoryBoutStore()
+        Scoreboard(store) {}.handle(RefereeAction.AddSharedRuleset(fourOne.sharedText()))
+
+        assertEquals(listOf(fourOne), Scoreboard(store) {}.bout.customRulesets)
+    }
+}

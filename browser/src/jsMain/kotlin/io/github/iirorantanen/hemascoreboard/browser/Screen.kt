@@ -11,12 +11,15 @@ import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
+import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.shareText
+import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import kotlinx.browser.document
@@ -27,6 +30,7 @@ import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
+import org.w3c.dom.HTMLTextAreaElement
 import org.w3c.dom.pointerevents.PointerEvent
 import kotlin.js.Date
 import kotlin.js.json
@@ -145,6 +149,7 @@ fun showScreen(scoreboard: Scoreboard) {
         }
     }
     showRulesetEditor(scoreboard, ::handle)
+    showSharedRulesets(scoreboard, ::handle)
     change("bout-length-down") { copy(boutLength = boutLength - 30.seconds) }
     change("bout-length-up") { copy(boutLength = boutLength + 30.seconds) }
     change("bout-length-switch") { copy(timerOn = !timerOn) }
@@ -163,8 +168,11 @@ fun showScreen(scoreboard: Scoreboard) {
         field.maxLength = LONGEST_NAME
         field.oninput = { handle(RefereeAction.NameFencer(fencer, field.value)) }
     }
-    // A long press opens no browser menu, except in a name field, where it pastes. A switch or a choice is an input too.
-    document.addEventListener("contextmenu", { if ((it.target as? HTMLInputElement)?.type != "text") it.preventDefault() })
+    // A long press opens no browser menu, except in a name field and the field of Add shared ruleset, where it pastes.
+    // A switch or a choice is an input too.
+    document.addEventListener("contextmenu", {
+        if ((it.target as? HTMLInputElement)?.type != "text" && it.target !is HTMLTextAreaElement) it.preventDefault()
+    })
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     document.addEventListener("visibilitychange", {
@@ -240,6 +248,11 @@ private fun draw(bout: BoutState) {
         (rulesets.children.item(index)!!.firstElementChild as HTMLInputElement).checked = ruleset == bout.nextSettings.ruleset
     }
     element("edit-ruleset").hidden = bout.nextSettings.ruleset !in bout.customRulesets
+    element("share-ruleset").apply {
+        hidden = bout.nextSettings.ruleset !in bout.customRulesets
+        setAttribute("aria-label", "Share the ruleset ${bout.nextSettings.ruleset.label} as text")
+    }
+    element("ruleset-copied").textContent = ""
     drawSetting("bout-length", bout.nextSettings.timerOn, bout.nextSettings.boutLength.reading())
     drawSetting("point-cap", bout.nextSettings.pointCapOn, bout.nextSettings.pointCap.toString())
     drawSetting("flash", bout.nextSettings.flashOn)
@@ -394,6 +407,40 @@ private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
         onTapAndHold(item, onTap = {}, onHold = { onAsk(result) })
         item.onkeydown = { if (it.key == "Delete") onAsk(result) }
     }
+}
+
+/**
+ * Wires Share, which hands the chosen custom ruleset to the browser's share sheet or, where it has none, copies it and
+ * says so, and Add shared ruleset, which opens over the settings and passes the pasted text to [handle] on Add.
+ */
+private fun showSharedRulesets(scoreboard: Scoreboard, handle: (RefereeAction) -> Unit) {
+    val copied = element("ruleset-copied")
+    element("share-ruleset").onclick = {
+        val text = scoreboard.bout.nextSettings.ruleset.sharedText()
+        val navigator = window.navigator.asDynamic()
+        // The promise rejects when the referee closes the share sheet without sharing, or the browser refuses the copy: nothing to do then.
+        if (navigator.share != undefined) {
+            navigator.share(json("text" to text)).catch { }
+        } else {
+            navigator.clipboard.writeText(text).then { copied.textContent = "The shared ruleset is copied." }.catch { }
+        }
+    }
+    element("settings-dialog").addEventListener("close", { copied.textContent = "" })
+    val sharedRuleset = dialog("shared-ruleset-dialog")
+    val field = element("shared-ruleset-text") as HTMLTextAreaElement
+    fun drawReading() {
+        val reading = scoreboard.bout.readSharedRuleset(field.value)
+        element("shared-ruleset-line").textContent = if (field.value.isBlank()) "Paste the text of a shared ruleset" else reading.line
+        (element("confirm-shared-ruleset") as HTMLButtonElement).disabled = reading !is SharedRulesetReading.Adds
+    }
+    field.oninput = { drawReading() }
+    element("add-shared-ruleset").onclick = {
+        field.value = ""
+        drawReading()
+        sharedRuleset.showModal()
+    }
+    // Add, in the dialog's form, closes the dialog after this.
+    element("confirm-shared-ruleset").onclick = { handle(RefereeAction.AddSharedRuleset(field.value)) }
 }
 
 /** The ruleset editor showing [draft], an edit of [replacing] or a new ruleset. */

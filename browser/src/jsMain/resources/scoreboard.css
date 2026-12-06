@@ -179,10 +179,13 @@ dialog button { margin: 4px; border: 1px solid var(--disabled); }
 #points li > :last-child { flex-shrink: 0; }
 dialog p, #points li { display: flex; justify-content: space-between; margin: 0; padding-top: 12px; }
 .note { color: var(--dim); }
+/* Empty until Share copies, and then taking no room. */
+#ruleset-copied:empty { padding: 0; }
 /* Level with a name field beside it. */
 dialog label { align-self: center; }
 /* A fencer's name field, and the ruleset's: a text field has no type. Its text can be selected and edited, which the body forbids elsewhere. */
-dialog input:not([type]) {
+/* The field of Add shared ruleset takes the same look, the full width. */
+dialog input:not([type]), dialog textarea {
   width: 70%;
   min-height: 48px;
   box-sizing: border-box;
@@ -194,6 +197,7 @@ dialog input:not([type]) {
   -webkit-user-select: text;
   user-select: text;
 }
+dialog textarea { width: 100%; margin-top: 12px; padding: 8px; resize: vertical; }
 /* The last control of a row stays at its end, whether or not the others are shown. */
 dialog form, .row { display: flex; }
 dialog form { padding-top: 12px; }

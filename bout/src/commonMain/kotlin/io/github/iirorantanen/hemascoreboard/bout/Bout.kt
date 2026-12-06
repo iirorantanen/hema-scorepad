@@ -80,6 +80,12 @@ sealed interface RefereeAction {
      * chooses a different ruleset. A bout under it keeps its copy. Does nothing to a built-in ruleset.
      */
     data class DeleteRuleset(val ruleset: Ruleset) : RefereeAction
+
+    /**
+     * Adds the ruleset of a shared ruleset, last among the custom rulesets, when [BoutState.readSharedRuleset] reads
+     * [text] as one it adds. Chooses nothing, and the bout in progress is untouched. Does nothing otherwise.
+     */
+    data class AddSharedRuleset(val text: String) : RefereeAction
 }
 
 /** How the display looks. It never changes which fencer a colour stands for. */
@@ -150,9 +156,12 @@ const val LONGEST_NAME = 24
  * A fencer's name or a ruleset's name as the bout keeps it, or null for no name. A line break would end the line it is
  * stored on, and a cut keeps no half of a character, such as an emoji, written in two.
  */
-internal fun cleanedName(name: String): String? {
-    val cut = name.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(LONGEST_NAME)
-    return (if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut).trimEnd().ifEmpty { null }
+internal fun cleanedName(name: String): String? = cutName(name, LONGEST_NAME).ifEmpty { null }
+
+/** [name] as [cleanedName] keeps it, cut at [length] characters, or empty for no name. */
+internal fun cutName(name: String, length: Int): String {
+    val cut = name.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(length)
+    return (if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut).trimEnd()
 }
 
 // Stored text can come from another version or be damaged: every conversion then fails with a RuntimeException.
@@ -436,6 +445,10 @@ data class BoutState(
         } else {
             val listed = copy(customRulesets = customRulesets - action.ruleset)
             if (action.ruleset == nextSettings.ruleset) listed.change(nextSettings.copy(ruleset = Ruleset.POINTS_ONLY), rulesetChosen = true) else BoutUpdate(listed, emptyList())
+        }
+        is RefereeAction.AddSharedRuleset -> {
+            val added = (readSharedRuleset(action.text) as? SharedRulesetReading.Adds)?.ruleset
+            BoutUpdate(if (added == null) this else copy(customRulesets = customRulesets + added), emptyList())
         }
     }
 
