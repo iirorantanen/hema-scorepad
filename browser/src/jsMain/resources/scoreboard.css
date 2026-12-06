@@ -168,6 +168,10 @@ dialog {
 }
 dialog > div { padding: 16px; }
 dialog h1 { margin: 0; font-size: 1.25rem; }
+/* A group of the settings: smaller than a setting's name, and grey. */
+dialog h2 { margin: 0; padding-top: 24px; color: var(--dim); font-size: 0.875rem; }
+/* A control in a dialog has a grey outline, so it does not look like a label or a value. The margin keeps two outlines apart. */
+dialog button { margin: 4px; border: 1px solid var(--disabled); }
 #points { margin: 0; padding: 0; list-style: none; white-space: pre; }
 /* A long label, as "Red +3, Blue +2", keeps clear of the score beside it, and wraps rather than pushing the score out. */
 #points li { gap: 4px; }
@@ -177,8 +181,8 @@ dialog p, #points li { display: flex; justify-content: space-between; margin: 0;
 .note { color: var(--dim); }
 /* Level with a name field beside it. */
 dialog label { align-self: center; }
-/* A fencer's name field. Its text can be selected and edited, which the body forbids elsewhere. */
-dialog input {
+/* A fencer's name field, and the ruleset's: a text field has no type. Its text can be selected and edited, which the body forbids elsewhere. */
+dialog input:not([type]) {
   width: 70%;
   min-height: 48px;
   box-sizing: border-box;
@@ -198,13 +202,38 @@ dialog form > :last-child, .row > :last-child { margin-inline-start: auto; }
 .wrap { flex-wrap: wrap; }
 .wrap > :last-child { margin-inline-start: 0; }
 /* What names a row of the ruleset editor takes the room its controls leave. */
-.row > label, .row > span { align-self: center; margin-inline-end: auto; }
-/* A chosen option is white and bold, an unavailable control dimmed. */
-dialog button[aria-pressed="true"] { color: var(--text); font-weight: bold; }
+.row > span { align-self: center; margin-inline-end: auto; }
 dialog button:disabled { color: var(--disabled); }
-/* The text scrolls between the title and Close, so Close stays in reach. */
-#licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div { display: flex; flex-direction: column; }
-#licences-dialog > div, #privacy-dialog > div { min-height: 0; }
+/* A step down, the value and a step up, at the end of the row, under the setting's switch. */
+.steps { justify-content: flex-end; align-items: center; }
+.steps > :last-child { margin-inline-start: 4px; }
+.steps output { min-width: 3em; text-align: center; }
+/* A setting's name and its switch, one tap target. The switch shows the state: a track and a thumb, filled with the text colour while on. */
+.switch { display: flex; justify-content: space-between; align-items: center; min-height: 48px; margin-top: 4px; }
+.switch input {
+  flex-shrink: 0;
+  appearance: none;
+  box-sizing: border-box;
+  width: 52px;
+  height: 32px;
+  margin: 0 4px;
+  border: 2px solid var(--disabled);
+  border-radius: 16px;
+  background: radial-gradient(circle at 14px 50%, var(--disabled) 8px, transparent 9px);
+}
+.switch input:checked { border-color: var(--text); background: radial-gradient(circle at 34px 50%, var(--surface) 10px, transparent 11px) var(--text); }
+/* One of several: the chosen one filled with the text colour, the others with a grey outline. The radio button covers its label, unseen.
+   Narrower than a button at the sides, so the three themes fit one row on a 360px wide phone, also in the wider fonts of Linux. */
+.choice { position: relative; min-width: 48px; min-height: 48px; box-sizing: border-box; margin: 4px 1px; border: 1px solid var(--disabled); padding: 12px 4px; color: var(--dim); text-align: center; }
+.choice:has(:checked) { border-color: var(--text); background: var(--text); color: var(--surface); }
+.choice input { position: absolute; inset: 0; margin: 0; appearance: none; }
+.switch input:focus-visible, .choice:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+/* The text or the settings scroll between the title and Close, so Close stays in reach. */
+#licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div, #settings-dialog[open], #settings-dialog > div { display: flex; flex-direction: column; }
+#licences-dialog > div, #privacy-dialog > div, #settings-dialog > div { min-height: 0; }
+.scroll { min-height: 0; overflow-y: auto; }
+/* Room between the title and the settings scrolled under it. */
+#settings-title { padding-bottom: 8px; }
 /* The browser's default link blue is unreadable on the dark grey; the underline marks the link. */
 #privacy-text a { color: inherit; }
 #licences-text, #privacy-text { min-height: 0; overflow-y: auto; margin: 12px 0 0; font: 0.875rem system-ui, sans-serif; white-space: pre-wrap; }
