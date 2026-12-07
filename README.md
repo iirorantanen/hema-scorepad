@@ -10,7 +10,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 
 - The display is split into a Red half and a Blue half, each showing that fencer's score, and their name when the referee enters one.
 - Two rulesets are built in: Points only, where the referee awards each point, and Nordic 3–2, where the referee enters each fencer's hit and the scoreboard works out the points.
-- Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, bout length and point cap, and share one with another device as text.
+- Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, what a double gives, after how many doubles the bout ends, bout length and point cap, and share one with another device as text.
 - A signal follows each point, or each exchange that gives points: one vibration for Red, two for Blue, so the referee keeps watching the fencers.
 - A bout timer counts down from the bout length, with a signal for the last exchange.
 - A point cap ends the bout with a signal and stops the bout timer.
@@ -31,7 +31,7 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 3. Tap the bout timer to start it, and tap it again to pause or resume it.
 4. Under Points only, tap a fencer's half to award a point: one vibration for Red, two for Blue.
 5. Under Nordic 3–2, tap the 3 or 2 zone of each fencer who landed a hit in the exchange, then tap Confirm. The fencer with the higher hit gets the difference: 3 against 2 gives one point.
-6. With Doubles switched on in the settings, tap Double at the top of the display to record a double: two medium vibrations, and no points.
+6. With Doubles switched on in the settings, tap Double at the top of the display to record a double: two medium vibrations, and the points the ruleset gives a double, none under the built-in rulesets.
 7. To deduct a point, touch and hold that fencer's half: three vibrations. With Warnings switched on in the settings, tap Warning at the top outer corner of a fencer's half to record a warning for that fencer: no vibration, and no points.
 8. Tap Undo to take back the most recent entry, and Log to see the point log.
 9. When ten seconds remain, one long vibration signals the last exchange. When a fencer reaches the point cap, the bout timer stops and three medium vibrations signal the end of the bout. With Sound switched on in the settings, the fencers hear both as tones in the same rhythm.

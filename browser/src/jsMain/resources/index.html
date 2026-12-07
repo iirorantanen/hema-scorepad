@@ -139,6 +139,19 @@
       <label class="choice"><input type="radio" name="way" id="higher-minus-lower">Higher hit minus lower</label>
       <label class="choice"><input type="radio" name="way" id="each-hit-counts">Each fencer's hit counts</label>
     </div>
+    <p id="double-points-label">A double gives</p>
+    <div class="row steps" role="group" aria-labelledby="double-points-label">
+      <button id="double-points-down" aria-label="Give one point fewer for a double">−</button>
+      <output id="double-points-value"></output>
+      <button id="double-points-up" aria-label="Give one point more for a double">+</button>
+    </div>
+    <label class="switch">Bout ends after<input type="checkbox" role="switch" id="ruleset-double-limit-switch"></label>
+    <div id="ruleset-double-limit-steps" class="row steps">
+      <button id="ruleset-double-limit-down" aria-label="Lower the double limit by 1">−1</button>
+      <output id="ruleset-double-limit-value"></output>
+      <button id="ruleset-double-limit-up" aria-label="Raise the double limit by 1">+1</button>
+    </div>
+    <p class="note">Doubles count with doubles switched on in the settings.</p>
     <label class="switch">Bout length<input type="checkbox" role="switch" id="ruleset-bout-length-switch"></label>
     <div id="ruleset-bout-length-steps" class="row steps">
       <button id="ruleset-bout-length-down" aria-label="Lower the bout length by 30 s">−30 s</button>

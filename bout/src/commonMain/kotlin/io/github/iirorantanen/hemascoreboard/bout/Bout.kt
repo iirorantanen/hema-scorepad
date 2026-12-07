@@ -27,8 +27,8 @@ sealed interface RefereeAction {
     data object ConfirmExchange : RefereeAction
 
     /**
-     * Records a double, with the doubles switch on: no points under any ruleset, and hits entered are cleared.
-     * Does nothing once neither fencer can be awarded a point.
+     * Records a double, with the doubles switch on: both fencers gain what the ruleset's double gives, none under the
+     * built-in rulesets, and hits entered are cleared. Does nothing when [BoutState.doubleCanBeRecorded] is false.
      */
     data object RecordDouble : RefereeAction
 
@@ -124,21 +124,24 @@ data class Settings(
     /** The settings written out as one line of a written-out bout. */
     internal fun toText(): String {
         // A custom ruleset is named CUSTOM where a built-in one is named, and its words follow the sound switch. The theme
-        // comes next, then the warnings switch, which v1.8 leaves unread.
+        // comes next, then the warnings switch, which v1.8 leaves unread. A custom ruleset's double rules come last, as
+        // the releases before them leave the words after the warnings switch unread.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
-            (if (builtIn == null) " ${ruleset.toWords()}" else "") + " ${theme.name} $warningsOn"
+            (if (builtIn == null) " ${ruleset.toWordsBeforeDoubles()}" else "") + " ${theme.name} $warningsOn" +
+            (if (builtIn == null) " ${ruleset.doubleWords()}" else "")
     }
 }
 
 internal fun readSettings(text: String): Settings {
     val words = text.split(' ')
     val (boutLength, timerOn, pointCap, pointCapOn) = words
+    val themeAt = 9 + if (words.size > 4 && words[4] == "CUSTOM") RULESET_WORDS else 0
     // v1.2 and earlier wrote four words, before rulesets: those settings are Points only.
     val ruleset = when {
         words.size <= 4 -> Ruleset.POINTS_ONLY
-        // Only this release and later write a custom ruleset.
-        words[4] == "CUSTOM" -> readRuleset(words.drop(9))
+        // Only this release and later write a custom ruleset; its double rules, where written, follow the warnings switch.
+        words[4] == "CUSTOM" -> readRuleset(words.subList(9, themeAt) + words.drop(themeAt + 2).take(DOUBLE_RULE_WORDS))
         else -> Ruleset.builtIn.getValue(words[4])
     }
     // v1.4 and earlier wrote no flash switch: those settings have the flash off.
@@ -150,8 +153,8 @@ internal fun readSettings(text: String): Settings {
     // v1.7 and earlier wrote no sound switch: those settings have it off.
     val soundOn = if (words.size > 8) words[8].toBooleanStrict() else false
     // v1.7 and earlier wrote no theme, nor did the builds with custom rulesets before it: those settings are Standard.
-    // A theme a newer release adds is Standard here, and words it adds after the warnings switch are left unread.
-    val themeAt = 9 + if (words.size > 4 && words[4] == "CUSTOM") RULESET_WORDS else 0
+    // A theme a newer release adds is Standard here, and words it adds after the warnings switch, and after a custom
+    // ruleset's double rules, are left unread.
     val theme = Theme.entries.firstOrNull { words.size > themeAt && it.name == words[themeAt] } ?: Theme.STANDARD
     // v1.8 and earlier wrote no warnings switch: those settings have it off.
     val warningsOn = words.getOrNull(themeAt + 1)?.toBooleanStrict() ?: false
@@ -207,7 +210,7 @@ data class LoggedPoint(
     val points: Int = 1,
     /** An exchange's hits, one per fencer who landed one. Empty for an awarded point or a deduction. */
     val hits: Map<Fencer, Int> = emptyMap(),
-    /** A double: no fencer, no points and no hits. */
+    /** A double: no fencer and no hits, and [points] gained by each fencer. */
     val double: Boolean = false,
     /** An exchange under a ruleset where each fencer's hit counts: each fencer with a hit gained it. */
     val eachHitCounts: Boolean = false,
@@ -315,7 +318,8 @@ data class BoutState(
                     val (fencer, time, red, blue) = words
                     if (fencer == "double") {
                         require(words.size == 4)
-                        return@map LoggedPoint(null, time.toLong().nanoseconds, red.toInt(), blue.toInt(), points = 0, double = true)
+                        // What a double gave is the bout's ruleset's, as a double written before the double rules gave none.
+                        return@map LoggedPoint(null, time.toLong().nanoseconds, red.toInt(), blue.toInt(), points = settings.ruleset.doublePoints, double = true)
                     }
                     if (fencer == "exchange") {
                         // One hit per fencer, in the order of Fencer.entries, "-" for none.
@@ -365,8 +369,14 @@ data class BoutState(
     /** Null when the point cap is off, so no score ever equals it. */
     private val pointCap: Int? get() = settings.pointCap.takeIf { settings.pointCapOn }
 
-    /** Under a ruleset with hits: a fencer's score has reached or passed the point cap, so no hit can be entered. */
+    /**
+     * A fencer's score has reached or passed the point cap: under a ruleset with hits no hit can be entered, and a double
+     * that gives points cannot be recorded.
+     */
     private val reachedPointCap: Boolean get() = pointCap?.let { cap -> Fencer.entries.any { score(it) >= cap } } ?: false
+
+    /** The doubles in the point log have reached the ruleset's double limit: the bout has ended, lost by both fencers. */
+    private val reachedDoubleLimit: Boolean get() = settings.ruleset.doubleLimitOn && doubles >= settings.ruleset.doubleLimit
 
     /** The doubles in the point log. */
     val doubles: Int get() = log.count { it.double }
@@ -374,23 +384,27 @@ data class BoutState(
     /** The fencer's warnings in the point log. */
     fun warnings(fencer: Fencer): Int = log.count { it.warning && it.fencer == fencer }
 
-    /** With the doubles switch on, while either fencer can still be awarded a point. */
+    /**
+     * With the doubles switch on, before the double limit, while either fencer can still be awarded a point; for a double
+     * that gives points, while no score has reached the point cap.
+     */
     val doubleCanBeRecorded: Boolean get() = settings.doublesOn &&
+        !reachedDoubleLimit &&
         when {
-            settings.ruleset.hits.isEmpty() -> pointCap?.let { cap -> Fencer.entries.any { score(it) < cap } } ?: true
+            settings.ruleset.hits.isEmpty() && settings.ruleset.doublePoints == 0 -> pointCap?.let { cap -> Fencer.entries.any { score(it) < cap } } ?: true
             else -> !reachedPointCap
         }
 
     fun handle(action: RefereeAction): BoutUpdate = when (action) {
-        // Under a ruleset with hits the referee enters hits, not points.
-        is RefereeAction.AwardPoint -> if (settings.ruleset.hits.isNotEmpty() || score(action.fencer) == pointCap) {
+        // Under a ruleset with hits the referee enters hits, not points. A double can take a score past the point cap.
+        is RefereeAction.AwardPoint -> if (settings.ruleset.hits.isNotEmpty() || reachedDoubleLimit || pointCap?.let { score(action.fencer) >= it } == true) {
             BoutUpdate(this, emptyList())
         } else {
             val red = score(Fencer.RED) + if (action.fencer == Fencer.RED) 1 else 0
             val blue = score(Fencer.BLUE) + if (action.fencer == Fencer.BLUE) 1 else 0
             val reachesCap = score(action.fencer) + 1 == pointCap
             // The bout ends once: the second fencer reaching the point cap gives no second signal.
-            val alreadyEnded = maxOf(score(Fencer.RED), score(Fencer.BLUE)) == pointCap
+            val alreadyEnded = reachedPointCap
             BoutUpdate(
                 copy(
                     log = log + LoggedPoint(action.fencer, timeRemaining, red, blue),
@@ -409,7 +423,7 @@ data class BoutState(
                 listOf(Signal.DEDUCTION),
             )
         }
-        is RefereeAction.EnterHit -> if (action.hit !in settings.ruleset.hits || reachedPointCap) {
+        is RefereeAction.EnterHit -> if (action.hit !in settings.ruleset.hits || reachedPointCap || reachedDoubleLimit) {
             BoutUpdate(this, emptyList())
         } else {
             BoutUpdate(
@@ -432,8 +446,12 @@ data class BoutState(
         RefereeAction.RecordDouble -> if (!doubleCanBeRecorded) {
             BoutUpdate(this, emptyList())
         } else {
-            val entry = LoggedPoint(null, timeRemaining, score(Fencer.RED), score(Fencer.BLUE), points = 0, double = true)
-            BoutUpdate(copy(log = log + entry, hits = emptyMap()), listOf(Signal.DOUBLE))
+            val points = settings.ruleset.doublePoints
+            val entry = LoggedPoint(null, timeRemaining, score(Fencer.RED) + points, score(Fencer.BLUE) + points, points = points, double = true)
+            val after = copy(log = log + entry, hits = emptyMap())
+            // A double that gives no points can follow one fencer reaching the point cap, whose end was given then.
+            val ends = after.reachedDoubleLimit || (!reachedPointCap && after.reachedPointCap)
+            BoutUpdate(after.copy(timerRunning = timerRunning && !ends), listOf(Signal.DOUBLE) + listOfNotNull(Signal.END_OF_BOUT.takeIf { ends }))
         }
         is RefereeAction.RecordWarning -> if (!settings.warningsOn) {
             BoutUpdate(this, emptyList())

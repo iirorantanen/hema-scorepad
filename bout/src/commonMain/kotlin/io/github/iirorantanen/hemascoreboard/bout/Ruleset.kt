@@ -9,7 +9,8 @@ import kotlin.time.Duration.Companion.seconds
  * The rules a bout is scored by, named by its [label]. [hits] are the values a hit can have, highest first: none where
  * the referee awards each point directly. With hits, an exchange gives the higher hit minus the lower to the fencer with
  * the higher, or, with [eachHitCounts], each fencer their own hit. The bout length and the point cap, each with its
- * switch, are the defaults choosing the ruleset sets.
+ * switch, are the defaults choosing the ruleset sets. A double gives both fencers [doublePoints], and with [doubleLimitOn]
+ * the bout ends, lost by both, once [doubleLimit] doubles stand in the point log. The double limit keeps its value while off.
  */
 data class Ruleset(
     val label: String,
@@ -19,6 +20,9 @@ data class Ruleset(
     val timerOn: Boolean = true,
     val pointCap: Int = 10,
     val pointCapOn: Boolean = true,
+    val doublePoints: Int = 0,
+    val doubleLimit: Int = 3,
+    val doubleLimitOn: Boolean = false,
 ) {
     companion object {
         val POINTS_ONLY = Ruleset("Points only")
@@ -42,6 +46,12 @@ val HIT_VALUES = 1..9
 /** The hit values a ruleset starts with when the referee switches the ruleset editor to Hits from a ruleset without: Nordic 3–2's. */
 val FIRST_HITS = Ruleset.NORDIC_3_2.hits
 
+/** The points a double can give both fencers, 0 for none. */
+val DOUBLE_POINTS = 0..9
+
+/** The values a double limit can have. */
+val DOUBLE_LIMITS = 1..9
+
 /** Whether a custom ruleset is one the bout keeps: a name as [cleanedName] leaves it, and hits and defaults the editor allows. */
 internal val Ruleset.valid: Boolean get() =
     cleanedName(label) == label &&
@@ -49,19 +59,34 @@ internal val Ruleset.valid: Boolean get() =
         hits.all { it in HIT_VALUES } &&
         hits == hits.distinct().sortedDescending() &&
         boutLength >= LOWEST_BOUT_LENGTH &&
-        pointCap >= LOWEST_POINT_CAP
+        pointCap >= LOWEST_POINT_CAP &&
+        doublePoints in DOUBLE_POINTS &&
+        doubleLimit in DOUBLE_LIMITS
 
-/** The words a custom ruleset is written out as: its name last, with "%" and spaces escaped, so it is one word. */
-internal fun Ruleset.toWords(): String =
+/** Whether the ruleset's double rules are those of a ruleset written before they were: no points and no double limit. */
+internal val Ruleset.plainDoubles: Boolean get() = doubleWords() == Ruleset(label).doubleWords()
+
+/**
+ * The words a custom ruleset is written out as: its name with "%" and spaces escaped, so it is one word, then
+ * [DOUBLE_RULE_WORDS] for its double rules, which releases before them leave unread.
+ */
+internal fun Ruleset.toWords(): String = "${toWordsBeforeDoubles()} ${doubleWords()}"
+
+/** The first [RULESET_WORDS] of [toWords], as releases before the double rules wrote a custom ruleset. */
+internal fun Ruleset.toWordsBeforeDoubles(): String =
     "${hits.joinToString(",").ifEmpty { "-" }} $eachHitCounts ${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn " +
         label.replace("%", "%25").replace(" ", "%20")
 
-internal const val RULESET_WORDS = 7
+/** The last [DOUBLE_RULE_WORDS] of [toWords]. */
+internal fun Ruleset.doubleWords(): String = "$doublePoints $doubleLimit $doubleLimitOn"
 
-/** The custom ruleset [toWords] wrote, from the first [RULESET_WORDS] of [words]. */
+internal const val RULESET_WORDS = 7
+internal const val DOUBLE_RULE_WORDS = 3
+
+/** The custom ruleset [toWords] wrote, from [words]: the first [RULESET_WORDS], then the double rules where they follow. */
 internal fun readRuleset(words: List<String>): Ruleset {
     val (hits, eachHitCounts, boutLength, timerOn, pointCap) = words
-    return Ruleset(
+    val ruleset = Ruleset(
         label = words[6].replace("%20", " ").replace("%25", "%"),
         hits = if (hits == "-") emptyList() else hits.split(',').map { it.toInt() },
         eachHitCounts = eachHitCounts.toBooleanStrict(),
@@ -69,7 +94,12 @@ internal fun readRuleset(words: List<String>): Ruleset {
         timerOn = timerOn.toBooleanStrict(),
         pointCap = pointCap.toInt(),
         pointCapOn = words[5].toBooleanStrict(),
-    ).also { require(it.valid) }
+    )
+    // Releases before the double rules wrote none: those rulesets give no points for a double and have no double limit.
+    // A tail too short to be the double rules is read the same, so it does not cost the ruleset.
+    val doubles = words.drop(RULESET_WORDS)
+    return (if (doubles.size < DOUBLE_RULE_WORDS) ruleset else ruleset.copy(doublePoints = doubles[0].toInt(), doubleLimit = doubles[1].toInt(), doubleLimitOn = doubles[2].toBooleanStrict()))
+        .also { require(it.valid) }
 }
 
 /**
@@ -88,8 +118,23 @@ fun List<Int>.stepHit(hit: Int, up: Boolean): List<Int> {
 fun List<Int>.addHit(): List<Int> =
     (this + ((min() - 1 downTo HIT_VALUES.first).firstOrNull { it !in this } ?: HIT_VALUES.first { it !in this })).sortedDescending()
 
-/** The ruleset editor's bout length stepped by 30 seconds and its point cap by one, neither below its lowest value. */
-fun Ruleset.stepped(boutLengthSteps: Int = 0, pointCapSteps: Int = 0): Ruleset = copy(
+/**
+ * The ruleset editor's bout length stepped by 30 seconds and its point cap by one, neither below its lowest value, and
+ * what a double gives and the double limit by one, each within its values.
+ */
+fun Ruleset.stepped(boutLengthSteps: Int = 0, pointCapSteps: Int = 0, doublePointsSteps: Int = 0, doubleLimitSteps: Int = 0): Ruleset = copy(
     boutLength = (boutLength + 30.seconds * boutLengthSteps).coerceAtLeast(LOWEST_BOUT_LENGTH),
     pointCap = (pointCap + pointCapSteps).coerceAtLeast(LOWEST_POINT_CAP),
+    doublePoints = (doublePoints + doublePointsSteps).coerceIn(DOUBLE_POINTS),
+    doubleLimit = (doubleLimit + doubleLimitSteps).coerceIn(DOUBLE_LIMITS),
 )
+
+/** What a double gives, as the ruleset editor shows it: "No points", "1 point each" or "2 points each". */
+val Ruleset.doublePointsText: String get() = when (doublePoints) {
+    0 -> "No points"
+    1 -> "1 point each"
+    else -> "$doublePoints points each"
+}
+
+/** The double limit, as the ruleset editor shows it: "1 double" or "3 doubles". */
+val Ruleset.doubleLimitText: String get() = if (doubleLimit == 1) "1 double" else "$doubleLimit doubles"
