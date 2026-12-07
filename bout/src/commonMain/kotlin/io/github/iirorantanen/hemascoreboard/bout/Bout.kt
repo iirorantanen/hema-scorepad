@@ -33,8 +33,14 @@ sealed interface RefereeAction {
     data object RecordDouble : RefereeAction
 
     /**
+     * Records a warning for the fencer, with the warnings switch on, at any time in the bout: no score changes, no signal
+     * is given, and the hits entered stay.
+     */
+    data class RecordWarning(val fencer: Fencer) : RefereeAction
+
+    /**
      * Clears the hits being entered, if any. Otherwise takes back the most recent entry in the point log, a point,
-     * a deduction, an exchange or a double. There is no redo.
+     * a deduction, an exchange, a double or a warning. There is no redo.
      */
     data object Undo : RefereeAction
 
@@ -58,7 +64,7 @@ sealed interface RefereeAction {
     data class NameFencer(val fencer: Fencer, val name: String) : RefereeAction
 
     /**
-     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch and the theme. Choosing a different ruleset sets the bout length and
+     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme and the warnings switch. Choosing a different ruleset sets the bout length and
      * the point cap, and whether each is on, to that ruleset's defaults, as [SaveRuleset] and [DeleteRuleset] do. The change applies from the next new bout,
      * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch, the volume buttons switch and the theme apply at once.
      * A change stored for the next new bout applies to this bout once undo leaves it not begun.
@@ -95,7 +101,7 @@ enum class Theme(val label: String) {
     FENCER_COLOURS("Fencer colours"),
 }
 
-/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch and the theme. The bout length and the point cap can be switched off and keep their value while off. */
+/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme and the warnings switch. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
@@ -112,13 +118,16 @@ data class Settings(
     val soundOn: Boolean = false,
     /** Like the flash switch, a change takes effect at once, also during a bout. */
     val theme: Theme = Theme.STANDARD,
+    /** Whether the referee can record warnings. Held back during a bout like the doubles switch. */
+    val warningsOn: Boolean = false,
 ) {
     /** The settings written out as one line of a written-out bout. */
     internal fun toText(): String {
-        // A custom ruleset is named CUSTOM where a built-in one is named, and its words follow the sound switch. The theme comes last.
+        // A custom ruleset is named CUSTOM where a built-in one is named, and its words follow the sound switch. The theme
+        // comes next, then the warnings switch, which v1.8 leaves unread.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
-            (if (builtIn == null) " ${ruleset.toWords()}" else "") + " ${theme.name}"
+            (if (builtIn == null) " ${ruleset.toWords()}" else "") + " ${theme.name} $warningsOn"
     }
 }
 
@@ -141,10 +150,12 @@ private fun readSettings(text: String): Settings {
     // v1.7 and earlier wrote no sound switch: those settings have it off.
     val soundOn = if (words.size > 8) words[8].toBooleanStrict() else false
     // v1.7 and earlier wrote no theme, nor did the builds with custom rulesets before it: those settings are Standard.
-    // A theme a newer release adds is Standard here, and words it adds after the theme are left unread.
+    // A theme a newer release adds is Standard here, and words it adds after the warnings switch are left unread.
     val themeAt = 9 + if (words.size > 4 && words[4] == "CUSTOM") RULESET_WORDS else 0
     val theme = Theme.entries.firstOrNull { words.size > themeAt && it.name == words[themeAt] } ?: Theme.STANDARD
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme)
+    // v1.8 and earlier wrote no warnings switch: those settings have it off.
+    val warningsOn = words.getOrNull(themeAt + 1)?.toBooleanStrict() ?: false
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme, warningsOn)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
@@ -183,8 +194,8 @@ fun Duration.reading(): String {
 data class BoutUpdate(val state: BoutState, val signals: List<Signal>)
 
 /**
- * One entry in the point log, an awarded point, a deduction, an exchange or a double: the fencer who gained or lost [points],
- * the bout timer reading at that moment, and the score after it.
+ * One entry in the point log, an awarded point, a deduction, an exchange, a double or a warning: the fencer who gained or
+ * lost [points], or was warned, the bout timer reading at that moment, and the score after it.
  */
 data class LoggedPoint(
     /** Null only for an exchange that gave no points or gave points to both fencers, and for a double. */
@@ -200,6 +211,8 @@ data class LoggedPoint(
     val double: Boolean = false,
     /** An exchange under a ruleset where each fencer's hit counts: each fencer with a hit gained it. */
     val eachHitCounts: Boolean = false,
+    /** A warning for the fencer: no points and no hits. */
+    val warning: Boolean = false,
 )
 
 /**
@@ -267,7 +280,12 @@ data class BoutState(
                         "exchange $time ${it.red} ${it.blue} " +
                             Fencer.entries.joinToString(" ") { fencer -> "${it.hits[fencer] ?: "-"}" }
                     it.double -> "double $time ${it.red} ${it.blue}"
-                    else -> "${it.fencer} $time ${it.red} ${it.blue}" + if (it.deduction) " deduction" else ""
+                    // v1.8 and earlier read no warning, so they read no bout holding one.
+                    else -> "${it.fencer} $time ${it.red} ${it.blue}" + when {
+                        it.deduction -> " deduction"
+                        it.warning -> " warning"
+                        else -> ""
+                    }
                 }
             } +
             // After the point log, as v1.7 and earlier wrote no names.
@@ -308,13 +326,14 @@ data class BoutState(
                         return@map exchangeEntry(hits, settings.ruleset.eachHitCounts, time.toLong().nanoseconds, 0, 0)
                             .copy(red = red.toInt(), blue = blue.toInt())
                     }
-                    // An awarded point has four words, as v1.1 and earlier wrote every entry; a deduction adds a fifth.
-                    val deduction = when (words.drop(4)) {
-                        emptyList<String>() -> false
-                        listOf("deduction") -> true
+                    // An awarded point has four words, as v1.1 and earlier wrote every entry; a deduction or a warning adds a fifth.
+                    val entry = LoggedPoint(Fencer.valueOf(fencer), time.toLong().nanoseconds, red.toInt(), blue.toInt())
+                    when (words.drop(4)) {
+                        emptyList<String>() -> entry
+                        listOf("deduction") -> entry.copy(deduction = true)
+                        listOf("warning") -> entry.copy(points = 0, warning = true)
                         else -> error("Not an entry: $line")
                     }
-                    LoggedPoint(Fencer.valueOf(fencer), time.toLong().nanoseconds, red.toInt(), blue.toInt(), deduction)
                 },
                 timeRemaining = timeRemaining.toLong().nanoseconds,
                 inLastExchange = inLastExchange.toBooleanStrict(),
@@ -351,6 +370,9 @@ data class BoutState(
 
     /** The doubles in the point log. */
     val doubles: Int get() = log.count { it.double }
+
+    /** The fencer's warnings in the point log. */
+    fun warnings(fencer: Fencer): Int = log.count { it.warning && it.fencer == fencer }
 
     /** With the doubles switch on, while either fencer can still be awarded a point. */
     val doubleCanBeRecorded: Boolean get() = settings.doublesOn &&
@@ -412,6 +434,12 @@ data class BoutState(
         } else {
             val entry = LoggedPoint(null, timeRemaining, score(Fencer.RED), score(Fencer.BLUE), points = 0, double = true)
             BoutUpdate(copy(log = log + entry, hits = emptyMap()), listOf(Signal.DOUBLE))
+        }
+        is RefereeAction.RecordWarning -> if (!settings.warningsOn) {
+            BoutUpdate(this, emptyList())
+        } else {
+            val entry = LoggedPoint(action.fencer, timeRemaining, score(Fencer.RED), score(Fencer.BLUE), points = 0, warning = true)
+            BoutUpdate(copy(log = log + entry), emptyList())
         }
         RefereeAction.Undo -> if (hits.isNotEmpty()) {
             BoutUpdate(copy(hits = emptyMap()), emptyList())

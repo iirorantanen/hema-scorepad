@@ -65,7 +65,7 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch and the theme are the exceptions: they take effect at once. While a pool is open, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started.
+The ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch and the theme are the exceptions: they take effect at once. While a pool is open, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started.
 _Avoid_: Preferences, options
 
 **Theme**:
@@ -100,8 +100,12 @@ _Avoid_: Touch, hit as a name for a point
 One point the referee takes off a fencer's score, recorded in the point log. A score never goes below 0.
 _Avoid_: Penalty, minus point, negative point
 
+**Warning**:
+A mark the referee gives one fencer for conduct, outside any exchange, recorded in the point log. It changes no score, and the scoreboard records warnings only with the warnings switch on, which is off until the referee switches it on. Where a ruleset costs a point for a warning, the referee makes a deduction.
+_Avoid_: Card, caution, penalty
+
 **Point log**:
-The list of entries that still stand in a bout: each point awarded, each deduction, each double and, under a ruleset with hits, each exchange with its hits and the points it gave. Every entry has the bout timer reading at that moment and the score after it. An undone entry is not in it, so it always matches the score.
+The list of entries that still stand in a bout: each point awarded, each deduction, each double, each warning and, under a ruleset with hits, each exchange with its hits and the points it gave. Every entry has the bout timer reading at that moment and the score after it. An undone entry is not in it, so it always matches the score.
 _Avoid_: History, event log, score history
 
 **Undo**:
@@ -147,6 +151,10 @@ _Avoid_: Separator, centre line, border
 **Double control**:
 The control on the divider at the top of the display that records a double, shown with the doubles switch on. It reads "Double" and the bout's count of doubles. It is not in the control bar.
 _Avoid_: Double button, double counter
+
+**Warning control**:
+The control at the top corner of each half, on the outer side, that records a warning for that half's fencer, shown with the warnings switch on. It reads "Warning" and that fencer's count of warnings, and moves with its half. It is not in the control bar.
+_Avoid_: Warning button, warning counter, card button
 
 **Control bar**:
 The controls below the bout timer: Undo, Log, Swap, New bout and the settings control (⚙). It takes a second row when its controls do not fit one.
@@ -197,7 +205,7 @@ The licence texts of the scoreboard and of the libraries it contains, opened fro
 _Avoid_: Credits, acknowledgements, open-source notices, about
 
 **Results**:
-The list of the results kept on the device, newest first, opened from the settings below the doubles switch. The referee can delete one result or all of them there.
+The list of the results kept on the device, newest first, opened from the settings below the warnings switch. The referee can delete one result or all of them there.
 _Avoid_: History, records, bout list
 
 **Pool**:
