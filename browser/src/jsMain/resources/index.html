@@ -13,7 +13,7 @@
 <script>navigator.serviceWorker?.register("sw.js").catch(() => {})</script>
 </head>
 <body>
-<!-- DeviceEffects.kt puts the class "flash" on a half or on main while a flash shows. Screen.kt puts the class of the chosen theme on the body. -->
+<!-- DeviceEffects.kt puts the class "flash" on a half or on main while a flash shows. Screen.kt puts the class of the theme shown on the body. -->
 <!-- Screen.kt fills in the scores, the zones, the bout timer, the accessible names of the halves and the bout timer, the point log
      and the settings, and puts the halves in the order of the side arrangement. -->
 <main>
@@ -105,9 +105,6 @@
       <h2>Device</h2>
       <label class="switch">Flash<input type="checkbox" role="switch" id="flash-switch"></label>
       <label class="switch">Sound<input type="checkbox" role="switch" id="sound-switch"></label>
-      <p id="theme-label">Theme</p>
-      <!-- Screen.kt puts a choice per theme here. -->
-      <div id="themes" class="row wrap" role="radiogroup" aria-labelledby="theme-label"></div>
       <h2>About</h2>
       <!-- The release build writes the release number here (browser/build.gradle.kts). -->
       <p class="note">Test build</p>
