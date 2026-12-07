@@ -1,15 +1,18 @@
 package io.github.iirorantanen.hemascoreboard.bout
 
 // A shared ruleset (GLOSSARY.md) goes between releases and between the Android app and the browser version, so every
-// later release reads the form of version 1. A form that cannot stay readable that way gets the next version.
+// later release reads the form of version 1. A form that cannot stay readable that way gets the next version: version 2
+// adds the double rules, which version 1 would read past.
 private const val SHARED_RULESET_MARK = "HSR"
-private const val SHARED_RULESET_VERSION = 1
+private const val SHARED_RULESET_VERSION = 2
 
 /**
  * The ruleset as a shared ruleset: a line naming it and HEMA Scorepad, then the ruleset on one line, starting with the
- * version mark. It holds the ruleset only, none of the referee's other settings.
+ * version mark. It holds the ruleset only, none of the referee's other settings. A ruleset whose double gives no points
+ * and that has no double limit is written in version 1, so the releases before the double rules add it.
  */
-fun Ruleset.sharedText(): String = "$label, a ruleset for HEMA Scorepad\n$SHARED_RULESET_MARK$SHARED_RULESET_VERSION ${toWords()}"
+fun Ruleset.sharedText(): String = "$label, a ruleset for HEMA Scorepad\n" +
+    if (plainDoubles) "${SHARED_RULESET_MARK}1 ${toWordsBeforeDoubles()}" else "$SHARED_RULESET_MARK$SHARED_RULESET_VERSION ${toWords()}"
 
 /** What the ruleset scores, as Add shared ruleset shows it: "hits 4, 1, higher hit minus lower" or "points entered directly". */
 private val Ruleset.scoring: String get() = when {
@@ -53,7 +56,13 @@ fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
     val words = line.split(' ', '\t', ' ').filter { it.isNotEmpty() }
     val version = words[0].removePrefix(SHARED_RULESET_MARK).toIntOrNull()
     if (version != null && version > SHARED_RULESET_VERSION) return SharedRulesetReading.NeedsNewerRelease
-    val ruleset = (if (version == SHARED_RULESET_VERSION) readOrNull { readRuleset(words.drop(1)) } else null)
+    // Version 1 has no double rules, and version 2 has them whole; words after either are left unread.
+    val ruleWords = when (version) {
+        1 -> RULESET_WORDS
+        SHARED_RULESET_VERSION -> RULESET_WORDS + DOUBLE_RULE_WORDS
+        else -> return SharedRulesetReading.NotASharedRuleset
+    }
+    val ruleset = readOrNull { readRuleset(words.drop(1).take(ruleWords).also { require(it.size == ruleWords) }) }
         ?: return SharedRulesetReading.NotASharedRuleset
     // The first name that is free, or that an equal ruleset already has, so pasting the same text again adds nothing.
     val named = generateSequence(1) { it + 1 }

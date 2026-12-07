@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
@@ -100,6 +101,8 @@ import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
+import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
@@ -777,19 +780,25 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 7
+private const val RULESET_VALUES = 10
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
     save = { editing ->
         listOfNotNull(editing?.draft, editing?.replacing).flatMap {
-            listOf(it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn)
+            listOf(
+                it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
+                it.doublePoints, it.doubleLimit, it.doubleLimitOn,
+            )
         }
     },
     restore = { values ->
         @Suppress("UNCHECKED_CAST")
         val rulesets = values.chunked(RULESET_VALUES) {
-            Ruleset(it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean)
+            Ruleset(
+                it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
+                it[7] as Int, it[8] as Int, it[9] as Boolean,
+            )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
     },
@@ -867,6 +876,20 @@ private fun RulesetEditor(
                     Choice("Each fencer's hit counts", selected = draft.eachHitCounts) { edit(draft.copy(eachHitCounts = true)) }
                 }
             }
+            BasicText(text = "A double gives", modifier = Modifier.padding(top = 16.dp), style = dialogText)
+            Steps(draft.doublePointsText, "−", "Give one point fewer for a double", "+", "Give one point more for a double") {
+                edit(draft.stepped(doublePointsSteps = it))
+            }
+            Setting(
+                name = "Bout ends after",
+                on = draft.doubleLimitOn,
+                onSwitch = { edit(draft.copy(doubleLimitOn = it)) },
+                value = draft.doubleLimitText,
+                step = "1",
+                stepName = "double limit",
+                onStep = { edit(draft.stepped(doubleLimitSteps = it)) },
+            )
+            BasicText(text = "Doubles count with doubles switched on in the settings.", style = dialogNote)
             Setting(
                 name = "Bout length",
                 on = draft.timerOn,
@@ -954,8 +977,8 @@ private fun ConfirmDeleteRuleset(ruleset: Ruleset, volumeButtonsScore: Boolean, 
 
 /**
  * One setting with a switch: its name and the switch, one tap target, and, where it has a [step], a row below with a step
- * down, its [value] and a step up. The switch shows the state: a track and a thumb, filled with the text colour while on.
- * Unless [enabled], the name and the steps are dimmed and nothing changes it.
+ * down, its [value] and a step up, named for the setting's [stepName]. The switch shows the state: a track and a thumb,
+ * filled with the text colour while on. Unless [enabled], the name and the steps are dimmed and nothing changes it.
  */
 @Composable
 private fun Setting(
@@ -965,6 +988,7 @@ private fun Setting(
     enabled: Boolean = true,
     value: String = "",
     step: String? = null,
+    stepName: String = name.lowercase(),
     onStep: (Int) -> Unit = {},
 ) {
     Row(
@@ -994,13 +1018,16 @@ private fun Setting(
         }
     }
     // Hidden while off, where a step would change a value the referee cannot see. The value is kept while off.
-    if (on && step != null) {
-        val setting = name.lowercase()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            Control("−$step", "Lower the $setting by $step", enabled = enabled) { onStep(-1) }
-            BasicText(text = value, modifier = Modifier.width(56.dp), style = dialogText.copy(textAlign = TextAlign.Center))
-            Control("+$step", "Raise the $setting by $step", enabled = enabled) { onStep(1) }
-        }
+    if (on && step != null) Steps(value, "−$step", "Lower the $stepName by $step", "+$step", "Raise the $stepName by $step", enabled, onStep)
+}
+
+/** A row of a step down, the [value] and a step up, at its end. The value is at least as wide as a bout length, and apart from the steps. */
+@Composable
+private fun Steps(value: String, down: String, downName: String, up: String, upName: String, enabled: Boolean = true, onStep: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Control(down, downName, enabled = enabled) { onStep(-1) }
+        BasicText(text = value, modifier = Modifier.padding(horizontal = 4.dp).widthIn(min = 56.dp), style = dialogText.copy(textAlign = TextAlign.Center))
+        Control(up, upName, enabled = enabled) { onStep(1) }
     }
 }
 

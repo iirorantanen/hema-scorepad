@@ -17,6 +17,8 @@ import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
+import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
@@ -375,6 +377,11 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("add-hit").onclick = { edit(draft.copy(hits = draft.hits.addHit())) }
     element("higher-minus-lower").onchange = { edit(draft.copy(eachHitCounts = false)) }
     element("each-hit-counts").onchange = { edit(draft.copy(eachHitCounts = true)) }
+    element("double-points-down").onclick = { edit(draft.stepped(doublePointsSteps = -1)) }
+    element("double-points-up").onclick = { edit(draft.stepped(doublePointsSteps = 1)) }
+    element("ruleset-double-limit-down").onclick = { edit(draft.stepped(doubleLimitSteps = -1)) }
+    element("ruleset-double-limit-up").onclick = { edit(draft.stepped(doubleLimitSteps = 1)) }
+    element("ruleset-double-limit-switch").onchange = { edit(draft.copy(doubleLimitOn = !draft.doubleLimitOn)) }
     element("ruleset-bout-length-down").onclick = { edit(draft.stepped(boutLengthSteps = -1)) }
     element("ruleset-bout-length-up").onclick = { edit(draft.stepped(boutLengthSteps = 1)) }
     element("ruleset-bout-length-switch").onchange = { edit(draft.copy(timerOn = !draft.timerOn)) }
@@ -674,6 +681,8 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     element("ways").hidden = hits.isEmpty()
     (element("higher-minus-lower") as HTMLInputElement).checked = !draft.eachHitCounts
     (element("each-hit-counts") as HTMLInputElement).checked = draft.eachHitCounts
+    element("double-points-value").textContent = draft.doublePointsText
+    drawSetting("ruleset-double-limit", draft.doubleLimitOn, draft.doubleLimitText)
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
     drawSetting("ruleset-point-cap", draft.pointCapOn, draft.pointCap.toString())
     val problem = bout.rulesetNameProblem(draft.label, replacing)
