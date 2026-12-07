@@ -5,7 +5,7 @@ HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a
 ## Language
 
 **Scoreboard**:
-What the referee operates: it keeps the bout, also between app launches, remembers the settings and gives signals. The Android app and the browser version are its two versions. "App" stays the word for the Android app as the thing installed, launched and sent to the background. HEMA Scorepad is its name, and "scoreboard" stays the word for the thing.
+What the referee operates: it keeps the bout, also between app launches, remembers the settings, keeps results and gives signals. The Android app and the browser version are its two versions. "App" stays the word for the Android app as the thing installed, launched and sent to the background. HEMA Scorepad is its name, and "scoreboard" stays the word for the thing.
 _Avoid_: App as a name for what the referee operates, scorepad as a word for the scoreboard, session
 
 **Edition**:
@@ -25,7 +25,7 @@ What a fencer landed in an exchange, with a value set by the ruleset. The refere
 _Avoid_: Touch, strike, score as a name for a hit
 
 **Double**:
-An exchange in which, by the referee's call, both fencers hit each other at the same moment, neither hit an answer to the other. It gives both fencers the same, as the ruleset says: under Points only and Nordic 3–2, no points. A bout has one count of doubles, not one per fencer. The scoreboard records doubles only with the doubles switch on, and it is off until the referee switches it on.
+An exchange in which, by the referee's call, both fencers hit each other at the same moment, neither hit an answer to the other. It gives both fencers the same, as the ruleset says: under every ruleset, no points. A bout has one count of doubles, not one per fencer. The scoreboard records doubles only with the doubles switch on, and it is off until the referee switches it on.
 _Avoid_: Double hit, mutual hit, simultaneous hit, double kill, afterblow as a name for a double
 
 **Afterblow**:
@@ -33,7 +33,7 @@ A hit a fencer lands just after being hit, in answer to it. The scoreboard does 
 _Avoid_: Double as a name for an afterblow
 
 **Ruleset**:
-The rules a bout is scored by: what the referee enters for an exchange, how that becomes points, what a double gives, and the default bout length and point cap. Every ruleset is built in. Points only is the default, and Nordic 3–2 is the other.
+The rules a bout is scored by: what the referee enters for an exchange, how that becomes points, what a double gives, and the default bout length and point cap. Points only and Nordic 3–2 are built in, and Points only is the default. The referee can create others, each a custom ruleset.
 _Avoid_: Preset, mode, format, rules
 
 **Points only**:
@@ -44,6 +44,10 @@ _Avoid_: Plain, simple, default ruleset
 The ruleset where a hit is worth 3 or 2, and an exchange gives the higher hit minus the lower to the fencer with the higher one. Equal hits give nothing, and who struck first does not matter. Its defaults are a bout length of 3:00 and a point cap of 10.
 _Avoid_: Nordic alone, NHFL, deductive afterblow as a name for the ruleset
 
+**Custom ruleset**:
+A ruleset the referee created and named, its name unique on the device among all rulesets, the built-in ones included. The referee enters points directly under it, as under Points only, or hits of one to three values from 1 to 9. With hits, an exchange gives the higher hit minus the lower, as under Nordic 3–2, or each fencer's hit counts: each fencer gains their own hit. A bout keeps a copy of its custom ruleset, so editing or deleting the ruleset changes no bout in progress.
+_Avoid_: Own ruleset, user ruleset
+
 **Last exchange**:
 The final exchange of a bout, called by the referee when ten seconds remain on the bout timer. It is fought to its finish, whether that comes before or after the timer reaches zero.
 _Avoid_: Final pass, overtime, sudden death
@@ -53,7 +57,7 @@ The time the bout timer counts down from, chosen by the referee before the bout.
 _Avoid_: Duration, time limit
 
 **Point cap**:
-The score at which a bout ends, chosen by the referee before the bout. It is at least 1. With the point cap switched off, scores are not limited. Under Points only no fencer is awarded a point above it; after one fencer reaches it, the other can still be awarded points up to it, and a bout where both reach it is a tie. Under Nordic 3–2 the exchange that reaches it can take the score past it, and after that neither fencer is awarded points.
+The score at which a bout ends, chosen by the referee before the bout. It is at least 1. With the point cap switched off, scores are not limited. Under a ruleset without hits no fencer is awarded a point above it; after one fencer reaches it, the other can still be awarded points up to it, and a bout where both reach it is a tie. Under a ruleset with hits the exchange that reaches it can take the score past it, and after that neither fencer is awarded points.
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
@@ -85,7 +89,7 @@ The person operating the scoreboard from the sideline while watching the fencers
 _Avoid_: User, judge, scorekeeper
 
 **Point**:
-One unit of score. Under Points only the referee awards it directly to a fencer and the scoreboard does not know why; under a ruleset with hits the scoreboard works it out.
+One unit of score. Under a ruleset without hits the referee awards it directly to a fencer and the scoreboard does not know why; under a ruleset with hits the scoreboard works it out.
 _Avoid_: Touch, hit as a name for a point
 
 **Deduction**:
@@ -121,7 +125,7 @@ A countdown from the bout length that keeps running while points are awarded, un
 _Avoid_: Clock, stopwatch
 
 **Half**:
-The part of the display that belongs to one fencer. It shows that fencer's score in their colour, and the referee deducts a point by touching and holding it. Under Points only the referee awards a point by tapping anywhere on it; under a ruleset with hits it also holds that fencer's zones. A half is a fencer's and a side is a place: the Red half is on the left side or the right side of the display, and swap sides moves it to the other.
+The part of the display that belongs to one fencer. It shows that fencer's score in their colour, and the referee deducts a point by touching and holding it. Under a ruleset without hits the referee awards a point by tapping anywhere on it; under a ruleset with hits it also holds that fencer's zones. A half is a fencer's and a side is a place: the Red half is on the left side or the right side of the display, and swap sides moves it to the other.
 _Avoid_: Side as a name for a fencer's half, panel, zone or column as a name for a half
 
 **Zone**:
@@ -129,7 +133,7 @@ The part of a half, under a ruleset with hits, where the referee enters one hit 
 _Avoid_: Button, target, area
 
 **Volume buttons**:
-The two buttons on the edge of the phone that raise and lower its volume. In the Android app, with the volume buttons switch on and under Points only, each stands for the half on one side of the display: a press awards that fencer a point and a hold deducts one. The switch is off until the referee switches it on.
+The two buttons on the edge of the phone that raise and lower its volume. In the Android app, with the volume buttons switch on and under a ruleset without hits, each stands for the half on one side of the display: a press awards that fencer a point and a hold deducts one. The switch is off until the referee switches it on.
 _Avoid_: Volume keys, hardware keys, side buttons, rocker
 
 **Divider**:
@@ -153,8 +157,12 @@ Exchanging which side of the display Red and Blue appear on, without changing th
 _Avoid_: Mirror, flip
 
 **New bout**:
-Clearing the score, the point log, the bout timer and the fencers' names once the referee confirms, so the next bout can start. The side arrangement and the settings are kept.
+Clearing the score, the point log, the bout timer and the fencers' names once the referee confirms, so the next bout can start, and keeps the bout's result once it has begun. The side arrangement and the settings are kept.
 _Avoid_: Reset, restart, clear
+
+**Result**:
+The final score of a bout that had begun, with the fencers' names, kept on the device when a new bout is confirmed.
+_Avoid_: History, record, match
 
 **Begun**:
 A bout has begun once an entry stands in its point log or its bout timer has run. A new bout has not begun, and undo can take a bout whose bout timer has not run back to not begun.
@@ -183,6 +191,10 @@ _Avoid_: Preview, nightly, beta, pre-release
 **Licences**:
 The licence texts of the scoreboard and of the libraries it contains, opened from the settings beside the release number. The scoreboard is under the MIT licence; the libraries in the Android app and the browser version are under the Apache License, Version 2.0.
 _Avoid_: Credits, acknowledgements, open-source notices, about
+
+**Results**:
+The list of the results kept on the device, newest first, opened from the settings below the doubles switch. The referee can delete one result or all of them there.
+_Avoid_: History, records, bout list
 
 **Privacy**:
 The privacy text: what the scoreboard does with data, which is to collect none, and where to ask about it. Opened from the settings beside the Licences, and published as the page `privacy.html` of the site. Its one source is `privacy.txt`.

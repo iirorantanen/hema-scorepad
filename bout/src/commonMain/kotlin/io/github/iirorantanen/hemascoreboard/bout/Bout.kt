@@ -23,11 +23,11 @@ sealed interface RefereeAction {
      */
     data class EnterHit(val fencer: Fencer, val hit: Int) : RefereeAction
 
-    /** Ends the exchange whose hits are entered: the higher hit minus the lower goes to the fencer with the higher. */
+    /** Ends the exchange whose hits are entered, and gives the points the bout's ruleset works out from them. */
     data object ConfirmExchange : RefereeAction
 
     /**
-     * Records a double, with the doubles switch on: no points under either built-in ruleset, and hits entered are cleared.
+     * Records a double, with the doubles switch on: no points under any ruleset, and hits entered are cleared.
      * Does nothing once neither fencer can be awarded a point.
      */
     data object RecordDouble : RefereeAction
@@ -44,7 +44,10 @@ sealed interface RefereeAction {
     /** Exchanges which side of the display Red and Blue appear on. */
     data object SwapSides : RefereeAction
 
-    /** Clears the score, the point log, the bout timer and the fencers' names. The side arrangement and the settings are kept. */
+    /**
+     * Clears the score, the point log, the bout timer and the fencers' names. The side arrangement and the settings are kept.
+     * The [Scoreboard] keeps the result of a bout that has begun.
+     */
     data object NewBout : RefereeAction
 
     /**
@@ -55,25 +58,38 @@ sealed interface RefereeAction {
     data class NameFencer(val fencer: Fencer, val name: String) : RefereeAction
 
     /**
-     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch and the doubles switch. Choosing a different ruleset sets the bout length and
-     * the point cap, and whether each is on, to that ruleset's defaults. The change applies from the next new bout,
-     * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch and the volume buttons switch apply at once.
+     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch and the theme. Choosing a different ruleset sets the bout length and
+     * the point cap, and whether each is on, to that ruleset's defaults, as [SaveRuleset] and [DeleteRuleset] do. The change applies from the next new bout,
+     * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch, the volume buttons switch and the theme apply at once.
      * A change stored for the next new bout applies to this bout once undo leaves it not begun.
+     * The hits entered and not confirmed stay, except when a ruleset with other hit values or another way of scoring them applies to a bout not begun: that clears them.
      * A bout length below 30 seconds or a point cap below 1 is raised to that lowest value.
      */
     data class ChangeSettings(val settings: Settings) : RefereeAction
+
+    /**
+     * Saves a custom ruleset: a new one, or an edit of the custom ruleset [replacing], which keeps its place in the order
+     * created. The name is kept as a fencer's name is, and the hit values highest first. The saved ruleset is chosen, with
+     * its defaults, as [ChangeSettings] chooses a different ruleset: the editor edits only the chosen one. Does nothing when the
+     * name has a [BoutState.rulesetNameProblem], the ruleset is not one the editor allows, or [replacing] is not a custom ruleset.
+     */
+    data class SaveRuleset(val ruleset: Ruleset, val replacing: Ruleset? = null) : RefereeAction
+
+    /**
+     * Deletes a custom ruleset. When it is the chosen one, Points only is chosen, with its defaults, as [ChangeSettings]
+     * chooses a different ruleset. A bout under it keeps its copy. Does nothing to a built-in ruleset.
+     */
+    data class DeleteRuleset(val ruleset: Ruleset) : RefereeAction
 }
 
-/**
- * The rules a bout is scored by. Both rulesets have the [Settings] defaults as their bout length and point cap.
- * [hits] are the values a hit can have, highest first: none where the referee awards each point directly.
- */
-enum class Ruleset(val hits: List<Int>) {
-    POINTS_ONLY(emptyList()),
-    NORDIC_3_2(listOf(3, 2)),
+/** How the display looks. It never changes which fencer a colour stands for. */
+enum class Theme(val label: String) {
+    STANDARD("Standard"),
+    LIGHT("Light"),
+    FENCER_COLOURS("Fencer colours"),
 }
 
-/** The ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch and the doubles switch. The bout length and the point cap can be switched off and keep their value while off. */
+/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch and the theme. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
@@ -88,16 +104,28 @@ data class Settings(
     val doublesOn: Boolean = false,
     /** Whether the [sounded] signals also play from the speaker. Like the flash switch, a change takes effect at once, also during a bout. */
     val soundOn: Boolean = false,
+    /** Like the flash switch, a change takes effect at once, also during a bout. */
+    val theme: Theme = Theme.STANDARD,
 ) {
     /** The settings written out as one line of a written-out bout. */
-    internal fun toText(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn $ruleset $flashOn $volumeButtonsOn $doublesOn $soundOn"
+    internal fun toText(): String {
+        // A custom ruleset is named CUSTOM where a built-in one is named, and its words follow the sound switch. The theme comes last.
+        val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
+        return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
+            (if (builtIn == null) " ${ruleset.toWords()}" else "") + " ${theme.name}"
+    }
 }
 
 private fun readSettings(text: String): Settings {
     val words = text.split(' ')
     val (boutLength, timerOn, pointCap, pointCapOn) = words
     // v1.2 and earlier wrote four words, before rulesets: those settings are Points only.
-    val ruleset = if (words.size > 4) Ruleset.valueOf(words[4]) else Ruleset.POINTS_ONLY
+    val ruleset = when {
+        words.size <= 4 -> Ruleset.POINTS_ONLY
+        // Only this release and later write a custom ruleset.
+        words[4] == "CUSTOM" -> readRuleset(words.drop(9))
+        else -> Ruleset.builtIn.getValue(words[4])
+    }
     // v1.4 and earlier wrote no flash switch: those settings have the flash off.
     val flashOn = if (words.size > 5) words[5].toBooleanStrict() else false
     // v1.5 and earlier wrote no volume buttons switch: those settings have it off.
@@ -105,31 +133,30 @@ private fun readSettings(text: String): Settings {
     // v1.5 and earlier wrote no doubles switch: those settings have it off.
     val doublesOn = if (words.size > 7) words[7].toBooleanStrict() else false
     // v1.7 and earlier wrote no sound switch: those settings have it off.
-    // Words a newer release adds after the sound switch are left unread.
     val soundOn = if (words.size > 8) words[8].toBooleanStrict() else false
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn)
+    // v1.7 and earlier wrote no theme, nor did the builds with custom rulesets before it: those settings are Standard.
+    // A theme a newer release adds is Standard here, and words it adds after the theme are left unread.
+    val themeAt = 9 + if (words.size > 4 && words[4] == "CUSTOM") RULESET_WORDS else 0
+    val theme = Theme.entries.firstOrNull { words.size > themeAt && it.name == words[themeAt] } ?: Theme.STANDARD
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
 
-// Longer than the last ten seconds, so the last exchange never starts with the bout.
-private val LOWEST_BOUT_LENGTH = 30.seconds
-private const val LOWEST_POINT_CAP = 1
-
-/** The most characters a fencer's name has: a half is half a phone's width. */
+/** The most characters a fencer's name or a ruleset's name has: a half is half a phone's width. */
 const val LONGEST_NAME = 24
 
 /**
- * The name as the bout keeps it, or null for no name. A line break would end the line it is stored on, and a cut
- * keeps no half of a character, such as an emoji, written in two.
+ * A fencer's name or a ruleset's name as the bout keeps it, or null for no name. A line break would end the line it is
+ * stored on, and a cut keeps no half of a character, such as an emoji, written in two.
  */
-private fun fencerName(name: String): String? {
+internal fun cleanedName(name: String): String? {
     val cut = name.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(LONGEST_NAME)
     return (if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut).trimEnd().ifEmpty { null }
 }
 
 // Stored text can come from another version or be damaged: every conversion then fails with a RuntimeException.
-private inline fun <T> readOrNull(read: () -> T): T? = try {
+internal inline fun <T> readOrNull(read: () -> T): T? = try {
     read()
 } catch (e: RuntimeException) {
     null
@@ -151,7 +178,7 @@ data class BoutUpdate(val state: BoutState, val signals: List<Signal>)
  * the bout timer reading at that moment, and the score after it.
  */
 data class LoggedPoint(
-    /** Null only for an exchange that gave no points and for a double. */
+    /** Null only for an exchange that gave no points or gave points to both fencers, and for a double. */
     val fencer: Fencer?,
     val timeRemaining: Duration,
     val red: Int,
@@ -162,15 +189,21 @@ data class LoggedPoint(
     val hits: Map<Fencer, Int> = emptyMap(),
     /** A double: no fencer, no points and no hits. */
     val double: Boolean = false,
+    /** An exchange under a ruleset where each fencer's hit counts: each fencer with a hit gained it. */
+    val eachHitCounts: Boolean = false,
 )
 
 /**
  * The entry for an exchange, from the score before it: the higher hit minus the lower goes to the fencer with the
- * higher, and equal hits give nothing.
+ * higher, and equal hits give nothing. With [eachHitCounts], each fencer gains their own hit instead.
  */
-private fun exchangeEntry(hits: Map<Fencer, Int>, timeRemaining: Duration, red: Int, blue: Int): LoggedPoint {
+private fun exchangeEntry(hits: Map<Fencer, Int>, eachHitCounts: Boolean, timeRemaining: Duration, red: Int, blue: Int): LoggedPoint {
     val redHit = hits[Fencer.RED] ?: 0
     val blueHit = hits[Fencer.BLUE] ?: 0
+    if (eachHitCounts) {
+        val alone = hits.keys.singleOrNull()
+        return LoggedPoint(alone, timeRemaining, red + redHit, blue + blueHit, points = alone?.let { hits.getValue(it) } ?: 0, hits = hits, eachHitCounts = true)
+    }
     val points = abs(redHit - blueHit)
     return when {
         redHit > blueHit -> LoggedPoint(Fencer.RED, timeRemaining, red + points, blue, points = points, hits = hits)
@@ -196,7 +229,21 @@ data class BoutState(
     val hits: Map<Fencer, Int> = emptyMap(),
     /** The fencers' names the referee entered, none by default. */
     val names: Map<Fencer, String> = emptyMap(),
+    /** The custom rulesets the referee saved, in the order created. Kept by a new bout, as the settings are. */
+    val customRulesets: List<Ruleset> = emptyList(),
 ) {
+    /** The rulesets the referee can choose: the built-in ones, then the custom ones in the order created. */
+    val rulesets: List<Ruleset> get() = Ruleset.builtIn.values + customRulesets
+
+    /**
+     * Why [name] cannot be saved as the name of a custom ruleset, the one [editing] or a new one, or null when it can.
+     * The name is unique among all rulesets, the built-in ones included, once kept as a fencer's name is.
+     */
+    fun rulesetNameProblem(name: String, editing: Ruleset?): String? {
+        val kept = cleanedName(name) ?: return "Name the ruleset"
+        return "A ruleset of this name exists".takeIf { rulesets.any { it != editing && it.label == kept } }
+    }
+
     /**
      * The bout written out as text, for the device to store. [fromText] reads it back.
      * Whether the bout timer is running is left out: a bout read back is paused.
@@ -215,7 +262,8 @@ data class BoutState(
                 }
             } +
             // After the point log, as v1.7 and earlier wrote no names.
-            names.map { (fencer, name) -> "name $fencer $name" }
+            names.map { (fencer, name) -> "name $fencer $name" } +
+            customRulesets.map { "ruleset ${it.toWords()}" }
         ).joinToString("\n")
 
     companion object {
@@ -224,8 +272,9 @@ data class BoutState(
             val lines = text.lines()
             val (timeRemaining, inLastExchange, sidesSwapped) = lines[2].split(' ')
             val settings = readSettings(lines[0])
-            // v1.7 and earlier wrote no names: those bouts have none.
-            val (nameLines, logLines) = lines.drop(3).partition { it.startsWith("name ") }
+            // v1.7 and earlier wrote no names: those bouts have none. Only this release and later write custom rulesets.
+            val (nameLines, otherLines) = lines.drop(3).partition { it.startsWith("name ") }
+            val (rulesetLines, logLines) = otherLines.partition { it.startsWith("ruleset ") }
             BoutState(
                 settings = settings,
                 nextSettings = readSettings(lines[1]),
@@ -233,6 +282,7 @@ data class BoutState(
                     val (_, fencer, name) = line.split(' ', limit = 3)
                     Fencer.valueOf(fencer) to name
                 },
+                customRulesets = rulesetLines.map { readRuleset(it.split(' ').drop(1)) },
                 log = logLines.map { line ->
                     val words = line.split(' ')
                     val (fencer, time, red, blue) = words
@@ -246,7 +296,8 @@ data class BoutState(
                         require(hitWords.size == Fencer.entries.size)
                         val hits = Fencer.entries.zip(hitWords).filter { it.second != "-" }.associate { it.first to it.second.toInt() }
                         require(hits.isNotEmpty() && hits.values.all { it in settings.ruleset.hits })
-                        return@map exchangeEntry(hits, time.toLong().nanoseconds, 0, 0).copy(red = red.toInt(), blue = blue.toInt())
+                        return@map exchangeEntry(hits, settings.ruleset.eachHitCounts, time.toLong().nanoseconds, 0, 0)
+                            .copy(red = red.toInt(), blue = blue.toInt())
                     }
                     // An awarded point has four words, as v1.1 and earlier wrote every entry; a deduction adds a fifth.
                     val deduction = when (words.drop(4)) {
@@ -263,7 +314,7 @@ data class BoutState(
         }
 
         /**
-         * A bout not begun with the settings [toText] wrote, and the settings for the next new bout and the side arrangement where they read:
+         * A bout not begun with the settings [toText] wrote, and the settings for the next new bout, the side arrangement and each custom ruleset where they read:
          * for text whose bout [fromText] cannot read. Null when the settings cannot be read either.
          */
         internal fun newBoutFromText(text: String): BoutState? {
@@ -273,6 +324,7 @@ data class BoutState(
                 settings = settings,
                 nextSettings = readOrNull { readSettings(lines[1]) } ?: settings,
                 sidesSwapped = readOrNull { lines[2].split(' ')[2].toBooleanStrict() } ?: false,
+                customRulesets = lines.filter { it.startsWith("ruleset ") }.mapNotNull { readOrNull { readRuleset(it.split(' ').drop(1)) } },
             )
         }
     }
@@ -337,12 +389,13 @@ data class BoutState(
         RefereeAction.ConfirmExchange -> if (hits.isEmpty()) {
             BoutUpdate(this, emptyList())
         } else {
-            val entry = exchangeEntry(hits, timeRemaining, score(Fencer.RED), score(Fencer.BLUE))
+            val entry = exchangeEntry(hits, settings.ruleset.eachHitCounts, timeRemaining, score(Fencer.RED), score(Fencer.BLUE))
             val after = copy(log = log + entry, hits = emptyMap())
             // No hit can be entered past the point cap, so an exchange that ends there is the first to.
+            // Each fencer who gained gets their point signal, Red's first.
             BoutUpdate(
                 after.copy(timerRunning = timerRunning && !after.reachedPointCap),
-                listOfNotNull(entry.fencer?.signal, Signal.END_OF_BOUT.takeIf { after.reachedPointCap }),
+                Fencer.entries.filter { after.score(it) > score(it) }.map { it.signal } + listOfNotNull(Signal.END_OF_BOUT.takeIf { after.reachedPointCap }),
             )
         }
         RefereeAction.RecordDouble -> if (!doubleCanBeRecorded) {
@@ -363,31 +416,57 @@ data class BoutState(
         RefereeAction.SwapSides -> BoutUpdate(copy(sidesSwapped = !sidesSwapped), emptyList())
         RefereeAction.NewBout -> BoutUpdate(fresh(nextSettings, names = emptyMap()), emptyList())
         is RefereeAction.NameFencer -> {
-            val name = fencerName(action.name)
+            val name = cleanedName(action.name)
             BoutUpdate(copy(names = if (name == null) names - action.fencer else names + (action.fencer to name)), emptyList())
         }
-        is RefereeAction.ChangeSettings -> {
-            // A different ruleset brings its own bout length and point cap: both rulesets have the Settings defaults.
-            val ruleset = action.settings.ruleset
-            val settings = if (ruleset == nextSettings.ruleset) action.settings else Settings(ruleset = ruleset, flashOn = action.settings.flashOn, volumeButtonsOn = action.settings.volumeButtonsOn, doublesOn = action.settings.doublesOn, soundOn = action.settings.soundOn)
-            val chosen = settings.copy(
-                boutLength = settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
-                pointCap = settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
-            )
-            // The flash switch, the sound switch and the volume buttons switch are not held back: they change how
-            // signals are given and how points are entered, not the bout.
-            val current = this.settings.copy(flashOn = chosen.flashOn, soundOn = chosen.soundOn, volumeButtonsOn = chosen.volumeButtonsOn)
-            val update = if (begun) copy(settings = current, nextSettings = chosen) else fresh(chosen)
-            BoutUpdate(update, emptyList())
+        is RefereeAction.ChangeSettings -> change(action.settings, rulesetChosen = action.settings.ruleset != nextSettings.ruleset)
+        is RefereeAction.SaveRuleset -> {
+            val ruleset = action.ruleset.copy(label = cleanedName(action.ruleset.label).orEmpty(), hits = action.ruleset.hits.sortedDescending())
+            val replacing = action.replacing
+            if (rulesetNameProblem(ruleset.label, replacing) != null || !ruleset.valid || replacing != null && replacing !in customRulesets) {
+                BoutUpdate(this, emptyList())
+            } else {
+                val listed = copy(customRulesets = if (replacing == null) customRulesets + ruleset else customRulesets.map { if (it == replacing) ruleset else it })
+                // Saving counts as choosing the ruleset, so its defaults apply even when an edit changed nothing.
+                listed.change(nextSettings.copy(ruleset = ruleset), rulesetChosen = true)
+            }
         }
+        is RefereeAction.DeleteRuleset -> if (action.ruleset !in customRulesets) {
+            BoutUpdate(this, emptyList())
+        } else {
+            val listed = copy(customRulesets = customRulesets - action.ruleset)
+            if (action.ruleset == nextSettings.ruleset) listed.change(nextSettings.copy(ruleset = Ruleset.POINTS_ONLY), rulesetChosen = true) else BoutUpdate(listed, emptyList())
+        }
+    }
+
+    /** Applies the [changed] settings. [rulesetChosen] says the ruleset is chosen anew, so it brings its bout length and point cap. */
+    private fun change(changed: Settings, rulesetChosen: Boolean): BoutUpdate {
+        val ruleset = changed.ruleset
+        val settings = if (rulesetChosen) changed.copy(boutLength = ruleset.boutLength, timerOn = ruleset.timerOn, pointCap = ruleset.pointCap, pointCapOn = ruleset.pointCapOn) else changed
+        val chosen = settings.copy(
+            boutLength = settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
+            pointCap = settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
+        )
+        // The flash switch, the sound switch, the volume buttons switch and the theme are not held back: they change how
+        // signals are given, how points are entered and how the display looks, not the bout.
+        val current = this.settings.copy(flashOn = chosen.flashOn, soundOn = chosen.soundOn, volumeButtonsOn = chosen.volumeButtonsOn, theme = chosen.theme)
+        val update = if (begun) {
+            copy(settings = current, nextSettings = chosen)
+        } else {
+            // A hit belongs to the scoring it was entered under, so only a ruleset that scores differently clears the hits
+            // entered: an edit of only a custom ruleset's name or defaults keeps them.
+            val sameScoring = chosen.ruleset.hits == this.settings.ruleset.hits && chosen.ruleset.eachHitCounts == this.settings.ruleset.eachHitCounts
+            fresh(chosen).copy(hits = if (sameScoring) hits else emptyMap())
+        }
+        return BoutUpdate(update, emptyList())
     }
 
     /** False while the point log is empty and the bout timer has not run. */
     val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
 
-    // A fresh state, so nothing else can carry over; only the side arrangement and the names are kept.
+    // A fresh state, so nothing else can carry over; only the side arrangement, the names and the custom rulesets are kept.
     private fun fresh(settings: Settings, names: Map<Fencer, String> = this.names) =
-        BoutState(settings, sidesSwapped = sidesSwapped, names = names)
+        BoutState(settings, sidesSwapped = sidesSwapped, names = names, customRulesets = customRulesets)
 
     /** Time has passed. The bout never reads a clock; the caller says how much. */
     fun elapse(elapsed: Duration): BoutUpdate {

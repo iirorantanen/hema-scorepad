@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.iirorantanen.hemascoreboard.bout.BoutStore
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import kotlinx.coroutines.channels.BufferOverflow
@@ -30,6 +31,10 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?) : ViewModel() {
     var bout by mutableStateOf(scoreboard.bout)
         private set
 
+    /** The results the Scoreboard keeps, newest first, as Compose state so Results redraws when they change. */
+    var results by mutableStateOf(scoreboard.results)
+        private set
+
     /** The signal whose flash shows on the display at the moment, or null. */
     var flash by mutableStateOf<Signal?>(null)
         private set
@@ -40,6 +45,17 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?) : ViewModel() {
 
     fun handle(action: RefereeAction) {
         bout = scoreboard.handle(action)
+        if (action == RefereeAction.NewBout) results = scoreboard.results
+    }
+
+    fun deleteResult(result: Result) {
+        scoreboard.deleteResult(result)
+        results = scoreboard.results
+    }
+
+    fun deleteAllResults() {
+        scoreboard.deleteAllResults()
+        results = scoreboard.results
     }
 
     fun leaveForeground() {

@@ -13,7 +13,7 @@
 <script>navigator.serviceWorker?.register("sw.js").catch(() => {})</script>
 </head>
 <body>
-<!-- DeviceEffects.kt puts the class "flash" on a half or on main while a flash shows. -->
+<!-- DeviceEffects.kt puts the class "flash" on a half or on main while a flash shows. Screen.kt puts the class of the chosen theme on the body. -->
 <!-- Screen.kt fills in the scores, the zones, the bout timer, the accessible names of the halves and the bout timer, the point log
      and the settings, and puts the halves in the order of the side arrangement. -->
 <main>
@@ -53,6 +53,8 @@
   <div>
     <h1 id="new-bout-title">Start a new bout?</h1>
     <p>This clears the score, the point log and the bout timer.</p>
+    <!-- Shown once the bout has begun. -->
+    <p id="result-note" hidden>The result is kept in Results.</p>
     <form method="dialog">
       <button aria-label="Keep the current bout">Cancel</button>
       <button id="confirm-new-bout" aria-label="Clear the current bout">New bout</button>
@@ -63,39 +65,127 @@
   <div>
     <!-- Opening the settings focuses the title, not the first name field: a phone's keyboard opens only when the referee taps a field. -->
     <h1 id="settings-title" tabindex="-1" autofocus>Settings</h1>
-    <p>Fencers</p>
-    <!-- Screen.kt sets the most characters a name has. -->
-    <p><label for="red-name" class="red">Red</label><input id="red-name" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
-    <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
-    <p><label for="ruleset-value">Ruleset</label><output id="ruleset-value"></output></p>
-    <div id="rulesets" class="row"></div>
-    <!-- One setting: its value, a step down, a step up, and the switch that turns it off or back on. -->
-    <p><label for="bout-length-value">Bout length</label><output id="bout-length-value"></output></p>
-    <div class="row">
-      <button id="bout-length-down" aria-label="Lower the bout length by 30 s">−30 s</button>
-      <button id="bout-length-up" aria-label="Raise the bout length by 30 s">+30 s</button>
-      <button id="bout-length-switch"></button>
-    </div>
-    <p><label for="point-cap-value">Point cap</label><output id="point-cap-value"></output></p>
-    <div class="row">
-      <button id="point-cap-down" aria-label="Lower the point cap by 1">−1</button>
-      <button id="point-cap-up" aria-label="Raise the point cap by 1">+1</button>
-      <button id="point-cap-switch"></button>
-    </div>
-    <p><label for="flash-value">Flash</label><output id="flash-value"></output></p>
-    <div class="row"><button id="flash-switch"></button></div>
-    <p><label for="sound-value">Sound</label><output id="sound-value"></output></p>
-    <div class="row"><button id="sound-switch"></button></div>
-    <p><label for="doubles-value">Doubles</label><output id="doubles-value"></output></p>
-    <div class="row"><button id="doubles-switch"></button></div>
-    <p class="note">A change during a bout applies from the next new bout, except the names, the flash and the sound.</p>
-    <!-- The release build writes the release number here (browser/build.gradle.kts). -->
-    <p class="note">Test build</p>
-    <div class="row">
-      <button id="licences" aria-label="Show the licences">Licences</button>
-      <button id="privacy" aria-label="Show the privacy text">Privacy</button>
+    <div class="scroll">
+      <p>Fencers</p>
+      <!-- Screen.kt sets the most characters a name has. -->
+      <p><label for="red-name" class="red">Red</label><input id="red-name" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+      <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+      <h2>Bout</h2>
+      <!-- Shown once the bout has begun. -->
+      <p id="bout-note" class="note" hidden>Applies from the next new bout.</p>
+      <p id="ruleset-label">Ruleset</p>
+      <!-- Screen.kt puts a choice per ruleset here, the built-in ones first. -->
+      <div id="rulesets" class="row wrap" role="radiogroup" aria-labelledby="ruleset-label"></div>
+      <p class="note">A ruleset sets its own bout length and point cap.</p>
+      <!-- The ruleset editor opens over the settings, as the licences do. Edit shows while a custom ruleset is chosen. -->
+      <div class="row">
+        <button id="edit-ruleset" hidden>Edit</button>
+        <button id="new-ruleset">New ruleset</button>
+      </div>
+      <!-- A setting with a switch: its name and the switch, then, while it is on, a step down, its value and a step up. -->
+      <label class="switch">Bout length<input type="checkbox" role="switch" id="bout-length-switch"></label>
+      <div id="bout-length-steps" class="row steps">
+        <button id="bout-length-down" aria-label="Lower the bout length by 30 s">−30 s</button>
+        <output id="bout-length-value"></output>
+        <button id="bout-length-up" aria-label="Raise the bout length by 30 s">+30 s</button>
+      </div>
+      <label class="switch">Point cap<input type="checkbox" role="switch" id="point-cap-switch"></label>
+      <div id="point-cap-steps" class="row steps">
+        <button id="point-cap-down" aria-label="Lower the point cap by 1">−1</button>
+        <output id="point-cap-value"></output>
+        <button id="point-cap-up" aria-label="Raise the point cap by 1">+1</button>
+      </div>
+      <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
+      <!-- Results opens over the settings, as the licences do. -->
+      <div><button id="results" aria-label="Show the results">Results</button></div>
+      <h2>Device</h2>
+      <label class="switch">Flash<input type="checkbox" role="switch" id="flash-switch"></label>
+      <label class="switch">Sound<input type="checkbox" role="switch" id="sound-switch"></label>
+      <p id="theme-label">Theme</p>
+      <!-- Screen.kt puts a choice per theme here. -->
+      <div id="themes" class="row wrap" role="radiogroup" aria-labelledby="theme-label"></div>
+      <h2>About</h2>
+      <!-- The release build writes the release number here (browser/build.gradle.kts). -->
+      <p class="note">Test build</p>
+      <div class="row">
+        <button id="licences" aria-label="Show the licences">Licences</button>
+        <button id="privacy" aria-label="Show the privacy text">Privacy</button>
+      </div>
     </div>
     <form method="dialog"><button aria-label="Close the settings">Close</button></form>
+  </div>
+</dialog>
+<!-- Opens over the settings, so closing it returns to them. Screen.kt fills it from the ruleset being edited. -->
+<dialog id="ruleset-editor" aria-labelledby="ruleset-editor-title">
+  <div>
+    <h1 id="ruleset-editor-title" tabindex="-1" autofocus></h1>
+    <p><label for="ruleset-name">Name</label><input id="ruleset-name" aria-label="The ruleset's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+    <div class="row wrap" role="radiogroup" aria-labelledby="enter-label">
+      <span id="enter-label">Enter</span>
+      <label class="choice"><input type="radio" name="enter" id="enter-points">Points</label>
+      <label class="choice"><input type="radio" name="enter" id="enter-hits">Hits</label>
+    </div>
+    <!-- A row per hit value, at most three: the value, −, +, and Remove while there are two or more. Screen.kt hides the rows not used. -->
+    <div id="hit-0" class="row wrap"><span></span><button>−</button><button>+</button><button>Remove</button></div>
+    <div id="hit-1" class="row wrap"><span></span><button>−</button><button>+</button><button>Remove</button></div>
+    <div id="hit-2" class="row wrap"><span></span><button>−</button><button>+</button><button>Remove</button></div>
+    <div class="row wrap"><button id="add-hit">Add a hit value</button></div>
+    <div id="ways" class="row wrap" role="radiogroup" aria-label="Way">
+      <label class="choice"><input type="radio" name="way" id="higher-minus-lower">Higher hit minus lower</label>
+      <label class="choice"><input type="radio" name="way" id="each-hit-counts">Each fencer's hit counts</label>
+    </div>
+    <label class="switch">Bout length<input type="checkbox" role="switch" id="ruleset-bout-length-switch"></label>
+    <div id="ruleset-bout-length-steps" class="row steps">
+      <button id="ruleset-bout-length-down" aria-label="Lower the bout length by 30 s">−30 s</button>
+      <output id="ruleset-bout-length-value"></output>
+      <button id="ruleset-bout-length-up" aria-label="Raise the bout length by 30 s">+30 s</button>
+    </div>
+    <label class="switch">Point cap<input type="checkbox" role="switch" id="ruleset-point-cap-switch"></label>
+    <div id="ruleset-point-cap-steps" class="row steps">
+      <button id="ruleset-point-cap-down" aria-label="Lower the point cap by 1">−1</button>
+      <output id="ruleset-point-cap-value"></output>
+      <button id="ruleset-point-cap-up" aria-label="Raise the point cap by 1">+1</button>
+    </div>
+    <!-- Why Save is unavailable, while it is. -->
+    <p id="ruleset-problem" class="note"></p>
+    <form method="dialog">
+      <button aria-label="Close the ruleset editor without saving">Cancel</button>
+      <button type="button" id="delete-ruleset">Delete</button>
+      <button id="save-ruleset" aria-label="Save the ruleset">Save</button>
+    </form>
+  </div>
+</dialog>
+<!-- Asks before a custom ruleset is deleted, as before a new bout. -->
+<dialog id="delete-ruleset-confirmation" aria-labelledby="delete-ruleset-title">
+  <div>
+    <h1 id="delete-ruleset-title"></h1>
+    <form method="dialog">
+      <button aria-label="Keep the ruleset">Cancel</button>
+      <button id="confirm-delete-ruleset" aria-label="Delete the ruleset">Delete</button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the settings, as the licences do. Screen.kt fills it from the results kept: touch and hold on a result,
+     or the Delete key on a focused one, asks before deleting it. -->
+<dialog id="results-dialog" aria-labelledby="results-title">
+  <div>
+    <h1 id="results-title" tabindex="-1" autofocus>Results</h1>
+    <p id="no-results">No results yet.</p>
+    <ol id="result-list" class="scroll"></ol>
+    <form method="dialog">
+      <button type="button" id="delete-all-results" aria-label="Delete all results">Delete all</button>
+      <button aria-label="Close the results">Close</button>
+    </form>
+  </div>
+</dialog>
+<!-- Screen.kt words it for one result or for all of them. -->
+<dialog id="delete-result-confirmation" aria-labelledby="delete-result-title">
+  <div>
+    <h1 id="delete-result-title"></h1>
+    <form method="dialog">
+      <button id="keep-result">Cancel</button>
+      <button id="confirm-delete-result"></button>
+    </form>
   </div>
 </dialog>
 <!-- Opens over the settings, so closing it returns to them. Only the text scrolls. -->

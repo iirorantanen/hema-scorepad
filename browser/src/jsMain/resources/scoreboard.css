@@ -1,10 +1,37 @@
-/* One fixed high-contrast theme, with the colours and sizes of the Android app's Screen.kt. */
+/* The three themes, with the colours and sizes of the Android app's Screen.kt. Screen.kt puts the theme's class on the body.
+   --surface is behind the dialogs, Confirm, Double and an unlit zone, --dim the controls and notes, --disabled an
+   unavailable control and a paused bout timer, --flash every flash but a point's. Standard's Red is lightened from pure red so it reaches 7:1 on black. */
+body {
+  --background: #000;
+  --red: #ff6060;
+  --blue: #4da3ff;
+  --surface: #202020;
+  --text: #fff;
+  --dim: #ccc;
+  --disabled: #888;
+  --divider: #444;
+  --last-exchange: #ff0;
+  --flash: #fff;
+}
+body.light {
+  --background: #fff;
+  --red: #b00000;
+  --blue: #0d47a1;
+  --surface: #e8e8e8;
+  --text: #000;
+  --dim: #404040;
+  --disabled: #666;
+  --divider: #bbb;
+  --last-exchange: #8a5700;
+  --flash: #000;
+}
+body.fencer-colours { --divider: #000; }
 /* No pull-to-refresh: the browser takes the page's overscroll from the root element. */
 html, body { height: 100%; margin: 0; overscroll-behavior: none; }
 body {
   overflow: hidden;
-  background: #000;
-  color: #fff;
+  background: var(--background);
+  color: var(--text);
   font: 1.125rem system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   /* A long press or a drag selects no text and, on an iPhone, opens no menu. */
@@ -12,9 +39,8 @@ body {
   user-select: none;
   -webkit-touch-callout: none;
 }
-/* Lightened from pure red and blue so both stay readable on black. */
-.red { --colour: #ff5252; color: var(--colour); }
-.blue { --colour: #4da3ff; color: var(--colour); }
+.red { --colour: var(--red); color: var(--colour); }
+.blue { --colour: var(--blue); color: var(--colour); }
 
 /* No double-tap zoom, no pinch and no scroll: every touch on the scoreboard is a tap. */
 main { height: 100%; display: flex; flex-direction: column; touch-action: none; }
@@ -26,15 +52,19 @@ button {
   border: 0;
   padding: 12px 8px;
   background: none;
-  color: #ccc;
+  color: var(--dim);
   font: inherit;
 }
 
 /* The gap between the halves shows this background: the divider. */
-#halves { position: relative; flex: 1; min-height: 0; display: flex; gap: 2px; background: #444; }
-.half { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: #000; }
-/* The flash: the fencer's colour over a half, white over the whole display. A tap goes through it to what is below. */
-.flash::after { content: ""; position: absolute; inset: 0; background: var(--colour, #fff); pointer-events: none; }
+#halves { position: relative; flex: 1; min-height: 0; display: flex; gap: 2px; background: var(--divider); }
+/* --lit is a lit zone and a point's flash. */
+.half { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--background); --lit: var(--colour); --on-lit: var(--background); }
+/* Each half filled with its fencer's colour. A lit zone and a point's flash are white, where the fencer's colour would not show. */
+.fencer-colours .half { background: var(--colour); color: #000; --lit: #fff; --on-lit: #000; }
+/* The flash: --lit over a half, --flash over the whole display. A tap goes through it to what is below. */
+.flash::after { content: ""; position: absolute; inset: 0; background: var(--flash); pointer-events: none; }
+.half.flash::after { background: var(--lit); }
 .score {
   flex: 1;
   min-height: 0;
@@ -89,15 +119,15 @@ button {
   left: 50%;
   top: 0;
   transform: translateX(-50%);
-  background: #202020;
-  color: #fff;
+  background: var(--surface);
+  color: var(--text);
   white-space: nowrap;
 }
 /* The 3 zone above the 2 zone, each the full width of the half. */
 .zones { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; container-type: size; }
 /* As large as 3rem, smaller when a zone, half the zones less half the gap and the button's 12px padding at each end, is shorter. */
-.zones button { flex: 1; min-height: 0; background: #202020; color: inherit; font-size: min(3rem, 50cqh - 25px); font-weight: bold; line-height: 1; }
-.zones button[aria-pressed="true"] { background: var(--colour); color: #000; }
+.zones button { flex: 1; min-height: 0; background: var(--surface); color: var(--colour); font-size: min(3rem, 50cqh - 25px); font-weight: bold; line-height: 1; }
+.zones button[aria-pressed="true"] { background: var(--lit); color: var(--on-lit); }
 /* Larger than the other controls: the referee taps it every exchange. */
 #confirm-exchange {
   position: absolute;
@@ -105,8 +135,8 @@ button {
   top: 50%;
   transform: translate(-50%, -50%);
   padding: 24px 16px;
-  background: #202020;
-  color: #fff;
+  background: var(--surface);
+  color: var(--text);
   font-size: 1.5rem;
   font-weight: bold;
 }
@@ -114,9 +144,9 @@ button {
 /* Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
    "Last exchange" is inside the button, so it adds no dead strip between the halves and the bout timer.
    Dimmed while paused: the reading alone takes up to a second to show a start. */
-#timer { display: flex; flex-direction: column; align-items: center; padding: 8px; color: #888; font-size: 3.5rem; font-weight: bold; }
-#timer.running { color: #fff; }
-#last-exchange { color: #ff0; font-size: 1.5rem; }
+#timer { display: flex; flex-direction: column; align-items: center; padding: 8px; color: var(--disabled); font-size: 3.5rem; font-weight: bold; }
+#timer.running { color: var(--text); }
+#last-exchange { color: var(--last-exchange); font-size: 1.5rem; }
 /* On the page for a screen reader only. */
 #announcement { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 /* The display set above would show a hidden element. */
@@ -132,26 +162,34 @@ dialog {
   max-height: calc(100% - 32px);
   border: 0;
   padding: 0;
-  background: #202020;
-  color: #fff;
+  background: var(--surface);
+  color: var(--text);
   touch-action: pan-y; /* a long point log scrolls */
 }
 dialog > div { padding: 16px; }
 dialog h1 { margin: 0; font-size: 1.25rem; }
+/* A group of the settings: smaller than a setting's name, and grey. */
+dialog h2 { margin: 0; padding-top: 24px; color: var(--dim); font-size: 0.875rem; }
+/* A control in a dialog has a grey outline, so it does not look like a label or a value. The margin keeps two outlines apart. */
+dialog button { margin: 4px; border: 1px solid var(--disabled); }
 #points { margin: 0; padding: 0; list-style: none; white-space: pre; }
+/* A long label, as "Red +3, Blue +2", keeps clear of the score beside it, and wraps rather than pushing the score out. */
+#points li { gap: 4px; }
+#points li > :first-child { white-space: pre-wrap; }
+#points li > :last-child { flex-shrink: 0; }
 dialog p, #points li { display: flex; justify-content: space-between; margin: 0; padding-top: 12px; }
-.note { color: #ccc; }
+.note { color: var(--dim); }
 /* Level with a name field beside it. */
 dialog label { align-self: center; }
-/* A fencer's name field. Its text can be selected and edited, which the body forbids elsewhere. */
-dialog input {
+/* A fencer's name field, and the ruleset's: a text field has no type. Its text can be selected and edited, which the body forbids elsewhere. */
+dialog input:not([type]) {
   width: 70%;
   min-height: 48px;
   box-sizing: border-box;
-  border: 1px solid #888;
+  border: 1px solid var(--disabled);
   padding: 0 8px;
-  background: #000;
-  color: #fff;
+  background: var(--background);
+  color: var(--text);
   font: inherit;
   -webkit-user-select: text;
   user-select: text;
@@ -160,9 +198,50 @@ dialog input {
 dialog form, .row { display: flex; }
 dialog form { padding-top: 12px; }
 dialog form > :last-child, .row > :last-child { margin-inline-start: auto; }
-/* The text scrolls between the title and Close, so Close stays in reach. */
-#licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div { display: flex; flex-direction: column; }
-#licences-dialog > div, #privacy-dialog > div { min-height: 0; }
+/* A row whose controls stay together, wrapping onto more rows where they do not fit: the ruleset choice and the editor's rows. */
+.wrap { flex-wrap: wrap; }
+.wrap > :last-child { margin-inline-start: 0; }
+/* What names a row of the ruleset editor takes the room its controls leave. */
+.row > span { align-self: center; margin-inline-end: auto; }
+dialog button:disabled { color: var(--disabled); }
+/* A step down, the value and a step up, at the end of the row, under the setting's switch. */
+.steps { justify-content: flex-end; align-items: center; }
+.steps > :last-child { margin-inline-start: 4px; }
+.steps output { min-width: 3em; text-align: center; }
+/* A setting's name and its switch, one tap target. The switch shows the state: a track and a thumb, filled with the text colour while on. */
+.switch { display: flex; justify-content: space-between; align-items: center; min-height: 48px; margin-top: 4px; }
+.switch input {
+  flex-shrink: 0;
+  appearance: none;
+  box-sizing: border-box;
+  width: 52px;
+  height: 32px;
+  margin: 0 4px;
+  border: 2px solid var(--disabled);
+  border-radius: 16px;
+  background: radial-gradient(circle at 14px 50%, var(--disabled) 8px, transparent 9px);
+}
+.switch input:checked { border-color: var(--text); background: radial-gradient(circle at 34px 50%, var(--surface) 10px, transparent 11px) var(--text); }
+/* One of several: the chosen one filled with the text colour, the others with a grey outline. The radio button covers its label, unseen.
+   Narrower than a button at the sides, so the three themes fit one row on a 360px wide phone, also in the wider fonts of Linux. */
+.choice { position: relative; min-width: 48px; min-height: 48px; box-sizing: border-box; margin: 4px 1px; border: 1px solid var(--disabled); padding: 12px 4px; color: var(--dim); text-align: center; }
+.choice:has(:checked) { border-color: var(--text); background: var(--text); color: var(--surface); }
+.choice input { position: absolute; inset: 0; margin: 0; appearance: none; }
+.switch input:focus-visible, .choice:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+/* The text, the settings or the results scroll between the title and Close, so Close stays in reach. */
+#licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div, #settings-dialog[open], #settings-dialog > div,
+#results-dialog[open], #results-dialog > div { display: flex; flex-direction: column; }
+#licences-dialog > div, #privacy-dialog > div, #settings-dialog > div, #results-dialog > div { min-height: 0; }
+/* A result: its date, time and ruleset, then a line per fencer, the name wrapping clear of the score, and the doubles. */
+#result-list { margin: 0; padding: 0; list-style: none; }
+#result-list li { padding-top: 12px; }
+#result-list li > div { display: flex; justify-content: space-between; gap: 4px; overflow-wrap: anywhere; }
+/* Keeps the two spaces between the time and the ruleset, as the Android app shows them. */
+#result-list .note { white-space: pre-wrap; }
+#result-list li:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.scroll { min-height: 0; overflow-y: auto; }
+/* Room between the title and the settings scrolled under it. */
+#settings-title { padding-bottom: 8px; }
 /* The browser's default link blue is unreadable on the dark grey; the underline marks the link. */
 #privacy-text a { color: inherit; }
 #licences-text, #privacy-text { min-height: 0; overflow-y: auto; margin: 12px 0 0; font: 0.875rem system-ui, sans-serif; white-space: pre-wrap; }

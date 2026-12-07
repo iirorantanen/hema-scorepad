@@ -1,0 +1,61 @@
+package io.github.iirorantanen.hemascoreboard.bout
+
+import kotlin.time.Instant
+
+/** The most results kept: keeping one more drops the oldest. */
+const val MOST_RESULTS = 200
+
+/** The final score of a bout that had begun, with the fencers' names, kept on the device when a new bout is confirmed. */
+data class Result(
+    /** The fencers' names the referee entered, none by default. */
+    val names: Map<Fencer, String>,
+    val scores: Map<Fencer, Int>,
+    /** The count of doubles, or null when the doubles switch was off in the bout. */
+    val doubles: Int?,
+    /** The name of the bout's ruleset, as the bout had it. */
+    val ruleset: String,
+    /** When the new bout was confirmed, to the millisecond. */
+    val kept: Instant,
+)
+
+/** The result of this bout, kept at [now]. */
+internal fun BoutState.result(now: Instant) = Result(
+    names = names,
+    scores = Fencer.entries.associateWith(::score),
+    doubles = doubles.takeIf { settings.doublesOn },
+    ruleset = settings.ruleset.label,
+    kept = Instant.fromEpochMilliseconds(now.toEpochMilliseconds()),
+)
+
+// One result a line, newest first. A tab parts the words: a name never holds one (cleanedName), and either name may be empty.
+// The words: the time kept in milliseconds, Red's score, Blue's score, the count of doubles or "-", the ruleset, Red's name, Blue's name.
+
+internal fun List<Result>.toText(): String = joinToString("\n") { result ->
+    (
+        listOf(result.kept.toEpochMilliseconds().toString()) +
+            Fencer.entries.map { result.scores.getValue(it).toString() } +
+            listOf(if (result.doubles == null) "-" else "${result.doubles}", result.ruleset) +
+            Fencer.entries.map { result.names[it].orEmpty() }
+        ).joinToString("\t")
+}
+
+/** The results [toText] wrote, or none when the text is not such a list, as one a later release saved may not be. */
+internal fun resultsFromText(text: String?): List<Result> = if (text.isNullOrEmpty()) {
+    emptyList()
+} else {
+    readOrNull {
+        text.lines().map { line ->
+            // Words a later release adds at the end of a line are left unread, so keeping a result does not drop its results.
+            val words = line.split('\t')
+            require(words.size >= 7)
+            val (kept, red, blue, doubles, ruleset) = words
+            Result(
+                names = Fencer.entries.zip(words.subList(5, 7)).filter { it.second.isNotEmpty() }.toMap(),
+                scores = mapOf(Fencer.RED to red.toInt(), Fencer.BLUE to blue.toInt()),
+                doubles = if (doubles == "-") null else doubles.toInt(),
+                ruleset = ruleset,
+                kept = Instant.fromEpochMilliseconds(kept.toLong()),
+            )
+        }
+    } ?: emptyList()
+}

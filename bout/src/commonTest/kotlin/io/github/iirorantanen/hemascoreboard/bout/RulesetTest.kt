@@ -16,6 +16,12 @@ private fun BoutState.exchange(vararg hits: Pair<Fencer, Int>): BoutUpdate =
     hits.fold(this) { bout, (fencer, hit) -> bout.handle(RefereeAction.EnterHit(fencer, hit)).state }
         .handle(RefereeAction.ConfirmExchange)
 
+private val bothHits = mapOf(Fencer.RED to 3, Fencer.BLUE to 2)
+
+/** Enters a hit for each fencer, not confirmed. */
+private fun BoutState.hitBoth(): BoutState =
+    bothHits.entries.fold(this) { bout, (fencer, hit) -> bout.handle(RefereeAction.EnterHit(fencer, hit)).state }
+
 class RulesetTest {
     @Test
     fun `Blue 3 and Red 2 confirmed gives Blue one point, one Blue point signal and one entry with both hits`() {
@@ -175,6 +181,93 @@ class RulesetTest {
         val entered = nordic.handle(RefereeAction.EnterHit(Fencer.RED, 3)).state
 
         assertEquals(emptyMap(), entered.handle(RefereeAction.NewBout).state.hits)
+    }
+
+    @Test
+    fun `before the bout has begun, each switch turned on or off keeps the hits entered and the bout not begun`() {
+        val switches = listOf<(Settings, Boolean) -> Settings>(
+            { s, on -> s.copy(flashOn = on) },
+            { s, on -> s.copy(soundOn = on) },
+            { s, on -> s.copy(volumeButtonsOn = on) },
+            { s, on -> s.copy(doublesOn = on) },
+        )
+        for (switch in switches) {
+            for (on in listOf(true, false)) {
+                val entered = BoutState(switch(nordic.settings, !on)).hitBoth()
+                val changed = entered.handle(RefereeAction.ChangeSettings(switch(entered.settings, on))).state
+
+                assertEquals(switch(entered.settings, on), changed.settings)
+                assertEquals(bothHits, changed.hits)
+                assertFalse(changed.begun)
+            }
+        }
+    }
+
+    @Test
+    fun `before the bout has begun, a changed bout length or point cap applies and keeps the hits entered`() {
+        val changes = listOf(
+            nordic.settings.copy(boutLength = 2.minutes),
+            nordic.settings.copy(pointCap = 5),
+            nordic.settings.copy(timerOn = false),
+            nordic.settings.copy(pointCapOn = false),
+        )
+        for (chosen in changes) {
+            val changed = nordic.hitBoth().handle(RefereeAction.ChangeSettings(chosen)).state
+
+            assertEquals(chosen, changed.settings)
+            assertEquals(chosen.boutLength, changed.timeRemaining)
+            assertEquals(bothHits, changed.hits)
+            assertFalse(changed.begun)
+        }
+    }
+
+    @Test
+    fun `choosing Nordic 3-2 again while it is in effect keeps the hits entered`() {
+        val changed = nordic.hitBoth().handle(RefereeAction.ChangeSettings(nordic.settings)).state
+
+        assertEquals(bothHits, changed.hits)
+    }
+
+    @Test
+    fun `choosing Points only before the bout has begun clears the hits entered and applies its defaults`() {
+        val changed = BoutState(Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2)).hitBoth()
+            .handle(RefereeAction.ChangeSettings(Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.POINTS_ONLY))).state
+
+        assertEquals(emptyMap(), changed.hits)
+        assertEquals(Settings(ruleset = Ruleset.POINTS_ONLY), changed.settings)
+    }
+
+    @Test
+    fun `hits kept across a settings change confirm with the score the new settings give`() {
+        val update = nordic.handle(RefereeAction.EnterHit(Fencer.RED, 3)).state
+            .handle(RefereeAction.ChangeSettings(nordic.settings.copy(boutLength = 2.minutes))).state
+            .handle(RefereeAction.ConfirmExchange)
+
+        assertEquals(listOf(LoggedPoint(Fencer.RED, 2.minutes, 3, 0, points = 3, hits = mapOf(Fencer.RED to 3))), update.state.log)
+        assertEquals(listOf(Signal.RED_POINT), update.signals)
+    }
+
+    @Test
+    fun `undo of an exchange confirmed from hits kept across a settings change leaves the bout not begun, with the new settings`() {
+        val undone = nordic.handle(RefereeAction.EnterHit(Fencer.RED, 3)).state
+            .handle(RefereeAction.ChangeSettings(nordic.settings.copy(boutLength = 2.minutes))).state
+            .handle(RefereeAction.ConfirmExchange).state
+            .handle(RefereeAction.Undo).state
+
+        assertFalse(undone.begun)
+        assertEquals(emptyMap(), undone.hits)
+        assertEquals(0, undone.score(Fencer.RED))
+        assertEquals(2.minutes, undone.settings.boutLength)
+    }
+
+    @Test
+    fun `hits kept across a lowered point cap that the exchange reaches end the bout when confirmed`() {
+        val update = nordic.handle(RefereeAction.EnterHit(Fencer.RED, 3)).state
+            .handle(RefereeAction.ChangeSettings(nordic.settings.copy(pointCap = 3))).state
+            .handle(RefereeAction.ConfirmExchange)
+
+        assertEquals(3, update.state.score(Fencer.RED))
+        assertEquals(listOf(Signal.RED_POINT, Signal.END_OF_BOUT), update.signals)
     }
 
     @Test

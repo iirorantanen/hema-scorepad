@@ -1,30 +1,43 @@
 package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
+import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
+import io.github.iirorantanen.hemascoreboard.bout.Theme
+import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.shareText
+import io.github.iirorantanen.hemascoreboard.bout.stepHit
+import io.github.iirorantanen.hemascoreboard.bout.stepped
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.dom.appendElement
 import kotlinx.dom.clear
+import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.pointerevents.PointerEvent
+import kotlin.js.Date
 import kotlin.js.json
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** The id of the fencer's half in index.html, and the class that gives the fencer's colour. */
 private val Fencer.id get() = name.lowercase()
+
+/** The class of the body in index.html that gives the theme's colours, and the end of the id of its button. */
+private val Theme.className get() = name.lowercase().replace('_', '-')
 
 private fun element(id: String) = document.getElementById(id) as HTMLElement
 
@@ -84,8 +97,8 @@ fun showScreen(scoreboard: Scoreboard) {
             onTap = { handle(RefereeAction.AwardPoint(fencer)) },
             onHold = { handle(RefereeAction.DeductPoint(fencer)) },
         )
-        // A zone for every hit value of every ruleset; draw shows those of the bout's ruleset.
-        Ruleset.entries.flatMap { it.hits }.distinct().forEach { hit ->
+        // A zone for every hit value a ruleset can have, highest first; draw shows those of the bout's ruleset.
+        HIT_VALUES.reversed().forEach { hit ->
             val zone = half.lastElementChild!!.appendElement("button") { textContent = hit.toString() } as HTMLElement
             onTapAndHold(
                 zone,
@@ -116,19 +129,22 @@ fun showScreen(scoreboard: Scoreboard) {
     element("licences").onclick = { licences.showModal() }
     val privacy = dialog("privacy-dialog")
     element("privacy").onclick = { privacy.showModal() }
+    showResults(scoreboard)
     listOf(pointLog, confirmation, settings).forEach { it.addEventListener("close", { switchRelease() }) }
     // The bout rules stop a step below the lowest bout length and point cap, and set both to the defaults of a different ruleset.
+    // A switch and a choice change on their change event, which arrow keys in a choice give as well as a tap.
     fun change(id: String, changed: Settings.() -> Settings) {
-        element(id).onclick = { handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.changed())) }
+        val control = element(id)
+        val onChange: (dynamic) -> Unit = { handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.changed())) }
+        if (control is HTMLInputElement) control.onchange = onChange else control.onclick = onChange
     }
-    Ruleset.entries.forEach { ruleset ->
-        element("rulesets").appendElement("button") {
-            id = "ruleset-${ruleset.name.lowercase()}"
-            textContent = ruleset.label
-            setAttribute("aria-label", "Choose the ruleset ${ruleset.label}")
+    // draw puts a choice per ruleset in the ruleset choice, numbered by its place among the rulesets.
+    element("rulesets").onchange = { event ->
+        (event.target as HTMLElement).getAttribute("data-index")?.toInt()?.let { index ->
+            handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(ruleset = scoreboard.bout.rulesets[index])))
         }
-        change("ruleset-${ruleset.name.lowercase()}") { copy(ruleset = ruleset) }
     }
+    showRulesetEditor(scoreboard, ::handle)
     change("bout-length-down") { copy(boutLength = boutLength - 30.seconds) }
     change("bout-length-up") { copy(boutLength = boutLength + 30.seconds) }
     change("bout-length-switch") { copy(timerOn = !timerOn) }
@@ -138,13 +154,17 @@ fun showScreen(scoreboard: Scoreboard) {
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
+    Theme.entries.forEach { theme ->
+        choice(element("themes"), "theme", theme.label).id = "theme-${theme.className}"
+        change("theme-${theme.className}") { copy(theme = theme) }
+    }
     Fencer.entries.forEach { fencer ->
         val field = nameField(fencer)
         field.maxLength = LONGEST_NAME
         field.oninput = { handle(RefereeAction.NameFencer(fencer, field.value)) }
     }
-    // A long press opens no browser menu, except in a name field, where it pastes.
-    document.addEventListener("contextmenu", { if (it.target !is HTMLInputElement) it.preventDefault() })
+    // A long press opens no browser menu, except in a name field, where it pastes. A switch or a choice is an input too.
+    document.addEventListener("contextmenu", { if ((it.target as? HTMLInputElement)?.type != "text") it.preventDefault() })
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     document.addEventListener("visibilitychange", {
@@ -207,22 +227,209 @@ private fun draw(bout: BoutState) {
     val left = if (bout.sidesSwapped) Fencer.BLUE else Fencer.RED
     if (halves.firstElementChild!!.id != left.id) halves.insertBefore(element(left.id), halves.firstElementChild)
     drawTimer(bout)
-    element("ruleset-value").textContent = bout.nextSettings.ruleset.label
-    drawSetting("bout-length", bout.nextSettings.boutLength.reading(), bout.nextSettings.timerOn)
-    drawSetting("point-cap", bout.nextSettings.pointCap.toString(), bout.nextSettings.pointCapOn)
-    drawSetting("flash", "On", bout.nextSettings.flashOn)
-    drawSetting("sound", "On", bout.nextSettings.soundOn)
-    drawSetting("doubles", "On", bout.nextSettings.doublesOn)
+    element("bout-note").hidden = !bout.begun
+    element("result-note").hidden = !bout.begun
+    // Rebuilt only when the rulesets change, so a choice keeps the focus.
+    val rulesets = element("rulesets")
+    val labels = bout.rulesets.map { it.label }
+    if ((0 until rulesets.children.length).map { rulesets.children.item(it)!!.textContent } != labels) {
+        rulesets.clear()
+        labels.forEachIndexed { index, label -> choice(rulesets, "ruleset", label).setAttribute("data-index", index.toString()) }
+    }
+    bout.rulesets.forEachIndexed { index, ruleset ->
+        (rulesets.children.item(index)!!.firstElementChild as HTMLInputElement).checked = ruleset == bout.nextSettings.ruleset
+    }
+    element("edit-ruleset").hidden = bout.nextSettings.ruleset !in bout.customRulesets
+    drawSetting("bout-length", bout.nextSettings.timerOn, bout.nextSettings.boutLength.reading())
+    drawSetting("point-cap", bout.nextSettings.pointCapOn, bout.nextSettings.pointCap.toString())
+    drawSetting("flash", bout.nextSettings.flashOn)
+    drawSetting("sound", bout.nextSettings.soundOn)
+    drawSetting("doubles", bout.nextSettings.doublesOn)
+    // The style sheet gives each theme's colours by its class on the body.
+    Theme.entries.forEach { theme ->
+        document.body!!.classList.toggle(theme.className, theme == bout.settings.theme)
+        (element("theme-${theme.className}") as HTMLInputElement).checked = theme == bout.settings.theme
+    }
 }
 
-/** One setting the referee has chosen, in the settings of index.html. */
-private fun drawSetting(id: String, value: String, on: Boolean) {
-    element("$id-value").textContent = if (on) value else "Off"
-    // Hidden while off, where a step would change a value the referee cannot see. The flash, sound and doubles switches have no steps.
-    listOf("down", "up").forEach { (document.getElementById("$id-$it") as HTMLElement?)?.hidden = !on }
-    val switch = element("$id-switch")
-    switch.textContent = if (on) "Switch off" else "Switch on"
-    switch.setAttribute("aria-label", "Switch the ${id.replace('-', ' ')} ${if (on) "off" else "on"}")
+/** Adds to [group] one choice of several, named [label], and gives its radio button. index.html styles it by the class "choice". */
+private fun choice(group: HTMLElement, name: String, label: String): HTMLInputElement {
+    val choice = group.appendElement("label") { className = "choice" }
+    val input = choice.appendElement("input") {
+        setAttribute("type", "radio")
+        setAttribute("name", name)
+    } as HTMLInputElement
+    choice.append(label)
+    return input
+}
+
+/** One setting the referee has chosen, in the settings or the ruleset editor of index.html: its switch, and its [value] where it has steps. */
+private fun drawSetting(id: String, on: Boolean, value: String? = null) {
+    (element("$id-switch") as HTMLInputElement).checked = on
+    if (value != null) {
+        element("$id-value").textContent = value
+        // Hidden while off, where a step would change a value the referee cannot see. The value is kept while off.
+        element("$id-steps").hidden = !on
+    }
+}
+
+/**
+ * Wires the ruleset editor of index.html, which New ruleset and Edit open over the settings: a new ruleset starts as a
+ * copy of the chosen one with no name. The editor holds its draft until Save, which [handle] passes to the bout.
+ */
+private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) -> Unit) {
+    val editor = dialog("ruleset-editor")
+    val name = element("ruleset-name") as HTMLInputElement
+    var draft = Ruleset.POINTS_ONLY
+    var replacing: Ruleset? = null
+    fun edit(changed: Ruleset) {
+        draft = changed
+        drawRulesetEditor(scoreboard.bout, draft, replacing)
+    }
+    // The row of each hit value, by its place, highest first: −, + and Remove. index.html has a row per value a ruleset can have.
+    (0 until MOST_HITS).forEach { index ->
+        val (lower, raise, remove) = element("hit-$index").children.let { row -> (1..3).map { row.item(it) as HTMLElement } }
+        fun hit() = draft.hits[index]
+        lower.onclick = { edit(draft.copy(hits = draft.hits.stepHit(hit(), up = false))) }
+        raise.onclick = { edit(draft.copy(hits = draft.hits.stepHit(hit(), up = true))) }
+        remove.onclick = { edit(draft.copy(hits = draft.hits - hit())) }
+    }
+    fun open(ruleset: Ruleset, editing: Ruleset?) {
+        replacing = editing
+        name.value = ruleset.label
+        element("ruleset-editor-title").textContent = if (editing == null) "New ruleset" else "Edit ruleset"
+        edit(ruleset)
+        editor.showModal()
+    }
+    element("new-ruleset").onclick = { open(scoreboard.bout.nextSettings.ruleset.copy(label = ""), null) }
+    element("edit-ruleset").onclick = { open(scoreboard.bout.nextSettings.ruleset, scoreboard.bout.nextSettings.ruleset) }
+    name.maxLength = LONGEST_NAME
+    name.oninput = { edit(draft.copy(label = name.value)) }
+    element("enter-points").onchange = { edit(draft.copy(hits = emptyList())) }
+    element("enter-hits").onchange = { if (draft.hits.isEmpty()) edit(draft.copy(hits = FIRST_HITS)) }
+    element("add-hit").onclick = { edit(draft.copy(hits = draft.hits.addHit())) }
+    element("higher-minus-lower").onchange = { edit(draft.copy(eachHitCounts = false)) }
+    element("each-hit-counts").onchange = { edit(draft.copy(eachHitCounts = true)) }
+    element("ruleset-bout-length-down").onclick = { edit(draft.stepped(boutLengthSteps = -1)) }
+    element("ruleset-bout-length-up").onclick = { edit(draft.stepped(boutLengthSteps = 1)) }
+    element("ruleset-bout-length-switch").onchange = { edit(draft.copy(timerOn = !draft.timerOn)) }
+    element("ruleset-point-cap-down").onclick = { edit(draft.stepped(pointCapSteps = -1)) }
+    element("ruleset-point-cap-up").onclick = { edit(draft.stepped(pointCapSteps = 1)) }
+    element("ruleset-point-cap-switch").onchange = { edit(draft.copy(pointCapOn = !draft.pointCapOn)) }
+    // Save, in the editor's form, closes the editor after this.
+    element("save-ruleset").onclick = { handle(RefereeAction.SaveRuleset(draft, replacing)) }
+    val deleteConfirmation = dialog("delete-ruleset-confirmation")
+    element("delete-ruleset").onclick = {
+        element("delete-ruleset-title").textContent = "Delete ${replacing?.label}?"
+        deleteConfirmation.showModal()
+    }
+    element("confirm-delete-ruleset").onclick = {
+        replacing?.let { handle(RefereeAction.DeleteRuleset(it)) }
+        editor.close()
+    }
+}
+
+/**
+ * Wires Results of index.html, which opens over the settings. Each opening and each deletion reads the results the
+ * Scoreboard keeps afresh, so a result another tab kept or deleted shows as it is.
+ */
+private fun showResults(scoreboard: Scoreboard) {
+    val results = dialog("results-dialog")
+    val confirmation = dialog("delete-result-confirmation")
+    // The result the question asks about, or null for Delete all.
+    var asked: Result? = null
+    fun ask(result: Result?) {
+        asked = result
+        element("delete-result-title").textContent = if (result == null) "Delete all results?" else "Delete this result?"
+        element("keep-result").setAttribute("aria-label", if (result == null) "Keep the results" else "Keep the result")
+        element("confirm-delete-result").apply {
+            textContent = if (result == null) "Delete all" else "Delete"
+            setAttribute("aria-label", if (result == null) "Delete all results" else "Delete the result")
+        }
+        confirmation.showModal()
+    }
+    element("results").onclick = {
+        drawResults(scoreboard.results, ::ask)
+        results.showModal()
+    }
+    element("delete-all-results").onclick = { ask(null) }
+    element("confirm-delete-result").onclick = {
+        val result = asked
+        if (result == null) scoreboard.deleteAllResults() else scoreboard.deleteResult(result)
+        drawResults(scoreboard.results, ::ask)
+    }
+    // A deleted result, or Delete all once hidden, cannot take the focus back: the title of Results takes it.
+    confirmation.addEventListener("close", {
+        if (results.open && !results.contains(document.activeElement)) element("results-title").focus()
+    })
+}
+
+/** Each result, newest first, in Results of index.html. Touch and hold, or the Delete key on a focused result, calls [onAsk]. */
+private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
+    element("no-results").hidden = results.isNotEmpty()
+    element("delete-all-results").hidden = results.isEmpty()
+    val list = element("result-list")
+    list.clear()
+    results.forEach { result ->
+        // The browser's own date and time format.
+        val keptAt = Date(result.kept.toEpochMilliseconds().toDouble()).asDynamic()
+            .toLocaleString(undefined, json("dateStyle" to "short", "timeStyle" to "short")) as String
+        val item = list.appendElement("li") {
+            setAttribute("tabindex", "0")
+            setAttribute("aria-keyshortcuts", "Delete")
+            appendElement("div") {
+                className = "note"
+                textContent = "$keptAt  ${result.ruleset}"
+            }
+            // Red first, whatever the side arrangement.
+            Fencer.entries.forEach { fencer ->
+                appendElement("div") {
+                    className = fencer.id
+                    appendElement("span") { textContent = result.names[fencer] ?: fencer.label }
+                    appendElement("span") { textContent = result.scores.getValue(fencer).toString() }
+                }
+            }
+            result.doubles?.let { appendElement("div") { textContent = "Doubles: $it" } }
+        } as HTMLElement
+        onTapAndHold(item, onTap = {}, onHold = { onAsk(result) })
+        item.onkeydown = { if (it.key == "Delete") onAsk(result) }
+    }
+}
+
+/** The ruleset editor showing [draft], an edit of [replacing] or a new ruleset. */
+private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Ruleset?) {
+    val hits = draft.hits
+    (element("enter-points") as HTMLInputElement).checked = hits.isEmpty()
+    (element("enter-hits") as HTMLInputElement).checked = hits.isNotEmpty()
+    (0 until MOST_HITS).forEach { index ->
+        val row = element("hit-$index")
+        val hit = hits.getOrNull(index)
+        row.hidden = hit == null
+        if (hit != null) {
+            val (value, lower, raise, remove) = (0..3).map { row.children.item(it) as HTMLElement }
+            value.textContent = "Hit $hit"
+            lower.setAttribute("aria-label", "Lower the hit value $hit")
+            raise.setAttribute("aria-label", "Raise the hit value $hit")
+            remove.setAttribute("aria-label", "Remove the hit value $hit")
+            remove.hidden = hits.size < 2
+        }
+    }
+    element("add-hit").hidden = hits.isEmpty() || hits.size >= MOST_HITS
+    element("ways").hidden = hits.isEmpty()
+    (element("higher-minus-lower") as HTMLInputElement).checked = !draft.eachHitCounts
+    (element("each-hit-counts") as HTMLInputElement).checked = draft.eachHitCounts
+    drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
+    drawSetting("ruleset-point-cap", draft.pointCapOn, draft.pointCap.toString())
+    val problem = bout.rulesetNameProblem(draft.label, replacing)
+    element("ruleset-problem").apply {
+        hidden = problem == null
+        textContent = problem.orEmpty()
+    }
+    (element("save-ruleset") as HTMLButtonElement).disabled = problem != null
+    element("delete-ruleset").apply {
+        hidden = replacing == null
+        setAttribute("aria-label", "Delete the ruleset ${replacing?.label}")
+    }
 }
 
 private fun drawTimer(bout: BoutState) {
@@ -258,7 +465,8 @@ private fun drawPointLog(bout: BoutState) {
                 // With the bout timer off there is no reading to show.
                 val reading = if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else ""
                 // An exchange adds its hits on a second line, so each line stays short.
-                textContent = reading + point.label() + if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}"
+                // A label too long for one line, as "Red +3, Blue +2", breaks after the comma, never before a "+".
+                textContent = reading + point.label().replace(" +", " +") + if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}"
             }
             appendElement("span") { textContent = "Red ${point.red} – Blue ${point.blue}" }
         }

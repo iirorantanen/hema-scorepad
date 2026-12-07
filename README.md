@@ -10,19 +10,22 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 
 - The display is split into a Red half and a Blue half, each showing that fencer's score, and their name when the referee enters one.
 - Two rulesets are built in: Points only, where the referee awards each point, and Nordic 3–2, where the referee enters each fencer's hit and the scoreboard works out the points.
+- Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, bout length and point cap.
 - A signal follows each point, or each exchange that gives points: one vibration for Red, two for Blue, so the referee keeps watching the fencers.
 - A bout timer counts down from the bout length, with a signal for the last exchange.
 - A point cap ends the bout with a signal and stops the bout timer.
 - The sound, switched on in the settings, lets the fencers hear the last exchange and the end of the bout.
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
+- Three themes, chosen in the settings: Standard, light digits on black; Light, for bright light, outdoors or in a glass hall; and Fencer colours, with each half filled with its fencer's colour.
 - Undo takes back the most recent entry, and the point log lists every point, deduction, exchange and double that stands, and can be shared as text.
-- The bout is saved on the device only, and survives an interruption such as a phone call.
+- Results keeps the final score of each bout, with the fencers' names, to look up after the session. One result or all of them can be deleted.
+- The bout and the results are saved on the device only, and the bout survives an interruption such as a phone call.
 
 The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard does.
 
 ## Refereeing a bout
 
-1. Tap ⚙ to open the settings, enter the fencers' names if you like, and choose the ruleset, the bout length and the point cap.
+1. Tap ⚙ to open the settings, enter the fencers' names if you like, and choose the ruleset, the bout length and the point cap. In bright light, choose the theme Light.
 2. Tap Swap if the Red half is not on the Red fencer's side.
 3. Tap the bout timer to start it, and tap it again to pause or resume it.
 4. Under Points only, tap a fencer's half to award a point: one vibration for Red, two for Blue.
@@ -31,7 +34,7 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 7. To deduct a point, touch and hold that fencer's half: three vibrations.
 8. Tap Undo to take back the most recent entry, and Log to see the point log.
 9. When ten seconds remain, one long vibration signals the last exchange. When a fencer reaches the point cap, the bout timer stops and three medium vibrations signal the end of the bout. With Sound switched on in the settings, the fencers hear both as tones in the same rhythm.
-10. Tap New bout and confirm it to start the next bout with the same settings and side arrangement, and no names.
+10. Tap New bout and confirm it to start the next bout with the same settings and side arrangement, and no names. The finished bout's result is kept: open Results in the settings to look it up.
 
 ## Install
 

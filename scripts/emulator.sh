@@ -7,7 +7,25 @@ SDK=$(sed -n 's/^sdk.dir=//p' local.properties)
 ADB=$SDK/platform-tools/adb
 APP=io.github.iirorantanen.hemascoreboard.test # the test build that installDebug installs
 ACTIVITY=$APP/io.github.iirorantanen.hemascoreboard.MainActivity
-export ANDROID_SERIAL=emulator-5554 # keeps adb on the emulator while a phone is plugged in
+# A leading 2 addresses the second device. It has its own virtual device: the emulator runs a virtual device once, unless
+# every instance of it is read-only, and the first device keeps what it stores.
+TWO=
+AVD=hema-scoreboard
+PORT=5554
+if [ "${1:-}" = 2 ]; then
+    TWO=2
+    AVD=hema-scoreboard-2
+    PORT=5556
+    shift
+fi
+export ANDROID_SERIAL=emulator-$PORT # keeps adb, and Gradle's install, on this emulator while another is connected
+
+create_avd() {
+    # The runner's command-line tools (12.0 on 2026-12-03) have no pixel_8. pixel_7 has the same display, 1080 x 2400 at 420 dpi.
+    AVDMANAGER=$SDK/cmdline-tools/latest/bin/avdmanager
+    DEVICE=$("$AVDMANAGER" list device -c | grep -x pixel_8 || echo pixel_7)
+    echo no | "$AVDMANAGER" create avd --name "$1" --package "system-images;android-36;default;x86_64" --device "$DEVICE" >/dev/null
+}
 
 case "${1:-}" in
 boot)
@@ -20,14 +38,13 @@ boot)
         sudo udevadm trigger --name-match=kvm
         # "|| true": sdkmanager closes the pipe when it is done, which fails `yes` under pipefail.
         (yes || true) | "$SDK/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;default;x86_64" >/dev/null
-        # The runner's command-line tools (12.0 on 2026-12-03) have no pixel_8. pixel_7 has the same display, 1080 x 2400 at 420 dpi.
-        AVDMANAGER=$SDK/cmdline-tools/latest/bin/avdmanager
-        DEVICE=$("$AVDMANAGER" list device -c | grep -x pixel_8 || echo pixel_7)
-        echo no | "$AVDMANAGER" create avd --name hema-scoreboard --package "system-images;android-36;default;x86_64" --device "$DEVICE" >/dev/null
+        create_avd hema-scoreboard
         "$SDK/emulator/emulator" -accel-check | grep 'is installed and usable' || { echo "KVM is not usable" >&2; exit 1; }
     fi
+    # The second virtual device is made from the system image of step 1, with no download.
+    if [ -n "$TWO" ] && ! "$SDK/emulator/emulator" -list-avds 2>/dev/null | grep -qx "$AVD"; then create_avd "$AVD"; fi
     # setsid: the emulator outlives the shell that started it, until "stop".
-    setsid "$SDK/emulator/emulator" -avd hema-scoreboard -no-window -no-audio -no-boot-anim -no-snapshot >/dev/null 2>&1 &
+    setsid "$SDK/emulator/emulator" -avd "$AVD" -port $PORT -no-window -no-audio -no-boot-anim -no-snapshot >/dev/null 2>&1 &
     timeout 180 "$ADB" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
     echo booted
     ;;
@@ -39,7 +56,7 @@ fresh)
     # A stored bout survives an emulator restart, so a launch alone can open mid-bout.
     "$ADB" shell pm clear "$APP"
     "$ADB" shell am start -W -n "$ACTIVITY" | grep Status
-    [ "$(scripts/emulator.sh display | grep -cE '\|(Red|Blue) 0$')" = 2 ] || { echo "the display is not at 0-0" >&2; exit 1; }
+    [ "$(scripts/emulator.sh $TWO display | grep -cE '\|(Red|Blue) 0$')" = 2 ] || { echo "the display is not at 0-0" >&2; exit 1; }
     ;;
 display)
     # One line per element: its bounds, its text and, after the |, its description for a screen reader.
@@ -56,13 +73,33 @@ compare)
     ;;
 stop)
     "$ADB" emu kill
+    # adb lists the emulator as offline while it shuts down, and a boot straight after would reach that one.
+    for _ in $(seq 60); do "$ADB" devices | grep -q "^$ANDROID_SERIAL\s" || break; sleep 1; done
+    ;;
+ble)
+    # The Bluetooth LE check between the two devices: the probe on the second advertises, the one on the first finds it and connects.
+    ./gradlew -q :probe:assembleDebug
+    for SERIAL in emulator-5556 emulator-5554; do
+        "$ADB" -s $SERIAL shell cmd bluetooth_manager enable >/dev/null
+        "$ADB" -s $SERIAL shell cmd bluetooth_manager wait-for-state:STATE_ON >/dev/null
+        "$ADB" -s $SERIAL install -r -g probe/build/outputs/apk/debug/probe-debug.apk >/dev/null # -g grants its Bluetooth permissions
+    done
+    PROBE=io.github.iirorantanen.hemascoreboard.probe/.Probe
+    "$ADB" -s emulator-5556 shell am instrument -w -e role advertise $PROBE >probe/build/advertise.txt &
+    sleep 2 # the advertising starts before the scan
+    "$ADB" -s emulator-5554 shell am instrument -w -e role scan $PROBE | tee probe/build/scan.txt
+    wait
+    cat probe/build/advertise.txt
+    grep -qx 'scan: connected' probe/build/scan.txt && grep -qx 'advertise: connected' probe/build/advertise.txt
     ;;
 adb)
     shift
     exec "$ADB" "$@"
     ;;
 *)
-    echo "usage: scripts/emulator.sh boot | install | fresh | display | shot <file.png> [full] | compare <a.png> <b.png> | stop | adb <arguments>" >&2
+    echo "usage: scripts/emulator.sh [2] boot | install | fresh | display | shot <file.png> [full] | stop | adb <arguments>" >&2
+    echo "       scripts/emulator.sh compare <a.png> <b.png> | ble" >&2
+    echo "A leading 2 addresses the second device." >&2
     exit 2
     ;;
 esac
