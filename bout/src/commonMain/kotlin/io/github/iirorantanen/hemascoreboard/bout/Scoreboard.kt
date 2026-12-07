@@ -4,8 +4,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 
 /**
- * Where a device keeps the bout, and the settings with it, between launches, and the results apart from them, as texts
- * only the bout module reads. A results text that cannot be read then never costs the bout.
+ * Where a device keeps the bout, and the settings with it, between launches, and the results and the pool apart from
+ * them, as texts only the bout module reads. A results or pool text that cannot be read then never costs the bout.
  */
 interface BoutStore {
     /** The bout text last written, or null when nothing has been written. */
@@ -17,11 +17,16 @@ interface BoutStore {
     fun readResults(): String?
 
     fun writeResults(text: String)
+
+    /** The pool text last written, or null when nothing has been written. */
+    fun readPool(): String?
+
+    fun writePool(text: String)
 }
 
 /**
  * What the referee operates: keeps the current bout, brings it back paused at the next launch, remembers the settings,
- * keeps the results and passes each signal on as the bout gives it. [clock] gives the date and time a result is kept.
+ * keeps the results and the pool, and passes each signal on as the bout gives it. [clock] gives the date and time a result is kept.
  * Every change to the bout starts with a call here, so the returned bout is all a screen needs to draw.
  */
 class Scoreboard(private val store: BoutStore, private val clock: Clock = Clock.System, private val giveSignal: (Signal) -> Unit) {
@@ -34,9 +39,34 @@ class Scoreboard(private val store: BoutStore, private val clock: Clock = Clock.
      */
     val results: List<Result> get() = resultsFromText(store.readResults())
 
-    /** The pool open, or null. It lasts while the app runs: it is not stored. */
-    var pool: Pool? = null
-        private set
+    /**
+     * The place in the pool's order of the pool bout on this scoreboard, or null. Each browser tab keeps its own, so a
+     * tab never records its bout as the pair another tab opened. At launch, while the stored pool has a bout on the
+     * scoreboard, it is the pair whose names the bout has: another tab may have stored the pool last.
+     */
+    private var onScoreboard: Int? = poolFromText(store.readPool())?.let { pool ->
+        pool.onScoreboard?.let { pool.order.indexOf(bout.names) }?.takeIf { it >= 0 }
+    }
+
+    // The pool text last written, for a store that keeps nothing, as a browser with site data blocked: the pool then lasts while the page does.
+    private var poolText: String? = null
+
+    /**
+     * The pool open, or null. Kept on the device until it ends, and read from the store each time, as is every change
+     * to it, so a browser tab neither drops a score another tab recorded nor keeps a pool another tab ended. Its bout on
+     * the scoreboard is this scoreboard's, while the bout still has that pair's names.
+     */
+    val pool: Pool?
+        get() = poolFromText(store.readPool() ?: poolText)?.let { pool ->
+            pool.copy(onScoreboard = onScoreboard?.takeIf { pool.order.getOrNull(it) == bout.names })
+        }
+
+    private fun keepPool(pool: Pool?) {
+        onScoreboard = pool?.onScoreboard
+        val text = pool?.toText().orEmpty()
+        poolText = text
+        store.writePool(text)
+    }
 
     fun handle(action: RefereeAction): BoutState {
         val pool = pool
@@ -50,14 +80,14 @@ class Scoreboard(private val store: BoutStore, private val clock: Clock = Clock.
         }
         if (action == RefereeAction.NewBout) {
             if (bout.begun) store.writeResults((listOf(bout.result(clock.now())) + results).take(MOST_RESULTS).toText())
-            this.pool = pool?.copy(onScoreboard = null)
+            if (pool?.onScoreboard != null) keepPool(pool.copy(onScoreboard = null))
         }
         return keep(bout.handle(allowed))
     }
 
     /** Starts a pool of [names] as entered, when no pool is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout. */
     fun startPool(names: List<String>) {
-        if (pool == null && poolNamesProblem(names) == null) pool = Pool(names.map { cleanedName(it)!! }, bout.nextSettings)
+        if (pool == null && poolNamesProblem(names) == null) keepPool(Pool(names.map { cleanedName(it)!! }, bout.nextSettings))
     }
 
     /** Replaces the bout on the scoreboard with the bout at [place] in the pool's order, as a confirmed New bout does, with its fencers' names. */
@@ -67,7 +97,7 @@ class Scoreboard(private val store: BoutStore, private val clock: Clock = Clock.
         val opened = pool.order.getOrNull(place) ?: return bout
         handle(RefereeAction.NewBout)
         opened.forEach { (fencer, name) -> handle(RefereeAction.NameFencer(fencer, name)) }
-        this.pool = pool.copy(onScoreboard = place)
+        keepPool(pool.copy(onScoreboard = place))
         return bout
     }
 
@@ -75,13 +105,11 @@ class Scoreboard(private val store: BoutStore, private val clock: Clock = Clock.
     fun recordScore() {
         val pool = pool ?: return
         val place = pool.onScoreboard ?: return
-        if (bout.begun) this.pool = pool.copy(scores = pool.scores + (place to Fencer.entries.associateWith(bout::score)))
+        if (bout.begun) keepPool(pool.copy(scores = pool.scores + (place to Fencer.entries.associateWith(bout::score))))
     }
 
-    /** Clears the pool. The bout on the scoreboard stays. */
-    fun endPool() {
-        pool = null
-    }
+    /** Clears the pool from the device. The bout on the scoreboard stays. */
+    fun endPool() = keepPool(null)
 
     /** Deletes [result], once. */
     fun deleteResult(result: Result) {

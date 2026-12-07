@@ -1,6 +1,6 @@
 HEMA Scorepad collects no data. It has no accounts, no ads and no analytics.
 
-The bout, the settings and the kept results, with any fencer names the referee entered, are saved on the device only. The browser version saves them in the browser's own storage. The scoreboard sends nothing by itself. The bout leaves it only when the referee shares the point log, as text, to an app the referee chooses. A ruleset the referee shares goes only where the referee sends it; the scoreboard sends nothing by itself.
+The bout, the settings, the kept results and the pool, with any fencer names the referee entered, are saved on the device only. The browser version saves them in the browser's own storage. The scoreboard sends nothing by itself. The bout leaves it only when the referee shares the point log, as text, to an app the referee chooses. A ruleset the referee shares goes only where the referee sends it; the scoreboard sends nothing by itself.
 
 The Android app has no internet permission.
 

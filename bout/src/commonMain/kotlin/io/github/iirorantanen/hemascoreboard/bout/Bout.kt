@@ -131,7 +131,7 @@ data class Settings(
     }
 }
 
-private fun readSettings(text: String): Settings {
+internal fun readSettings(text: String): Settings {
     val words = text.split(' ')
     val (boutLength, timerOn, pointCap, pointCapOn) = words
     // v1.2 and earlier wrote four words, before rulesets: those settings are Points only.
