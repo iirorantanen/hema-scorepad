@@ -65,26 +65,33 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
+import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.Pool
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
@@ -95,6 +102,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.shareText
@@ -178,7 +186,7 @@ private fun Modifier.flash(colour: Color?) = drawWithContent {
 
 /** Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. */
 @Composable
-fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults) {
+fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl) {
     // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
     val theme = Theme.STANDARD
     val view = LocalView.current
@@ -190,17 +198,20 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, r
             view.windowInsetsController?.setSystemBarsAppearance(if (theme == Theme.LIGHT) light else 0, light)
         }
     }
-    CompositionLocalProvider(LocalPalette provides theme.palette) { ThemedScreen(bout, flash, onAction, results) }
+    CompositionLocalProvider(LocalPalette provides theme.palette) { ThemedScreen(bout, flash, onAction, results, pool) }
 }
 
 @Composable
-private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults) {
+private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl) {
     val palette = palette
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var settingsText by rememberSaveable { mutableStateOf<SettingsText?>(null) }
     var showResults by rememberSaveable { mutableStateOf(false) }
+    var showPool by rememberSaveable { mutableStateOf(false) }
+    // Here, not in the pool, so the names entered for a pool not yet started stay when the pool closes.
+    var poolNames by rememberSaveable(stateSaver = enteredNamesSaver) { mutableStateOf(List(FEWEST_IN_POOL) { "" }) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
@@ -243,15 +254,20 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
     val volumeButtonsScore = bout.volumeButtonsScore
     if (showLog) PointLog(bout, volumeButtonsScore) { showLog = false }
     if (showSettings) {
-        // The licences, the privacy text, Results, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
+        // The licences, the privacy text, Results, the pool, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
         val text = settingsText
         val editing = rulesetEditing
         when {
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
+            // A bout opened from the pool shows on the scoreboard.
+            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, volumeButtonsScore, onOpened = {
+                showPool = false
+                showSettings = false
+            }) { showPool = false }
             editing != null -> RulesetEditor(bout, editing, volumeButtonsScore, { rulesetEditing = it }, onAction) { rulesetEditing = null }
             addingSharedRuleset -> AddSharedRuleset(bout, volumeButtonsScore, onAction) { addingSharedRuleset = false }
-            else -> SettingsDialog(bout, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { rulesetEditing = it }, { addingSharedRuleset = true }) {
+            else -> SettingsDialog(bout, pool.pool, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }) {
                 showSettings = false
             }
         }
@@ -294,16 +310,20 @@ private val dialogText @Composable get() = TextStyle(color = palette.text, fontS
 private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 
 /**
- * The fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch and Results;
- * Device, with the flash, sound and volume buttons switches; About. Closes on a tap outside or back.
+ * The fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch, Results
+ * and Pool; Device, with the flash, sound and volume buttons switches; About. Closes on a tap outside or back. While a [pool]
+ * is open, the controls the bout rules then ignore are unavailable: those of the ruleset, the bout length, the point cap and
+ * doubles, and the names of a pool bout on the scoreboard.
  */
 @Composable
 private fun SettingsDialog(
     bout: BoutState,
+    pool: Pool?,
     volumeButtonsScore: Boolean,
     onAction: (RefereeAction) -> Unit,
     onShowText: (SettingsText) -> Unit,
     onShowResults: () -> Unit,
+    onShowPool: () -> Unit,
     onEditRuleset: (RulesetEditing) -> Unit,
     onAddSharedRuleset: () -> Unit,
     onDismiss: () -> Unit,
@@ -317,14 +337,18 @@ private fun SettingsDialog(
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
             BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
-            Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), onAction) }
+            Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), enabled = pool?.onScoreboard == null, onAction) }
             Heading("Bout")
-            if (bout.begun) BasicText(text = "Applies from the next new bout.", style = dialogNote)
+            val open = pool == null
+            when {
+                !open -> BasicText(text = "Fixed for the pool until it ends.", style = dialogNote)
+                bout.begun -> BasicText(text = "Applies from the next new bout.", style = dialogNote)
+            }
             BasicText(text = "Ruleset", modifier = Modifier.padding(top = 12.dp), style = dialogText)
             // The bout rules set the bout length and the point cap to the defaults of a different ruleset.
             FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                 bout.rulesets.forEach { ruleset ->
-                    Choice(ruleset.label, selected = ruleset == settings.ruleset) { onChange(settings.copy(ruleset = ruleset)) }
+                    Choice(ruleset.label, selected = ruleset == settings.ruleset, enabled = open) { onChange(settings.copy(ruleset = ruleset)) }
                 }
             }
             BasicText(text = "A ruleset sets its own bout length and point cap.", style = dialogNote)
@@ -335,9 +359,9 @@ private fun SettingsDialog(
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, settings.ruleset.sharedText())
                         context.startActivity(Intent.createChooser(send, null))
                     }
-                    Control("Edit", "Edit the ruleset ${settings.ruleset.label}") { onEditRuleset(RulesetEditing(settings.ruleset, settings.ruleset)) }
+                    Control("Edit", "Edit the ruleset ${settings.ruleset.label}", enabled = open) { onEditRuleset(RulesetEditing(settings.ruleset, settings.ruleset)) }
                 }
-                Control("New ruleset", "Create a ruleset from ${settings.ruleset.label}") {
+                Control("New ruleset", "Create a ruleset from ${settings.ruleset.label}", enabled = open) {
                     onEditRuleset(RulesetEditing(settings.ruleset.copy(label = ""), replacing = null))
                 }
                 Control("Add shared ruleset", "Add a ruleset shared from another device", onClick = onAddSharedRuleset)
@@ -346,6 +370,7 @@ private fun SettingsDialog(
             Setting(
                 name = "Bout length",
                 on = settings.timerOn,
+                enabled = open,
                 onSwitch = { onChange(settings.copy(timerOn = it)) },
                 value = settings.boutLength.reading(),
                 step = "30 s",
@@ -354,14 +379,16 @@ private fun SettingsDialog(
             Setting(
                 name = "Point cap",
                 on = settings.pointCapOn,
+                enabled = open,
                 onSwitch = { onChange(settings.copy(pointCapOn = it)) },
                 value = settings.pointCap.toString(),
                 step = "1",
                 onStep = { onChange(settings.copy(pointCap = settings.pointCap + it)) },
             )
-            Setting(name = "Doubles", on = settings.doublesOn, onSwitch = { onChange(settings.copy(doublesOn = it)) })
-            // Opens in place of the settings, as Licences does.
+            Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
+            // Each opens in place of the settings, as Licences does.
             Control("Results", "Show the results", onClick = onShowResults)
+            Control("Pool", "Open the pool", onClick = onShowPool)
             Heading("Device")
             Setting(name = "Flash", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
             Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
@@ -386,9 +413,9 @@ private fun SettingsDialog(
     }
 }
 
-/** The field where the referee enters the fencer's name. Each change reaches the bout at once. */
+/** The field where the referee enters the fencer's name. Each change reaches the bout at once. Dimmed and unchangeable unless [enabled]. */
 @Composable
-private fun NameField(fencer: Fencer, name: String, onAction: (RefereeAction) -> Unit) {
+private fun NameField(fencer: Fencer, name: String, enabled: Boolean, onAction: (RefereeAction) -> Unit) {
     // The text as typed: the bout drops a space at the end, which the referee may be about to follow with a word.
     // A name changed elsewhere, as New bout clearing it, shows instead.
     var text by remember { mutableStateOf(name) }
@@ -398,25 +425,26 @@ private fun NameField(fencer: Fencer, name: String, onAction: (RefereeAction) ->
         BasicTextField(
             value = shown,
             onValueChange = {
-                // A full name takes no further character; a longer paste into a shorter one is cut.
-                if (it.length <= LONGEST_NAME || shown.length < LONGEST_NAME) {
-                    text = it.take(LONGEST_NAME)
-                    onAction(RefereeAction.NameFencer(fencer, text))
-                }
+                text = typedName(it, shown)
+                onAction(RefereeAction.NameFencer(fencer, text))
             },
+            enabled = enabled,
             modifier = Modifier
                 .weight(1f)
                 .background(palette.background)
                 .border(1.dp, palette.disabled)
                 .padding(horizontal = 8.dp, vertical = 12.dp)
                 .semantics { contentDescription = "${fencer.label}'s name" },
-            textStyle = dialogText,
+            textStyle = if (enabled) dialogText else dialogText.copy(color = palette.disabled),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             singleLine = true,
             cursorBrush = SolidColor(palette.text),
         )
     }
 }
+
+/** [typed] as a name field keeps it in place of [shown]: a full name takes no further character; a longer paste into a shorter one is cut. */
+private fun typedName(typed: String, shown: String) = if (typed.length <= LONGEST_NAME || shown.length < LONGEST_NAME) typed.take(LONGEST_NAME) else shown
 
 /** A text the settings open in place of themselves: app/build.gradle.kts writes its [asset]. */
 private enum class SettingsText(val title: String, val what: String, val asset: String) {
@@ -531,6 +559,213 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
     }
 }
 
+/** The pool the Scoreboard holds, or null, and starting one, opening one of its bouts, recording a score and ending it. */
+class PoolControl(
+    val pool: Pool?,
+    val onStart: (List<String>) -> Unit,
+    val onOpen: (Int) -> Unit,
+    val onRecord: () -> Unit,
+    val onEnd: () -> Unit,
+)
+
+// What the pool asks about, besides the bout at a place in the order.
+private const val ASK_RECORD = -1
+private const val ASK_END = -2
+
+// The names entered for a pool not yet started stay across a rotation.
+private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
+
+/**
+ * The pool, in place of the settings. With no pool open: a name field per fencer, 3 to 8, and Start pool, unavailable
+ * with a line saying why while the names cannot start one. With a pool open: the bout order, each bout by its names in
+ * their colours with its recorded score, and the bout on the scoreboard with its score and Record score; then the pool
+ * table, and End pool. A tap on a bout opens it, after the new-bout question when the bout on the scoreboard has begun.
+ * Only the names, the bout order and the table scroll, so Close stays in reach.
+ */
+@Composable
+private fun PoolDialog(
+    bout: BoutState,
+    control: PoolControl,
+    entered: List<String>,
+    onEnter: (List<String>) -> Unit,
+    volumeButtonsScore: Boolean,
+    onOpened: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val pool = control.pool
+    // The place of the bout the new-bout question asks about, or ASK_RECORD or ASK_END, so the question stays across a rotation.
+    var asking by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Outside the dialog, which a question replaces, so the pool comes back where the referee scrolled to.
+    val scroll = rememberScrollState()
+    val onScoreboard = pool?.onScoreboard?.let { pool.order[it] }
+    fun open(place: Int) {
+        control.onOpen(place)
+        onOpened()
+    }
+    val asked = asking
+    if (pool != null && asked != null) {
+        val dismiss = { asking = null }
+        when {
+            asked == ASK_END -> Question(
+                "End the pool?",
+                "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays.",
+                cancel = "Keep the pool",
+                confirm = "End pool",
+                confirmLabel = "End the pool",
+                volumeButtonsScore,
+                onConfirm = {
+                    control.onEnd()
+                    asking = null
+                },
+                onDismiss = dismiss,
+            )
+            asked == ASK_RECORD && onScoreboard != null -> Question(
+                "Record the score?",
+                Fencer.entries.joinToString(" – ") { "${onScoreboard.getValue(it)} ${bout.score(it)}" },
+                cancel = "Leave the score unrecorded",
+                confirm = "Record",
+                confirmLabel = "Record the score",
+                volumeButtonsScore,
+                onConfirm = {
+                    control.onRecord()
+                    asking = null
+                },
+                onDismiss = dismiss,
+            )
+            asked >= 0 -> ConfirmNewBout(begun = true, volumeButtonsScore, onConfirm = { open(asked) }, onDismiss = dismiss)
+            else -> asking = null
+        }
+        return
+    }
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
+            BasicText(text = "Pool", style = dialogTitle)
+            val problem = poolNamesProblem(entered)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+                if (pool == null) {
+                    entered.forEachIndexed { index, name ->
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            BasicText(text = "${index + 1}", modifier = Modifier.width(32.dp), style = dialogText)
+                            BasicTextField(
+                                value = name,
+                                onValueChange = { typed -> onEnter(entered.mapIndexed { i, it -> if (i == index) typedName(typed, name) else it }) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(palette.background)
+                                    .border(1.dp, palette.disabled)
+                                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                                    .semantics { contentDescription = "Fencer ${index + 1}'s name" },
+                                textStyle = dialogText,
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                singleLine = true,
+                                cursorBrush = SolidColor(palette.text),
+                            )
+                            if (entered.size > FEWEST_IN_POOL) {
+                                Control("Remove", "Remove fencer ${index + 1}") { onEnter(entered.filterIndexed { i, _ -> i != index }) }
+                            }
+                        }
+                    }
+                    if (entered.size < MOST_IN_POOL) Control("Add a fencer", "Add a fencer") { onEnter(entered + "") }
+                    if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+                } else {
+                    Heading("Bouts")
+                    pool.order.forEachIndexed { place, names ->
+                        val current = place == pool.onScoreboard
+                        val recorded = pool.scores[place]
+                        val against = "${names.getValue(Fencer.RED)} against ${names.getValue(Fencer.BLUE)}"
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clickable(onClickLabel = "Open the bout $against", role = Role.Button) { if (bout.begun) asking = place else open(place) }
+                                .border(1.dp, palette.disabled)
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText(
+                                text = buildAnnotatedString {
+                                    Fencer.entries.forEachIndexed { index, fencer ->
+                                        if (index > 0) append(" – ")
+                                        withStyle(SpanStyle(color = palette.colour(fencer))) { append(names.getValue(fencer)) }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).padding(end = 4.dp),
+                                style = dialogText,
+                            )
+                            if (recorded != null) BasicText(text = Fencer.entries.joinToString("–") { "${recorded.getValue(it)}" }, style = dialogText)
+                        }
+                        if (current) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                BasicText(
+                                    text = "On the scoreboard: " + Fencer.entries.joinToString("–") { "${bout.score(it)}" },
+                                    modifier = Modifier.weight(1f),
+                                    style = dialogNote,
+                                )
+                                if (bout.begun) Control("Record score", "Record the score of $against") { asking = ASK_RECORD }
+                            }
+                        }
+                    }
+                    Heading("Pool table")
+                    PoolTableRow(null, listOf("W", "T", "L", "+", "−"), Modifier.clearAndSetSemantics { })
+                    pool.table.forEach { row ->
+                        val values = listOf(row.won, row.tied, row.lost, row.scored, row.received).map { it.toString() }
+                        val description = "${row.name}: ${row.won} won, ${row.tied} tied, ${row.lost} lost, ${row.scored} points scored, ${row.received} received"
+                        PoolTableRow(row.name, values, Modifier.clearAndSetSemantics { contentDescription = description })
+                    }
+                }
+            }
+            // Close stays at the end, after Start pool or End pool.
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                if (pool == null) {
+                    Control("Start pool", "Start the pool", enabled = problem == null) {
+                        // A question saved for a pool that is gone, as after Android restored the app, must not open on the new one.
+                        asking = null
+                        control.onStart(entered)
+                    }
+                } else {
+                    Control("End pool", "End the pool") { asking = ASK_END }
+                }
+                Spacer(Modifier.weight(1f))
+                Control("Close", "Close the pool", onClick = onDismiss)
+            }
+        }
+    }
+}
+
+/** A row of the pool table: the fencer's [name], wrapping where it is long, then the five [values] in narrow columns. */
+@Composable
+private fun PoolTableRow(name: String?, values: List<String>, modifier: Modifier) {
+    Row(modifier.fillMaxWidth().padding(top = 8.dp)) {
+        BasicText(text = name.orEmpty(), modifier = Modifier.weight(1f).padding(end = 4.dp), style = dialogText)
+        // Narrow enough that 8 names keep room beside the columns on a phone in portrait.
+        values.forEach { BasicText(text = it, modifier = Modifier.width(36.dp), style = dialogText.copy(textAlign = TextAlign.Center)) }
+    }
+}
+
+/** Asks before [confirm] does what its [confirmLabel] says. Cancel, a tap outside and back do nothing. */
+@Composable
+private fun Question(
+    title: String,
+    text: String,
+    cancel: String,
+    confirm: String,
+    confirmLabel: String,
+    volumeButtonsScore: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
+            BasicText(text = title, style = dialogTitle)
+            BasicText(text = text, modifier = Modifier.padding(top = 12.dp), style = dialogText)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Control("Cancel", cancel, onClick = onDismiss)
+                Control(confirm, confirmLabel, onClick = onConfirm)
+            }
+        }
+    }
+}
+
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
@@ -588,10 +823,8 @@ private fun RulesetEditor(
                 BasicText(text = "Name", modifier = Modifier.width(64.dp), style = dialogText)
                 BasicTextField(
                     value = draft.label,
-                    onValueChange = {
-                        // As a fencer's name: a full name takes no further character; a longer paste into a shorter one is cut.
-                        if (it.length <= LONGEST_NAME || draft.label.length < LONGEST_NAME) edit(draft.copy(label = it.take(LONGEST_NAME)))
-                    },
+                    // As a fencer's name.
+                    onValueChange = { edit(draft.copy(label = typedName(it, draft.label))) },
                     modifier = Modifier
                         .weight(1f)
                         .background(palette.background)
@@ -714,12 +947,14 @@ private fun ConfirmDeleteRuleset(ruleset: Ruleset, volumeButtonsScore: Boolean, 
 /**
  * One setting with a switch: its name and the switch, one tap target, and, where it has a [step], a row below with a step
  * down, its [value] and a step up. The switch shows the state: a track and a thumb, filled with the text colour while on.
+ * Unless [enabled], the name and the steps are dimmed and nothing changes it.
  */
 @Composable
 private fun Setting(
     name: String,
     on: Boolean,
     onSwitch: (Boolean) -> Unit,
+    enabled: Boolean = true,
     value: String = "",
     step: String? = null,
     onStep: (Int) -> Unit = {},
@@ -728,12 +963,12 @@ private fun Setting(
         Modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onSwitch)
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onSwitch)
             .defaultMinSize(minHeight = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(text = name, modifier = Modifier.weight(1f), style = dialogText)
+        BasicText(text = name, modifier = Modifier.weight(1f), style = if (enabled) dialogText else dialogText.copy(color = palette.disabled))
         Box(
             Modifier
                 .padding(horizontal = 4.dp)
@@ -754,28 +989,36 @@ private fun Setting(
     if (on && step != null) {
         val setting = name.lowercase()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            Control("−$step", "Lower the $setting by $step") { onStep(-1) }
+            Control("−$step", "Lower the $setting by $step", enabled = enabled) { onStep(-1) }
             BasicText(text = value, modifier = Modifier.width(56.dp), style = dialogText.copy(textAlign = TextAlign.Center))
-            Control("+$step", "Raise the $setting by $step") { onStep(1) }
+            Control("+$step", "Raise the $setting by $step", enabled = enabled) { onStep(1) }
         }
     }
 }
 
-/** One of several, in a row of them: the chosen one filled with the text colour, the others with a grey outline. */
+/** One of several, in a row of them: the chosen one filled with the text colour, the others with a grey outline, dimmed unless [enabled]. */
 @Composable
-private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun Choice(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     BasicText(
         text = label,
         // The padding outside keeps two outlines apart; the tap target is the outlined box, at least 48dp as a Control is.
         // Narrower than a Control's at the sides, so the three themes fit one row of the settings on a 360dp phone.
         modifier = Modifier
             .padding(horizontal = 2.dp, vertical = 4.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .background(if (selected) palette.text else Color.Transparent)
             .border(1.dp, if (selected) palette.text else palette.disabled)
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .padding(horizontal = 6.dp, vertical = 12.dp),
-        style = TextStyle(color = if (selected) palette.surface else palette.dim, fontSize = 18.sp, textAlign = TextAlign.Center),
+        style = TextStyle(
+            color = when {
+                selected -> palette.surface
+                enabled -> palette.dim
+                else -> palette.disabled
+            },
+            fontSize = 18.sp,
+            textAlign = TextAlign.Center,
+        ),
     )
 }
 
