@@ -40,7 +40,7 @@ import kotlin.time.Duration.Companion.seconds
 /** The id of the fencer's half in index.html, and the class that gives the fencer's colour. */
 private val Fencer.id get() = name.lowercase()
 
-/** The class of the body in index.html that gives the theme's colours, and the end of the id of its button. */
+/** The class of the body in index.html that gives the theme's colours. */
 private val Theme.className get() = name.lowercase().replace('_', '-')
 
 private fun element(id: String) = document.getElementById(id) as HTMLElement
@@ -159,10 +159,6 @@ fun showScreen(scoreboard: Scoreboard) {
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
-    Theme.entries.forEach { theme ->
-        choice(element("themes"), "theme", theme.label).id = "theme-${theme.className}"
-        change("theme-${theme.className}") { copy(theme = theme) }
-    }
     Fencer.entries.forEach { fencer ->
         val field = nameField(fencer)
         field.maxLength = LONGEST_NAME
@@ -259,10 +255,8 @@ private fun draw(bout: BoutState) {
     drawSetting("sound", bout.nextSettings.soundOn)
     drawSetting("doubles", bout.nextSettings.doublesOn)
     // The style sheet gives each theme's colours by its class on the body.
-    Theme.entries.forEach { theme ->
-        document.body!!.classList.toggle(theme.className, theme == bout.settings.theme)
-        (element("theme-${theme.className}") as HTMLInputElement).checked = theme == bout.settings.theme
-    }
+    // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
+    Theme.entries.forEach { theme -> document.body!!.classList.toggle(theme.className, theme == Theme.STANDARD) }
 }
 
 /** Adds to [group] one choice of several, named [label], and gives its radio button. index.html styles it by the class "choice". */

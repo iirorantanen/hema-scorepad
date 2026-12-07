@@ -166,7 +166,7 @@ private val Theme.palette get() = when (this) {
     Theme.FENCER_COLOURS -> standard.copy(divider = Color.Black, filled = true)
 }
 
-/** The palette of the theme chosen. Dialogs take it from the screen that opens them. */
+/** The palette of the theme shown. Dialogs take it from the screen that opens them. */
 private val LocalPalette = staticCompositionLocalOf { standard }
 private val palette: Palette @Composable get() = LocalPalette.current
 
@@ -179,7 +179,8 @@ private fun Modifier.flash(colour: Color?) = drawWithContent {
 /** Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. */
 @Composable
 fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults) {
-    val theme = bout.settings.theme
+    // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
+    val theme = Theme.STANDARD
     val view = LocalView.current
     SideEffect {
         // From Android 15 the display runs under the transparent status bar: its icons turn dark on Light's white. The navigation
@@ -294,7 +295,7 @@ private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 
 /**
  * The fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch and Results;
- * Device, with the flash, sound and volume buttons switches and the theme; About. Closes on a tap outside or back.
+ * Device, with the flash, sound and volume buttons switches; About. Closes on a tap outside or back.
  */
 @Composable
 private fun SettingsDialog(
@@ -366,12 +367,6 @@ private fun SettingsDialog(
             Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
             Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
             BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
-            BasicText(text = "Theme", modifier = Modifier.padding(top = 12.dp), style = dialogText)
-            FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
-                Theme.entries.forEach { theme ->
-                    Choice(theme.label, selected = theme == settings.theme) { onChange(settings.copy(theme = theme)) }
-                }
-            }
             Heading("About")
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
             BasicText(
