@@ -14,7 +14,8 @@ on:
   # 00:17 UTC, an hour before Work ticket, which can then work a ticket promoted the same night.
   # GitHub disables the schedule of a public repository after 60 days with no activity in the repository.
   schedule:
-    - cron: "17 0 * * *"
+  #  - cron: "17 0 * * *"
+    - cron: "*/20 * * * *"
   workflow_dispatch:
     inputs:
       ticket:
