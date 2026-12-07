@@ -5,7 +5,7 @@ HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a
 ## Language
 
 **Scoreboard**:
-What the referee operates: it keeps the bout, also between app launches, remembers the settings and gives signals. The Android app and the browser version are its two versions. "App" stays the word for the Android app as the thing installed, launched and sent to the background. HEMA Scorepad is its name, and "scoreboard" stays the word for the thing.
+What the referee operates: it keeps the bout, also between app launches, remembers the settings, keeps results and gives signals. The Android app and the browser version are its two versions. "App" stays the word for the Android app as the thing installed, launched and sent to the background. HEMA Scorepad is its name, and "scoreboard" stays the word for the thing.
 _Avoid_: App as a name for what the referee operates, scorepad as a word for the scoreboard, session
 
 **Edition**:
@@ -157,8 +157,12 @@ Exchanging which side of the display Red and Blue appear on, without changing th
 _Avoid_: Mirror, flip
 
 **New bout**:
-Clearing the score, the point log, the bout timer and the fencers' names once the referee confirms, so the next bout can start. The side arrangement and the settings are kept.
+Clearing the score, the point log, the bout timer and the fencers' names once the referee confirms, so the next bout can start, and keeps the bout's result once it has begun. The side arrangement and the settings are kept.
 _Avoid_: Reset, restart, clear
+
+**Result**:
+The final score of a bout that had begun, with the fencers' names, kept on the device when a new bout is confirmed.
+_Avoid_: History, record, match
 
 **Begun**:
 A bout has begun once an entry stands in its point log or its bout timer has run. A new bout has not begun, and undo can take a bout whose bout timer has not run back to not begun.
@@ -187,6 +191,10 @@ _Avoid_: Preview, nightly, beta, pre-release
 **Licences**:
 The licence texts of the scoreboard and of the libraries it contains, opened from the settings beside the release number. The scoreboard is under the MIT licence; the libraries in the Android app and the browser version are under the Apache License, Version 2.0.
 _Avoid_: Credits, acknowledgements, open-source notices, about
+
+**Results**:
+The list of the results kept on the device, newest first, opened from the settings below the doubles switch. The referee can delete one result or all of them there.
+_Avoid_: History, records, bout list
 
 **Privacy**:
 The privacy text: what the scoreboard does with data, which is to collect none, and where to ask about it. Opened from the settings beside the Licences, and published as the page `privacy.html` of the site. Its one source is `privacy.txt`.

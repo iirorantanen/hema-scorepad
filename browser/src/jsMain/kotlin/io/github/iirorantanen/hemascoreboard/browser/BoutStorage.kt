@@ -5,9 +5,10 @@ import kotlinx.browser.localStorage
 
 // Every project site of the owner shares one origin and so one local storage: the key carries a prefix of its own (ADR 0004).
 private const val BOUT = "hema-scorepad.bout"
+private const val RESULTS = "hema-scorepad.results"
 
 /**
- * The Scoreboard's bout text, kept in this browser's local storage.
+ * The Scoreboard's bout text and results text, kept in this browser's local storage.
  * A browser can refuse local storage, with site data blocked for example. Scoring still works, and the bout lasts as long as the page.
  */
 object BoutStorage : BoutStore {
@@ -15,5 +16,11 @@ object BoutStorage : BoutStore {
 
     override fun write(text: String) {
         runCatching { localStorage.setItem(BOUT, text) }
+    }
+
+    override fun readResults(): String? = runCatching { localStorage.getItem(RESULTS) }.getOrNull()
+
+    override fun writeResults(text: String) {
+        runCatching { localStorage.setItem(RESULTS, text) }
     }
 }

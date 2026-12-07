@@ -44,7 +44,10 @@ sealed interface RefereeAction {
     /** Exchanges which side of the display Red and Blue appear on. */
     data object SwapSides : RefereeAction
 
-    /** Clears the score, the point log, the bout timer and the fencers' names. The side arrangement and the settings are kept. */
+    /**
+     * Clears the score, the point log, the bout timer and the fencers' names. The side arrangement and the settings are kept.
+     * The [Scoreboard] keeps the result of a bout that has begun.
+     */
     data object NewBout : RefereeAction
 
     /**
@@ -153,7 +156,7 @@ internal fun cleanedName(name: String): String? {
 }
 
 // Stored text can come from another version or be damaged: every conversion then fails with a RuntimeException.
-private inline fun <T> readOrNull(read: () -> T): T? = try {
+internal inline fun <T> readOrNull(read: () -> T): T? = try {
     read()
 } catch (e: RuntimeException) {
     null
