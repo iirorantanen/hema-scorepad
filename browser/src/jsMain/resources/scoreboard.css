@@ -81,7 +81,7 @@ button {
    control, and comes no nearer Confirm. The 16px padding of the score already gives part of the room.
    In landscape it is narrower than its half and centred, clear of the double control. */
 @media (orientation: portrait) {
-  .doubles .score span { font-size: min(130cqw / var(--digits), 80cqh, 100cqh - 2 * (max(48px, 2.75rem) - 16px)); }
+  .doubles .score span, .warnings .score span { font-size: min(130cqw / var(--digits), 80cqh, 100cqh - 2 * (max(48px, 2.75rem) - 16px)); }
 }
 /* The fencer's name, on one line above the score, cut with an ellipsis where it does not fit the half.
    More specific than the rules for the score's digits above. */
@@ -99,18 +99,38 @@ button {
 /* Room for the name above the score: the score shrinks about its centre, so it comes no nearer Confirm, down to 1.5rem.
    Both halves keep the room while either fencer has a name, so the two scores stay level. */
 .named .score span:first-child { font-size: max(1.5rem, min(130cqw / var(--digits), 80cqh, 100cqh - 4rem)); }
-/* With the doubles switch on, the name clears the double control, which it would otherwise meet at the divider:
-   below it in portrait, and beside it in landscape, where the score has no height to spare. */
+/* With the doubles or warnings switch on, the name clears the double and warning controls, which it would otherwise meet
+   at the top: below them in portrait, and beside them in landscape, where the score has no height to spare. */
 @media (orientation: portrait) {
-  .doubles .half .score .name { top: max(48px, 2.75rem); }
-  .doubles.named .score span:first-child {
+  .doubles .half .score .name, .warnings .half .score .name { top: max(48px, 2.75rem); }
+  .doubles.named .score span:first-child, .warnings.named .score span:first-child {
     font-size: max(1.5rem, min(130cqw / var(--digits), 80cqh, 100cqh - 2 * (max(48px, 2.75rem) - 16px + 2rem)));
   }
 }
-/* More than half the double control's width, "Double 10", from each edge of the half. */
+/* More than half the double control's width, "Double 10", from each edge of the half. With warnings on, more than the
+   warning control's width, "Warning 10", from the outer edge, as in the Android app. */
 @media (orientation: landscape) {
   .doubles .half .score .name { left: calc(16px + 3rem); right: calc(16px + 3rem); }
+  .warnings .half:first-child .score .name { left: calc(16px + 6rem); }
+  .warnings .half + .half .score .name { right: calc(16px + 6rem); }
 }
+/* The warning control measures its size against its half. */
+.half { container-type: inline-size; }
+/* At the top corner of each half on the outer side, in the row of the double control. With doubles on, its text,
+   "Warning 10" about 5.2 of its font size wide, shrinks where the half less half of Double would not hold it,
+   as on a narrow phone at a large font size, so it never covers Double. */
+.half .warning {
+  position: absolute;
+  top: 0;
+  padding-block: 0;
+  background: var(--surface);
+  color: var(--text);
+  white-space: nowrap;
+}
+/* Half of Double, "Double 10" at 1.125rem with 8px padding, is under 2.75rem + 8px; then the control's 16px padding and a 4px gap. */
+.doubles .half .warning { font-size: min(1.125rem, (100cqw - 2.75rem - 28px) / 5.2); }
+.half:first-child .warning { left: 0; }
+.half + .half .warning { right: 0; }
 /* On the divider at the top, above Confirm.
    No taller than a tap target needs: in landscape on a phone, Confirm sits just below it. */
 #double {
