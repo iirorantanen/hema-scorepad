@@ -51,7 +51,13 @@ class MainActivity : ComponentActivity() {
                     last = now
                 }
             }
-            Screen(bout, viewModel.flash, viewModel::handle, KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults))
+            Screen(
+                bout,
+                viewModel.flash,
+                viewModel::handle,
+                KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
+                PoolControl(viewModel.pool, viewModel::startPool, viewModel::openPoolBout, viewModel::recordScore, viewModel::endPool),
+            )
         }
     }
 

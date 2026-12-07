@@ -234,8 +234,8 @@ dialog button:disabled { color: var(--disabled); }
 .switch input:focus-visible, .choice:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
 /* The text, the settings or the results scroll between the title and Close, so Close stays in reach. */
 #licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div, #settings-dialog[open], #settings-dialog > div,
-#results-dialog[open], #results-dialog > div { display: flex; flex-direction: column; }
-#licences-dialog > div, #privacy-dialog > div, #settings-dialog > div, #results-dialog > div { min-height: 0; }
+#results-dialog[open], #results-dialog > div, #pool-dialog[open], #pool-dialog > div { display: flex; flex-direction: column; }
+#licences-dialog > div, #privacy-dialog > div, #settings-dialog > div, #results-dialog > div, #pool-dialog > div { min-height: 0; }
 /* A result: its date, time and ruleset, then a line per fencer, the name wrapping clear of the score, and the doubles. */
 #result-list { margin: 0; padding: 0; list-style: none; }
 #result-list li { padding-top: 12px; }
@@ -243,6 +243,20 @@ dialog button:disabled { color: var(--disabled); }
 /* Keeps the two spaces between the time and the ruleset, as the Android app shows them. */
 #result-list .note { white-space: pre-wrap; }
 #result-list li:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* Unavailable while a pool is open: dimmed, the chosen ruleset still filled. */
+.switch:has(:disabled), .choice:has(:disabled):not(:has(:checked)), dialog input:disabled { color: var(--disabled); }
+/* A name field of the pool takes the room its number and Remove leave. */
+#pool-names label { min-width: 2em; }
+#pool-names input { flex: 1; width: auto; min-width: 0; }
+#pool-bouts { margin: 0; padding: 0; list-style: none; }
+/* A bout of the pool: its names, each in its fencer's colour, wrapping clear of the recorded score. */
+.pool-bout { display: flex; justify-content: space-between; gap: 4px; width: calc(100% - 8px); color: var(--text); text-align: start; overflow-wrap: anywhere; }
+#pool-bouts p { align-items: center; padding-top: 0; }
+/* Narrow columns, so 8 names keep room beside them on a phone in portrait. A long name wraps. */
+#pool-table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+#pool-table th, #pool-table td { padding: 4px 0; font-weight: normal; }
+#pool-table th[scope="row"], #pool-table thead th:first-child { text-align: start; overflow-wrap: anywhere; }
+#pool-table td, #pool-table thead th + th { width: 2.25em; text-align: center; }
 .scroll { min-height: 0; overflow-y: auto; }
 /* Room between the title and the settings scrolled under it. */
 #settings-title { padding-bottom: 8px; }

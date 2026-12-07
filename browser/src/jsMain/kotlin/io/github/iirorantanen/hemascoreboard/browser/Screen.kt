@@ -1,11 +1,14 @@
 package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
+import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.Pool
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
@@ -16,6 +19,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.shareText
@@ -86,11 +90,12 @@ private fun dialog(id: String) = (element(id) as HTMLDialogElement).also { dialo
  */
 fun showScreen(scoreboard: Scoreboard) {
     // A reload loses only what a bout that has not begun leaves unstored: hits entered and an open dialog.
+    // shortcut: the pool is not stored, so no reload while one is open; #107 stores it.
     val switchRelease = switchReleaseWhen {
-        !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null
+        !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null && scoreboard.pool == null
     }
     fun handle(action: RefereeAction) {
-        draw(scoreboard.handle(action))
+        draw(scoreboard.handle(action), scoreboard.pool)
         switchRelease()
     }
     Fencer.entries.forEach { fencer ->
@@ -125,8 +130,37 @@ fun showScreen(scoreboard: Scoreboard) {
     element("swap").onclick = { handle(RefereeAction.SwapSides) }
     // Asks before a new bout clears the current one. Cancel, a tap outside and back send no referee action.
     val confirmation = dialog("new-bout-confirmation")
-    element("new-bout").onclick = { confirmation.showModal() }
-    element("confirm-new-bout").onclick = { handle(RefereeAction.NewBout) }
+    // The place in the pool's order of the bout the new-bout question opens, or null for New bout.
+    var opening: Int? = null
+    element("new-bout").onclick = {
+        opening = null
+        confirmation.showModal()
+    }
+    fun openPoolBout(place: Int) {
+        draw(scoreboard.openPoolBout(place), scoreboard.pool)
+        // The bout opened shows on the scoreboard.
+        listOf("pool-dialog", "settings-dialog").forEach { (element(it) as HTMLDialogElement).close() }
+        switchRelease()
+    }
+    element("confirm-new-bout").onclick = {
+        val place = opening
+        if (place == null) handle(RefereeAction.NewBout) else openPoolBout(place)
+    }
+    showPool(
+        scoreboard,
+        onOpen = { place ->
+            if (scoreboard.bout.begun) {
+                opening = place
+                confirmation.showModal()
+            } else {
+                openPoolBout(place)
+            }
+        },
+        onChange = {
+            draw(scoreboard.bout, scoreboard.pool)
+            switchRelease()
+        },
+    )
     val settings = dialog("settings-dialog")
     element("settings").onclick = { settings.showModal() }
     val licences = dialog("licences-dialog")
@@ -172,9 +206,9 @@ fun showScreen(scoreboard: Scoreboard) {
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     document.addEventListener("visibilitychange", {
-        if (document.asDynamic().visibilityState == "hidden") draw(scoreboard.leaveForeground())
+        if (document.asDynamic().visibilityState == "hidden") draw(scoreboard.leaveForeground(), scoreboard.pool)
     })
-    draw(scoreboard.bout)
+    draw(scoreboard.bout, scoreboard.pool)
     // Frame times are the clock: each frame tells the Scoreboard how long the last one took.
     var last = window.performance.now()
     fun frame(now: Double) {
@@ -185,7 +219,11 @@ fun showScreen(scoreboard: Scoreboard) {
     window.requestAnimationFrame(::frame)
 }
 
-private fun draw(bout: BoutState) {
+/**
+ * While a [pool] is open, the controls the bout rules then ignore are unavailable: those of the ruleset, the bout length,
+ * the point cap and doubles, and the names of a pool bout on the scoreboard.
+ */
+private fun draw(bout: BoutState, pool: Pool?) {
     val hits = bout.settings.ruleset.hits
     Fencer.entries.forEach { fencer ->
         val score = bout.score(fencer).toString()
@@ -204,6 +242,7 @@ private fun draw(bout: BoutState) {
         // A name changed elsewhere, as New bout clearing it, shows instead.
         val field = nameField(fencer)
         if (field.value.trim() != name.orEmpty()) field.value = name.orEmpty()
+        field.disabled = pool?.onScoreboard != null
         // The style sheet sizes the digits to fit the score's part of the half.
         half.style.setProperty("--digits", score.length.toString())
         val zones = half.lastElementChild as HTMLElement
@@ -231,8 +270,12 @@ private fun draw(bout: BoutState) {
     val left = if (bout.sidesSwapped) Fencer.BLUE else Fencer.RED
     if (halves.firstElementChild!!.id != left.id) halves.insertBefore(element(left.id), halves.firstElementChild)
     drawTimer(bout)
-    element("bout-note").hidden = !bout.begun
+    val fixed = pool != null
+    element("bout-note").hidden = !bout.begun || fixed
+    element("pool-note").hidden = !fixed
     element("result-note").hidden = !bout.begun
+    val fixedControls = listOf("new-ruleset", "edit-ruleset", "bout-length-switch", "bout-length-down", "bout-length-up", "point-cap-switch", "point-cap-down", "point-cap-up", "doubles-switch")
+    fixedControls.forEach { element(it).asDynamic().disabled = fixed }
     // Rebuilt only when the rulesets change, so a choice keeps the focus.
     val rulesets = element("rulesets")
     val labels = bout.rulesets.map { it.label }
@@ -241,7 +284,10 @@ private fun draw(bout: BoutState) {
         labels.forEachIndexed { index, label -> choice(rulesets, "ruleset", label).setAttribute("data-index", index.toString()) }
     }
     bout.rulesets.forEachIndexed { index, ruleset ->
-        (rulesets.children.item(index)!!.firstElementChild as HTMLInputElement).checked = ruleset == bout.nextSettings.ruleset
+        (rulesets.children.item(index)!!.firstElementChild as HTMLInputElement).apply {
+            checked = ruleset == bout.nextSettings.ruleset
+            disabled = fixed
+        }
     }
     element("edit-ruleset").hidden = bout.nextSettings.ruleset !in bout.customRulesets
     element("share-ruleset").apply {
@@ -368,6 +414,163 @@ private fun showResults(scoreboard: Scoreboard) {
     // A deleted result, or Delete all once hidden, cannot take the focus back: the title of Results takes it.
     confirmation.addEventListener("close", {
         if (results.open && !results.contains(document.activeElement)) element("results-title").focus()
+    })
+}
+
+/**
+ * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in the bout order,
+ * and [onChange] follows each start, record and end. The names entered stay while the page is open.
+ */
+private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: () -> Unit) {
+    val pool = dialog("pool-dialog")
+    val question = dialog("pool-question")
+    val entered = MutableList(FEWEST_IN_POOL) { "" }
+    var onConfirm = {}
+    fun drawProblem() {
+        val problem = poolNamesProblem(entered)
+        element("pool-problem").apply {
+            hidden = problem == null
+            textContent = problem.orEmpty()
+        }
+        (element("start-pool") as HTMLButtonElement).disabled = problem != null
+    }
+    fun drawNames() {
+        val names = element("pool-names")
+        names.clear()
+        entered.forEachIndexed { index, name ->
+            names.appendElement("p") {
+                appendElement("label") {
+                    setAttribute("for", "pool-name-$index")
+                    textContent = "${index + 1}"
+                }
+                val field = appendElement("input") {
+                    id = "pool-name-$index"
+                    setAttribute("aria-label", "Fencer ${index + 1}'s name")
+                    setAttribute("autocomplete", "off")
+                    setAttribute("autocapitalize", "words")
+                    setAttribute("spellcheck", "false")
+                } as HTMLInputElement
+                field.maxLength = LONGEST_NAME
+                field.value = name
+                field.oninput = {
+                    entered[index] = field.value
+                    drawProblem()
+                }
+                if (entered.size > FEWEST_IN_POOL) {
+                    (appendElement("button") { textContent = "Remove" } as HTMLElement).apply {
+                        setAttribute("aria-label", "Remove fencer ${index + 1}")
+                        onclick = {
+                            entered.removeAt(index)
+                            drawNames()
+                            element("pool-title").focus()
+                        }
+                    }
+                }
+            }
+        }
+        element("add-fencer").hidden = entered.size >= MOST_IN_POOL
+        drawProblem()
+    }
+    fun ask(title: String, text: String, cancel: String, confirm: String, confirmLabel: String, action: () -> Unit) {
+        element("pool-question-title").textContent = title
+        element("pool-question-text").textContent = text
+        element("pool-question-cancel").setAttribute("aria-label", cancel)
+        element("pool-question-confirm").apply {
+            textContent = confirm
+            setAttribute("aria-label", confirmLabel)
+        }
+        onConfirm = action
+        question.showModal()
+    }
+    fun draw() {
+        val open = scoreboard.pool
+        listOf("pool-entry", "start-pool").forEach { element(it).hidden = open != null }
+        listOf("pool-open", "end-pool").forEach { element(it).hidden = open == null }
+        if (open == null) return drawNames()
+        val bouts = element("pool-bouts")
+        bouts.clear()
+        open.order.forEachIndexed { place, names ->
+            val against = "${names[Fencer.RED]} against ${names[Fencer.BLUE]}"
+            val recorded = open.scores[place]?.let { score -> Fencer.entries.joinToString("–") { "${score[it]}" } }
+            bouts.appendElement("li") {
+                val button = appendElement("button") {
+                    className = "pool-bout"
+                    setAttribute("aria-label", "Open the bout $against" + recorded?.let { ", recorded $it" }.orEmpty())
+                    appendElement("span") {
+                        // Each name in its fencer's colour, Red first.
+                        Fencer.entries.forEachIndexed { index, fencer ->
+                            if (index > 0) append(" – ")
+                            appendElement("span") {
+                                className = fencer.id
+                                textContent = names[fencer]
+                            }
+                        }
+                    }
+                    appendElement("span") { textContent = recorded.orEmpty() }
+                } as HTMLElement
+                button.onclick = { onOpen(place) }
+                if (place == open.onScoreboard) {
+                    val bout = scoreboard.bout
+                    appendElement("p") {
+                        appendElement("span") {
+                            className = "note"
+                            textContent = "On the scoreboard: " + Fencer.entries.joinToString("–") { "${bout.score(it)}" }
+                        }
+                        if (bout.begun) {
+                            (appendElement("button") { textContent = "Record score" } as HTMLElement).apply {
+                                setAttribute("aria-label", "Record the score of $against")
+                                onclick = {
+                                    val score = Fencer.entries.joinToString(" – ") { "${names[it]} ${bout.score(it)}" }
+                                    ask("Record the score?", score, "Leave the score unrecorded", "Record", "Record the score") { scoreboard.recordScore() }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val table = element("pool-table").querySelector("tbody") as HTMLElement
+        table.clear()
+        open.table.forEach { row ->
+            table.appendElement("tr") {
+                appendElement("th") {
+                    setAttribute("scope", "row")
+                    textContent = row.name
+                }
+                listOf(row.won, row.tied, row.lost, row.scored, row.received).forEach { appendElement("td") { textContent = "$it" } }
+            }
+        }
+    }
+    element("pool").onclick = {
+        draw()
+        pool.showModal()
+    }
+    // A control that hides itself cannot keep the focus: the title of the pool takes it.
+    element("add-fencer").onclick = {
+        entered.add("")
+        drawNames()
+        if (entered.size >= MOST_IN_POOL) element("pool-title").focus()
+    }
+    element("start-pool").onclick = {
+        scoreboard.startPool(entered)
+        draw()
+        onChange()
+        element("pool-title").focus()
+    }
+    element("end-pool").onclick = {
+        ask("End the pool?", "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays.", "Keep the pool", "End pool", "End the pool") {
+            scoreboard.endPool()
+        }
+    }
+    // Confirm, in the question's form, closes the question after this.
+    element("pool-question-confirm").onclick = {
+        onConfirm()
+        draw()
+        onChange()
+    }
+    // A control the change hid, as End pool, cannot take the focus back: the title of the pool takes it.
+    question.addEventListener("close", {
+        if (pool.open && !pool.contains(document.activeElement)) element("pool-title").focus()
     })
 }
 

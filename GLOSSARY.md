@@ -1,6 +1,6 @@
 # HEMA Scorepad
 
-HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a referee on the sideline. It is not a tournament system.
+HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a referee on the sideline. It can also run a small tournament on one phone, with no internet connection: one pool of three to eight fencers.
 
 ## Language
 
@@ -65,7 +65,7 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch and the theme are the exceptions: they take effect at once.
+The ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch and the theme are the exceptions: they take effect at once. While a pool is open, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started.
 _Avoid_: Preferences, options
 
 **Theme**:
@@ -199,6 +199,22 @@ _Avoid_: Credits, acknowledgements, open-source notices, about
 **Results**:
 The list of the results kept on the device, newest first, opened from the settings below the doubles switch. The referee can delete one result or all of them there.
 _Avoid_: History, records, bout list
+
+**Pool**:
+A group of three to eight fencers in which each fences each of the others once, one bout at a time on one device. The pool keeps each bout's recorded score and totals them in the pool table. Opened from the settings below Results.
+_Avoid_: Tournament as a name for a pool, round robin, group, poule
+
+**Bout order**:
+The order of a pool's bouts, fixed when the pool starts, the fencer named first in each bout on Red. From five fencers no fencer fences two bouts in a row.
+_Avoid_: Schedule, fixture list
+
+**Record score**:
+Storing the score of the pool bout on the scoreboard as that bout's score in the pool, in place of any recorded before. Unlike a result, it is kept only in the pool.
+_Avoid_: Save result, submit
+
+**Pool table**:
+A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received, from the recorded scores only, ordered by wins, then points scored minus received, then points scored, then the order the names were entered.
+_Avoid_: Standings, ranking, leaderboard
 
 **Privacy**:
 The privacy text: what the scoreboard does with data, which is to collect none, and where to ask about it. Opened from the settings beside the Licences, and published as the page `privacy.html` of the site. Its one source is `privacy.txt`.

@@ -35,6 +35,10 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?) : ViewModel() {
     var results by mutableStateOf(scoreboard.results)
         private set
 
+    /** The pool the Scoreboard holds, or null, as Compose state so the pool redraws when it changes. */
+    var pool by mutableStateOf(scoreboard.pool)
+        private set
+
     /** The signal whose flash shows on the display at the moment, or null. */
     var flash by mutableStateOf<Signal?>(null)
         private set
@@ -46,6 +50,28 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?) : ViewModel() {
     fun handle(action: RefereeAction) {
         bout = scoreboard.handle(action)
         if (action == RefereeAction.NewBout) results = scoreboard.results
+        pool = scoreboard.pool
+    }
+
+    fun startPool(names: List<String>) {
+        scoreboard.startPool(names)
+        pool = scoreboard.pool
+    }
+
+    fun openPoolBout(place: Int) {
+        bout = scoreboard.openPoolBout(place)
+        results = scoreboard.results
+        pool = scoreboard.pool
+    }
+
+    fun recordScore() {
+        scoreboard.recordScore()
+        pool = scoreboard.pool
+    }
+
+    fun endPool() {
+        scoreboard.endPool()
+        pool = scoreboard.pool
     }
 
     fun deleteResult(result: Result) {

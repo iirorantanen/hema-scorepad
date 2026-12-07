@@ -71,8 +71,9 @@
       <p><label for="red-name" class="red">Red</label><input id="red-name" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
       <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
       <h2>Bout</h2>
-      <!-- Shown once the bout has begun. -->
+      <!-- Shown once the bout has begun, or in its place while a pool is open. -->
       <p id="bout-note" class="note" hidden>Applies from the next new bout.</p>
+      <p id="pool-note" class="note" hidden>Fixed for the pool until it ends.</p>
       <p id="ruleset-label">Ruleset</p>
       <!-- Screen.kt puts a choice per ruleset here, the built-in ones first. -->
       <div id="rulesets" class="row wrap" role="radiogroup" aria-labelledby="ruleset-label"></div>
@@ -100,8 +101,9 @@
         <button id="point-cap-up" aria-label="Raise the point cap by 1">+1</button>
       </div>
       <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
-      <!-- Results opens over the settings, as the licences do. -->
+      <!-- Results and the pool open over the settings, as the licences do. -->
       <div><button id="results" aria-label="Show the results">Results</button></div>
+      <div><button id="pool" aria-label="Open the pool">Pool</button></div>
       <h2>Device</h2>
       <label class="switch">Flash<input type="checkbox" role="switch" id="flash-switch"></label>
       <label class="switch">Sound<input type="checkbox" role="switch" id="sound-switch"></label>
@@ -198,6 +200,46 @@
     <form method="dialog">
       <button id="keep-result">Cancel</button>
       <button id="confirm-delete-result"></button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the settings, as Results does. Screen.kt fills it: with no pool open, a name field per fencer and Start pool;
+     with one open, the bout order, each bout a button that opens it, and the pool table. Only these scroll, so Close stays in reach. -->
+<dialog id="pool-dialog" aria-labelledby="pool-title">
+  <div>
+    <h1 id="pool-title" tabindex="-1" autofocus>Pool</h1>
+    <div class="scroll">
+      <div id="pool-entry">
+        <div id="pool-names"></div>
+        <div><button id="add-fencer" aria-label="Add a fencer">Add a fencer</button></div>
+        <!-- Why Start pool is unavailable, while it is. -->
+        <p id="pool-problem" class="note"></p>
+      </div>
+      <div id="pool-open">
+        <h2>Bouts</h2>
+        <ol id="pool-bouts"></ol>
+        <h2>Pool table</h2>
+        <table id="pool-table">
+          <thead><tr><th aria-label="fencer"></th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <form method="dialog">
+      <button type="button" id="start-pool" aria-label="Start the pool">Start pool</button>
+      <button type="button" id="end-pool" aria-label="End the pool">End pool</button>
+      <button aria-label="Close the pool">Close</button>
+    </form>
+  </div>
+</dialog>
+<!-- Asks before a score is recorded or the pool ends. Screen.kt words it. -->
+<dialog id="pool-question" aria-labelledby="pool-question-title">
+  <div>
+    <h1 id="pool-question-title"></h1>
+    <p id="pool-question-text"></p>
+    <form method="dialog">
+      <button id="pool-question-cancel">Cancel</button>
+      <button id="pool-question-confirm"></button>
     </form>
   </div>
 </dialog>

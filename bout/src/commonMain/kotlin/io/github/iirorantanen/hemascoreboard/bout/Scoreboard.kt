@@ -34,9 +34,53 @@ class Scoreboard(private val store: BoutStore, private val clock: Clock = Clock.
      */
     val results: List<Result> get() = resultsFromText(store.readResults())
 
+    /** The pool open, or null. It lasts while the app runs: it is not stored. */
+    var pool: Pool? = null
+        private set
+
     fun handle(action: RefereeAction): BoutState {
-        if (action == RefereeAction.NewBout && bout.begun) store.writeResults((listOf(bout.result(clock.now())) + results).take(MOST_RESULTS).toText())
-        return keep(bout.handle(action))
+        val pool = pool
+        // While a pool is open its bouts keep the settings of its start, and a pool bout's names come from the pool.
+        val allowed = when {
+            pool == null -> action
+            action is RefereeAction.ChangeSettings -> RefereeAction.ChangeSettings(pool.fixed(action.settings))
+            action is RefereeAction.SaveRuleset || action is RefereeAction.DeleteRuleset -> return bout
+            action is RefereeAction.NameFencer && pool.onScoreboard != null -> return bout
+            else -> action
+        }
+        if (action == RefereeAction.NewBout) {
+            if (bout.begun) store.writeResults((listOf(bout.result(clock.now())) + results).take(MOST_RESULTS).toText())
+            this.pool = pool?.copy(onScoreboard = null)
+        }
+        return keep(bout.handle(allowed))
+    }
+
+    /** Starts a pool of [names] as entered, when no pool is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout. */
+    fun startPool(names: List<String>) {
+        if (pool == null && poolNamesProblem(names) == null) pool = Pool(names.map { cleanedName(it)!! }, bout.nextSettings)
+    }
+
+    /** Replaces the bout on the scoreboard with the bout at [place] in the pool's order, as a confirmed New bout does, with its fencers' names. */
+    fun openPoolBout(place: Int): BoutState {
+        val pool = pool ?: return bout
+        // Checked before the bout on the scoreboard is replaced.
+        val opened = pool.order.getOrNull(place) ?: return bout
+        handle(RefereeAction.NewBout)
+        opened.forEach { (fencer, name) -> handle(RefereeAction.NameFencer(fencer, name)) }
+        this.pool = pool.copy(onScoreboard = place)
+        return bout
+    }
+
+    /** Stores the score of the pool bout on the scoreboard, once it has begun, in place of any recorded before. */
+    fun recordScore() {
+        val pool = pool ?: return
+        val place = pool.onScoreboard ?: return
+        if (bout.begun) this.pool = pool.copy(scores = pool.scores + (place to Fencer.entries.associateWith(bout::score)))
+    }
+
+    /** Clears the pool. The bout on the scoreboard stays. */
+    fun endPool() {
+        pool = null
     }
 
     /** Deletes [result], once. */
