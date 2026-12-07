@@ -2,7 +2,7 @@
 
 The sequence for checking on a device what the app looks like and what it does. Commands run from the repo root.
 
-From step 3 on, every command is a verb of `scripts/emulator.sh`. The script reads the SDK path from `local.properties` and keeps adb on the emulator while a phone is plugged in. `scripts/emulator.sh adb <arguments>` runs any other adb command the same way. `local.properties has no sdk.dir` from the script means stop and report it, as the Gradle build needs the same line.
+From step 3 on, every command is a verb of `scripts/emulator.sh`. The script reads the SDK path from `local.properties` and keeps adb on the emulator while a phone is plugged in. `scripts/emulator.sh adb <arguments>` runs any other adb command the same way. `local.properties has no sdk.dir` from the script means stop and report it, as the Gradle build needs the same line. A second device runs beside the first for checks between two devices: step 12.
 
 ## 1. Emulator and system image, once per machine
 
@@ -182,7 +182,49 @@ Done when, after `KEYCODE_HOME`, step 5 prints no line for `Test Scorepad`.
 scripts/emulator.sh stop
 ```
 
-Done when `scripts/emulator.sh adb devices` lists no `emulator-5554`.
+The command returns once adb lists the device no more, so a boot straight after starts a new one. Done when `scripts/emulator.sh adb devices` lists no `emulator-5554`.
+
+## 12. A second device
+
+A leading `2` addresses the second device, a phone like the first: Android 36, 1080 by 2400 at 420 dpi. Every verb of steps 3 to 11 takes it, and without the `2` each verb addresses the first device as before. `compare` and `ble` take no `2`.
+
+```bash
+scripts/emulator.sh 2 boot
+scripts/emulator.sh 2 install
+scripts/emulator.sh 2 display
+scripts/emulator.sh 2 adb shell input tap <x> <y>
+scripts/emulator.sh 2 stop
+```
+
+The second device is `emulator-5556`, the first `emulator-5554`. With both running, `scripts/emulator.sh adb devices` lists both, and `install` without the `2` still prints `Installed on 1 device.`. Stopping one leaves the other running. The second device has a virtual device of its own, `hema-scoreboard-2`, as the emulator runs one virtual device once: its first boot creates it from the system image of step 1, with no download. Bounds read on one device hold on the other, as the displays are the same size.
+
+### The two over Bluetooth LE
+
+```bash
+scripts/emulator.sh ble
+```
+
+With both devices booted, it switches Bluetooth on on both, installs the probe on both, starts the probe on the second device, which advertises, and then the probe on the first, which scans for it and connects. The probe is the module `probe`, tooling of its own: the app does not depend on it, and the app a referee installs holds none of it. It prints the first device's lines, then the second's:
+
+```
+scan: scanning
+scan: found 7D:ED:82:15:76:E5
+scan: connected to 7D:ED:82:15:76:E5
+scan: connected
+
+advertise: advertising
+advertise: connected from 62:83:FD:C0:30:83
+advertise: connected
+```
+
+Done when it exits 0, with `scan: connected` and `advertise: connected`. The addresses are random and change with each run. A probe that waits 60 seconds with no connection ends with `no connection in 60 seconds` and the command exits 1.
+
+### What the second device costs in GitHub Actions
+
+Measured on the Work ticket runner on 2026-12-07, which has 4 CPUs and 16 GB of memory:
+
+- The first boot of the second device takes about 36 seconds, its virtual device's creation included, and a boot after `2 stop` about 23 seconds. The first device's boot took 74 seconds in the same run, the download of step 1 included.
+- With both devices running, the runner uses about 7.3 GB of its 16 GB, and 8.6 GB stays available. During `./gradlew check` with both running, at least 6.8 GB stayed available, and no swap was used. The two fit the runner with room to spare.
 
 ## What the emulator cannot show
 
