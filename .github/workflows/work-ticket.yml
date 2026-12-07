@@ -14,7 +14,8 @@ on:
   # 01:17 UTC, in Helsinki 03:17 in winter and 04:17 in summer. Off the hour, when GitHub starts scheduled runs late.
   # GitHub disables the schedule of a public repository after 60 days with no activity in the repository.
   schedule:
-    - cron: "17 1 * * *"
+  #  - cron: "17 1 * * *"
+    - cron: "*/25 * * * *"
   workflow_dispatch:
     inputs:
       ticket:
