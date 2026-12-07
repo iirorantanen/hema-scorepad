@@ -77,6 +77,37 @@ data class Pool internal constructor(
         }.sortedWith(compareByDescending<PoolRow> { it.won }.thenByDescending { it.scored - it.received }.thenByDescending { it.scored })
 }
 
+// The settings of the pool's start on the first line, then the place of the bout on the scoreboard or "-", a line
+// "name <name>" per fencer in the order entered, and a line "score <place> <red> <blue>" per recorded score.
+
+internal fun Pool.toText(): String = (
+    listOf(settings.toText(), "${onScoreboard ?: "-"}") +
+        names.map { "name $it" } +
+        scores.map { (place, score) -> "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" }
+    ).joinToString("\n")
+
+/** The pool [toText] wrote, or null for no pool: for no text, an ended pool's empty text, or text that is not such a pool, as one a later release saved may not be. */
+internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
+    null
+} else {
+    readOrNull {
+        val lines = text.lines()
+        val (nameLines, scoreLines) = lines.drop(2).partition { it.startsWith("name ") }
+        val names = nameLines.map { it.removePrefix("name ") }
+        require(poolNamesProblem(names) == null && names.all { cleanedName(it) == it })
+        Pool(
+            names,
+            readSettings(lines[0]),
+            scores = scoreLines.associate { line ->
+                val (word, place, red, blue) = line.split(' ').also { require(it.size == 4) }
+                require(word == "score")
+                place.toInt() to mapOf(Fencer.RED to red.toInt(), Fencer.BLUE to blue.toInt())
+            },
+            onScoreboard = lines[1].takeIf { it != "-" }?.toInt(),
+        ).also { pool -> require((pool.scores.keys + listOfNotNull(pool.onScoreboard)).all { it in pool.order.indices }) }
+    }
+}
+
 /** [changed] with the ruleset, the bout length, the point cap and the doubles switch of the pool's start. */
 internal fun Pool.fixed(changed: Settings) = changed.copy(
     ruleset = settings.ruleset,

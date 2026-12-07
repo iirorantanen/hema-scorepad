@@ -92,10 +92,9 @@ private fun dialog(id: String) = (element(id) as HTMLDialogElement).also { dialo
  * elapsed time and the page becoming hidden. Holds no scoring rules.
  */
 fun showScreen(scoreboard: Scoreboard) {
-    // A reload loses only what a bout that has not begun leaves unstored: hits entered and an open dialog.
-    // shortcut: the pool is not stored, so no reload while one is open; #107 stores it.
+    // A reload loses only what a bout that has not begun leaves unstored: hits entered and an open dialog. The pool is stored.
     val switchRelease = switchReleaseWhen {
-        !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null && scoreboard.pool == null
+        !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null
     }
     fun handle(action: RefereeAction) {
         draw(scoreboard.handle(action), scoreboard.pool)
