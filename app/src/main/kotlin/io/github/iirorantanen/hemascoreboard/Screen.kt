@@ -225,8 +225,15 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
             }
             // Between the halves, on the line between the scores and the zones, so it covers no zone.
             if (bout.hits.isNotEmpty()) ConfirmExchange(bout.hits, onAction, Modifier.align(Alignment.Center))
-            // On the divider at the top, above Confirm. Each score keeps clear of it (Half). Swap sides does not move it.
-            if (bout.settings.doublesOn) DoubleControl(bout.doubles, onAction, Modifier.align(Alignment.TopCenter))
+            // Double on the divider at the top, above Confirm; Swap sides does not move it. A warning control at the top corner of
+            // each half on the outer side, which Swap sides moves with its half. Each score and name keeps clear of them (Half).
+            // Double takes its width first, so at the largest font sizes in portrait the warning controls' text shrinks rather than cover it.
+            Row(Modifier.fillMaxWidth().align(Alignment.TopCenter), horizontalArrangement = Arrangement.Center) {
+                val warningsOn = bout.settings.warningsOn
+                if (warningsOn) Box(Modifier.weight(1f)) { WarningControl(left, bout.warnings(left), WindowInsetsSides.Start, onAction, Modifier.align(Alignment.TopStart)) }
+                if (bout.settings.doublesOn) DoubleControl(bout.doubles, onAction, Modifier)
+                if (warningsOn) Box(Modifier.weight(1f)) { WarningControl(right, bout.warnings(right), WindowInsetsSides.End, onAction, Modifier.align(Alignment.TopEnd)) }
+            }
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout.timeRemaining, bout.timerRunning, bout.inLastExchange, onAction)
@@ -310,7 +317,7 @@ private val dialogText @Composable get() = TextStyle(color = palette.text, fontS
 private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 
 /**
- * The fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch, Results
+ * The fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch, the warnings switch, Results
  * and Pool; Device, with the flash, sound and volume buttons switches; About. Closes on a tap outside or back. While a [pool]
  * is open, the controls the bout rules then ignore are unavailable: those of the ruleset, the bout length, the point cap and
  * doubles, and the names of a pool bout on the scoreboard.
@@ -386,6 +393,7 @@ private fun SettingsDialog(
                 onStep = { onChange(settings.copy(pointCap = settings.pointCap + it)) },
             )
             Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
+            Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
             // Each opens in place of the settings, as Licences does.
             Control("Results", "Show the results", onClick = onShowResults)
             Control("Pool", "Open the pool", onClick = onShowPool)
@@ -1162,6 +1170,15 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
     val doubleControlHeight = 8.dp + maxOf(40.dp, with(LocalDensity.current) { 24.sp.toDp() })
     // More than half the double control's width, "Double 10" at the referee's font size, less the score area's padding.
     val doubleControlHalfWidth = with(LocalDensity.current) { 48.sp.toDp() }
+    // More than the warning control's width, "Warning 10", about 5 times its 18sp at the referee's font size, and its padding,
+    // less the score area's padding. From 18sp, not a larger size: Android scales large sizes up less at a large font size.
+    val warningControlWidth = with(LocalDensity.current) { 18.sp.toDp() } * 5.2f + 8.dp
+    val warningsOn = bout.settings.warningsOn
+    // In a wide score area the name keeps this far from the divider and from the outer edge, clear of the double and warning
+    // controls. With warnings off it keeps as far from both, so it stays centred.
+    val dividerRoom = if (bout.settings.doublesOn) doubleControlHalfWidth else 0.dp
+    val outerRoom = if (warningsOn) warningControlWidth else dividerRoom
+    val (startRoom, endRoom) = if (outside == WindowInsetsSides.Start) outerRoom to dividerRoom else dividerRoom to outerRoom
     val palette = palette
     Column(Modifier.weight(1f).fillMaxHeight().background(palette.half(fencer)).flash(palette.lit(fencer).takeIf { flash?.fencer == fencer })) {
         BoxWithConstraints(
@@ -1183,21 +1200,21 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
         ) {
             val tall = maxHeight > maxWidth
             // A score taller than wide fills the width, up to the divider, so it shrinks about its centre to clear the
-            // double control, and comes no nearer Confirm. A wider one is narrower than its half and centred, clear of it.
-            // The score area's own padding already gives 16dp of the room.
-            val doubleRoom = if (bout.settings.doublesOn && tall) doubleControlHeight - 16.dp else 0.dp
+            // double and warning controls, and comes no nearer Confirm. A wider one is narrower than its half and centred, clear of them.
+            // The score area's own padding already gives 16dp of the room. The warning control is as tall as the double control.
+            val doubleRoom = if ((bout.settings.doublesOn || warningsOn) && tall) doubleControlHeight - 16.dp else 0.dp
             val nameStyle = TextStyle(color = palette.onHalf(fencer), fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                // On one line above the score. It clears the double control, which it would otherwise meet at the divider:
-                // below it in a tall score area, and beside it in a wide one, which has no height to spare.
+                // On one line above the score. It clears the double and warning controls, which it would otherwise meet at
+                // the top: below them in a tall score area, and beside them in a wide one, which has no height to spare.
                 // A fencer with no name keeps the line empty while the other has one, so the two scores stay level.
                 if (bout.names.isNotEmpty()) {
                     BasicText(
                         text = name.orEmpty(),
                         modifier = Modifier.padding(
                             top = doubleRoom,
-                            start = if (bout.settings.doublesOn && !tall) doubleControlHalfWidth else 0.dp,
-                            end = if (bout.settings.doublesOn && !tall) doubleControlHalfWidth else 0.dp,
+                            start = if (!tall) startRoom else 0.dp,
+                            end = if (!tall) endRoom else 0.dp,
                         ),
                         style = nameStyle,
                         softWrap = false,
@@ -1301,5 +1318,29 @@ private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modif
             .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
             .wrapContentHeight(),
         style = TextStyle(color = palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
+    )
+}
+
+/** Records a warning for the fencer, and shows the fencer's count of warnings. Styled as [DoubleControl], whose row it shares. [outside] is its half's edge of the display. */
+@Composable
+private fun WarningControl(fencer: Fencer, warnings: Int, outside: WindowInsetsSides, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
+    BasicText(
+        text = "Warning $warnings",
+        modifier = modifier
+            // Below the status bar or a cutout, and clear of one on its half's edge, as the scores are.
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + outside))
+            .background(palette.surface)
+            .clickable(onClickLabel = "Record a warning for ${fencer.label}", role = Role.Button) { onAction(RefereeAction.RecordWarning(fencer)) }
+            // In the name, not only the hint, which a screen reader can be set to skip.
+            .semantics { contentDescription = "${fencer.label} warning $warnings, record a warning for ${fencer.label}" }
+            // Half reserves room for this size beside and above the scores: change both together.
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+            .wrapContentHeight(),
+        style = TextStyle(color = palette.text, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
+        softWrap = false,
+        maxLines = 1,
+        // 18sp, as Double, where the row has room for it.
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 18.sp, stepSize = 1.sp),
     )
 }

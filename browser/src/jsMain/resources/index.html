@@ -18,9 +18,10 @@
      and the settings, and puts the halves in the order of the side arrangement. -->
 <main>
   <div id="halves">
-    <!-- Each half: the score, the fencer's name above it when the referee entered one, and, under a ruleset with hits, a zone per hit value. -->
-    <div id="red" class="half red"><button class="score"><span></span><span class="name" hidden></span></button><div class="zones"></div></div>
-    <div id="blue" class="half blue"><button class="score"><span></span><span class="name" hidden></span></button><div class="zones"></div></div>
+    <!-- Each half: the score, the fencer's name above it when the referee entered one, the warning control, shown with the
+         warnings switch on, and, under a ruleset with hits, a zone per hit value. -->
+    <div id="red" class="half red"><button class="score"><span></span><span class="name" hidden></span></button><button class="warning" hidden></button><div class="zones"></div></div>
+    <div id="blue" class="half blue"><button class="score"><span></span><span class="name" hidden></span></button><button class="warning" hidden></button><div class="zones"></div></div>
     <!-- Between the halves, on the line between the scores and the zones, so it covers no zone. -->
     <button id="confirm-exchange" hidden>Confirm</button>
     <!-- The double control, on the divider at the top. Shown with the doubles switch on. -->
@@ -101,6 +102,7 @@
         <button id="point-cap-up" aria-label="Raise the point cap by 1">+1</button>
       </div>
       <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
+      <label class="switch">Warnings<input type="checkbox" role="switch" id="warnings-switch"></label>
       <!-- Results and the pool open over the settings, as the licences do. -->
       <div><button id="results" aria-label="Show the results">Results</button></div>
       <div><button id="pool" aria-label="Open the pool">Pool</button></div>

@@ -10,11 +10,12 @@ val Fencer.label: String get() = when (this) {
 /** Each fencer's hit, as the point log and the confirm control name them: "Red 3, Blue no hit". */
 fun Map<Fencer, Int>.hitsText(): String = Fencer.entries.joinToString(", ") { "${it.label} ${this[it] ?: "no hit"}" }
 
-/** What an entry gave, without an exchange's hits: "Red", "Blue −1", "Blue +1", "Red +3, Blue +2", "No points" or "Double". */
+/** What an entry gave, without an exchange's hits: "Red", "Blue −1", "Blue +1", "Red +3, Blue +2", "No points", "Double" or "Red warning". */
 fun LoggedPoint.label(): String = when {
     double -> "Double"
     eachHitCounts -> Fencer.entries.filter { it in hits }.joinToString(", ") { "${it.label} +${hits[it]}" }
     fencer == null -> "No points"
+    warning -> "${fencer.label} warning"
     deduction -> "${fencer.label} −1"
     hits.isNotEmpty() -> "${fencer.label} +$points"
     else -> fencer.label
@@ -24,7 +25,7 @@ private fun scoreLine(red: Int, blue: Int) = "Red $red – Blue $blue"
 
 /**
  * The bout as the text the referee shares from the point log: the settings it started with, the score, the count of
- * doubles with doubles on, then each entry still standing, oldest first. Hits not yet confirmed are left out.
+ * doubles with doubles on, each fencer's count of warnings with warnings on, then each entry still standing, oldest first. Hits not yet confirmed are left out.
  */
 fun BoutState.shareText(): String {
     val header = listOfNotNull(
@@ -38,7 +39,12 @@ fun BoutState.shareText(): String {
         "$reading${entry.label()}$hits  ·  ${scoreLine(entry.red, entry.blue)}"
     }
     return (
-        listOfNotNull(header, scoreLine(score(Fencer.RED), score(Fencer.BLUE)), "Doubles: $doubles".takeIf { settings.doublesOn }) +
+        listOfNotNull(
+            header,
+            scoreLine(score(Fencer.RED), score(Fencer.BLUE)),
+            "Doubles: $doubles".takeIf { settings.doublesOn },
+            "Warnings: ${Fencer.entries.joinToString(", ") { "${it.label} ${warnings(it)}" }}".takeIf { settings.warningsOn },
+        ) +
             "" + entries
         ).joinToString("\n")
 }

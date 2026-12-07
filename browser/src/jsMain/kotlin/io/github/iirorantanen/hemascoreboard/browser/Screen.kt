@@ -44,6 +44,9 @@ import kotlin.time.Duration.Companion.seconds
 /** The id of the fencer's half in index.html, and the class that gives the fencer's colour. */
 private val Fencer.id get() = name.lowercase()
 
+/** The warning control on the fencer's half. */
+private fun warningControl(fencer: Fencer) = element(fencer.id).querySelector(".warning") as HTMLElement
+
 /** The class of the body in index.html that gives the theme's colours. */
 private val Theme.className get() = name.lowercase().replace('_', '-')
 
@@ -106,6 +109,7 @@ fun showScreen(scoreboard: Scoreboard) {
             onTap = { handle(RefereeAction.AwardPoint(fencer)) },
             onHold = { handle(RefereeAction.DeductPoint(fencer)) },
         )
+        warningControl(fencer).onclick = { handle(RefereeAction.RecordWarning(fencer)) }
         // A zone for every hit value a ruleset can have, highest first; draw shows those of the bout's ruleset.
         HIT_VALUES.reversed().forEach { hit ->
             val zone = half.lastElementChild!!.appendElement("button") { textContent = hit.toString() } as HTMLElement
@@ -193,6 +197,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
+    change("warnings-switch") { copy(warningsOn = !warningsOn) }
     Fencer.entries.forEach { fencer ->
         val field = nameField(fencer)
         field.maxLength = LONGEST_NAME
@@ -243,6 +248,12 @@ private fun draw(bout: BoutState, pool: Pool?) {
         val field = nameField(fencer)
         if (field.value.trim() != name.orEmpty()) field.value = name.orEmpty()
         field.disabled = pool?.onScoreboard != null
+        warningControl(fencer).apply {
+            val warnings = bout.warnings(fencer)
+            hidden = !bout.settings.warningsOn
+            textContent = "Warning $warnings"
+            setAttribute("aria-label", "${fencer.label} warning $warnings, record a warning for ${fencer.label}")
+        }
         // The style sheet sizes the digits to fit the score's part of the half.
         half.style.setProperty("--digits", score.length.toString())
         val zones = half.lastElementChild as HTMLElement
@@ -266,6 +277,7 @@ private fun draw(bout: BoutState, pool: Pool?) {
     // The halves are in the page in the order of the side arrangement, so a screen reader meets them left to right.
     val halves = element("halves")
     halves.classList.toggle("doubles", bout.settings.doublesOn)
+    halves.classList.toggle("warnings", bout.settings.warningsOn)
     halves.classList.toggle("named", bout.names.isNotEmpty())
     val left = if (bout.sidesSwapped) Fencer.BLUE else Fencer.RED
     if (halves.firstElementChild!!.id != left.id) halves.insertBefore(element(left.id), halves.firstElementChild)
@@ -300,6 +312,7 @@ private fun draw(bout: BoutState, pool: Pool?) {
     drawSetting("flash", bout.nextSettings.flashOn)
     drawSetting("sound", bout.nextSettings.soundOn)
     drawSetting("doubles", bout.nextSettings.doublesOn)
+    drawSetting("warnings", bout.nextSettings.warningsOn)
     // The style sheet gives each theme's colours by its class on the body.
     // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
     Theme.entries.forEach { theme -> document.body!!.classList.toggle(theme.className, theme == Theme.STANDARD) }
