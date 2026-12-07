@@ -2,12 +2,14 @@ package io.github.iirorantanen.hemascoreboard
 
 import android.content.Intent
 import android.os.Build
+import android.text.format.DateFormat
 import android.view.KeyEvent
 import android.view.WindowInsetsController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -56,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -64,6 +68,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -81,6 +86,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.Signal
@@ -169,7 +175,7 @@ private fun Modifier.flash(colour: Color?) = drawWithContent {
 
 /** Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. */
 @Composable
-fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
+fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults) {
     val theme = bout.settings.theme
     val view = LocalView.current
     SideEffect {
@@ -180,16 +186,17 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
             view.windowInsetsController?.setSystemBarsAppearance(if (theme == Theme.LIGHT) light else 0, light)
         }
     }
-    CompositionLocalProvider(LocalPalette provides theme.palette) { ThemedScreen(bout, flash, onAction) }
+    CompositionLocalProvider(LocalPalette provides theme.palette) { ThemedScreen(bout, flash, onAction, results) }
 }
 
 @Composable
-private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
+private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults) {
     val palette = palette
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var settingsText by rememberSaveable { mutableStateOf<SettingsText?>(null) }
+    var showResults by rememberSaveable { mutableStateOf(false) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
@@ -231,19 +238,21 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
     val volumeButtonsScore = bout.volumeButtonsScore
     if (showLog) PointLog(bout, volumeButtonsScore) { showLog = false }
     if (showSettings) {
-        // The licences, the privacy text and the ruleset editor open in place of the settings, and closing them returns to the settings.
+        // The licences, the privacy text, Results and the ruleset editor open in place of the settings, and closing them returns to the settings.
         val text = settingsText
         val editing = rulesetEditing
         when {
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
+            showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
             editing != null -> RulesetEditor(bout, editing, volumeButtonsScore, { rulesetEditing = it }, onAction) { rulesetEditing = null }
-            else -> SettingsDialog(bout, volumeButtonsScore, onAction, { settingsText = it }, { rulesetEditing = it }) {
+            else -> SettingsDialog(bout, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { rulesetEditing = it }) {
                 showSettings = false
             }
         }
     }
     if (showNewBoutConfirmation) {
         ConfirmNewBout(
+            bout.begun,
             volumeButtonsScore,
             onConfirm = {
                 showNewBoutConfirmation = false
@@ -279,7 +288,7 @@ private val dialogText @Composable get() = TextStyle(color = palette.text, fontS
 private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 
 /**
- * The fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap and the doubles switch;
+ * The fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch and Results;
  * Device, with the flash, sound and volume buttons switches and the theme; About. Closes on a tap outside or back.
  */
 @Composable
@@ -288,6 +297,7 @@ private fun SettingsDialog(
     volumeButtonsScore: Boolean,
     onAction: (RefereeAction) -> Unit,
     onShowText: (SettingsText) -> Unit,
+    onShowResults: () -> Unit,
     onEditRuleset: (RulesetEditing) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -337,6 +347,8 @@ private fun SettingsDialog(
                 onStep = { onChange(settings.copy(pointCap = settings.pointCap + it)) },
             )
             Setting(name = "Doubles", on = settings.doublesOn, onSwitch = { onChange(settings.copy(doublesOn = it)) })
+            // Opens in place of the settings, as Licences does.
+            Control("Results", "Show the results", onClick = onShowResults)
             Heading("Device")
             Setting(name = "Flash", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
             Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
@@ -421,6 +433,93 @@ private fun SettingsTextDialog(settingsText: SettingsText, volumeButtonsScore: B
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Control("Close", "Close the ${settingsText.what}", onClick = onDismiss)
+            }
+        }
+    }
+}
+
+/** The results the Scoreboard keeps, newest first, and deleting one or all of them. */
+class KeptResults(val results: List<Result>, val onDelete: (Result) -> Unit, val onDeleteAll: () -> Unit)
+
+/**
+ * Results, in place of the settings: each result with its date and time, its ruleset, and the fencers, Red first, each by
+ * their name in their colour, or by their colour, with their score. Touch and hold, or the accessibility action, asks
+ * before deleting one. Only the results scroll.
+ */
+@Composable
+private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
+    val results = kept.results
+    // The place of the result asked about, so the question stays across a rotation; -1 asks about Delete all.
+    var asking by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Outside the dialog, which the question replaces, so Results comes back where the referee scrolled to.
+    val scroll = rememberScrollState()
+    val context = LocalContext.current
+    // The device's own date and time formats, the 24-hour setting included.
+    val formats = remember(context) { DateFormat.getDateFormat(context) to DateFormat.getTimeFormat(context) }
+    val asked = asking
+    if (asked != null) {
+        ConfirmDeleteResult(
+            all = asked < 0,
+            volumeButtonsScore,
+            onConfirm = {
+                if (asked < 0) kept.onDeleteAll() else results.getOrNull(asked)?.let(kept.onDelete)
+                asking = null
+            },
+            onDismiss = { asking = null },
+        )
+        return
+    }
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
+            BasicText(text = "Results", style = dialogTitle)
+            if (results.isEmpty()) BasicText(text = "No results yet.", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+                results.forEachIndexed { index, result ->
+                    val date = java.util.Date(result.kept.toEpochMilliseconds())
+                    val keptAt = "${formats.first.format(date)} ${formats.second.format(date)}"
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp)
+                            .pointerInput(index) { detectTapGestures(onLongPress = { asking = index }) }
+                            .semantics(mergeDescendants = true) {
+                                onLongClick("Delete this result") {
+                                    asking = index
+                                    true
+                                }
+                            },
+                    ) {
+                        BasicText(text = "$keptAt  ${result.ruleset}", style = dialogNote)
+                        Fencer.entries.forEach { fencer ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                val style = dialogText.copy(color = palette.colour(fencer))
+                                BasicText(text = result.names[fencer] ?: fencer.label, modifier = Modifier.weight(1f).padding(end = 4.dp), style = style)
+                                BasicText(text = result.scores.getValue(fencer).toString(), style = style)
+                            }
+                        }
+                        result.doubles?.let { BasicText(text = "Doubles: $it", style = dialogText) }
+                    }
+                }
+            }
+            // Close stays at the end, with or without Delete all.
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                if (results.isNotEmpty()) Control("Delete all", "Delete all results") { asking = -1 }
+                Spacer(Modifier.weight(1f))
+                Control("Close", "Close the results", onClick = onDismiss)
+            }
+        }
+    }
+}
+
+/** Asks before one result, or [all] of them, are deleted. A tap outside or back cancels. */
+@Composable
+private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
+            BasicText(text = if (all) "Delete all results?" else "Delete this result?", style = dialogTitle)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Control("Cancel", if (all) "Keep the results" else "Keep the result", onClick = onDismiss)
+                Control(if (all) "Delete all" else "Delete", if (all) "Delete all results" else "Delete the result", onClick = onConfirm)
             }
         }
     }
@@ -643,9 +742,9 @@ private fun Heading(text: String) {
     )
 }
 
-/** Asks before a new bout clears the current one. A tap outside or back cancels. */
+/** Asks before a new bout clears the current one, and says the result is kept when the bout has [begun]. A tap outside or back cancels. */
 @Composable
-private fun ConfirmNewBout(volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun ConfirmNewBout(begun: Boolean, volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = "Start a new bout?", style = dialogTitle)
@@ -654,6 +753,7 @@ private fun ConfirmNewBout(volumeButtonsScore: Boolean, onConfirm: () -> Unit, o
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText,
             )
+            if (begun) BasicText(text = "The result is kept in Results.", modifier = Modifier.padding(top = 12.dp), style = dialogText)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Control("Cancel", "Keep the current bout", onClick = onDismiss)
                 Control("New bout", "Clear the current bout", onClick = onConfirm)

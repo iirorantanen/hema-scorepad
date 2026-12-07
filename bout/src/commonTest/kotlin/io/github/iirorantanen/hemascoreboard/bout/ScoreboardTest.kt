@@ -10,10 +10,14 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** The bout store of a device that forgets nothing between launches: a second Scoreboard on it is the next launch. */
-internal class InMemoryBoutStore(private var text: String? = null) : BoutStore {
+internal class InMemoryBoutStore(var text: String? = null, var results: String? = null) : BoutStore {
     override fun read(): String? = text
     override fun write(text: String) {
         this.text = text
+    }
+    override fun readResults(): String? = results
+    override fun writeResults(text: String) {
+        results = text
     }
 }
 

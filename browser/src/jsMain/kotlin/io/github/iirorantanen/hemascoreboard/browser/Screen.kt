@@ -7,6 +7,7 @@ import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
@@ -27,6 +28,7 @@ import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.pointerevents.PointerEvent
+import kotlin.js.Date
 import kotlin.js.json
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -127,6 +129,7 @@ fun showScreen(scoreboard: Scoreboard) {
     element("licences").onclick = { licences.showModal() }
     val privacy = dialog("privacy-dialog")
     element("privacy").onclick = { privacy.showModal() }
+    showResults(scoreboard)
     listOf(pointLog, confirmation, settings).forEach { it.addEventListener("close", { switchRelease() }) }
     // The bout rules stop a step below the lowest bout length and point cap, and set both to the defaults of a different ruleset.
     // A switch and a choice change on their change event, which arrow keys in a choice give as well as a tap.
@@ -225,6 +228,7 @@ private fun draw(bout: BoutState) {
     if (halves.firstElementChild!!.id != left.id) halves.insertBefore(element(left.id), halves.firstElementChild)
     drawTimer(bout)
     element("bout-note").hidden = !bout.begun
+    element("result-note").hidden = !bout.begun
     // Rebuilt only when the rulesets change, so a choice keeps the focus.
     val rulesets = element("rulesets")
     val labels = bout.rulesets.map { it.label }
@@ -322,6 +326,73 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("confirm-delete-ruleset").onclick = {
         replacing?.let { handle(RefereeAction.DeleteRuleset(it)) }
         editor.close()
+    }
+}
+
+/**
+ * Wires Results of index.html, which opens over the settings. Each opening and each deletion reads the results the
+ * Scoreboard keeps afresh, so a result another tab kept or deleted shows as it is.
+ */
+private fun showResults(scoreboard: Scoreboard) {
+    val results = dialog("results-dialog")
+    val confirmation = dialog("delete-result-confirmation")
+    // The result the question asks about, or null for Delete all.
+    var asked: Result? = null
+    fun ask(result: Result?) {
+        asked = result
+        element("delete-result-title").textContent = if (result == null) "Delete all results?" else "Delete this result?"
+        element("keep-result").setAttribute("aria-label", if (result == null) "Keep the results" else "Keep the result")
+        element("confirm-delete-result").apply {
+            textContent = if (result == null) "Delete all" else "Delete"
+            setAttribute("aria-label", if (result == null) "Delete all results" else "Delete the result")
+        }
+        confirmation.showModal()
+    }
+    element("results").onclick = {
+        drawResults(scoreboard.results, ::ask)
+        results.showModal()
+    }
+    element("delete-all-results").onclick = { ask(null) }
+    element("confirm-delete-result").onclick = {
+        val result = asked
+        if (result == null) scoreboard.deleteAllResults() else scoreboard.deleteResult(result)
+        drawResults(scoreboard.results, ::ask)
+    }
+    // A deleted result, or Delete all once hidden, cannot take the focus back: the title of Results takes it.
+    confirmation.addEventListener("close", {
+        if (results.open && !results.contains(document.activeElement)) element("results-title").focus()
+    })
+}
+
+/** Each result, newest first, in Results of index.html. Touch and hold, or the Delete key on a focused result, calls [onAsk]. */
+private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
+    element("no-results").hidden = results.isNotEmpty()
+    element("delete-all-results").hidden = results.isEmpty()
+    val list = element("result-list")
+    list.clear()
+    results.forEach { result ->
+        // The browser's own date and time format.
+        val keptAt = Date(result.kept.toEpochMilliseconds().toDouble()).asDynamic()
+            .toLocaleString(undefined, json("dateStyle" to "short", "timeStyle" to "short")) as String
+        val item = list.appendElement("li") {
+            setAttribute("tabindex", "0")
+            setAttribute("aria-keyshortcuts", "Delete")
+            appendElement("div") {
+                className = "note"
+                textContent = "$keptAt  ${result.ruleset}"
+            }
+            // Red first, whatever the side arrangement.
+            Fencer.entries.forEach { fencer ->
+                appendElement("div") {
+                    className = fencer.id
+                    appendElement("span") { textContent = result.names[fencer] ?: fencer.label }
+                    appendElement("span") { textContent = result.scores.getValue(fencer).toString() }
+                }
+            }
+            result.doubles?.let { appendElement("div") { textContent = "Doubles: $it" } }
+        } as HTMLElement
+        onTapAndHold(item, onTap = {}, onHold = { onAsk(result) })
+        item.onkeydown = { if (it.key == "Delete") onAsk(result) }
     }
 }
 

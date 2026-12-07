@@ -53,6 +53,8 @@
   <div>
     <h1 id="new-bout-title">Start a new bout?</h1>
     <p>This clears the score, the point log and the bout timer.</p>
+    <!-- Shown once the bout has begun. -->
+    <p id="result-note" hidden>The result is kept in Results.</p>
     <form method="dialog">
       <button aria-label="Keep the current bout">Cancel</button>
       <button id="confirm-new-bout" aria-label="Clear the current bout">New bout</button>
@@ -94,6 +96,8 @@
         <button id="point-cap-up" aria-label="Raise the point cap by 1">+1</button>
       </div>
       <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
+      <!-- Results opens over the settings, as the licences do. -->
+      <div><button id="results" aria-label="Show the results">Results</button></div>
       <h2>Device</h2>
       <label class="switch">Flash<input type="checkbox" role="switch" id="flash-switch"></label>
       <label class="switch">Sound<input type="checkbox" role="switch" id="sound-switch"></label>
@@ -158,6 +162,29 @@
     <form method="dialog">
       <button aria-label="Keep the ruleset">Cancel</button>
       <button id="confirm-delete-ruleset" aria-label="Delete the ruleset">Delete</button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the settings, as the licences do. Screen.kt fills it from the results kept: touch and hold on a result,
+     or the Delete key on a focused one, asks before deleting it. -->
+<dialog id="results-dialog" aria-labelledby="results-title">
+  <div>
+    <h1 id="results-title" tabindex="-1" autofocus>Results</h1>
+    <p id="no-results">No results yet.</p>
+    <ol id="result-list" class="scroll"></ol>
+    <form method="dialog">
+      <button type="button" id="delete-all-results" aria-label="Delete all results">Delete all</button>
+      <button aria-label="Close the results">Close</button>
+    </form>
+  </div>
+</dialog>
+<!-- Screen.kt words it for one result or for all of them. -->
+<dialog id="delete-result-confirmation" aria-labelledby="delete-result-title">
+  <div>
+    <h1 id="delete-result-title"></h1>
+    <form method="dialog">
+      <button id="keep-result">Cancel</button>
+      <button id="confirm-delete-result"></button>
     </form>
   </div>
 </dialog>

@@ -18,7 +18,8 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
 - Three themes, chosen in the settings: Standard, light digits on black; Light, for bright light, outdoors or in a glass hall; and Fencer colours, with each half filled with its fencer's colour.
 - Undo takes back the most recent entry, and the point log lists every point, deduction, exchange and double that stands, and can be shared as text.
-- The bout is saved on the device only, and survives an interruption such as a phone call.
+- Results keeps the final score of each bout, with the fencers' names, to look up after the session. One result or all of them can be deleted.
+- The bout and the results are saved on the device only, and the bout survives an interruption such as a phone call.
 
 The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard does.
 
@@ -33,7 +34,7 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 7. To deduct a point, touch and hold that fencer's half: three vibrations.
 8. Tap Undo to take back the most recent entry, and Log to see the point log.
 9. When ten seconds remain, one long vibration signals the last exchange. When a fencer reaches the point cap, the bout timer stops and three medium vibrations signal the end of the bout. With Sound switched on in the settings, the fencers hear both as tones in the same rhythm.
-10. Tap New bout and confirm it to start the next bout with the same settings and side arrangement, and no names.
+10. Tap New bout and confirm it to start the next bout with the same settings and side arrangement, and no names. The finished bout's result is kept: open Results in the settings to look it up.
 
 ## Install
 
