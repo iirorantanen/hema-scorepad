@@ -13,7 +13,7 @@ A variant of the Android app that installs as an app of its own. There are two: 
 _Avoid_: Version as a name for an edition, flavour, variant, Play version, free app
 
 **Bout**:
-One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap or when the last exchange finishes, whichever comes first.
+One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, or when the last exchange finishes, whichever comes first.
 _Avoid_: Match, fight, round
 
 **Exchange**:
@@ -25,8 +25,12 @@ What a fencer landed in an exchange, with a value set by the ruleset. The refere
 _Avoid_: Touch, strike, score as a name for a hit
 
 **Double**:
-An exchange in which, by the referee's call, both fencers hit each other at the same moment, neither hit an answer to the other. It gives both fencers the same, as the ruleset says: under every ruleset, no points. A bout has one count of doubles, not one per fencer. The scoreboard records doubles only with the doubles switch on, and it is off until the referee switches it on.
+An exchange in which, by the referee's call, both fencers hit each other at the same moment, neither hit an answer to the other. It gives both fencers the same, as the ruleset says: under Points only and Nordic 3–2, no points; a custom ruleset can give both fencers from 0 to 9 points. A bout has one count of doubles, not one per fencer. The scoreboard records doubles only with the doubles switch on, and it is off until the referee switches it on.
 _Avoid_: Double hit, mutual hit, simultaneous hit, double kill, afterblow as a name for a double
+
+**Double limit**:
+The number of doubles, set by a custom ruleset, after which the bout ends, lost by both fencers. Only the doubles that stand in the point log count.
+_Avoid_: Doubles cap, max doubles
 
 **Afterblow**:
 A hit a fencer lands just after being hit, in answer to it. The scoreboard does not record which hit was an afterblow: under Nordic 3–2 it enters as a hit like any other.
@@ -61,7 +65,7 @@ The time the bout timer counts down from, chosen by the referee before the bout.
 _Avoid_: Duration, time limit
 
 **Point cap**:
-The score at which a bout ends, chosen by the referee before the bout. It is at least 1. With the point cap switched off, scores are not limited. Under a ruleset without hits no fencer is awarded a point above it; after one fencer reaches it, the other can still be awarded points up to it, and a bout where both reach it is a tie. Under a ruleset with hits the exchange that reaches it can take the score past it, and after that neither fencer is awarded points.
+The score at which a bout ends, chosen by the referee before the bout. It is at least 1. With the point cap switched off, scores are not limited. Under a ruleset without hits no fencer is awarded a point above it; after one fencer reaches it, the other can still be awarded points up to it, and a bout where both reach it is a tie. Under a ruleset with hits the exchange that reaches it can take the score past it, and after that neither fencer is awarded points. Under any ruleset a double that gives points can take a score past it.
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
@@ -113,7 +117,7 @@ Taking back the most recent entry in the point log, whole, as if it had never be
 _Avoid_: Revert, correction, remove point
 
 **Signal**:
-Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
+Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap or the doubles reach the double limit. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
 _Avoid_: Alert, notification, haptic
 
 **Pulse**:

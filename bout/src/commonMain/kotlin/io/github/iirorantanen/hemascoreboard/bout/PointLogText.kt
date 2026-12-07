@@ -10,9 +10,9 @@ val Fencer.label: String get() = when (this) {
 /** Each fencer's hit, as the point log and the confirm control name them: "Red 3, Blue no hit". */
 fun Map<Fencer, Int>.hitsText(): String = Fencer.entries.joinToString(", ") { "${it.label} ${this[it] ?: "no hit"}" }
 
-/** What an entry gave, without an exchange's hits: "Red", "Blue −1", "Blue +1", "Red +3, Blue +2", "No points", "Double" or "Red warning". */
+/** What an entry gave, without an exchange's hits: "Red", "Blue −1", "Blue +1", "Red +3, Blue +2", "No points", "Double", "Double +2 each" or "Red warning". */
 fun LoggedPoint.label(): String = when {
-    double -> "Double"
+    double -> if (points == 0) "Double" else "Double +$points each"
     eachHitCounts -> Fencer.entries.filter { it in hits }.joinToString(", ") { "${it.label} +${hits[it]}" }
     fencer == null -> "No points"
     warning -> "${fencer.label} warning"
