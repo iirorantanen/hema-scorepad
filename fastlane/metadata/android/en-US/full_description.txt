@@ -12,4 +12,4 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 • An interruption, a phone call for example, does not lose the bout: the bout timer pauses, and the bout comes back with its score and point log.
 • The screen stays awake while the app is in the foreground.
 
-The bout and the kept results are saved on the device only. The scoreboard sends nothing by itself: the app has no internet permission. The bout leaves it only when the referee shares the point log, as text, to an app the referee chooses.
+The bout, the kept results and the pool are saved on the device only. The scoreboard sends nothing by itself: the app has no internet permission. The bout leaves it only when the referee shares the point log, as text, to an app the referee chooses.
