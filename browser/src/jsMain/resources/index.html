@@ -27,7 +27,12 @@
     <!-- The double control, on the divider at the top. Shown with the doubles switch on. -->
     <button id="double" hidden></button>
   </div>
-  <button id="timer"><span id="last-exchange" hidden>Last exchange</span><span></span></button>
+  <!-- The bout timer, with the steps that correct its reading either side of it, shown while it is paused. -->
+  <div id="bout-timer">
+    <button id="timer-down" class="timer-step" aria-label="Take 5 seconds off the bout timer" hidden>−5</button>
+    <button id="timer"><span id="last-exchange" hidden>Last exchange</span><span></span></button>
+    <button id="timer-up" class="timer-step" aria-label="Add 5 seconds to the bout timer" hidden>+5</button>
+  </div>
   <!-- A screen reader says what Screen.kt writes here. It reads the accessible name of the bout timer only on focus. -->
   <p id="announcement" aria-live="polite"></p>
   <div id="controls">

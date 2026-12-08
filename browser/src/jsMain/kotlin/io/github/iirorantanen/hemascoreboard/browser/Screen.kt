@@ -124,6 +124,14 @@ fun showScreen(scoreboard: Scoreboard) {
     element("confirm-exchange").onclick = { handle(RefereeAction.ConfirmExchange) }
     element("double").onclick = { handle(RefereeAction.RecordDouble) }
     element("timer").onclick = { handle(RefereeAction.ToggleTimer) }
+    listOf("timer-down" to false, "timer-up" to true).forEach { (id, add) ->
+        element(id).onclick = {
+            handle(RefereeAction.CorrectTimer(add))
+            // The new reading is said after a step, and "Last exchange" with it, as the Android app's live regions say them.
+            val bout = scoreboard.bout
+            element("announcement").textContent = "Bout timer ${bout.timeRemaining.reading()}" + if (bout.inLastExchange) ", last exchange" else ""
+        }
+    }
     element("undo").onclick = { handle(RefereeAction.Undo) }
     val pointLog = dialog("point-log")
     element("log").onclick = {
@@ -720,7 +728,13 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
 
 private fun drawTimer(bout: BoutState) {
     val timer = element("timer")
-    timer.hidden = !bout.settings.timerOn
+    element("bout-timer").hidden = !bout.settings.timerOn
+    // Before the name check below: +5 from a paused 2:59.5, which reads 3:00, to the bout length leaves the name as it was.
+    for ((id, add) in listOf("timer-down" to false, "timer-up" to true)) {
+        val step = element(id) as HTMLButtonElement
+        step.hidden = !bout.timerCorrectionOffered
+        step.disabled = !bout.timerCanBeCorrected(add)
+    }
     val reading = bout.timeRemaining.reading()
     val name = "Bout timer $reading" + (if (bout.inLastExchange) ", last exchange" else "") +
         if (bout.timerRunning) ", pause" else ", start"
@@ -729,11 +743,12 @@ private fun drawTimer(bout: BoutState) {
     if (timer.getAttribute("aria-label") == name) return
     timer.setAttribute("aria-label", name)
     timer.classList.toggle("running", bout.timerRunning)
-    element("last-exchange").hidden = !bout.inLastExchange
+    val lastExchange = element("last-exchange")
+    // Written only when "Last exchange" shows or goes, so a screen reader says it once, as the Android app's live region
+    // does, also when a step's announcement of the reading came in between.
+    if (lastExchange.hidden == bout.inLastExchange) element("announcement").textContent = if (bout.inLastExchange) lastExchange.textContent else ""
+    lastExchange.hidden = !bout.inLastExchange
     timer.lastElementChild!!.textContent = reading
-    // Written only when it changes, so a screen reader says "Last exchange" once, as the Android app's live region does.
-    val announcement = if (bout.inLastExchange) element("last-exchange").textContent else ""
-    if (element("announcement").textContent != announcement) element("announcement").textContent = announcement
 }
 
 /** Every entry still standing, oldest first. */
