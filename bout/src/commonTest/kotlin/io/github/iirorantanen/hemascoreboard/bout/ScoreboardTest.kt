@@ -231,7 +231,7 @@ class ScoreboardTest {
     fun `a bout brought back gives no signal, and does not repeat the last-exchange or end-of-bout signal`() {
         val store = InMemoryBoutStore()
         val scoreboard = Scoreboard(store) {}
-        scoreboard.handle(RefereeAction.ChangeSettings(Settings(boutLength = 1.minutes, pointCap = 1)))
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(boutLength = 1.minutes, pointCap = 2)))
         scoreboard.handle(RefereeAction.ToggleTimer)
         scoreboard.elapse(51.seconds)
         scoreboard.handle(RefereeAction.AwardPoint(Fencer.RED))
@@ -243,9 +243,15 @@ class ScoreboardTest {
         nextLaunch.handle(RefereeAction.ToggleTimer)
         val later = nextLaunch.elapse(1.seconds)
         nextLaunch.handle(RefereeAction.AwardPoint(Fencer.RED))
-        nextLaunch.handle(RefereeAction.AwardPoint(Fencer.BLUE))
 
         assertEquals(8.seconds, later.timeRemaining)
+        assertEquals(listOf(Signal.RED_POINT, Signal.END_OF_BOUT), signals)
+
+        signals.clear()
+        val launchAfterEnd = Scoreboard(store) { signals += it }
+        launchAfterEnd.handle(RefereeAction.AwardPoint(Fencer.RED))
+        launchAfterEnd.handle(RefereeAction.AwardPoint(Fencer.BLUE))
+
         assertEquals(listOf(Signal.BLUE_POINT), signals)
     }
 

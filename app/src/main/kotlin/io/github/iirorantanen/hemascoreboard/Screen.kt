@@ -1392,7 +1392,8 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
         // clickable comes before the padding so the whole bar is the tap target.
         Modifier
             .fillMaxWidth()
-            .clickable(enabled = !LocalJudging.current, onClickLabel = if (running) "Pause the bout timer" else "Start the bout timer") {
+            // Once the bout has ended at the point cap a paused bout timer offers no start, and is announced as unavailable.
+            .clickable(enabled = !LocalJudging.current && (running || bout.timerCanBeStarted), onClickLabel = if (running) "Pause the bout timer" else "Start the bout timer") {
                 onAction(RefereeAction.ToggleTimer)
             }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))

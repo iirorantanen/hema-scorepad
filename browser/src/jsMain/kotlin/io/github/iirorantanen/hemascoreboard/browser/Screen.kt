@@ -799,11 +799,17 @@ private fun drawTimer(bout: BoutState) {
     }
     val reading = bout.timeRemaining.reading()
     val name = "Bout timer $reading" + (if (bout.inLastExchange) ", last exchange" else "") +
-        if (bout.timerRunning) ", pause" else ", start"
+        when {
+            bout.timerRunning -> ", pause"
+            bout.timerCanBeStarted -> ", start"
+            else -> ""
+        }
     // The accessible name says everything the bout timer shows. A running bout timer is drawn every frame,
     // and only a changed name touches the page.
     if (timer.getAttribute("aria-label") == name) return
     timer.setAttribute("aria-label", name)
+    // aria-disabled, not disabled, so the bout timer stays focusable and its reading can still be read.
+    timer.setAttribute("aria-disabled", (!bout.timerRunning && !bout.timerCanBeStarted).toString())
     timer.classList.toggle("running", bout.timerRunning)
     val lastExchange = element("last-exchange")
     // Written only when "Last exchange" shows or goes, so a screen reader says it once, as the Android app's live region
