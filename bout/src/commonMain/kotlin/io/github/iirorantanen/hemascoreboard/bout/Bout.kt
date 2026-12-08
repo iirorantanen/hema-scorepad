@@ -727,10 +727,11 @@ data class BoutState(
     val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
 
     /**
-     * A tap would start the bout timer: it is switched on, has time left or counts up, and no score has reached the point cap, which
-     * ends the bout. A deduction or an undo that takes every score back below the point cap lets it be started again.
+     * A tap would start the bout timer: it is switched on, has time left or counts up, and neither a score has reached the point cap
+     * nor the doubles the double limit, either of which ends the bout. A deduction or an undo that opens the bout again lets it be
+     * started again.
      */
-    val timerCanBeStarted: Boolean get() = settings.timerOn && (timeRemaining > Duration.ZERO || settings.countUpOn) && !reachedPointCap
+    val timerCanBeStarted: Boolean get() = settings.timerOn && (timeRemaining > Duration.ZERO || settings.countUpOn) && !reachedPointCap && !reachedDoubleLimit
 
     /** A correction of the bout timer is offered, its steps shown: the bout timer is switched on and paused. */
     val timerCorrectionOffered: Boolean get() = settings.timerOn && !timerRunning
