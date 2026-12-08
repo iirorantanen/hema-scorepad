@@ -16,7 +16,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Signal
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
 
 /**
  * Holds the Scoreboard, the signal player and the link to judges, so the bout, the signals still waiting to play and the link survive rotation.
@@ -59,6 +59,7 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     fun handle(action: RefereeAction) {
         bout = scoreboard.handle(action)
+        if (!bout.timerRunning) stopFrames()
         if (action == RefereeAction.NewBout) results = scoreboard.results
         pool = scoreboard.pool
     }
@@ -97,10 +98,21 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     fun leaveForeground() {
         bout = scoreboard.leaveForeground()
         judges.leaveForeground()
+        stopFrames()
     }
 
-    fun elapse(elapsed: Duration) {
-        bout = scoreboard.elapse(elapsed)
+    // The time of the bout timer's last frame, kept here so that the time a rotation takes to recreate the activity
+    // is counted. Null while the bout timer does not run, so a paused stretch is never counted.
+    private var lastFrame: Long? = null
+
+    /** Tells the Scoreboard how long has passed since the last frame the bout timer ran in. Frame times come from a monotonic clock. */
+    fun frame(nanos: Long) {
+        lastFrame?.let { bout = scoreboard.elapse((nanos - it).nanoseconds) }
+        lastFrame = nanos.takeIf { bout.timerRunning }
+    }
+
+    fun stopFrames() {
+        lastFrame = null
     }
 
     override fun onCleared() {
