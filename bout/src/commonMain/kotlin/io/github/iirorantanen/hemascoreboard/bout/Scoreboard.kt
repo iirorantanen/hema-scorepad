@@ -285,6 +285,18 @@ class Scoreboard(
         )
     }
 
+    /**
+     * Deletes the recorded score of the bout at [place] in the order of the [pool]th pool, which leaves that bout not
+     * fenced, while that bout [Pool.counts] and the elimination has not started. The bout on the scoreboard stays as it
+     * is, a pool bout still the pool bout.
+     */
+    fun deleteRecordedScore(place: Int, pool: Int = 0) {
+        if (elimination != null) return
+        val pools = pools
+        val deleting = pools.getOrNull(pool)?.takeIf { place in it.scores && it.counts(place) } ?: return
+        keepPools(pools, pool, deleting.copy(scores = deleting.scores - place, lostByBoth = deleting.lostByBoth - place))
+    }
+
     /** Next bout: records the score of the pool bout on the scoreboard, then opens its pool's [Pool.nextBout], or does nothing when there is none. */
     fun nextBout(): BoutState {
         val index = pools.indexOfFirst { it.onScoreboard != null }

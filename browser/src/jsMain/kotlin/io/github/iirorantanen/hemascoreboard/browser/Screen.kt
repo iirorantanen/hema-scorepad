@@ -22,6 +22,7 @@ import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
@@ -113,8 +114,12 @@ private fun onTapAndHold(element: HTMLElement, onTap: () -> Unit, onHold: () -> 
     listOf("pointerup", "pointerleave", "pointercancel").forEach {
         element.addEventListener(it, { window.clearTimeout(holdTimer) })
     }
-    // The click that ends a hold is not also a tap.
-    element.onclick = { if (held) held = false else onTap() }
+    // The click that ends a hold is not also a tap. A question the hold opened can take that click, so a keyboard's click
+    // (detail 0) after it is still a tap.
+    element.onclick = {
+        if (held && it.detail != 0) held = false else onTap()
+        held = false
+    }
 }
 
 /** A dialog in index.html. A tap outside closes it. */
@@ -821,14 +826,22 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             val recorded = if (counts) open.recordedText(place) else "Not counted"
             // Once the elimination has started, no pool bout opens.
             val opens = counts && elimination == null
+            // A recorded bout that opens has its score deleted after a question, on a hold or the Delete key, as a result does.
+            val deletes = opens && place in open.scores
             bouts.appendElement("li") {
                 val button = appendElement("button") {
                     // A bout that does not count is dimmed and does not open; one fixed by the elimination keeps its colours.
                     className = if (counts && !opens) "pool-bout fixed" else "pool-bout"
                     if (!opens) setAttribute("disabled", "")
+                    if (deletes) setAttribute("aria-keyshortcuts", "Delete")
                     setAttribute(
                         "aria-label",
-                        if (counts) (if (opens) "Open the bout " else "") + against + recorded?.let { ", recorded $it" }.orEmpty() else "$against, not counted",
+                        if (counts) {
+                            (if (opens) "Open the bout " else "") + against + recorded?.let { ", recorded $it" }.orEmpty() +
+                                if (deletes) ", hold to delete the recorded score" else ""
+                        } else {
+                            "$against, not counted"
+                        },
                     )
                     appendElement("span") {
                         // Each name in its fencer's colour, Red first.
@@ -842,7 +855,20 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                     }
                     appendElement("span") { textContent = recorded.orEmpty() }
                 } as HTMLElement
-                button.onclick = { onOpen(place, shown) }
+                // Asked from the stored pool, and Delete deletes only the score the question named, so a score another
+                // tab recorded since stays.
+                val askDelete = {
+                    val stored = scoreboard.pools.getOrNull(shown)?.takeIf { deletes && place in it.scores && it.counts(place) }
+                    if (stored != null) {
+                        val named = stored.scores[place]
+                        ask("Delete the recorded score?", stored.deleteText(place), "Keep the score", "Delete", "Delete the recorded score") {
+                            if (scoreboard.pools.getOrNull(shown)?.scores?.get(place) == named) scoreboard.deleteRecordedScore(place, shown)
+                        }
+                    }
+                }
+                // A hold never also opens the bout.
+                onTapAndHold(button, onTap = { onOpen(place, shown) }, onHold = askDelete)
+                button.onkeydown = { if (it.key == "Delete") askDelete() }
                 if (place == open.onScoreboard) {
                     val bout = scoreboard.bout
                     appendElement("p") {

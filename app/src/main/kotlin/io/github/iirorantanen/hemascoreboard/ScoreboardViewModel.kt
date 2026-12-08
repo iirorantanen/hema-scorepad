@@ -123,6 +123,11 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         drawPools()
     }
 
+    fun deleteRecordedScore(place: Int, pool: Int) {
+        scoreboard.deleteRecordedScore(place, pool)
+        drawPools()
+    }
+
     fun nextBout() {
         bout = scoreboard.nextBout()
         results = scoreboard.results
