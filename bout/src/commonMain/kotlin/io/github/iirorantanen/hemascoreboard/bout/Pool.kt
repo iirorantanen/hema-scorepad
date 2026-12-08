@@ -46,6 +46,8 @@ data class Pool internal constructor(
     internal val settings: Settings,
     /** The recorded score of each bout, by its place in the [order]. */
     val scores: Map<Int, Map<Fencer, Int>> = emptyMap(),
+    /** The places in the [order] of the bouts recorded after they ended at the double limit: each is lost by both fencers. */
+    val lostByBoth: Set<Int> = emptySet(),
     /** The place in the [order] of the bout on the scoreboard, or null when the scoreboard holds none of the pool's. */
     val onScoreboard: Int? = null,
 ) {
@@ -64,7 +66,8 @@ data class Pool internal constructor(
     }
 
     /**
-     * A row per fencer, from the recorded scores only: a bout is won by the higher score, and equal scores are a tie.
+     * A row per fencer, from the recorded scores only: a bout [lostByBoth] is lost by both fencers, any other is won by
+     * the higher score, and equal scores are a tie. Every recorded score counts in points scored and received.
      * Ordered by wins, then points scored minus received, then points scored, then the order the names were entered.
      */
     val table: List<PoolRow>
@@ -72,13 +75,14 @@ data class Pool internal constructor(
             val fenced = scores.mapNotNull { (place, score) ->
                 val bout = order[place]
                 val fencer = Fencer.entries.firstOrNull { bout[it] == name } ?: return@mapNotNull null
-                score.getValue(fencer) to score.getValue(Fencer.entries.first { it != fencer })
+                Triple(score.getValue(fencer), score.getValue(Fencer.entries.first { it != fencer }), place in lostByBoth)
             }
+            val counted = fenced.filterNot { it.third }
             PoolRow(
                 name,
-                won = fenced.count { (own, other) -> own > other },
-                tied = fenced.count { (own, other) -> own == other },
-                lost = fenced.count { (own, other) -> own < other },
+                won = counted.count { (own, other) -> own > other },
+                tied = counted.count { (own, other) -> own == other },
+                lost = fenced.count { (own, other, lost) -> lost || own < other },
                 scored = fenced.sumOf { it.first },
                 received = fenced.sumOf { it.second },
             )
@@ -86,12 +90,23 @@ data class Pool internal constructor(
 }
 
 // The settings of the pool's start on the first line, then the place of the bout on the scoreboard or "-", a line
-// "name <name>" per fencer in the order entered, and a line "score <place> <red> <blue>" per recorded score.
+// "name <name>" per fencer in the order entered, and a line "score <place> <red> <blue>" per recorded score, with
+// " lost" at its end for a bout lost by both, so a pool with none reads in a release that does not know the word.
+
+private const val LOST_WORD = "lost"
+
+/** After the recorded score of a bout [Pool.lostByBoth] in the bout order, as it shows and as a screen reader reads it. */
+const val LOST_BY_BOTH = ", lost by both"
+
+/** The line the questions that record a pool bout's score add under its names and scores when it has ended at the double limit. */
+const val DOUBLE_LIMIT_NOTE = "\nLost by both: the double limit was reached."
 
 internal fun Pool.toText(): String = (
     listOf(settings.toText(), "${onScoreboard ?: "-"}") +
         names.map { "name $it" } +
-        scores.map { (place, score) -> "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" }
+        scores.map { (place, score) ->
+            "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" + if (place in lostByBoth) " $LOST_WORD" else ""
+        }
     ).joinToString("\n")
 
 /** The pool [toText] wrote, or null for no pool: for no text, an ended pool's empty text, or text that is not such a pool, as one a later release saved may not be. */
@@ -103,14 +118,15 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
         val (nameLines, scoreLines) = lines.drop(2).partition { it.startsWith("name ") }
         val names = nameLines.map { it.removePrefix("name ") }
         require(poolNamesProblem(names) == null && names.all { cleanedName(it) == it })
+        // By place, the last line of a place standing for its score and its lost by both alike.
+        val recorded = scoreLines.map { line ->
+            line.split(' ').also { require(it[0] == "score" && (it.size == 4 || it.size == 5 && it[4] == LOST_WORD)) }
+        }.associateBy { it[1].toInt() }
         Pool(
             names,
             readSettings(lines[0]),
-            scores = scoreLines.associate { line ->
-                val (word, place, red, blue) = line.split(' ').also { require(it.size == 4) }
-                require(word == "score")
-                place.toInt() to mapOf(Fencer.RED to red.toInt(), Fencer.BLUE to blue.toInt())
-            },
+            scores = recorded.mapValues { (_, words) -> mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt()) },
+            lostByBoth = recorded.filterValues { it.size == 5 }.keys,
             onScoreboard = lines[1].takeIf { it != "-" }?.toInt(),
         ).also { pool -> require((pool.scores.keys + listOfNotNull(pool.onScoreboard)).all { it in pool.order.indices }) }
     }

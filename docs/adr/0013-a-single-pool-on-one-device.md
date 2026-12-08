@@ -4,7 +4,7 @@ The Stage 1 spec (#1), `README.md` and `GLOSSARY.md` said "It is not a tournamen
 
 `README.md`, `GLOSSARY.md` and the store listing's full description now say: "It can also run a small tournament on one phone, with no internet connection: one pool of three to eight fencers."
 
-The pool reuses the bout unchanged. Every bout of a pool is fenced under the settings of the pool's start: the pool keeps a copy of its ruleset, as a bout does (ADR 0012), with the bout length, the point cap and the doubles switch, and those settings cannot be changed until the pool ends. The scoreboard still never decides when a bout is over: the referee records the score, and recording again replaces it. Only the pool table counts wins, by the higher recorded score; the halves still declare no winner.
+The pool reuses the bout unchanged. Every bout of a pool is fenced under the settings of the pool's start: the pool keeps a copy of its ruleset, as a bout does (ADR 0012), with the bout length, the point cap and the doubles switch, and those settings cannot be changed until the pool ends. The scoreboard still never decides when a bout is over: the referee records the score, and recording again replaces it. Only the pool table counts wins, by the higher recorded score; the halves still declare no winner. A bout recorded after it ended at a custom ruleset's double limit counts as lost by both fencers, as the glossary's **Double limit** says such a bout ends.
 
 ## Considered Options
 

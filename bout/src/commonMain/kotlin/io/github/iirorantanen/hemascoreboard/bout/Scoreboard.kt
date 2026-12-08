@@ -115,11 +115,21 @@ class Scoreboard(
         return bout
     }
 
-    /** Stores the score of the pool bout on the scoreboard, once it has begun, in place of any recorded before. */
+    /**
+     * Stores the score of the pool bout on the scoreboard, once it has begun, and whether it ended at the double limit,
+     * in place of any recorded before.
+     */
     fun recordScore() {
         val pool = pool ?: return
         val place = pool.onScoreboard ?: return
-        if (bout.begun) keepPool(pool.copy(scores = pool.scores + (place to Fencer.entries.associateWith(bout::score))))
+        if (bout.begun) {
+            keepPool(
+                pool.copy(
+                    scores = pool.scores + (place to Fencer.entries.associateWith(bout::score)),
+                    lostByBoth = if (bout.reachedDoubleLimit) pool.lostByBoth + place else pool.lostByBoth - place,
+                ),
+            )
+        }
     }
 
     /** Next bout: records the score of the pool bout on the scoreboard, then opens the pool's [Pool.nextBout], or does nothing when there is none. */

@@ -102,10 +102,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LOST_BY_BOTH
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
@@ -410,6 +412,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             Question(
                 "Record the score and open the next bout?",
                 Fencer.entries.joinToString(" – ") { "${onScoreboard.getValue(it)} ${bout.score(it)}" } +
+                    (if (bout.reachedDoubleLimit) DOUBLE_LIMIT_NOTE else "") +
                     "\nNext: " + Fencer.entries.joinToString(" – ") { next.getValue(it) },
                 cancel = "Leave the score unrecorded",
                 confirm = "Next bout",
@@ -871,7 +874,7 @@ private fun PoolDialog(
             )
             asked == ASK_RECORD && onScoreboard != null -> Question(
                 "Record the score?",
-                Fencer.entries.joinToString(" – ") { "${onScoreboard.getValue(it)} ${bout.score(it)}" },
+                Fencer.entries.joinToString(" – ") { "${onScoreboard.getValue(it)} ${bout.score(it)}" } + if (bout.reachedDoubleLimit) DOUBLE_LIMIT_NOTE else "",
                 cancel = "Leave the score unrecorded",
                 confirm = "Record",
                 confirmLabel = "Record the score",
@@ -942,7 +945,12 @@ private fun PoolDialog(
                                 modifier = Modifier.weight(1f).padding(end = 4.dp),
                                 style = dialogText,
                             )
-                            if (recorded != null) BasicText(text = Fencer.entries.joinToString("–") { "${recorded.getValue(it)}" }, style = dialogText)
+                            if (recorded != null) {
+                                BasicText(
+                                    text = Fencer.entries.joinToString("–") { "${recorded.getValue(it)}" } + if (place in pool.lostByBoth) LOST_BY_BOTH else "",
+                                    style = dialogText,
+                                )
+                            }
                         }
                         if (current) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

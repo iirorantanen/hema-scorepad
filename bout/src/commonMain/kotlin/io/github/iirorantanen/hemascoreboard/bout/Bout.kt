@@ -504,7 +504,7 @@ data class BoutState(
     }
 
     /** The doubles in the point log have reached the ruleset's double limit: the bout has ended, lost by both fencers. */
-    internal val reachedDoubleLimit: Boolean get() = settings.ruleset.doubleLimitOn && doubles >= settings.ruleset.doubleLimit
+    val reachedDoubleLimit: Boolean get() = settings.ruleset.doubleLimitOn && doubles >= settings.ruleset.doubleLimit
 
     /** Until the point cap or the double limit ends the bout: under a ruleset with hits, the referee or a judge can enter hits. */
     val hitsCanBeEntered: Boolean get() = !reachedPointCap && !reachedDoubleLimit
