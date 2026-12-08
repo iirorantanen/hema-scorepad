@@ -145,6 +145,9 @@ private data class Palette(
     val onLit get() = if (filled) Color.Black else background
 }
 
+/** The edge of a zone, Confirm, Double and a Warning control, in the grey that outlines a dialog's controls. Drawn inside, so it changes no size. None on a filled half. */
+private fun Modifier.outline(palette: Palette) = if (palette.filled) this else border(1.dp, palette.disabled)
+
 // The contrast each theme meets is worked out in the pull request of #76: score digits at least 7:1 on their half.
 // Standard's Red is lightened from pure red so it reaches 7:1 on black.
 private val standard = Palette(
@@ -155,7 +158,7 @@ private val standard = Palette(
     text = Color.White,
     dim = Color.LightGray,
     disabled = Color.Gray,
-    divider = Color.DarkGray,
+    divider = Color.Gray,
     lastExchange = Color.Yellow,
     flash = Color.White,
 )
@@ -170,7 +173,7 @@ private val Theme.palette get() = when (this) {
         text = Color.Black,
         dim = Color(0xFF404040),
         disabled = Color(0xFF666666),
-        divider = Color(0xFFBBBBBB),
+        divider = Color(0xFF666666),
         lastExchange = Color(0xFF8A5700),
         flash = Color.Black,
     )
@@ -1313,6 +1316,7 @@ private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, deduct: Str
             .weight(1f)
             .fillMaxWidth()
             .background(if (lit) palette.lit(fencer) else palette.surface)
+            .outline(palette)
             .combinedClickable(
                 onClickLabel = if (lit) "Clear ${fencer.label}'s hit of $hit" else "Enter a hit of $hit for ${fencer.label}",
                 onLongClickLabel = deduct,
@@ -1343,6 +1347,7 @@ private fun ConfirmExchange(hits: Map<Fencer, Int>, onAction: (RefereeAction) ->
         text = "Confirm",
         modifier = modifier
             .background(palette.surface)
+            .outline(palette)
             .clickable(onClickLabel = "Confirm the exchange", role = Role.Button) { onAction(RefereeAction.ConfirmExchange) }
             // In the name, not only the hint, which a screen reader can be set to skip.
             .semantics { contentDescription = "Confirm the exchange: ${hits.hitsText()}" }
@@ -1360,6 +1365,7 @@ private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modif
             // Below the status bar or a cutout, as the scores are.
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .background(palette.surface)
+            .outline(palette)
             .clickable(onClickLabel = "Record a double", role = Role.Button) { onAction(RefereeAction.RecordDouble) }
             // In the name, not only the hint, which a screen reader can be set to skip.
             .semantics { contentDescription = "Double $doubles, record a double" }
@@ -1380,6 +1386,7 @@ private fun WarningControl(fencer: Fencer, warnings: Int, outside: WindowInsetsS
             // Below the status bar or a cutout, and clear of one on its half's edge, as the scores are.
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + outside))
             .background(palette.surface)
+            .outline(palette)
             .clickable(onClickLabel = "Record a warning for ${fencer.label}", role = Role.Button) { onAction(RefereeAction.RecordWarning(fencer)) }
             // In the name, not only the hint, which a screen reader can be set to skip.
             .semantics { contentDescription = "${fencer.label} warning $warnings, record a warning for ${fencer.label}" }
