@@ -22,6 +22,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_COSTS_FROM
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
@@ -50,6 +51,7 @@ import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
+import io.github.iirorantanen.hemascoreboard.bout.warningCostText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withWay
@@ -541,6 +543,9 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("ruleset-exchange-limit-down").onclick = { edit(draft.stepped(exchangeLimitSteps = -1)) }
     element("ruleset-exchange-limit-up").onclick = { edit(draft.stepped(exchangeLimitSteps = 1)) }
     element("ruleset-exchange-limit-switch").onchange = { edit(draft.copy(exchangeLimitOn = !draft.exchangeLimitOn)) }
+    element("ruleset-warning-cost-down").onclick = { edit(draft.stepped(warningCostSteps = -1)) }
+    element("ruleset-warning-cost-up").onclick = { edit(draft.stepped(warningCostSteps = 1)) }
+    element("ruleset-warning-cost-switch").onchange = { edit(draft.copy(warningCostOn = !draft.warningCostOn)) }
     element("ruleset-bout-length-down").onclick = { edit(draft.stepped(boutLengthSteps = -1)) }
     element("ruleset-bout-length-up").onclick = { edit(draft.stepped(boutLengthSteps = 1)) }
     element("ruleset-bout-length-switch").onchange = { edit(draft.copy(timerOn = !draft.timerOn)) }
@@ -1205,6 +1210,10 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     element("ruleset-exchange-limit-switch").setAttribute("aria-label", "Bout ends after ${draft.exchangeLimitText}")
     (element("ruleset-exchange-limit-down") as HTMLButtonElement).disabled = draft.exchangeLimit == EXCHANGE_LIMITS.first
     (element("ruleset-exchange-limit-up") as HTMLButtonElement).disabled = draft.exchangeLimit == EXCHANGE_LIMITS.last
+    drawSetting("ruleset-warning-cost", draft.warningCostOn, draft.warningCostText)
+    element("ruleset-warning-cost-switch").setAttribute("aria-label", "Warnings cost a point, ${draft.warningCostText.lowercase()}")
+    (element("ruleset-warning-cost-down") as HTMLButtonElement).disabled = draft.warningCostFrom == WARNING_COSTS_FROM.first
+    (element("ruleset-warning-cost-up") as HTMLButtonElement).disabled = draft.warningCostFrom == WARNING_COSTS_FROM.last
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
     drawSteps("ruleset-bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
     // Shown whatever the bout length's switch, as the ruleset keeps the time either way.

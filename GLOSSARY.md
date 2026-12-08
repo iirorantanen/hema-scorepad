@@ -129,7 +129,7 @@ One point the referee takes off a fencer's score, recorded in the point log. A s
 _Avoid_: Penalty, minus point, negative point
 
 **Warning**:
-A mark the referee gives one fencer for conduct, outside any exchange, recorded in the point log. It changes no score, and the scoreboard records warnings only with the warnings switch on, which is off until the referee switches it on. Where a ruleset costs a point for a warning, the referee makes a deduction.
+A mark the referee gives one fencer for conduct, outside any exchange, recorded in the point log. It changes no score, except under a custom ruleset whose warnings cost a point: from the warning the ruleset sets onwards, each of that fencer's warnings also takes one point, or one hit point, as a deduction does. The scoreboard records warnings only with the warnings switch on, which is off until the referee switches it on.
 _Avoid_: Card, caution, penalty
 
 **Point log**:
