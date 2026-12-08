@@ -36,7 +36,11 @@ class Scoreboard(
     private val announce: (String) -> Unit = {},
     private val giveSignal: (Signal) -> Unit,
 ) {
-    var bout: BoutState = store.read()?.let { BoutState.fromText(it) ?: BoutState.newBoutFromText(it) } ?: BoutState()
+    // Only a scoreboard with nothing saved starts in simple mode: settings that do not read were a referee's own.
+    var bout: BoutState = when (val text = store.read()) {
+        null -> BoutState(nextSettings = Settings(simpleModeOn = true))
+        else -> BoutState.fromText(text) ?: BoutState.newBoutFromText(text) ?: BoutState()
+    }
         private set
 
     /**

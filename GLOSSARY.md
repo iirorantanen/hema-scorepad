@@ -69,8 +69,12 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch and the theme are the exceptions: they take effect at once. While a pool is open, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
+The simple mode switch, the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch and the theme are the exceptions: they take effect at once. While a pool is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
 _Avoid_: Preferences, options
+
+**Simple mode**:
+A setting, on for a new scoreboard, that hides every setting but the bout length and the point cap and fences the bout under Points only with doubles, warnings, the flash, the sound and the volume buttons off, keeping the referee's own choices for when it is switched off. It is not a ruleset or a theme.
+_Avoid_: Basic mode, easy mode, beginner mode
 
 **Theme**:
 How the display looks: its shades, its background and its font. Standard is the theme the scoreboard has always had, light digits on black; Light and Fencer colours are the others and come with Deluxe. A theme never changes which fencer a colour stands for: Red stays red and Blue stays blue. A flash still tells a point, which lights one half, from every other signal, which lights the whole display.

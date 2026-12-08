@@ -108,7 +108,7 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
     }
 }
 
-/** [changed] with the ruleset, the bout length, the point cap and the doubles switch of the pool's start. */
+/** [changed] with the ruleset, the bout length, the point cap, the doubles switch and simple mode of the pool's start. */
 internal fun Pool.fixed(changed: Settings) = changed.copy(
     ruleset = settings.ruleset,
     boutLength = settings.boutLength,
@@ -116,4 +116,5 @@ internal fun Pool.fixed(changed: Settings) = changed.copy(
     pointCap = settings.pointCap,
     pointCapOn = settings.pointCapOn,
     doublesOn = settings.doublesOn,
+    simpleModeOn = settings.simpleModeOn,
 )

@@ -55,7 +55,7 @@ class ThemeTest {
     @Test
     fun `the theme chosen during a bout comes back at the next launch, with a built-in and with a custom ruleset`() {
         for (ruleset in listOf(Ruleset.POINTS_ONLY, counter)) {
-            val store = InMemoryBoutStore()
+            val store = storeOutOfSimpleMode()
             val scoreboard = Scoreboard(store) {}
             scoreboard.handle(RefereeAction.SaveRuleset(counter))
             scoreboard.handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(ruleset = ruleset)))

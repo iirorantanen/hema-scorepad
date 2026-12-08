@@ -423,9 +423,10 @@ private val dialogText @Composable get() = TextStyle(color = palette.text, fontS
 private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 
 /**
- * The fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch, the warnings switch, Results
- * and Pool; Device, with the flash, sound and volume buttons switches; About. Closes on a tap outside or back. While a [pool]
- * is open, the controls the bout rules then ignore are unavailable: those of the ruleset, the bout length, the point cap and
+ * The Simple mode switch, the fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch, the warnings switch, Results
+ * and Pool; Device, with the flash, sound and volume buttons switches; About. In simple mode, only the switch, the bout
+ * length, the point cap and About. Closes on a tap outside or back. While a [pool]
+ * is open, the controls the bout rules then ignore are unavailable: simple mode, those of the ruleset, the bout length, the point cap and
  * doubles, and the names of a pool bout on the scoreboard.
  */
 @Composable
@@ -451,35 +452,43 @@ private fun SettingsDialog(
         // Scrolls in landscape on a phone, where the release number, Licences and Privacy fall below the display.
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
-            BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
-            Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), enabled = pool?.onScoreboard == null, onAction) }
-            Heading("Bout")
             val open = pool == null
+            // Simple mode hides every setting but the bout length, the point cap and About.
+            val full = !settings.simpleModeOn
+            Setting(name = "Simple mode", on = !full, enabled = open, onSwitch = { onChange(settings.copy(simpleModeOn = it)) })
+            BasicText(text = "Off shows every setting.", style = dialogNote)
+            if (full) {
+                BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), enabled = pool?.onScoreboard == null, onAction) }
+            }
+            Heading("Bout")
             when {
                 !open -> BasicText(text = "Fixed for the pool until it ends.", style = dialogNote)
                 bout.begun -> BasicText(text = "Applies from the next new bout.", style = dialogNote)
             }
-            BasicText(text = "Ruleset", modifier = Modifier.padding(top = 12.dp), style = dialogText)
-            // The bout rules set the bout length and the point cap to the defaults of a different ruleset.
-            FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
-                bout.rulesets.forEach { ruleset ->
-                    Choice(ruleset.label, selected = ruleset == settings.ruleset, enabled = open) { onChange(settings.copy(ruleset = ruleset)) }
-                }
-            }
-            BasicText(text = "A ruleset sets its own bout length and point cap.", style = dialogNote)
-            // The editor and Add shared ruleset open in place of the settings, as Licences does.
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (settings.ruleset in bout.customRulesets) {
-                    Control("Share", "Share the ruleset ${settings.ruleset.label} as text") {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, settings.ruleset.sharedText())
-                        context.startActivity(Intent.createChooser(send, null))
+            if (full) {
+                BasicText(text = "Ruleset", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                // The bout rules set the bout length and the point cap to the defaults of a different ruleset.
+                FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+                    bout.rulesets.forEach { ruleset ->
+                        Choice(ruleset.label, selected = ruleset == settings.ruleset, enabled = open) { onChange(settings.copy(ruleset = ruleset)) }
                     }
-                    Control("Edit", "Edit the ruleset ${settings.ruleset.label}", enabled = open) { onEditRuleset(RulesetEditing(settings.ruleset, settings.ruleset)) }
                 }
-                Control("New ruleset", "Create a ruleset from ${settings.ruleset.label}", enabled = open) {
-                    onEditRuleset(RulesetEditing(settings.ruleset.copy(label = ""), replacing = null))
+                BasicText(text = "A ruleset sets its own bout length and point cap.", style = dialogNote)
+                // The editor and Add shared ruleset open in place of the settings, as Licences does.
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (settings.ruleset in bout.customRulesets) {
+                        Control("Share", "Share the ruleset ${settings.ruleset.label} as text") {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, settings.ruleset.sharedText())
+                            context.startActivity(Intent.createChooser(send, null))
+                        }
+                        Control("Edit", "Edit the ruleset ${settings.ruleset.label}", enabled = open) { onEditRuleset(RulesetEditing(settings.ruleset, settings.ruleset)) }
+                    }
+                    Control("New ruleset", "Create a ruleset from ${settings.ruleset.label}", enabled = open) {
+                        onEditRuleset(RulesetEditing(settings.ruleset.copy(label = ""), replacing = null))
+                    }
+                    Control("Add shared ruleset", "Add a ruleset shared from another device", onClick = onAddSharedRuleset)
                 }
-                Control("Add shared ruleset", "Add a ruleset shared from another device", onClick = onAddSharedRuleset)
             }
             Setting(
                 name = "Bout length",
@@ -490,7 +499,8 @@ private fun SettingsDialog(
                 step = BOUT_LENGTH_STEP_TEXT,
                 onStep = { onChange(settings.stepped(boutLengthSteps = it)) },
             )
-            if (settings.ruleset.hitPoints) {
+            // In simple mode the bout is under Points only, whatever the referee's own ruleset.
+            if (settings.inEffect.ruleset.hitPoints) {
                 HitPoints(settings.pointCap, enabled = open) { onChange(settings.stepped(pointCapSteps = it)) }
             } else {
                 Setting(
@@ -503,22 +513,24 @@ private fun SettingsDialog(
                     onStep = { onChange(settings.stepped(pointCapSteps = it)) },
                 )
             }
-            Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
-            Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
-            // From Android 12: before it, scanning also needs the location permission, which #164 brings.
-            if (Build.VERSION.SDK_INT >= 31) {
-                if (settings.ruleset == Ruleset.NORDIC_3_2) Judges(bout, judges)
-                // Opens in place of the settings, as Licences does.
-                Control("Judge a bout", "Find a scoreboard to judge", onClick = onJudgeABout)
+            if (full) {
+                Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
+                Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
+                // From Android 12: before it, scanning also needs the location permission, which #164 brings.
+                if (Build.VERSION.SDK_INT >= 31) {
+                    if (settings.ruleset == Ruleset.NORDIC_3_2) Judges(bout, judges)
+                    // Opens in place of the settings, as Licences does.
+                    Control("Judge a bout", "Find a scoreboard to judge", onClick = onJudgeABout)
+                }
+                // Each opens in place of the settings, as Licences does.
+                Control("Results", "Show the results", onClick = onShowResults)
+                Control("Pool", "Open the pool", onClick = onShowPool)
+                Heading("Device")
+                Setting(name = "Flash", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
+                Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
+                Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
+                BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
             }
-            // Each opens in place of the settings, as Licences does.
-            Control("Results", "Show the results", onClick = onShowResults)
-            Control("Pool", "Open the pool", onClick = onShowPool)
-            Heading("Device")
-            Setting(name = "Flash", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
-            Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
-            Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
-            BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
             Heading("About")
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
             BasicText(

@@ -176,7 +176,7 @@ class WarningTest {
 
     @Test
     fun `settings with a custom ruleset come back with the warnings switch`() {
-        val store = InMemoryBoutStore()
+        val store = storeOutOfSimpleMode()
         val scoreboard = Scoreboard(store) {}
         scoreboard.handle(RefereeAction.SaveRuleset(Ruleset("Counter", pointCap = 15)))
         scoreboard.handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(warningsOn = true)))

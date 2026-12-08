@@ -55,10 +55,10 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     init {
         viewModelScope.launch { play(signals, wake, vibrator, { bout.settings.flashOn }, { bout.settings.soundOn }) { flash = it } }
-        // Judges only under Nordic 3–2: choosing another ruleset switches Judges off at once, also during a bout.
+        // Judges only under Nordic 3–2: choosing another ruleset, or simple mode, switches Judges off at once, also during a bout.
         viewModelScope.launch {
             snapshotFlow { bout }.collect {
-                if (it.nextSettings.ruleset == Ruleset.NORDIC_3_2) judges.publish(it) else judges.stopHosting()
+                if (it.nextSettings.inEffect.ruleset == Ruleset.NORDIC_3_2) judges.publish(it) else judges.stopHosting()
             }
         }
         judges.onJudges = { handle(RefereeAction.ConnectJudges(it)) }

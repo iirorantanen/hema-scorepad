@@ -9,6 +9,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 ## What it does
 
 - The display is split into a Red half and a Blue half, each showing that fencer's score, and their name when the referee enters one.
+- Simple mode, on for a new scoreboard, shows only the bout length and the point cap in the settings and scores every bout under Points only. Switched off, the settings reach everything the rest of this list names.
 - Two rulesets are built in: Points only, where the referee awards each point, and Nordic 3–2, where the referee enters each fencer's hit and the scoreboard works out the points.
 - Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, hit points that each hit takes away in place of points, what a double gives, after how many doubles the bout ends, bout length and point cap, and share one with another device as text.
 - A signal follows each point, or each exchange that gives points: one vibration for Red, two for Blue, so the referee keeps watching the fencers.
@@ -27,7 +28,7 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 
 ## Refereeing a bout
 
-1. Tap ⚙ to open the settings, enter the fencers' names if you like, and choose the ruleset, the bout length and the point cap.
+1. Tap ⚙ to open the settings and choose the bout length and the point cap. A new scoreboard opens them in Simple mode, under Points only: switch Simple mode off to enter the fencers' names if you like, choose the ruleset, and reach every setting the steps below name.
 2. Tap Swap if the Red half is not on the Red fencer's side.
 3. Tap the bout timer to start it, and tap it again to pause or resume it. While it is paused, −5 and +5 beside it correct its reading by 5 seconds.
 4. Under Points only, tap a fencer's half to award a point: one vibration for Red, two for Blue.

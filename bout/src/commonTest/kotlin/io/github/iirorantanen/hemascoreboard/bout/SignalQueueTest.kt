@@ -22,7 +22,7 @@ class SignalQueueTest {
     @Test
     fun `the end-of-bout signal of an exchange in which both fencers gain and the point cap is reached still plays when other signals wait`() {
         val queue = SignalQueue()
-        val scoreboard = Scoreboard(InMemoryBoutStore()) { queue.give(it) }
+        val scoreboard = Scoreboard(storeOutOfSimpleMode()) { queue.give(it) }
         scoreboard.handle(RefereeAction.SaveRuleset(Ruleset("Each counts", hits = listOf(3, 2), eachHitCounts = true, pointCap = 5)))
         scoreboard.handle(RefereeAction.ToggleTimer)
         fun exchange(red: Int, blue: Int) {
