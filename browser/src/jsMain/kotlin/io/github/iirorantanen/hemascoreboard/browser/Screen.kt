@@ -212,7 +212,8 @@ fun showScreen(scoreboard: Scoreboard) {
     val privacy = dialog("privacy-dialog")
     element("privacy").onclick = { privacy.showModal() }
     showResults(scoreboard)
-    listOf(pointLog, confirmation, settings).forEach { it.addEventListener("close", { switchRelease() }) }
+    // The pool's question also asks Next bout from the control bar, with the settings closed.
+    listOf(pointLog, confirmation, settings, element("pool-question")).forEach { it.addEventListener("close", { switchRelease() }) }
     // The bout rules set the bout length and point cap to the defaults of a different ruleset.
     // A switch and a choice change on their change event, which arrow keys in a choice give as well as a tap.
     fun change(id: String, changed: Settings.() -> Settings) {
@@ -346,6 +347,11 @@ private fun draw(bout: BoutState, pool: Pool?) {
         }
     }
     drawTimer(bout)
+    val next = pool?.nextBout(bout.begun)?.let { pool.order[it] }
+    element("next-bout").apply {
+        hidden = next == null
+        if (next != null) setAttribute("aria-label", "Record the score and open the next bout, ${next[Fencer.RED]} against ${next[Fencer.BLUE]}")
+    }
     val fixed = pool != null
     element("bout-note").hidden = !bout.begun || fixed
     element("pool-note").hidden = !fixed
@@ -673,6 +679,24 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: ()
             scoreboard.endPool()
         }
     }
+    // Next bout in the control bar asks here too, with the pool closed.
+    element("next-bout").onclick = {
+        val open = scoreboard.pool
+        val bout = scoreboard.bout
+        val next = open?.nextBout(bout.begun)?.let { open.order[it] }
+        val current = open?.onScoreboard?.let { open.order[it] }
+        if (next != null && current != null) {
+            val text = Fencer.entries.joinToString(" – ") { "${current[it]} ${bout.score(it)}" } +
+                "\nNext: " + Fencer.entries.joinToString(" – ") { next.getValue(it) }
+            ask("Record the score and open the next bout?", text, "Leave the score unrecorded", "Next bout", "Record the score and open the next bout") {
+                scoreboard.nextBout()
+            }
+        } else {
+            // Another tab recorded the bouts left: drawn again, Next bout hides, and New bout takes the focus.
+            onChange()
+            element("new-bout").focus()
+        }
+    }
     // Confirm, in the question's form, closes the question after this.
     element("pool-question-confirm").onclick = {
         onConfirm()
@@ -680,8 +704,10 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: ()
         onChange()
     }
     // A control the change hid, as End pool, cannot take the focus back: the title of the pool takes it.
+    // Next bout hides once the bout it opened is on the scoreboard, and the focus stays in the closed question: New bout, beside it, takes it.
     question.addEventListener("close", {
         if (pool.open && !pool.contains(document.activeElement)) element("pool-title").focus()
+        if (!pool.open && question.contains(document.activeElement)) element("new-bout").focus()
     })
 }
 

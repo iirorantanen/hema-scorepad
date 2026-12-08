@@ -51,6 +51,8 @@
     <button id="log" aria-label="Show the point log">Log</button>
     <button id="swap" aria-label="Swap sides">Swap</button>
     <button id="new-bout" aria-label="Start a new bout">New bout</button>
+    <!-- While a pool bout that has begun is on the scoreboard and another bout has no recorded score. Screen.kt names it. -->
+    <button id="next-bout" hidden>Next bout</button>
     <!-- A glyph, not the word, so five controls fit in one row, measured on 2026-11-30 at a 320px wide viewport at the default text size. The variation selector asks for the text glyph, not an emoji. -->
     <button id="settings" aria-label="Open the settings">⚙&#xFE0E;</button>
   </div>
@@ -286,7 +288,7 @@
     </form>
   </div>
 </dialog>
-<!-- Asks before a score is recorded or the pool ends. Screen.kt words it. -->
+<!-- Asks before a score is recorded, Next bout or the pool ends. Screen.kt words it. -->
 <dialog id="pool-question" aria-labelledby="pool-question-title">
   <div>
     <h1 id="pool-question-title"></h1>
