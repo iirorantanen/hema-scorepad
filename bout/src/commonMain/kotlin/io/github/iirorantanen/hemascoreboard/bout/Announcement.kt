@@ -1,0 +1,59 @@
+package io.github.iirorantanen.hemascoreboard.bout
+
+// The words of an announcement, here so both versions tell a screen reader the same thing. Fencers by colour, Red first.
+
+/** What [entry] did: "Red gains a point", "Blue loses a point", "Red gains 3 points, Blue gains 1 point", "No points", "Double". */
+private fun BoutState.said(entry: LoggedPoint): String {
+    val unit = if (settings.ruleset.hitPoints) "hit point" else "point"
+    fun points(count: Int) = if (count == 1) "1 $unit" else "$count ${unit}s"
+    val fencer = entry.fencer
+    return when {
+        entry.double -> when {
+            entry.points == 0 -> "Double"
+            entry.hitPointsLost.isNotEmpty() -> "Double, each loses ${points(entry.points)}"
+            else -> "Double, each gains ${points(entry.points)}"
+        }
+        // Blue's loss first, as the point log has it.
+        entry.hitPointsLost.isNotEmpty() -> Fencer.entries.reversed().filter { it in entry.hitPointsLost }.joinToString(", ") { "${it.label} loses ${points(entry.hitPointsLost.getValue(it))}" }
+        entry.eachHitCounts -> Fencer.entries.filter { it in entry.hits }.joinToString(", ") { "${it.label} gains ${points(entry.hits.getValue(it))}" }
+        fencer == null -> "No points"
+        entry.warning -> "${fencer.label} warning"
+        entry.deduction -> "${fencer.label} loses a $unit"
+        entry.hits.isNotEmpty() -> "${fencer.label} gains ${points(entry.points)}"
+        else -> "${fencer.label} gains a point"
+    }
+}
+
+/** The score after [entry], or for a double the count of doubles, after the score where it gave points. */
+private fun BoutState.tally(entry: LoggedPoint): String {
+    val score = Fencer.entries.joinToString(", ") { "${it.label} ${score(it)}" }
+    return when {
+        !entry.double -> score
+        entry.points == 0 -> "Doubles: $doubles"
+        else -> "$score. Doubles: $doubles"
+    }
+}
+
+/**
+ * What a screen reader is told after [action] took this bout to [update], or null for nothing: a point, a deduction, an
+ * exchange or a double, then the score, and what ended the bout; or what undo took back, then the score.
+ */
+internal fun BoutState.announcement(action: RefereeAction, update: BoutUpdate): String? {
+    val after = update.state
+    return when (action) {
+        is RefereeAction.AwardPoint, is RefereeAction.DeductPoint, RefereeAction.ConfirmExchange, RefereeAction.RecordDouble -> {
+            // A tap or hold that changes nothing adds no entry.
+            if (after.log.size == log.size) return null
+            val entry = after.log.last()
+            val ended = when {
+                Signal.END_OF_BOUT !in update.signals -> null
+                after.reachedDoubleLimit -> "Double limit reached"
+                settings.ruleset.hitPoints -> "No hit points left"
+                else -> "Point cap reached"
+            }
+            listOfNotNull(after.said(entry), after.tally(entry), ended).joinToString(". ")
+        }
+        RefereeAction.Undo -> if (hits.isNotEmpty()) "Hits cleared" else log.lastOrNull()?.let { "Undone: ${said(it)}. ${after.tally(it)}" }
+        else -> null
+    }
+}

@@ -81,10 +81,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -213,7 +215,7 @@ private val LocalJudging = staticCompositionLocalOf { false }
  * Confirm, which make the judge's call, and Swap take a tap.
  */
 @Composable
-fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
+fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
     // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
     val theme = Theme.STANDARD
     val view = LocalView.current
@@ -228,7 +230,7 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, r
     val judging = judges.judging
     CompositionLocalProvider(LocalPalette provides theme.palette, LocalJudging provides (judging != null)) {
         if (judging == null) {
-            ThemedScreen(bout, flash, onAction, results, pool, judges)
+            ThemedScreen(bout, flash, announcement, onAction, results, pool, judges)
         } else {
             // A placeholder of 0–0 under the scoreboard's ruleset until its bout arrives, within a second of joining.
             val judged = judging.shown ?: BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
@@ -241,13 +243,13 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, r
                     else -> Unit
                 }
             }
-            ThemedScreen(judged, null, onJudgeAction, results, pool, judges)
+            ThemedScreen(judged, null, "", onJudgeAction, results, pool, judges)
         }
     }
 }
 
 @Composable
-private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
+private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
     val palette = palette
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -264,7 +266,9 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
-        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
+        // A screen reader meets the bout in display order, whatever the order of composition: the row of Double, the score
+        // areas, Confirm, then each half's zones, left before right (traversalIndex).
+        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).semantics { isTraversalGroup = true }) {
             Row(Modifier.fillMaxSize()) {
                 Half(left, WindowInsetsSides.Start, bout, flash, onAction)
                 Box(Modifier.width(2.dp).fillMaxHeight().background(palette.divider))
@@ -274,17 +278,32 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
             // with no hit entered, so a judge who saw nothing can say so.
             val judgeCalls = judging != null && judging.bout != null && !judging.disconnected && bout.judgesCall && bout.hitsCanBeEntered
             if (bout.hits.isNotEmpty() || judgeCalls) {
-                ConfirmExchange(bout.hits, judging?.sent == true, onAction, Modifier.align(Alignment.Center))
+                ConfirmExchange(bout.hits, judging?.sent == true, onAction, Modifier.align(Alignment.Center).semantics { traversalIndex = 2f })
             }
             // Double on the divider at the top, above Confirm; Swap sides does not move it. A warning control at the top corner of
             // each half on the outer side, which Swap sides moves with its half. Each score and name keeps clear of them (Half).
             // Double takes its width first, so at the largest font sizes in portrait the warning controls' text shrinks rather than cover it.
-            Row(Modifier.fillMaxWidth().align(Alignment.TopCenter), horizontalArrangement = Arrangement.Center) {
+            Row(
+                Modifier.fillMaxWidth().align(Alignment.TopCenter).semantics {
+                    isTraversalGroup = true
+                    traversalIndex = 0f
+                },
+                horizontalArrangement = Arrangement.Center,
+            ) {
                 val warningsOn = bout.settings.warningsOn
                 if (warningsOn) Box(Modifier.weight(1f)) { WarningControl(left, bout.warnings(left), WindowInsetsSides.Start, onAction, Modifier.align(Alignment.TopStart)) }
                 if (bout.settings.doublesOn) DoubleControl(bout.doubles, onAction, Modifier)
                 if (warningsOn) Box(Modifier.weight(1f)) { WarningControl(right, bout.warnings(right), WindowInsetsSides.End, onAction, Modifier.align(Alignment.TopEnd)) }
             }
+            // The announcement after a change to the bout, which a screen reader says as it changes. It draws nothing and
+            // takes no room, and a screen reader reaches it last in the bout.
+            Box(
+                Modifier.size(1.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = announcement
+                    traversalIndex = 4f
+                },
+            )
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout, onAction)
@@ -333,7 +352,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
                 Control("New bout", "Start a new bout", outlined = false) { showNewBoutConfirmation = true }
                 // A glyph, not the word, so five controls fit in one row: measured on 2026-11-30 at 320dp up to
                 // font scale 1.0 and at 411dp up to 1.5, portrait.
-                Control("⚙", "Open the settings", outlined = false) { showSettings = true }
+                Control("⚙", "Open the settings", outlined = false, modifier = Modifier.semantics { contentDescription = "Settings" }) { showSettings = true }
             }
         }
     }
@@ -1460,6 +1479,7 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                     // The deduction signal is the referee's feedback; a long-press buzz before it would blur its pulses.
                     hapticFeedbackEnabled = false,
                 ) { onAction(RefereeAction.AwardPoint(fencer)) }
+                .semantics { traversalIndex = 1f }
                 .safeDrawingPadding()
                 .padding(16.dp),
             contentAlignment = Alignment.Center,
@@ -1516,7 +1536,12 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                     .weight(1f)
                     .fillMaxWidth()
                     // Clear of a cutout or the navigation bar on the display's edge; the divider side needs no inset.
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(outside)),
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(outside))
+                    // After both score areas and Confirm, each half's zones together (ThemedScreen).
+                    .semantics {
+                        isTraversalGroup = true
+                        traversalIndex = 3f
+                    },
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 hits.forEach { Zone(fencer, it, lit = bout.hits[fencer] == it, deduct, onAction) }
