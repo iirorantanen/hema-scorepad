@@ -288,11 +288,22 @@
     <form method="dialog">
       <button type="button" id="start-pool" aria-label="Start the pool">Start pool</button>
       <button type="button" id="end-pool" aria-label="End the pool">End pool</button>
+      <button type="button" id="withdraw-fencer" aria-label="Withdraw a fencer or return one to the pool">Withdraw a fencer</button>
       <button aria-label="Close the pool">Close</button>
     </form>
   </div>
 </dialog>
-<!-- Asks before a score is recorded, Next bout or the pool ends. Screen.kt words it. -->
+<!-- Opens over the pool. Screen.kt fills it with a control per fencer: each still in, to withdraw, and each withdrawn, to return. -->
+<dialog id="withdraw-dialog" aria-labelledby="withdraw-title">
+  <div>
+    <h1 id="withdraw-title">Withdraw a fencer</h1>
+    <div id="withdraw-list"></div>
+    <form method="dialog">
+      <button aria-label="Withdraw no one">Cancel</button>
+    </form>
+  </div>
+</dialog>
+<!-- Asks before a score is recorded, Next bout, a fencer is withdrawn or returned, or the pool ends. Screen.kt words it. -->
 <dialog id="pool-question" aria-labelledby="pool-question-title">
   <div>
     <h1 id="pool-question-title"></h1>

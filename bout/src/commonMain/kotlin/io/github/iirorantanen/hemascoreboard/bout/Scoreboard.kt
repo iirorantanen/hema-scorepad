@@ -64,10 +64,12 @@ class Scoreboard(
     /**
      * The pool open, or null. Kept on the device until it ends, and read from the store each time, as is every change
      * to it, so a browser tab neither drops a score another tab recorded nor keeps a pool another tab ended. Its bout on
-     * the scoreboard is this scoreboard's, while the bout still has that pair's names.
+     * the scoreboard is this scoreboard's, while the bout still has that pair's names and has counted since it opened.
      */
     val pool: Pool?
         get() = poolFromText(store.readPool() ?: poolText)?.let { pool ->
+            // A bout another tab's withdrawal left not counted stays a plain bout from then on, also after a return.
+            onScoreboard = onScoreboard?.takeIf { pool.order.getOrNull(it) != bout.names || pool.counts(it) }
             pool.copy(onScoreboard = onScoreboard?.takeIf { pool.order.getOrNull(it) == bout.names })
         }
 
@@ -104,11 +106,14 @@ class Scoreboard(
         if (pool == null && poolNamesProblem(names) == null) keepPool(Pool(names.map { cleanedName(it)!! }, bout.nextSettings))
     }
 
-    /** Replaces the bout on the scoreboard with the bout at [place] in the pool's order, as a confirmed New bout does, with its fencers' names. */
+    /**
+     * Replaces the bout on the scoreboard with the bout at [place] in the pool's order, as a confirmed New bout does, with
+     * its fencers' names, while that bout [Pool.counts].
+     */
     fun openPoolBout(place: Int): BoutState {
         val pool = pool ?: return bout
         // Checked before the bout on the scoreboard is replaced.
-        val opened = pool.order.getOrNull(place) ?: return bout
+        val opened = pool.order.getOrNull(place)?.takeIf { pool.counts(place) } ?: return bout
         handle(RefereeAction.NewBout)
         opened.forEach { (fencer, name) -> handle(RefereeAction.NameFencer(fencer, name)) }
         keepPool(pool.copy(onScoreboard = place))
@@ -137,6 +142,23 @@ class Scoreboard(
         val next = pool?.nextBout(bout.begun) ?: return bout
         recordScore()
         return openPoolBout(next)
+    }
+
+    /**
+     * Withdraws [name] from the pool, while [Pool.canWithdraw]. A pool bout of theirs on the scoreboard stays as a plain
+     * bout, with its names and score, as New bout leaves one.
+     */
+    fun withdraw(name: String) {
+        val pool = pool ?: return
+        if (name in pool.names && name !in pool.withdrawn && pool.canWithdraw) {
+            keepPool(pool.copy(withdrawn = pool.withdrawn + name, onScoreboard = pool.onScoreboard?.takeIf { name !in pool.order[it].values }))
+        }
+    }
+
+    /** Returns the withdrawn [name] to the pool: their bouts count and open as before the withdrawal. */
+    fun returnToPool(name: String) {
+        val pool = pool ?: return
+        if (name in pool.withdrawn) keepPool(pool.copy(withdrawn = pool.withdrawn - name))
     }
 
     /** Clears the pool from the device. The bout on the scoreboard stays. */
