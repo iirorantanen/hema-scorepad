@@ -18,6 +18,8 @@ data class Result(
     val kept: Instant,
     /** Whether [scores] are the hit points each fencer had left, under a ruleset with hit points. */
     val hitPoints: Boolean = false,
+    /** Each fencer's count of warnings, or null when the warnings switch was off in the bout. */
+    val warnings: Map<Fencer, Int>? = null,
 )
 
 /** The result of this bout, kept at [now]. */
@@ -28,11 +30,15 @@ internal fun BoutState.result(now: Instant) = Result(
     ruleset = settings.ruleset.label,
     kept = Instant.fromEpochMilliseconds(now.toEpochMilliseconds()),
     hitPoints = settings.ruleset.hitPoints,
+    warnings = Fencer.entries.associateWith(::warnings).takeIf { settings.warningsOn },
 )
 
 // One result a line, newest first. A tab parts the words: a name never holds one (cleanedName), and either name may be empty.
 // The words: the time kept in milliseconds, Red's score, Blue's score, the count of doubles or "-", the ruleset, Red's name, Blue's name,
-// then for hit points HIT_POINTS_WORD, which v1.8 leaves unread, showing the hit points left as scores (ADR 0015).
+// then for hit points HIT_POINTS_WORD, which v1.8 leaves unread, showing the hit points left as scores (ADR 0015),
+// then with warnings on WARNINGS_WORD and Red's and Blue's counts, as in "warnings:1,0", which v1.8 also leaves unread (ADR 0017).
+
+private const val WARNINGS_WORD = "warnings:"
 
 internal fun List<Result>.toText(): String = joinToString("\n") { result ->
     (
@@ -40,7 +46,10 @@ internal fun List<Result>.toText(): String = joinToString("\n") { result ->
             Fencer.entries.map { result.scores.getValue(it).toString() } +
             listOf(if (result.doubles == null) "-" else "${result.doubles}", result.ruleset) +
             Fencer.entries.map { result.names[it].orEmpty() } +
-            listOfNotNull(HIT_POINTS_WORD.takeIf { result.hitPoints })
+            listOfNotNull(
+                HIT_POINTS_WORD.takeIf { result.hitPoints },
+                result.warnings?.let { counts -> WARNINGS_WORD + Fencer.entries.joinToString(",") { "${counts.getValue(it)}" } },
+            )
         ).joinToString("\t")
 }
 
@@ -61,6 +70,14 @@ internal fun resultsFromText(text: String?): List<Result> = if (text.isNullOrEmp
                 ruleset = ruleset,
                 kept = Instant.fromEpochMilliseconds(kept.toLong()),
                 hitPoints = words.getOrNull(7) == HIT_POINTS_WORD,
+                // A warnings word this release cannot read gives no counts, and the rest of the line is still read.
+                warnings = words.drop(7).firstOrNull { it.startsWith(WARNINGS_WORD) }?.let { word ->
+                    readOrNull {
+                        val counts = word.removePrefix(WARNINGS_WORD).split(',').map(String::toInt)
+                        require(counts.size == Fencer.entries.size)
+                        Fencer.entries.zip(counts).toMap()
+                    }
+                },
             )
         }
     } ?: emptyList()

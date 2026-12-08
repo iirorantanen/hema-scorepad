@@ -205,7 +205,7 @@ Clearing the score, the point log, the bout timer and the fencers' names once th
 _Avoid_: Reset, restart, clear
 
 **Result**:
-The final score of a bout that had begun, with the fencers' names, kept on the device when a new bout is confirmed. Under a ruleset with hit points it keeps each fencer's hit points left, marked as such.
+The final score of a bout that had begun, with the fencers' names, kept on the device when a new bout is confirmed. Under a ruleset with hit points it keeps each fencer's hit points left, marked as such. When the bout had warnings on, it keeps each fencer's count of warnings.
 _Avoid_: History, record, match
 
 **Begun**:

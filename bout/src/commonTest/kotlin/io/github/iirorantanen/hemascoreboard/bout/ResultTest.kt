@@ -47,6 +47,78 @@ class ResultTest {
     }
 
     @Test
+    fun `each fencer's count of warnings is kept, zeros too, only with the warnings switch on in the bout`() {
+        val scoreboard = scoreboard()
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(warningsOn = true)))
+        scoreboard.handle(RefereeAction.SwapSides)
+        scoreboard.handle(RefereeAction.RecordWarning(Fencer.RED))
+        scoreboard.handle(RefereeAction.NewBout)
+        scoreboard.handle(RefereeAction.AwardPoint(Fencer.BLUE))
+        scoreboard.handle(RefereeAction.NewBout)
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(warningsOn = false)))
+        scoreboard.handle(RefereeAction.AwardPoint(Fencer.BLUE))
+        scoreboard.handle(RefereeAction.NewBout)
+
+        assertEquals(
+            listOf(null, mapOf(Fencer.RED to 0, Fencer.BLUE to 0), mapOf(Fencer.RED to 1, Fencer.BLUE to 0)),
+            scoreboard.results.map { it.warnings },
+        )
+    }
+
+    @Test
+    fun `the counts of warnings are stored as one word at the end of the line, after hitpoints, and a bout with warnings off as before`() {
+        val store = storeOutOfSimpleMode()
+        val scoreboard = scoreboard(store)
+        val health = Ruleset("Health", listOf(3, 2), hitPoints = true)
+        listOf(Ruleset.POINTS_ONLY, health).forEach { ruleset ->
+            if (ruleset == health) scoreboard.handle(RefereeAction.SaveRuleset(health))
+            listOf(false, true).forEach { warningsOn ->
+                scoreboard.handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(ruleset = ruleset, warningsOn = warningsOn)))
+                if (warningsOn) scoreboard.handle(RefereeAction.RecordWarning(Fencer.RED))
+                scoreboard.handle(RefereeAction.ToggleTimer)
+                scoreboard.elapse(5.seconds)
+                scoreboard.handle(RefereeAction.NewBout)
+            }
+        }
+
+        val kept = "${clock.now.toEpochMilliseconds()}"
+        val lines = store.readResults()!!.lines()
+        val health18 = "$kept\t${scoreboard.results[0].scores[Fencer.RED]}\t${scoreboard.results[0].scores[Fencer.BLUE]}\t-\tHealth\t\t"
+        val points18 = "$kept\t${scoreboard.results[2].scores[Fencer.RED]}\t${scoreboard.results[2].scores[Fencer.BLUE]}\t-\tPoints only\t\t"
+        assertEquals(
+            listOf("$health18\thitpoints\twarnings:1,0", "$health18\thitpoints", "$points18\twarnings:1,0", points18),
+            lines,
+        )
+        // Release 1.8 reads a line of seven words or more and leaves every later word unread.
+        assertEquals(listOf(true, true, true, true), lines.map { it.split('\t').size >= 7 })
+        assertEquals(
+            listOf(true to true, true to false, false to true, false to false),
+            scoreboard(InMemoryBoutStore(results = lines.joinToString("\n"))).results.map { it.hitPoints to (it.warnings != null) },
+        )
+        assertEquals(scoreboard.results, scoreboard(store).results)
+    }
+
+    @Test
+    fun `a result list an earlier release saved reads back with no counts of warnings`() {
+        val scoreboard = scoreboard(
+            InMemoryBoutStore(results = "1796631577596\t2\t1\t3\tPoints only\tAnna\tBea\n1796631577596\t10\t7\t-\tHealth\t\t\thitpoints"),
+        )
+
+        assertEquals(listOf(null, null), scoreboard.results.map { it.warnings })
+        assertEquals(listOf(false, true), scoreboard.results.map { it.hitPoints })
+    }
+
+    @Test
+    fun `a warnings word that cannot be read gives no counts, and its result and the others are still read`() {
+        listOf("warnings:", "warnings:1", "warnings:1,x", "warnings:1,0,2").forEach { word ->
+            val scoreboard = scoreboard(InMemoryBoutStore(results = "1\t1\t2\t-\tPoints only\t\t\t$word\n2\t3\t0\t-\tPoints only\t\t\twarnings:0,1"))
+
+            assertEquals(listOf(null, mapOf(Fencer.RED to 0, Fencer.BLUE to 1)), scoreboard.results.map { it.warnings }, word)
+            assertEquals(listOf(1, 3), scoreboard.results.map { it.scores[Fencer.RED] }, word)
+        }
+    }
+
+    @Test
     fun `a bout that has not begun keeps no result, nor one whose only entry was undone`() {
         val scoreboard = scoreboard()
         scoreboard.handle(RefereeAction.NameFencer(Fencer.RED, "Anna"))
@@ -157,6 +229,7 @@ class ResultTest {
     @Test
     fun `deleting a result deletes that result only, and Delete all deletes every result`() {
         val scoreboard = scoreboard()
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(warningsOn = true)))
         repeat(3) { points ->
             repeat(points + 1) { scoreboard.handle(RefereeAction.AwardPoint(Fencer.RED)) }
             scoreboard.handle(RefereeAction.NewBout)
@@ -164,6 +237,7 @@ class ResultTest {
 
         scoreboard.deleteResult(scoreboard.results[1])
         assertEquals(listOf(3, 1), scoreboard.results.map { it.scores[Fencer.RED] })
+        assertEquals(listOf(0, 0), scoreboard.results.map { it.warnings?.get(Fencer.RED) })
 
         scoreboard.deleteAllResults()
         assertEquals(emptyList(), scoreboard.results)

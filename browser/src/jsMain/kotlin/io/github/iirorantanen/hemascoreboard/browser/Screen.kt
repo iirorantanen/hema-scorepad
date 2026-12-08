@@ -883,6 +883,10 @@ private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
                 }
             }
             result.doubles?.let { appendElement("div") { textContent = "Doubles: $it" } }
+            // Labelled by colour, Red first, as in the shared text.
+            result.warnings?.let { counts ->
+                appendElement("div") { textContent = "Warnings: " + Fencer.entries.joinToString(", ") { "${it.label} ${counts.getValue(it)}" } }
+            }
         } as HTMLElement
         onTapAndHold(item, onTap = {}, onHold = { onAsk(result) })
         item.onkeydown = { if (it.key == "Delete") onAsk(result) }
