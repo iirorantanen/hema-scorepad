@@ -101,7 +101,7 @@ The person operating the scoreboard from the sideline while watching the fencers
 _Avoid_: User, scorekeeper
 
 **Judge**:
-An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth, and enters a call for each exchange. A judge does not run the bout: the referee's device holds it. Under Nordic 3–2 only.
+An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth, and enters a call for each exchange. A judge does not run the bout: the referee's device holds it. Under Nordic 3–2 only. A judge whose device drops out keeps their number until they join again or the referee removes them.
 _Avoid_: Assistant referee, corner judge, second display as a name for a judge's device
 
 **Call**:
