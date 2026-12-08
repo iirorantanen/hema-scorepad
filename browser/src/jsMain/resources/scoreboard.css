@@ -29,8 +29,9 @@ body.light {
 body.fencer-colours { --divider: #000; --outline: transparent; }
 /* No pull-to-refresh: the browser takes the page's overscroll from the root element. */
 html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+/* The page scrolls vertically only where the display is taller than the screen, as at a large page zoom. */
 body {
-  overflow: hidden;
+  overflow-x: hidden;
   background: var(--background);
   color: var(--text);
   font: 1.125rem system-ui, sans-serif;
@@ -43,8 +44,11 @@ body {
 .red { --colour: var(--red); color: var(--colour); }
 .blue { --colour: var(--blue); color: var(--colour); }
 
-/* No double-tap zoom, no pinch and no scroll: every touch on the scoreboard is a tap. */
-main { height: 100%; display: flex; flex-direction: column; touch-action: none; }
+/* No double-tap zoom and no pinch. At least the screen's height, and taller where its parts at their least sizes are:
+   Screen.kt then adds "scrolls", and a vertical drag scrolls, which the browser ends with a pointercancel and no click,
+   so it scores nothing. Elsewhere there is no scroll, and every touch on the scoreboard is a tap. */
+main { min-height: 100%; display: flex; flex-direction: column; touch-action: none; }
+main.scrolls { touch-action: pan-y; }
 
 button {
   min-width: 48px;
@@ -58,17 +62,18 @@ button {
 }
 
 /* The gap between the halves shows this background: the divider. */
-#halves { position: relative; flex: 1; min-height: 0; display: flex; gap: 2px; background: var(--divider); }
+#halves { position: relative; flex: 1; display: flex; gap: 2px; background: var(--divider); }
 /* --lit is a lit zone and a point's flash. */
 .half { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--background); --lit: var(--colour); --on-lit: var(--background); }
 /* Each half filled with its fencer's colour. A lit zone and a point's flash are white, where the fencer's colour would not show. */
 .fencer-colours .half { background: var(--colour); color: #000; --lit: #fff; --on-lit: #000; }
 /* The flash: --lit over a half, --flash over the whole display. A tap goes through it to what is below. */
 .flash::after { content: ""; position: absolute; inset: 0; background: var(--flash); pointer-events: none; }
+/* Over the screen, wherever the page is scrolled. */
+main.flash::after { position: fixed; }
 .half.flash::after { background: var(--lit); }
 .score {
   flex: 1;
-  min-height: 0;
   width: 100%;
   padding: 16px;
   color: inherit;
@@ -116,6 +121,15 @@ button {
   .warnings .half:first-child .score .name { left: calc(16px + 6rem); }
   .warnings .half + .half .score .name { right: calc(16px + 6rem); }
 }
+/* A score's least height, its 16px padding at each end included: the height at which the font size above is 1.5rem, the
+   digit clear of the name and of the double and warning controls. */
+#halves { --least: calc(1.875rem + 32px); }
+#halves.named { --least: calc(5.5rem + 32px); }
+@media (orientation: portrait) {
+  #halves.doubles, #halves.warnings { --least: calc(1.5rem + 2 * max(48px, 2.75rem)); }
+  #halves.doubles.named, #halves.warnings.named { --least: calc(5.5rem + 2 * max(48px, 2.75rem)); }
+}
+.score { min-height: var(--least); }
 /* The warning control measures its size against its half. */
 .half { container-type: inline-size; }
 /* At the top corner of each half on the outer side, in the row of the double control. With doubles on, its text,
@@ -145,10 +159,14 @@ button {
   color: var(--text);
   white-space: nowrap;
 }
-/* The 3 zone above the 2 zone, each the full width of the half. */
-.zones { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; container-type: size; }
+/* The 3 zone above the 2 zone, each the full width of the half. At least two zones of 48px and the gap, where a zone's
+   digit is 24px; one zone keeps that height, as below it its digit vanishes. */
+.zones { flex: 1; min-height: 98px; display: flex; flex-direction: column; gap: 2px; container-type: size; }
 /* As large as 3rem, smaller when a zone, half the zones less half the gap and the button's 12px padding at each end, is shorter. */
 .zones button { flex: 1; min-height: 0; background: var(--surface); color: var(--colour); font-size: min(3rem, 50cqh - 25px); font-weight: bold; line-height: 1; }
+/* Three zones of a custom ruleset: at least 48px each, and a third of the zones in the digit's size. */
+.zones:has(> :nth-child(3 of :not([hidden]))) { min-height: 148px; }
+.zones:has(> :nth-child(3 of :not([hidden]))) button { font-size: min(3rem, (100cqh - 4px) / 3 - 24px); }
 .zones button[aria-pressed="true"] { background: var(--lit); color: var(--on-lit); }
 /* Larger than the other controls: the referee taps it every exchange. */
 #confirm-exchange {
@@ -190,6 +208,7 @@ dialog {
   background: var(--surface);
   color: var(--text);
   touch-action: pan-y; /* a long point log scrolls */
+  overscroll-behavior: contain; /* and not the display behind it, where that scrolls */
 }
 dialog > div { padding: 16px; }
 dialog h1 { margin: 0; font-size: 1.25rem; }

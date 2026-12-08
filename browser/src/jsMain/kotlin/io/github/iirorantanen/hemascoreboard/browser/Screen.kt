@@ -43,6 +43,11 @@ import kotlin.js.json
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+/** The browser's ResizeObserver, which Kotlin's DOM declarations lack. */
+private external class ResizeObserver(callback: () -> Unit) {
+    fun observe(target: HTMLElement)
+}
+
 /** The id of the fencer's half in index.html, and the class that gives the fencer's colour. */
 private val Fencer.id get() = name.lowercase()
 
@@ -214,6 +219,14 @@ fun showScreen(scoreboard: Scoreboard) {
     document.addEventListener("visibilitychange", {
         if (document.asDynamic().visibilityState == "hidden") draw(scoreboard.leaveForeground(), scoreboard.pool)
     })
+    // A drag scrolls only where the display is taller than the screen, so elsewhere a touch that moves still taps.
+    // The 1px allows for rounding at a page zoom where the display just fits.
+    val main = document.querySelector("main") as HTMLElement
+    val page = document.documentElement as HTMLElement
+    ResizeObserver { main.classList.toggle("scrolls", page.scrollHeight > page.clientHeight + 1) }.run {
+        observe(main)
+        observe(page)
+    }
     draw(scoreboard.bout, scoreboard.pool)
     // Frame times are the clock: each frame tells the Scoreboard how long the last one took.
     var last = window.performance.now()
