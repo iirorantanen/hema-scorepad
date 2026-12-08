@@ -532,6 +532,16 @@ data class BoutState(
     val hitsCanBeEntered: Boolean get() = !reachedPointCap && !reachedDoubleLimit && !reachedExchangeLimit
 
     /**
+     * A tap on the fencer's half awards them a point: under a ruleset without hits, before the double limit, with the
+     * fencer below the point cap. A double can take a score past the point cap.
+     */
+    fun pointCanBeAwarded(fencer: Fencer): Boolean =
+        settings.ruleset.hits.isEmpty() && !reachedDoubleLimit && pointCap?.let { score(fencer) < it } != false
+
+    /** A hold deducts a point from the fencer, or under hit points a hit point: while they have one. */
+    fun pointCanBeDeducted(fencer: Fencer): Boolean = score(fencer) > 0
+
+    /**
      * The bout is under Nordic 3–2, the one ruleset judges connect under: the judges' calls count. In a bout under another
      * ruleset, as one begun before the referee chose Nordic 3–2 for the next, the judges connected make no call.
      */
@@ -577,8 +587,7 @@ data class BoutState(
     }
 
     private fun take(action: RefereeAction): BoutUpdate = when (action) {
-        // Under a ruleset with hits the referee enters hits, not points. A double can take a score past the point cap.
-        is RefereeAction.AwardPoint -> if (settings.ruleset.hits.isNotEmpty() || reachedDoubleLimit || pointCap?.let { score(action.fencer) >= it } == true) {
+        is RefereeAction.AwardPoint -> if (!pointCanBeAwarded(action.fencer)) {
             BoutUpdate(this, emptyList())
         } else {
             val red = score(Fencer.RED) + if (action.fencer == Fencer.RED) 1 else 0
@@ -594,7 +603,7 @@ data class BoutState(
                 if (reachesCap && !alreadyEnded) listOf(action.fencer.signal, Signal.END_OF_BOUT) else listOf(action.fencer.signal),
             )
         }
-        is RefereeAction.DeductPoint -> if (score(action.fencer) == 0) {
+        is RefereeAction.DeductPoint -> if (!pointCanBeDeducted(action.fencer)) {
             BoutUpdate(this, emptyList())
         } else {
             val red = score(Fencer.RED) - if (action.fencer == Fencer.RED) 1 else 0

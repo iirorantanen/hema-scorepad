@@ -319,9 +319,11 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         val name = bout.names[fencer]
         val half = element(fencer.id)
         val scoreButton = half.firstElementChild as HTMLElement
-        val award = if (hits.isEmpty()) "award a point, " else ""
-        val named = name?.let { "$it, " }.orEmpty()
-        scoreButton.setAttribute("aria-label", "$named${fencer.label} $score, ${award}hold to deduct $point from ${fencer.label}")
+        // Only what the bout rules take is named; aria-disabled, not disabled, keeps a control with neither in the tab order.
+        val deduct = "hold to deduct $point from ${fencer.label}".takeIf { bout.pointCanBeDeducted(fencer) }
+        val award = "award a point".takeIf { bout.pointCanBeAwarded(fencer) }
+        scoreButton.setAttribute("aria-label", listOfNotNull(name, "${fencer.label} $score", award, deduct).joinToString(", "))
+        scoreButton.setAttribute("aria-disabled", (award == null && deduct == null).toString())
         scoreButton.firstElementChild!!.textContent = score
         (scoreButton.lastElementChild as HTMLElement).apply {
             hidden = name == null
@@ -346,8 +348,9 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
             val lit = bout.hits[fencer] == hit
             zone.hidden = hit !in hits
             zone.setAttribute("aria-pressed", lit.toString())
-            val action = if (lit) "clear the hit" else "enter the hit"
-            zone.setAttribute("aria-label", "${fencer.label} hit $hit, $action, hold to deduct $point from ${fencer.label}")
+            val action = (if (lit) "clear the hit" else "enter the hit").takeIf { bout.hitsCanBeEntered }
+            zone.setAttribute("aria-label", listOfNotNull("${fencer.label} hit $hit", action, deduct).joinToString(", "))
+            zone.setAttribute("aria-disabled", (action == null && deduct == null).toString())
         }
     }
     val confirm = element("confirm-exchange")
@@ -356,7 +359,8 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
     val double = element("double")
     double.hidden = !bout.settings.doublesOn
     double.textContent = "Double ${bout.doubles}"
-    double.setAttribute("aria-label", "Double ${bout.doubles}, record a double")
+    double.setAttribute("aria-label", "Double ${bout.doubles}" + ", record a double".takeIf { bout.doubleCanBeRecorded }.orEmpty())
+    double.setAttribute("aria-disabled", (!bout.doubleCanBeRecorded).toString())
     element("zone-row").apply {
         hidden = hits.isEmpty()
         // The style sheet gives each zone its least height on a short screen.

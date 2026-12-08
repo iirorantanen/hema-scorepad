@@ -14,6 +14,7 @@ import android.view.KeyEvent
 import android.view.WindowInsetsController
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -86,11 +89,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -334,7 +340,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             ) {
                 val warningsOn = bout.settings.warningsOn
                 if (warningsOn) Box(Modifier.weight(1f)) { WarningControl(left, bout.warnings(left), WindowInsetsSides.Start, onAction, Modifier.align(Alignment.TopStart)) }
-                if (bout.settings.doublesOn) DoubleControl(bout.doubles, onAction, Modifier)
+                if (bout.settings.doublesOn) DoubleControl(bout.doubles, bout.doubleCanBeRecorded, onAction, Modifier)
                 if (warningsOn) Box(Modifier.weight(1f)) { WarningControl(right, bout.warnings(right), WindowInsetsSides.End, onAction, Modifier.align(Alignment.TopEnd)) }
             }
             // The announcement after a change to the bout, which a screen reader says as it changes. It draws nothing and
@@ -1994,69 +2000,61 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
     // Under hit points a deduction takes a hit point.
     val deduct = "Deduct ${if (bout.settings.ruleset.hitPoints) "a hit point" else "a point"} from ${fencer.label}"
     Column(Modifier.weight(1f).fillMaxHeight().background(palette.half(fencer)).flash(palette.lit(fencer).takeIf { flash?.fencer == fencer })) {
-        BoxWithConstraints(
-            // combinedClickable comes before the padding so the whole score area is the tap and hold target.
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .combinedClickable(
-                    enabled = !judging,
-                    // Under a ruleset with hits the bout rules award nothing for this tap: the zones enter hits.
-                    onClickLabel = if (hits.isEmpty()) "Award a point to ${fencer.label}" else null,
-                    onLongClickLabel = deduct,
-                    onLongClick = { onAction(RefereeAction.DeductPoint(fencer)) },
-                    // The deduction signal is the referee's feedback; a long-press buzz before it would blur its pulses.
-                    hapticFeedbackEnabled = false,
-                ) { onAction(RefereeAction.AwardPoint(fencer)) }
-                .semantics { traversalIndex = 1f }
-                .safeDrawingPadding()
-                .padding(16.dp),
-            contentAlignment = Alignment.Center,
+        // The tap and hold are outside the padding so the whole score area is their target.
+        TapAndHold(
+            tap = "Award a point to ${fencer.label}".takeIf { !judging && bout.pointCanBeAwarded(fencer) },
+            hold = deduct.takeIf { !judging && bout.pointCanBeDeducted(fencer) },
+            onHold = { onAction(RefereeAction.DeductPoint(fencer)) },
+            onTap = { onAction(RefereeAction.AwardPoint(fencer)) },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            properties = { traversalIndex = 1f },
         ) {
-            val tall = maxHeight > maxWidth
-            // A score taller than wide fills the width, up to the divider, so it shrinks about its centre to clear the
-            // double and warning controls, and comes no nearer Confirm. A wider one is narrower than its half and centred, clear of them.
-            // The score area's own padding already gives 16dp of the room. The warning control is as tall as the double control.
-            val doubleRoom = if ((bout.settings.doublesOn || warningsOn) && tall) doubleControlHeight - 16.dp else 0.dp
-            val nameStyle = TextStyle(color = palette.onHalf(fencer), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                // On one line above the score. It clears the double and warning controls, which it would otherwise meet at
-                // the top: below them in a tall score area, and beside them in a wide one, which has no height to spare.
-                // A fencer with no name keeps the line empty while the other has one, so the two scores stay level.
-                if (bout.names.isNotEmpty()) {
-                    BasicText(
-                        text = name.orEmpty(),
-                        modifier = Modifier.padding(
-                            top = doubleRoom,
-                            start = if (!tall) startRoom else 0.dp,
-                            end = if (!tall) endRoom else 0.dp,
-                        ),
-                        style = nameStyle,
-                        softWrap = false,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
+                val tall = maxHeight > maxWidth
+                // A score taller than wide fills the width, up to the divider, so it shrinks about its centre to clear the
+                // double and warning controls, and comes no nearer Confirm. A wider one is narrower than its half and centred, clear of them.
+                // The score area's own padding already gives 16dp of the room. The warning control is as tall as the double control.
+                val doubleRoom = if ((bout.settings.doublesOn || warningsOn) && tall) doubleControlHeight - 16.dp else 0.dp
+                val nameStyle = TextStyle(color = palette.onHalf(fencer), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    // On one line above the score. It clears the double and warning controls, which it would otherwise meet at
+                    // the top: below them in a tall score area, and beside them in a wide one, which has no height to spare.
+                    // A fencer with no name keeps the line empty while the other has one, so the two scores stay level.
+                    if (bout.names.isNotEmpty()) {
+                        BasicText(
+                            text = name.orEmpty(),
+                            modifier = Modifier.padding(
+                                top = doubleRoom,
+                                start = if (!tall) startRoom else 0.dp,
+                                end = if (!tall) endRoom else 0.dp,
+                            ),
+                            style = nameStyle,
+                            softWrap = false,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    // Seen on the Compose BOM 2026.11.01 (#120): a score whose room changed kept its old size until its digits
+                    // changed. So a new score text for each room it can have: the area, the name line and Double's room.
+                    key(this@BoxWithConstraints.maxWidth, this@BoxWithConstraints.maxHeight, bout.names, doubleRoom) {
+                        BasicText(
+                            text = score.toString(),
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .padding(vertical = if (bout.names.isEmpty()) doubleRoom else 0.dp)
+                                .semantics { contentDescription = "${fencer.label} $score" },
+                            style = TextStyle(color = palette.onHalf(fencer), fontWeight = FontWeight.Bold),
+                            // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
+                            // Under a name it may go smaller, as in landscape on a phone, where the zones leave little height.
+                            softWrap = false,
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(minFontSize = if (bout.names.isEmpty()) 48.sp else 24.sp, maxFontSize = 400.sp, stepSize = 8.sp),
+                        )
+                    }
+                    // As much room below the score as the name takes above it, so in a tall score area the score shrinks
+                    // about its centre and comes no nearer Confirm.
+                    if (bout.names.isNotEmpty() && tall) BasicText(text = "", modifier = Modifier.padding(bottom = doubleRoom), style = nameStyle)
                 }
-                // Seen on the Compose BOM 2026.11.01 (#120): a score whose room changed kept its old size until its digits
-                // changed. So a new score text for each room it can have: the area, the name line and Double's room.
-                key(this@BoxWithConstraints.maxWidth, this@BoxWithConstraints.maxHeight, bout.names, doubleRoom) {
-                    BasicText(
-                        text = score.toString(),
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(vertical = if (bout.names.isEmpty()) doubleRoom else 0.dp)
-                            .semantics { contentDescription = "${fencer.label} $score" },
-                        style = TextStyle(color = palette.onHalf(fencer), fontWeight = FontWeight.Bold),
-                        // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
-                        // Under a name it may go smaller, as in landscape on a phone, where the zones leave little height.
-                        softWrap = false,
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = if (bout.names.isEmpty()) 48.sp else 24.sp, maxFontSize = 400.sp, stepSize = 8.sp),
-                    )
-                }
-                // As much room below the score as the name takes above it, so in a tall score area the score shrinks
-                // about its centre and comes no nearer Confirm.
-                if (bout.names.isNotEmpty() && tall) BasicText(text = "", modifier = Modifier.padding(bottom = doubleRoom), style = nameStyle)
             }
         }
         if (hits.isNotEmpty()) {
@@ -2073,36 +2071,86 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                     },
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                hits.forEach { Zone(fencer, it, lit = bout.hits[fencer] == it, deduct, onAction) }
+                val deductOffered = deduct.takeIf { bout.pointCanBeDeducted(fencer) }
+                hits.forEach { Zone(fencer, it, lit = bout.hits[fencer] == it, bout.hitsCanBeEntered, deductOffered, onAction) }
             }
         }
     }
 }
 
 /**
- * One zone of a half: a tap enters that hit for the fencer, or clears it when it is lit. A hold deducts a point, named by
- * [deduct], on the referee's device alone.
+ * The tap and hold of a half or a zone, around its [content]. A screen reader is offered the [tap] and the [hold] by those
+ * names, and not offered one that is null, which the bout rules then ignore; with neither, the control is unavailable. A
+ * tap and a hold otherwise work as before whatever is offered: without [onHold], a hold is a tap.
  */
 @Composable
-private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, deduct: String, onAction: (RefereeAction) -> Unit) {
-    val judging = LocalJudging.current
+private fun TapAndHold(
+    tap: String?,
+    hold: String?,
+    onHold: (() -> Unit)?,
+    onTap: () -> Unit,
+    modifier: Modifier,
+    properties: SemanticsPropertyReceiver.() -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val presses = remember { MutableInteractionSource() }
     Box(
-        Modifier
+        modifier
+            .semantics(mergeDescendants = true) {
+                properties()
+                if (tap != null) {
+                    onClick(tap) {
+                        onTap()
+                        true
+                    }
+                }
+                if (hold != null) {
+                    onLongClick(hold) {
+                        onHold?.invoke()
+                        true
+                    }
+                }
+                if (tap == null && hold == null) disabled()
+            }
+            // Over the content, as combinedClickable's own would be.
+            .indication(presses, LocalIndication.current),
+        contentAlignment = Alignment.Center,
+    ) {
+        // combinedClickable always offers its tap and its hold to a screen reader, so it sits behind the content with
+        // its semantics cleared, and the box above offers what the bout rules take. The content takes no touch.
+        Box(
+            Modifier
+                .matchParentSize()
+                .clearAndSetSemantics {}
+                // The deduction signal is the referee's feedback; a long-press buzz before it would blur its pulses.
+                .combinedClickable(presses, null, enabled = tap != null || hold != null, onLongClick = onHold, hapticFeedbackEnabled = false, onClick = onTap),
+        )
+        content()
+    }
+}
+
+/**
+ * One zone of a half: a tap enters that hit for the fencer, or clears it when it is lit, while [hitsCanBeEntered]. A hold
+ * deducts a point, named by [deduct], on the referee's device alone, and null when the fencer has none to deduct.
+ */
+@Composable
+private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, hitsCanBeEntered: Boolean, deduct: String?, onAction: (RefereeAction) -> Unit) {
+    val judging = LocalJudging.current
+    TapAndHold(
+        tap = (if (lit) "Clear ${fencer.label}'s hit of $hit" else "Enter a hit of $hit for ${fencer.label}").takeIf { hitsCanBeEntered },
+        hold = deduct.takeUnless { judging },
+        // On a judge's device a hold is a tap.
+        onHold = if (judging) null else ({ onAction(RefereeAction.DeductPoint(fencer)) }),
+        onTap = { onAction(RefereeAction.EnterHit(fencer, hit)) },
+        modifier = Modifier
             .weight(1f)
             .fillMaxWidth()
             .background(if (lit) palette.lit(fencer) else palette.surface)
-            .outline(palette)
-            .combinedClickable(
-                onClickLabel = if (lit) "Clear ${fencer.label}'s hit of $hit" else "Enter a hit of $hit for ${fencer.label}",
-                onLongClickLabel = deduct.takeUnless { judging },
-                onLongClick = if (judging) null else ({ onAction(RefereeAction.DeductPoint(fencer)) }),
-                hapticFeedbackEnabled = false,
-            ) { onAction(RefereeAction.EnterHit(fencer, hit)) }
-            .semantics {
-                contentDescription = "${fencer.label} hit $hit"
-                selected = lit
-            },
-        contentAlignment = Alignment.Center,
+            .outline(palette),
+        properties = {
+            contentDescription = "${fencer.label} hit $hit"
+            selected = lit
+        },
     ) {
         BasicText(
             text = hit.toString(),
@@ -2135,10 +2183,10 @@ private fun ConfirmExchange(hits: Map<Fencer, Int>, sent: Boolean, onAction: (Re
     )
 }
 
-/** Records a double, and shows the bout's count of doubles. */
+/** Records a double while [canBeRecorded], and shows the bout's count of doubles. */
 @Composable
-private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
-    val judging = LocalJudging.current
+private fun DoubleControl(doubles: Int, canBeRecorded: Boolean, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
+    val offered = !LocalJudging.current && canBeRecorded
     BasicText(
         text = "Double $doubles",
         modifier = modifier
@@ -2146,9 +2194,9 @@ private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modif
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .background(palette.surface)
             .outline(palette)
-            .clickable(enabled = !judging, onClickLabel = "Record a double", role = Role.Button) { onAction(RefereeAction.RecordDouble) }
+            .clickable(enabled = offered, onClickLabel = "Record a double", role = Role.Button) { onAction(RefereeAction.RecordDouble) }
             // In the name, not only the hint, which a screen reader can be set to skip.
-            .semantics { contentDescription = if (judging) "Double $doubles" else "Double $doubles, record a double" }
+            .semantics { contentDescription = if (offered) "Double $doubles, record a double" else "Double $doubles" }
             // Half reserves room for this height above the scores: change both together. No taller than a tap target needs: in landscape on a phone, Confirm sits just below it.
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
