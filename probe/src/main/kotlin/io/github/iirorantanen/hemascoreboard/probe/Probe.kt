@@ -30,7 +30,7 @@ private const val TIMEOUT_SECONDS = 60L
 /**
  * The Bluetooth LE check between two emulators (docs/agents/emulator.md). `am instrument -w -e role advertise` advertises
  * and waits for a connection; `-e role scan` finds the advertiser and connects to it. Each prints what happened, one line
- * per step, and ends with `connected` or with what it waited for.
+ * per step, and ends with `connected` or with what it waited for. `-e role full` advertises a scoreboard four judges filled.
  */
 // `scripts/emulator.sh ble` grants the permissions at install, so the calls check none.
 @SuppressLint("MissingPermission")
@@ -51,7 +51,8 @@ class Probe : Instrumentation() {
         when (role) {
             "advertise" -> advertise(bluetooth)
             "scan" -> scan(bluetooth)
-            else -> return end("the role is neither advertise nor scan", ok = false)
+            "full" -> return full(bluetooth)
+            else -> return end("the role is neither advertise, scan nor full", ok = false)
         }
         val ok = connected.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         gatt?.close()
@@ -81,6 +82,29 @@ class Probe : Instrumentation() {
                 override fun onStartFailure(errorCode: Int) = report("advertising failed: error $errorCode")
             },
         )
+    }
+
+    /**
+     * Advertises for [TIMEOUT_SECONDS] what the app's scoreboard 4444 with four judges advertises, so a judge's device in
+     * Judge a bout lists it as full. Its fields are the app's JudgeLink's: link version 3, the count of judges, the number.
+     */
+    private fun full(bluetooth: BluetoothManager) {
+        val link = ParcelUuid.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46")
+        val advertiser = checkNotNull(bluetooth.adapter.bluetoothLeAdvertiser) { "Bluetooth is off" }
+        val callback = object : AdvertiseCallback() {
+            override fun onStartSuccess(settingsInEffect: AdvertiseSettings) = report("advertising scoreboard 4444 with 4 judges")
+
+            override fun onStartFailure(errorCode: Int) = report("advertising failed: error $errorCode")
+        }
+        advertiser.startAdvertising(
+            AdvertiseSettings.Builder().setConnectable(true).build(),
+            AdvertiseData.Builder().addServiceUuid(link).build(),
+            AdvertiseData.Builder().addServiceData(link, byteArrayOf(3, 4, (4444 shr 8).toByte(), 4444.toByte())).build(),
+            callback,
+        )
+        Thread.sleep(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
+        advertiser.stopAdvertising(callback)
+        end("advertised for $TIMEOUT_SECONDS seconds", ok = true)
     }
 
     private fun scan(bluetooth: BluetoothManager) {

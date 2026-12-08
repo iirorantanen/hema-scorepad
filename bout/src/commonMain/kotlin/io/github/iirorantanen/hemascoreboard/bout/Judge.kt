@@ -4,7 +4,23 @@ import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** The version of what a scoreboard and its judges send each other. A judge's release that speaks another shows the scoreboard as "Different release". */
-const val JUDGE_LINK_VERSION = 2
+const val JUDGE_LINK_VERSION = 3
+
+/** The most judges one scoreboard takes. */
+const val MAX_JUDGES = 4
+
+/**
+ * The judge list with [device] joined as the judge of the lowest free number, 1 to [MAX_JUDGES], in number order; as it
+ * was for a device already joined; or null when every number is taken.
+ */
+fun <D> Map<Int, D>.join(device: D): Map<Int, D>? {
+    if (device in values) return this
+    val number = (1..MAX_JUDGES).firstOrNull { it !in this } ?: return null
+    return (this + (number to device)).entries.sortedBy { it.key }.associate { it.toPair() }
+}
+
+/** The judge list without [device]: the other judges keep their numbers. */
+fun <D> Map<Int, D>.leave(device: D): Map<Int, D> = filterValues { it != device }
 
 /** The words of the first line of [judgeText], the version first. */
 private const val JUDGE_WORDS = 11

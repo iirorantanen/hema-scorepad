@@ -219,6 +219,16 @@ advertise: connected
 
 Done when it exits 0, with `scan: connected` and `advertise: connected`. The addresses are random and change with each run. A probe that waits 60 seconds with no connection ends with `no connection in 60 seconds` and the command exits 1.
 
+### A full scoreboard
+
+Four judges need more devices than the runner holds, so the probe stands in for a scoreboard they filled. Once `ble` has installed it, this advertises on the second device for 60 seconds what the app's scoreboard 4444 with four judges advertises:
+
+```bash
+scripts/emulator.sh 2 adb shell am instrument -w -e role full io.github.iirorantanen.hemascoreboard.probe/.Probe
+```
+
+Judge a bout on the first device then lists "Scoreboard 4444" with "Full: four judges". The fields are those `JudgeLink.kt` advertises; a change there changes `full` in `Probe.kt` too.
+
 ### What the second device costs in GitHub Actions
 
 Measured on the Work ticket runner on 2026-12-07, which has 4 CPUs and 16 GB of memory:
