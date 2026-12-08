@@ -48,6 +48,8 @@ internal fun BoutState.announcement(action: RefereeAction, update: BoutUpdate): 
             val ended = when {
                 Signal.END_OF_BOUT !in update.signals -> null
                 after.reachedDoubleLimit -> "Double limit reached"
+                // The point cap, or a fencer's last hit point, reached at the exchange limit is said as itself.
+                after.reachedExchangeLimit && !after.reachedPointCap -> "Exchange limit reached"
                 settings.ruleset.hitPoints -> "No hit points left"
                 else -> "Point cap reached"
             }

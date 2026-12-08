@@ -13,7 +13,7 @@ A variant of the Android app that installs as an app of its own. There are two: 
 _Avoid_: Version as a name for an edition, flavour, variant, Play version, free app
 
 **Bout**:
-One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap.
+One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, when the exchanges reach the exchange limit, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap.
 _Avoid_: Match, fight, round
 
 **Exchange**:
@@ -32,6 +32,10 @@ _Avoid_: Double hit, mutual hit, simultaneous hit, double kill, afterblow as a n
 The number of doubles, set by a custom ruleset, after which the bout ends, lost by both fencers. Only the doubles that stand in the point log count.
 _Avoid_: Doubles cap, max doubles
 
+**Exchange limit**:
+The number of exchanges, set by a custom ruleset with hits, after which the bout ends. Only the exchanges that stand in the point log count: each exchange confirmed with a hit, and each double.
+_Avoid_: Exchange cap, max exchanges
+
 **Afterblow**:
 A hit a fencer lands just after being hit, in answer to it. The scoreboard does not record which hit was an afterblow: under Nordic 3–2 it enters as a hit like any other.
 _Avoid_: Double as a name for an afterblow
@@ -49,11 +53,11 @@ The ruleset where a hit is worth 3 or 2, and an exchange gives the higher hit mi
 _Avoid_: Nordic alone, NHFL, deductive afterblow as a name for the ruleset
 
 **Custom ruleset**:
-A ruleset the referee created and named, its name unique on the device among all rulesets, the built-in ones included. The referee enters points directly under it, as under Points only, or hits of one to three values from 1 to 9. With hits, an exchange gives the higher hit minus the lower, as under Nordic 3–2, or each fencer's hit counts: each fencer gains their own hit, or each hit takes hit points: each fencer's hit takes its value from the other fencer's hit points. A bout keeps a copy of its custom ruleset, so editing or deleting the ruleset changes no bout in progress.
+A ruleset the referee created and named, its name unique on the device among all rulesets, the built-in ones included. The referee enters points directly under it, as under Points only, or hits of one to three values from 1 to 9. With hits, an exchange gives the higher hit minus the lower, as under Nordic 3–2, or each fencer's hit counts: each fencer gains their own hit, or each hit takes hit points: each fencer's hit takes its value from the other fencer's hit points, and the ruleset can have an exchange limit. Every custom ruleset says what a double gives and can have a double limit. A bout keeps a copy of its custom ruleset, so editing or deleting the ruleset changes no bout in progress.
 _Avoid_: Own ruleset, user ruleset
 
 **Shared ruleset**:
-The text a referee sends to share a custom ruleset with another device, and that the other device adds by paste. It holds the ruleset only. A ruleset with hit points or double rules is shared in a form that releases before them refuse as needing a newer release.
+The text a referee sends to share a custom ruleset with another device, and that the other device adds by paste. It holds the ruleset only. A ruleset with hit points, double rules or an exchange limit is shared in a form that releases before them refuse as needing a newer release.
 _Avoid_: Ruleset code, ruleset file
 
 **Last exchange**:
@@ -133,7 +137,7 @@ Taking back the most recent entry in the point log, whole, as if it had never be
 _Avoid_: Revert, correction, remove point
 
 **Signal**:
-Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap or the doubles reach the double limit. Under a ruleset with hit points, a Red point means Red's hit took hit points from Blue, and the end of the bout comes when a fencer has none left. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
+Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap, the doubles reach the double limit or the exchanges reach the exchange limit. Under a ruleset with hit points, a Red point means Red's hit took hit points from Blue, and the end of the bout comes when a fencer has none left. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
 _Avoid_: Alert, notification, haptic
 
 **Announcement**:
