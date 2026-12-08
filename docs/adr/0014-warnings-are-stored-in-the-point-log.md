@@ -13,5 +13,5 @@ Settings saved by v1.8 or earlier read back with warnings off, and a bout saved 
 ## Consequences
 
 - v1.8 and earlier read no bout holding a warning: its entry is not one they know. They start with an empty point log and keep the stored settings, by the existing rule for a bout they cannot read.
-- A result keeps no warnings. A count per fencer in a result would be a change to the stored results, which a later ticket can make.
+- A result from a bout with warnings on keeps each fencer's count of warnings, stored as ADR 0017 records.
 - The warnings switch is not part of a custom ruleset or a shared ruleset.

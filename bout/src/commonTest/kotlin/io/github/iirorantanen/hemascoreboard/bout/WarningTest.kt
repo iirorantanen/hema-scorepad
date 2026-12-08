@@ -76,7 +76,7 @@ class WarningTest {
     }
 
     @Test
-    fun `a bout with only a warning has begun, New bout clears the counts and keeps its result, which holds no warnings`() {
+    fun `a bout with only a warning has begun, New bout clears the counts and keeps its result, which holds them`() {
         val store = InMemoryBoutStore()
         val clock = object : kotlin.time.Clock {
             override fun now() = Instant.fromEpochMilliseconds(0)
@@ -90,7 +90,7 @@ class WarningTest {
 
         assertEquals(0, next.warnings(Fencer.RED))
         assertEquals(emptyList(), next.log)
-        assertEquals(listOf(Result(emptyMap(), mapOf(Fencer.RED to 0, Fencer.BLUE to 0), null, Ruleset.POINTS_ONLY.label, Instant.fromEpochMilliseconds(0))), scoreboard.results)
+        assertEquals(listOf(Result(emptyMap(), mapOf(Fencer.RED to 0, Fencer.BLUE to 0), null, Ruleset.POINTS_ONLY.label, Instant.fromEpochMilliseconds(0), warnings = mapOf(Fencer.RED to 1, Fencer.BLUE to 0))), scoreboard.results)
     }
 
     @Test
