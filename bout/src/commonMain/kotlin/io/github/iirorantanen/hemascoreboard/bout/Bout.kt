@@ -65,6 +65,13 @@ sealed interface RefereeAction {
     /** A tap on the bout timer: starts it, pauses it or resumes it. */
     data object ToggleTimer : RefereeAction
 
+    /**
+     * Corrects the paused bout timer's reading: [add] adds [TIMER_STEP], otherwise takes it off, stopping at 0:00 and at
+     * the bout length. "Last exchange" follows the corrected reading, with no signal, and nothing else in the bout
+     * changes. Not an entry in the point log. Does nothing when [BoutState.timerCanBeCorrected] is false.
+     */
+    data class CorrectTimer(val add: Boolean) : RefereeAction
+
     /** Exchanges which side of the display Red and Blue appear on. */
     data object SwapSides : RefereeAction
 
@@ -85,7 +92,7 @@ sealed interface RefereeAction {
      * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme and the warnings switch. Choosing a different ruleset sets the bout length and
      * the point cap, and whether each is on, to that ruleset's defaults, as [SaveRuleset] and [DeleteRuleset] do. The change applies from the next new bout,
      * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch, the volume buttons switch and the theme apply at once.
-     * A change stored for the next new bout applies to this bout once undo leaves it not begun.
+     * A change stored for the next new bout applies to this bout once undo or [CorrectTimer] leaves it not begun.
      * The hits entered and not confirmed stay, except when a ruleset with other hit values or another way of scoring them applies to a bout not begun: that clears them.
      * A bout length below 30 seconds or a point cap below 1 is raised to that lowest value.
      */
@@ -180,6 +187,12 @@ internal fun readSettings(text: String): Settings {
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
+
+/** How far one correction moves the bout timer's reading. */
+val TIMER_STEP = 5.seconds
+
+/** The bout timer reading at or below which the last exchange is called. */
+private val LAST_EXCHANGE_AT = 10.seconds
 
 /** The most characters a fencer's name or a ruleset's name has: a half is half a phone's width. */
 const val LONGEST_NAME = 24
@@ -303,7 +316,7 @@ data class BoutState(
     val log: List<LoggedPoint> = emptyList(),
     val timeRemaining: Duration = settings.boutLength,
     val timerRunning: Boolean = false,
-    /** Set when ten seconds remain, and kept for the rest of the bout. */
+    /** Set when ten seconds remain, and kept for the rest of the bout unless a [RefereeAction.CorrectTimer] takes the reading above ten seconds. */
     val inLastExchange: Boolean = false,
     /** The side arrangement: whether Red and Blue have swapped sides of the display. */
     val sidesSwapped: Boolean = false,
@@ -583,6 +596,16 @@ data class BoutState(
         }
         RefereeAction.ToggleTimer ->
             BoutUpdate(copy(timerRunning = !timerRunning && settings.timerOn && timeRemaining > Duration.ZERO), emptyList())
+        is RefereeAction.CorrectTimer -> if (!timerCanBeCorrected(action.add)) {
+            BoutUpdate(this, emptyList())
+        } else {
+            val step = if (action.add) TIMER_STEP else -TIMER_STEP
+            val remaining = (timeRemaining + step).coerceIn(Duration.ZERO, settings.boutLength)
+            val corrected = copy(timeRemaining = remaining, inLastExchange = remaining <= LAST_EXCHANGE_AT)
+            // A correction back to the full bout length of a bout with no entry leaves it not begun, so a change stored
+            // during it applies now, as after undo. change() keeps the hits entered unless that change scores differently.
+            if (corrected.begun) BoutUpdate(corrected, emptyList()) else corrected.change(nextSettings, rulesetChosen = false)
+        }
         RefereeAction.SwapSides -> BoutUpdate(copy(sidesSwapped = !sidesSwapped), emptyList())
         RefereeAction.NewBout -> BoutUpdate(fresh(nextSettings, names = emptyMap()).copy(exchange = exchange + 1), emptyList())
         is RefereeAction.NameFencer -> {
@@ -637,8 +660,20 @@ data class BoutState(
         return BoutUpdate(update, emptyList())
     }
 
-    /** False while the point log is empty and the bout timer has not run. */
+    /** False while the point log is empty and the bout timer has not run, or has been corrected back to the bout length. */
     val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
+
+    /** A correction of the bout timer is offered, its steps shown: the bout timer is switched on and paused. */
+    val timerCorrectionOffered: Boolean get() = settings.timerOn && !timerRunning
+
+    /**
+     * Whether a [RefereeAction.CorrectTimer] that adds, or with [add] false takes off, moves the reading: while
+     * [timerCorrectionOffered], below the bout length to add and above 0:00 to take off.
+     */
+    fun timerCanBeCorrected(add: Boolean): Boolean {
+        if (!timerCorrectionOffered) return false
+        return if (add) timeRemaining < settings.boutLength else timeRemaining > Duration.ZERO
+    }
 
     // A fresh state, so nothing else can carry over; only the side arrangement, the names, the custom rulesets, the judges
     // connected and the count of exchanges are kept.
@@ -649,7 +684,7 @@ data class BoutState(
     fun elapse(elapsed: Duration): BoutUpdate {
         if (!timerRunning) return BoutUpdate(this, emptyList())
         val remaining = (timeRemaining - elapsed).coerceAtLeast(Duration.ZERO)
-        val lastTenSeconds = remaining <= 10.seconds
+        val lastTenSeconds = remaining <= LAST_EXCHANGE_AT
         // Given once, on entering the last ten seconds, so pause and resume do not repeat it.
         // Not at 0:00: the bout timer stops without a signal.
         val signal = lastTenSeconds && !inLastExchange && remaining > Duration.ZERO

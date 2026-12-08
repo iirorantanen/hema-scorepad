@@ -169,8 +169,12 @@ button {
 /* Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
    "Last exchange" is inside the button, so it adds no dead strip between the halves and the bout timer.
    Dimmed while paused: the reading alone takes up to a second to show a start. */
-#timer { display: flex; flex-direction: column; align-items: center; padding: 8px; color: var(--disabled); font-size: 3.5rem; font-weight: bold; }
+#bout-timer { display: flex; align-items: center; }
+#timer { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 8px; color: var(--disabled); font-size: 3.5rem; font-weight: bold; }
 #timer.running { color: var(--text); }
+/* The steps that correct a paused bout timer, outlined as a dialog's controls are, dimmed when unavailable. */
+.timer-step { margin: 4px; border: 1px solid var(--disabled); font-size: 1.125rem; }
+.timer-step:disabled { color: var(--disabled); }
 #last-exchange { color: var(--last-exchange); font-size: 1.5rem; }
 /* On the page for a screen reader only. */
 #announcement { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
