@@ -168,6 +168,28 @@ fun List<Int>.stepHit(hit: Int, up: Boolean): List<Int> {
 fun List<Int>.addHit(): List<Int> =
     (this + ((min() - 1 downTo HIT_VALUES.first).firstOrNull { it !in this } ?: HIT_VALUES.first { it !in this })).sortedDescending()
 
+/** How a custom ruleset with hits turns an exchange's hits into points, as the ruleset editor offers it. */
+enum class Way { HIGHER_MINUS_LOWER, EACH_HIT_COUNTS, HIT_POINTS }
+
+/** The ruleset's way, from [Ruleset.eachHitCounts] and [Ruleset.hitPoints]. */
+val Ruleset.way: Way get() = when {
+    hitPoints -> Way.HIT_POINTS
+    eachHitCounts -> Way.EACH_HIT_COUNTS
+    else -> Way.HIGHER_MINUS_LOWER
+}
+
+/** The ruleset with [way] and nothing else changed. */
+fun Ruleset.withWay(way: Way): Ruleset = copy(eachHitCounts = way == Way.EACH_HIT_COUNTS, hitPoints = way == Way.HIT_POINTS)
+
+/**
+ * The ruleset editor switched to Points: no hits, so no hit points and no exchange limit, though the limit keeps its value.
+ * [Ruleset.eachHitCounts] stays, so Hits after it brings that way back.
+ */
+fun Ruleset.enteringPoints(): Ruleset = copy(hits = emptyList(), hitPoints = false, exchangeLimitOn = false)
+
+/** The ruleset editor switched to Hits: [FIRST_HITS] for a ruleset without hits, a ruleset with hits as it is. */
+fun Ruleset.enteringHits(): Ruleset = if (hits.isEmpty()) copy(hits = FIRST_HITS) else this
+
 /**
  * The ruleset editor's bout length and point cap stepped as the settings' are, and what a double gives, the double
  * limit and the exchange limit by one, each within its values.

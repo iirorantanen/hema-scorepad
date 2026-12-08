@@ -5,7 +5,6 @@ import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
-import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
@@ -22,11 +21,14 @@ import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
+import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
+import io.github.iirorantanen.hemascoreboard.bout.enteringHits
+import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
@@ -47,6 +49,8 @@ import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
+import io.github.iirorantanen.hemascoreboard.bout.way
+import io.github.iirorantanen.hemascoreboard.bout.withWay
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.dom.appendElement
@@ -496,13 +500,12 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("edit-ruleset").onclick = { open(scoreboard.bout.nextSettings.ruleset, scoreboard.bout.nextSettings.ruleset) }
     name.maxLength = LONGEST_NAME
     name.oninput = { edit(draft.copy(label = name.value)) }
-    // Hit points and the exchange limit belong to hits, so entering points leaves them; the limit keeps its value.
-    element("enter-points").onchange = { edit(draft.copy(hits = emptyList(), hitPoints = false, exchangeLimitOn = false)) }
-    element("enter-hits").onchange = { if (draft.hits.isEmpty()) edit(draft.copy(hits = FIRST_HITS)) }
+    element("enter-points").onchange = { edit(draft.enteringPoints()) }
+    element("enter-hits").onchange = { edit(draft.enteringHits()) }
     element("add-hit").onclick = { edit(draft.copy(hits = draft.hits.addHit())) }
-    element("higher-minus-lower").onchange = { edit(draft.copy(eachHitCounts = false, hitPoints = false)) }
-    element("each-hit-counts").onchange = { edit(draft.copy(eachHitCounts = true, hitPoints = false)) }
-    element("hit-points").onchange = { edit(draft.copy(eachHitCounts = false, hitPoints = true)) }
+    element("higher-minus-lower").onchange = { edit(draft.withWay(Way.HIGHER_MINUS_LOWER)) }
+    element("each-hit-counts").onchange = { edit(draft.withWay(Way.EACH_HIT_COUNTS)) }
+    element("hit-points").onchange = { edit(draft.withWay(Way.HIT_POINTS)) }
     element("double-points-down").onclick = { edit(draft.stepped(doublePointsSteps = -1)) }
     element("double-points-up").onclick = { edit(draft.stepped(doublePointsSteps = 1)) }
     element("ruleset-double-limit-down").onclick = { edit(draft.stepped(doubleLimitSteps = -1)) }
@@ -1139,9 +1142,9 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     }
     element("add-hit").hidden = hits.isEmpty() || hits.size >= MOST_HITS
     element("ways").hidden = hits.isEmpty()
-    (element("higher-minus-lower") as HTMLInputElement).checked = !draft.eachHitCounts && !draft.hitPoints
-    (element("each-hit-counts") as HTMLInputElement).checked = draft.eachHitCounts
-    (element("hit-points") as HTMLInputElement).checked = draft.hitPoints
+    (element("higher-minus-lower") as HTMLInputElement).checked = draft.way == Way.HIGHER_MINUS_LOWER
+    (element("each-hit-counts") as HTMLInputElement).checked = draft.way == Way.EACH_HIT_COUNTS
+    (element("hit-points") as HTMLInputElement).checked = draft.way == Way.HIT_POINTS
     val (doubleDoes, stepName) = if (draft.hitPoints) "takes" to "Take one hit point" else "gives" to "Give one point"
     element("double-points-label").textContent = "A double $doubleDoes"
     element("double-points-down").setAttribute("aria-label", "$stepName fewer for a double")
