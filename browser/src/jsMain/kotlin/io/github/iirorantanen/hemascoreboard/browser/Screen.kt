@@ -197,8 +197,23 @@ fun showScreen(scoreboard: Scoreboard) {
             deduct.scrollIntoView(json("block" to "nearest"))
         }
     }
-    // The promise rejects when the referee closes the share sheet without sharing: nothing to do then.
-    element("share-point-log").onclick = { window.navigator.asDynamic().share(json("text" to scoreboard.bout.shareText())).catch { } }
+    val pointLogCopied = element("point-log-copied")
+    element("share-point-log").onclick = {
+        val text = scoreboard.bout.shareText()
+        val navigator = window.navigator.asDynamic()
+        // The promise rejects when the referee closes the share sheet without sharing, or the browser refuses the copy: nothing to do then.
+        if (navigator.share != undefined) {
+            navigator.share(json("text" to text)).catch { }
+        } else {
+            // Emptied first so a screen reader says the line again on a second copy. Set only if the log still holds
+            // what was copied, as a deduction can come before the copy finishes.
+            pointLogCopied.textContent = ""
+            navigator.clipboard.writeText(text).then {
+                if (pointLog.open && scoreboard.bout.shareText() == text) pointLogCopied.textContent = "The point log is copied."
+            }.catch { }
+        }
+    }
+    pointLog.addEventListener("close", { pointLogCopied.textContent = "" })
     element("swap").onclick = { handle(RefereeAction.SwapSides) }
     // Asks before a new bout clears the current one. Cancel, a tap outside and back send no referee action.
     val confirmation = dialog("new-bout-confirmation")
@@ -1268,8 +1283,11 @@ private fun drawTimer(bout: BoutState) {
 /** Every entry still standing, oldest first. */
 private fun drawPointLog(bout: BoutState) {
     element("point-log-title").textContent = if (bout.log.isEmpty()) "No points yet" else "Point log"
-    // Only where the browser has a share sheet: there is no other way to share.
-    element("share-point-log").hidden = bout.log.isEmpty() || window.navigator.asDynamic().share == undefined
+    // Where the browser has no share sheet, Share copies the text instead; with neither, there is no way to share.
+    val navigator = window.navigator.asDynamic()
+    element("share-point-log").hidden = bout.log.isEmpty() || (navigator.share == undefined && navigator.clipboard == undefined)
+    // Drawn again after the entries change, so the line never stands under entries the copied text did not have.
+    element("point-log-copied").textContent = ""
     val points = element("points")
     points.clear()
     bout.log.forEach { point ->
