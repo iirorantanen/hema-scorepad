@@ -13,7 +13,7 @@ data class Tournament internal constructor(
     /** Pool A, Pool B, and so on. */
     val pools: List<Pool>,
     /** As entered, for the last step of the ranking's order. */
-    private val names: List<String>,
+    internal val names: List<String>,
     /** The elimination, once started. */
     val elimination: Elimination? = null,
 ) {
@@ -60,6 +60,59 @@ data class Tournament internal constructor(
             },
             names,
         )
+    }
+}
+
+// "tournament" on the first line, so a release that reads only a pool reads no pool, then a line "name <name>" per
+// fencer in the order entered, then per pool a line "pool" and its pool text. Once the elimination has started, a line
+// "elimination", the place of its bout on the scoreboard or "-", a line "seed <name>" per seed from seed 1, and a line
+// "score <place> <red> <blue>" per recorded score. No line of a pool text is "pool" or "elimination".
+
+private const val TOURNAMENT_WORD = "tournament"
+private const val POOL_WORD = "pool"
+private const val ELIMINATION_WORD = "elimination"
+
+internal fun Tournament.toText(): String = (
+    listOf(TOURNAMENT_WORD) + names.map { "name $it" } +
+        pools.flatMap { listOf(POOL_WORD, it.toText()) } +
+        elimination?.let { elimination ->
+            listOf(ELIMINATION_WORD, "${elimination.onScoreboard ?: "-"}") +
+                elimination.seeds.map { "seed $it" } +
+                elimination.scores.map { (place, score) -> "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" }
+        }.orEmpty()
+    ).joinToString("\n")
+
+/** The tournament [toText] wrote, or null for no tournament: for no text, a pool's text, or text that is not such a tournament, as one a later release saved may not be. */
+internal fun tournamentFromText(text: String?): Tournament? = if (text?.startsWith("$TOURNAMENT_WORD\n") != true) {
+    null
+} else {
+    readOrNull {
+        val (head, eliminationText) = text.split("\n$ELIMINATION_WORD\n").also { require(it.size <= 2) }.let { it[0] to it.getOrNull(1) }
+        val parts = head.split("\n$POOL_WORD\n")
+        val names = parts[0].lines().drop(1).map { line -> line.removePrefix("name ").also { require(line.startsWith("name ")) } }
+        val pools = parts.drop(1).map { requireNotNull(poolFromText(it)) }
+        require(pools.size in 2..MOST_POOLS && poolNamesProblem(names, pools.size) == null && names.all { cleanedName(it) == it })
+        // As Start tournament dealt them, under the one copy of the settings.
+        val settings = pools[0].settings
+        require(pools.map { it.names to it.settings } == Tournament.dealt(names, pools.size, settings).pools.map { it.names to settings })
+        Tournament(pools, names, eliminationText?.let { eliminationFromText(it, names) })
+    }
+}
+
+// Throws for text that is not an elimination of [names].
+private fun eliminationFromText(text: String, names: List<String>): Elimination {
+    val lines = text.lines()
+    val (seedLines, scoreLines) = lines.drop(1).partition { it.startsWith("seed ") }
+    val seeds = seedLines.map { it.removePrefix("seed ") }
+    require(seeds.size in ELIMINATION_SIZES && seeds.distinct() == seeds && names.containsAll(seeds))
+    val scores = scoreLines.associate { line ->
+        val words = line.split(' ').also { require(it.size == 4 && it[0] == "score") }
+        words[1].toInt() to mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt())
+    }
+    return Elimination(seeds, scores, lines[0].takeIf { it != "-" }?.toInt()).also { elimination ->
+        require((scores.keys + listOfNotNull(elimination.onScoreboard)).all { it in seeds.indices })
+        // Recorded only with its two fencers known and a winner.
+        require(scores.all { (place, score) -> elimination.bout(place) != null && score.getValue(Fencer.RED) != score.getValue(Fencer.BLUE) })
     }
 }
 

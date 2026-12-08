@@ -205,21 +205,168 @@ class TournamentTest {
     }
 
     @Test
-    fun `a tournament is not kept on the device, and at the next launch its bout on the scoreboard is a plain bout with its names`() {
+    fun `a tournament of three pools with recorded scores comes back unchanged at the next launch, its settings still fixed`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = scoreboard(store)
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(ruleset = Ruleset.NORDIC_3_2)))
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(ruleset = Ruleset.NORDIC_3_2, boutLength = 2.minutes, doublesOn = true)))
+        scoreboard.startPool((1..10).map { "Fencer $it" }, pools = 3)
+        scoreboard.fence(pool = 0, place = 0, red = 3, blue = 1)
+        scoreboard.fence(pool = 2, place = 4, red = 0, blue = 2)
+        scoreboard.withdraw("Fencer 2")
+        scoreboard.handle(RefereeAction.NewBout)
+        val tournament = scoreboard.tournament
+
+        val nextLaunch = scoreboard(store)
+        nextLaunch.handle(RefereeAction.ChangeSettings(Settings(pointCap = 5)))
+
+        assertEquals(tournament, nextLaunch.tournament)
+        assertEquals(tournament!!.ranking, nextLaunch.tournament!!.ranking)
+        assertEquals(Settings(ruleset = Ruleset.NORDIC_3_2, boutLength = 2.minutes, doublesOn = true), nextLaunch.bout.nextSettings)
+        assertNull(nextLaunch.pool)
+    }
+
+    @Test
+    fun `a pool bout of the tournament on the scoreboard is still that bout at the next launch`() {
         val store = InMemoryBoutStore()
         val scoreboard = scoreboard(store)
         scoreboard.startPool(names, pools = 2)
-        scoreboard.openPoolBout(0, pool = 0)
-        scoreboard.award(Fencer.RED, 1)
-        assertNull(store.pool)
+        scoreboard.openPoolBout(2, pool = 1)
+        scoreboard.award(Fencer.BLUE, 2)
+
+        val nextLaunch = scoreboard(store)
+        nextLaunch.handle(RefereeAction.NameFencer(Fencer.RED, "Zed"))
+        nextLaunch.award(Fencer.RED, 1)
+        nextLaunch.recordScore()
+
+        val pool = nextLaunch.tournament!!.pools[1]
+        assertEquals(2, pool.onScoreboard)
+        assertEquals(pool.order[2], nextLaunch.bout.names)
+        assertEquals(mapOf(2 to mapOf(Fencer.RED to 1, Fencer.BLUE to 2)), pool.scores)
+    }
+
+    @Test
+    fun `an ended tournament is gone at the next launch`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = scoreboard(store)
+        scoreboard.startPool(names, pools = 2)
+        scoreboard.fence(pool = 0, place = 0, red = 1, blue = 0)
+        scoreboard.endPool()
 
         val nextLaunch = scoreboard(store)
 
         assertNull(nextLaunch.tournament)
-        assertNull(nextLaunch.pool)
-        assertEquals(mapOf(Fencer.RED to "Anna", Fencer.BLUE to "David"), nextLaunch.bout.names)
-        nextLaunch.handle(RefereeAction.NameFencer(Fencer.RED, "Zed"))
-        assertEquals("Zed", nextLaunch.bout.names[Fencer.RED])
+        assertEquals(emptyList(), nextLaunch.pools)
+    }
+
+    @Test
+    fun `a stored tournament that cannot be read is no tournament, and its bout on the scoreboard comes back as a plain bout with its names`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = scoreboard(store)
+        scoreboard.handle(RefereeAction.ChangeSettings(Settings(pointCap = 7)))
+        scoreboard.startPool(names, pools = 2)
+        scoreboard.fence(pool = 0, place = 0, red = 1, blue = 0)
+        scoreboard.openPoolBout(1, pool = 0)
+        scoreboard.award(Fencer.BLUE, 2)
+        val bout = scoreboard.bout
+
+        val stored = store.pool!!
+        val lastPool = stored.substringAfterLast("\npool\n")
+        listOf(
+            "$stored\nfrom a later release",
+            stored.replaceFirst("\npool\n", "\npool\nfrom a later release\n"),
+            stored.replace("\npool\n", "\n"),
+            stored.replaceFirst("name Anna", "nome Anna"),
+            stored.replaceFirst("name Anna", "name David"),
+            stored.replaceFirst("name Anna", "name Anna "),
+            stored.replaceFirst("name Anna\nname Bertil", "name Bertil\nname Anna"),
+            stored.substringBeforeLast("\npool\n"),
+            stored + "\npool\n$lastPool".repeat(3),
+            stored.substringBeforeLast("\npool\n") + "\npool\n${Settings(pointCap = 3).toText()}\n" + lastPool.substringAfter("\n"),
+            "$stored\nelimination\n-\nelimination\n-",
+            "tournament",
+        ).forEach { unreadable ->
+            val nextLaunch = scoreboard(InMemoryBoutStore(store.text, store.results, unreadable))
+
+            assertNull(nextLaunch.tournament, unreadable)
+            assertNull(nextLaunch.pool)
+            assertEquals(bout.copy(exchange = 0), nextLaunch.bout)
+            nextLaunch.handle(RefereeAction.ChangeSettings(Settings(pointCap = 3)))
+            assertEquals(3, nextLaunch.bout.nextSettings.pointCap)
+            nextLaunch.handle(RefereeAction.NameFencer(Fencer.RED, "Zed"))
+            assertEquals("Zed", nextLaunch.bout.names[Fencer.RED])
+        }
+    }
+
+    @Test
+    fun `two tabs share the tournament, and each records the score of its own bout`() {
+        val store = InMemoryBoutStore()
+        val one = scoreboard(store)
+        val other = scoreboard(store)
+        one.startPool(names, pools = 2)
+        other.startPool(names.take(6), pools = 2)
+        assertEquals(one.tournament, other.tournament)
+
+        one.openPoolBout(0, pool = 0)
+        other.openPoolBout(0, pool = 1)
+        one.award(Fencer.RED, 1)
+        other.award(Fencer.BLUE, 2)
+        one.recordScore()
+        other.recordScore()
+
+        assertEquals(mapOf(0 to mapOf(Fencer.RED to 1, Fencer.BLUE to 0)), one.tournament!!.pools[0].scores)
+        assertEquals(mapOf(0 to mapOf(Fencer.RED to 0, Fencer.BLUE to 2)), one.tournament!!.pools[1].scores)
+        assertEquals(one.tournament!!.pools.map { it.scores }, other.tournament!!.pools.map { it.scores })
+
+        other.endPool()
+        assertNull(one.tournament)
+    }
+
+    @Test
+    fun `a pool another tab started in place of the tournament holds none of the bouts on this scoreboard`() {
+        val store = InMemoryBoutStore()
+        val one = scoreboard(store)
+        val two = scoreboard(store)
+        one.startPool(names, pools = 2)
+        one.openPoolBout(0, pool = 0)
+        two.openPoolBout(0, pool = 1)
+        listOf(one, two).forEach { it.award(Fencer.RED, 1) }
+
+        val third = scoreboard(store)
+        third.endPool()
+        third.startPool(listOf("Xavier", "Yrjö", "Zoe"))
+
+        listOf(one, two).forEach { tab ->
+            tab.recordScore()
+            assertNull(tab.pool!!.onScoreboard)
+            assertEquals(emptyMap(), tab.pool!!.scores)
+        }
+    }
+
+    @Test
+    fun `a pool bout on the scoreboard is a plain bout once another tab starts the elimination`() {
+        val store = InMemoryBoutStore()
+        val one = scoreboard(store)
+        one.startPool(names.take(6), pools = 2)
+        one.tournament!!.pools.forEachIndexed { pool, it -> it.order.indices.forEach { place -> one.fence(pool, place, red = 1, blue = 0) } }
+        one.openPoolBout(0, pool = 0)
+        one.award(Fencer.BLUE, 3)
+
+        scoreboard(store).startElimination(4)
+
+        assertEquals(listOf(null, null), one.tournament!!.pools.map { it.onScoreboard })
+        assertEquals(false, one.canRecordScore)
+        assertEquals(false, one.namesFixed)
+    }
+
+    @Test
+    fun `a pool stored by the release before the tournament was kept reads as that pool`() {
+        val before = "180000000000 true 10 true POINTS_ONLY false false false false STANDARD false true false false\n-\nname Anna\nname Bertil\nname Cecilia\nscore 0 3 1"
+
+        val pool = scoreboard(InMemoryBoutStore(pool = before)).pool!!
+
+        assertEquals(listOf("Anna", "Bertil", "Cecilia"), pool.names)
+        assertEquals(mapOf(0 to mapOf(Fencer.RED to 3, Fencer.BLUE to 1)), pool.scores)
     }
 
     @Test

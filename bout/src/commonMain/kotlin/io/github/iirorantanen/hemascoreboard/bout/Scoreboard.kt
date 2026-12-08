@@ -4,8 +4,9 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 
 /**
- * Where a device keeps the bout, and the settings with it, between launches, and the results and the pool apart from
- * them, as texts only the bout module reads. A results or pool text that cannot be read then never costs the bout.
+ * Where a device keeps the bout, and the settings with it, between launches, and the results and the pool or tournament
+ * apart from them, as texts only the bout module reads. A results or pool text that cannot be read then never costs the
+ * bout. The pool text holds a tournament in place of a pool while one is open.
  */
 interface BoutStore {
     /** The bout text last written, or null when nothing has been written. */
@@ -18,7 +19,7 @@ interface BoutStore {
 
     fun writeResults(text: String)
 
-    /** The pool text last written, or null when nothing has been written. */
+    /** The pool or tournament text last written, or null when nothing has been written. */
     fun readPool(): String?
 
     fun writePool(text: String)
@@ -50,42 +51,87 @@ class Scoreboard(
     val results: List<Result> get() = resultsFromText(store.readResults())
 
     /**
-     * The place in the pool's order of the pool bout on this scoreboard, or null. Each browser tab keeps its own, so a
-     * tab never records its bout as the pair another tab opened. At launch, while the stored pool has a bout on the
-     * scoreboard, it is the pair whose names the bout has: another tab may have stored the pool last.
+     * The pool, by its index, Pool A for a pool alone, and the place in its order of the pool bout on this scoreboard, or
+     * null; and the place of the elimination bout on it, or null. Each browser tab keeps its own, so a tab never records
+     * its bout as the pair another tab opened. At launch, while the stored pool or tournament has a bout on the
+     * scoreboard, it is the bout whose names the bout has: another tab may have stored it last.
      */
-    private var onScoreboard: Int? = poolFromText(store.readPool())?.let { pool ->
-        pool.onScoreboard?.let { pool.order.indexOf(bout.names) }?.takeIf { it >= 0 }
+    private var onScoreboard: Pair<Int, Int>?
+    private var eliminationOnScoreboard: Int?
+
+    init {
+        val text = store.readPool()
+        val stored = tournamentFromText(text)
+        val pools = if (stored != null) stored.pools else listOfNotNull(poolFromText(text))
+        onScoreboard = pools.takeIf { it.any { pool -> pool.onScoreboard != null } }?.let {
+            pools.indices.firstNotNullOfOrNull { index -> pools[index].order.indexOf(bout.names).takeIf { it >= 0 }?.let { index to it } }
+        }
+        eliminationOnScoreboard = stored?.elimination?.takeIf { it.onScoreboard != null }?.let { elimination ->
+            elimination.seeds.indices.firstOrNull { elimination.bout(it) == bout.names }
+        }
     }
 
-    // The pool text last written, for a store that keeps nothing, as a browser with site data blocked: the pool then lasts while the page does.
+    // The pool or tournament text last written, for a store that keeps nothing, as a browser with site data blocked: it then lasts while the page does.
     private var poolText: String? = null
+
+    private val stored: String? get() = store.readPool() ?: poolText
+
+    // The last text read as a tournament and what it read as: an action reads the same text several times, and another tab's write changes the text.
+    private var lastRead: Pair<String?, Tournament?>? = null
+
+    private fun readTournament(text: String?): Tournament? =
+        lastRead?.takeIf { it.first == text }?.second ?: tournamentFromText(text).also { lastRead = text to it }
+
+    // [pools] with this scoreboard's bout on the scoreboard, while the bout still has that pair's names and has counted
+    // since it opened, and none once the elimination has started.
+    private fun own(pools: List<Pool>, eliminating: Boolean): List<Pool> {
+        // A bout another tab's withdrawal left not counted stays a plain bout from then on, also after a return.
+        onScoreboard = onScoreboard?.takeIf { (index, place) -> pools.getOrNull(index)?.let { it.order.getOrNull(place) != bout.names || it.counts(place) } ?: true }
+        return pools.mapIndexed { index, pool ->
+            val own = onScoreboard?.takeIf { (at, place) -> !eliminating && at == index && pool.order.getOrNull(place) == bout.names }?.second
+            // A copy works out the bout order again: most reads find the pool as this tab left it.
+            if (own == pool.onScoreboard) pool else pool.copy(onScoreboard = own)
+        }
+    }
 
     /**
      * The pool open, or null. Kept on the device until it ends, and read from the store each time, as is every change
      * to it, so a browser tab neither drops a score another tab recorded nor keeps a pool another tab ended. Its bout on
      * the scoreboard is this scoreboard's, while the bout still has that pair's names and has counted since it opened.
      */
-    val pool: Pool?
-        get() = poolFromText(store.readPool() ?: poolText)?.let { pool ->
-            // A bout another tab's withdrawal left not counted stays a plain bout from then on, also after a return.
-            onScoreboard = onScoreboard?.takeIf { pool.order.getOrNull(it) != bout.names || pool.counts(it) }
-            pool.copy(onScoreboard = onScoreboard?.takeIf { pool.order.getOrNull(it) == bout.names })
+    val pool: Pool? get() = poolFromText(stored)?.let { own(listOf(it), eliminating = false).single() }
+
+    /**
+     * The tournament open, or null. Kept on the device until it ends and read from the store each time, as the [pool] is,
+     * in its place: one or the other is open. Its elimination bout on the scoreboard is this scoreboard's, while the bout
+     * still has that bout's names.
+     */
+    val tournament: Tournament?
+        get() = readTournament(stored)?.let { open ->
+            open.copy(
+                pools = own(open.pools, eliminating = open.elimination != null),
+                elimination = open.elimination?.let { elimination ->
+                    // A bout whose next round another tab recorded no longer records, as it no longer opens.
+                    elimination.copy(
+                        onScoreboard = elimination.seeds.indices.firstOrNull { it == eliminationOnScoreboard && elimination.bout(it) == bout.names && elimination.opens(it) },
+                    )
+                },
+            )
         }
 
-    private fun keepPool(pool: Pool?) {
-        onScoreboard = pool?.onScoreboard
-        val text = pool?.toText().orEmpty()
+    private fun keepPool(pool: Pool?) = keepStored(pool?.toText().orEmpty(), listOfNotNull(pool), null)
+
+    private fun keepTournament(tournament: Tournament) = tournament.toText().let { text ->
+        lastRead = text to tournament
+        keepStored(text, tournament.pools, tournament.elimination)
+    }
+
+    private fun keepStored(text: String, pools: List<Pool>, elimination: Elimination?) {
+        onScoreboard = pools.indices.firstNotNullOfOrNull { index -> pools[index].onScoreboard?.let { index to it } }
+        eliminationOnScoreboard = elimination?.onScoreboard
         poolText = text
         store.writePool(text)
     }
-
-    /**
-     * The tournament open, or null. It lasts while the scoreboard runs and is not stored, so in a browser each tab has
-     * its own: keeping it on the device is #167's.
-     */
-    var tournament: Tournament? = null
-        private set
 
     /** The pools open: the tournament's, the pool alone, or none. */
     val pools: List<Pool>
@@ -96,16 +142,14 @@ class Scoreboard(
 
     private fun keepPools(pools: List<Pool>) {
         val tournament = tournament
-        if (tournament != null) this.tournament = tournament.copy(pools = pools) else keepPool(pools.singleOrNull())
+        if (tournament != null) keepTournament(tournament.copy(pools = pools)) else keepPool(pools.singleOrNull())
     }
 
     private fun keepPools(pools: List<Pool>, index: Int, changed: Pool) = keepPools(pools.toMutableList().also { it[index] = changed })
 
     private val elimination: Elimination? get() = tournament?.elimination
 
-    private fun keepElimination(elimination: Elimination) {
-        tournament = tournament!!.copy(elimination = elimination)
-    }
+    private fun keepElimination(elimination: Elimination) = keepTournament(tournament!!.copy(elimination = elimination))
 
     /** Whether a bout of a pool or of the elimination is on the scoreboard: its fencers' names come from there and do not change. */
     val namesFixed: Boolean get() = pools.any { it.onScoreboard != null } || elimination?.onScoreboard != null
@@ -123,7 +167,8 @@ class Scoreboard(
         if (action == RefereeAction.NewBout) {
             if (bout.begun) store.writeResults((listOf(bout.result(clock.now())) + results).take(MOST_RESULTS).toText())
             if (pools.any { it.onScoreboard != null }) keepPools(pools.map { it.copy(onScoreboard = null) })
-            elimination?.let { keepElimination(it.copy(onScoreboard = null)) }
+            // Only this tab's own bout is cleared, so another tab's stays marked for its next launch.
+            elimination?.takeIf { it.onScoreboard != null }?.let { keepElimination(it.copy(onScoreboard = null)) }
         }
         val before = bout
         val update = before.handle(allowed)
@@ -139,7 +184,7 @@ class Scoreboard(
     fun startPool(names: List<String>, pools: Int = 1) {
         if (this.pools.isNotEmpty() || pools !in 1..MOST_POOLS || poolNamesProblem(names, pools) != null) return
         val kept = names.map { cleanedName(it)!! }
-        if (pools == 1) keepPool(Pool(kept, bout.nextSettings)) else tournament = Tournament.dealt(kept, pools, bout.nextSettings)
+        if (pools == 1) keepPool(Pool(kept, bout.nextSettings)) else keepTournament(Tournament.dealt(kept, pools, bout.nextSettings))
     }
 
     /**
@@ -165,7 +210,7 @@ class Scoreboard(
     fun startElimination(count: Int) {
         val open = tournament ?: return
         if (open.elimination != null || !open.poolsRecorded || count !in open.goingOnChoices) return
-        tournament = open.copy(pools = open.pools.map { it.copy(onScoreboard = null) }, elimination = open.eliminationOf(count))
+        keepTournament(open.copy(pools = open.pools.map { it.copy(onScoreboard = null) }, elimination = open.eliminationOf(count)))
     }
 
     /**
@@ -248,10 +293,8 @@ class Scoreboard(
         keepPools(pools, index, pool.copy(withdrawn = pool.withdrawn - name))
     }
 
-    /** Clears the tournament, or the pool from the device. The bout on the scoreboard stays. */
-    fun endPool() {
-        if (tournament != null) tournament = null else keepPool(null)
-    }
+    /** Clears the tournament or the pool from the device. The bout on the scoreboard stays. */
+    fun endPool() = keepPool(null)
 
     /** Deletes [result], once. */
     fun deleteResult(result: Result) {
