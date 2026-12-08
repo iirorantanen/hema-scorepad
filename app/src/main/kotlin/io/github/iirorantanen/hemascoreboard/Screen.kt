@@ -621,7 +621,7 @@ private fun rememberBluetooth(permissions: Array<String>, noBluetooth: String, o
     return { if (adapter == null) onProblem(noBluetooth) else ask.launch(permissions) }
 }
 
-/** The Judges switch, the scoreboard's number while it is on, the judge connected, and why it could not be switched on. */
+/** The Judges switch, the scoreboard's number while it is on, the judges connected by number, and why it could not be switched on. */
 @Composable
 private fun Judges(bout: BoutState, judges: JudgeLink) {
     var problem by remember { mutableStateOf<String?>(null) }
@@ -633,7 +633,7 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
     Setting(name = "Judges", on = number != null, onSwitch = { if (it) start() else judges.stopHosting() })
     if (number != null) {
         BasicText(text = "Scoreboard $number", style = dialogText)
-        BasicText(text = if (judges.judgeConnected) "Judge 1" else "No judge yet", modifier = Modifier.padding(top = 4.dp), style = dialogNote)
+        judges.connected.keys.map { "Judge $it" }.ifEmpty { listOf("No judge yet") }.forEach { BasicText(text = it, modifier = Modifier.padding(top = 4.dp), style = dialogNote) }
     }
     (problem ?: judges.hostProblem)?.let { BasicText(text = it, style = dialogNote) }
 }
@@ -658,7 +658,7 @@ private fun JudgeABout(judges: JudgeLink, volumeButtonsScore: Boolean, onJoined:
             judges.nearby.values.sortedBy { it.number }.forEach { scoreboard ->
                 val why = when {
                     !scoreboard.sameRelease -> "Different release"
-                    scoreboard.full -> "Full: one judge"
+                    scoreboard.full -> "Full: four judges"
                     else -> null
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
