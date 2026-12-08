@@ -786,6 +786,10 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
                             }
                         }
                         result.doubles?.let { BasicText(text = "Doubles: $it", style = dialogText) }
+                        // Labelled by colour, Red first, as in the shared text.
+                        result.warnings?.let { counts ->
+                            BasicText(text = "Warnings: " + Fencer.entries.joinToString(", ") { "${it.label} ${counts.getValue(it)}" }, style = dialogText)
+                        }
                     }
                 }
             }
