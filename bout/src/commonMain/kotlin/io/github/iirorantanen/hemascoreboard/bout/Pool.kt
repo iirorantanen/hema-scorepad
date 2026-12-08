@@ -18,14 +18,15 @@ private val boutOrders = mapOf(
 )
 
 /**
- * Why a pool cannot start with [names] as entered, or null when it can: 3 to 8 names, each kept as a fencer's name is,
- * none empty and no two alike, whatever their case.
+ * Why a pool, or a tournament of more than one [pools], cannot start with [names] as entered, or null when it can: 3 to
+ * 8 names per pool, each kept as a fencer's name is, none empty and no two alike, whatever their case.
  */
-fun poolNamesProblem(names: List<String>): String? {
+fun poolNamesProblem(names: List<String>, pools: Int = 1): String? {
     val kept = names.map { cleanedName(it) }
+    val forPools = if (pools > 1) " for $pools pools" else ""
     return when {
-        names.size < FEWEST_IN_POOL -> "Enter at least $FEWEST_IN_POOL names"
-        names.size > MOST_IN_POOL -> "At most $MOST_IN_POOL names"
+        names.size < FEWEST_IN_POOL * pools -> "Enter at least ${FEWEST_IN_POOL * pools} names$forPools"
+        names.size > MOST_IN_POOL * pools -> "At most ${MOST_IN_POOL * pools} names$forPools"
         null in kept -> "Fill in every name"
         kept.map { it!!.lowercase() }.distinct().size < kept.size -> "Two names are alike"
         else -> null

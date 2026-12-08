@@ -1,6 +1,6 @@
 # HEMA Scorepad
 
-HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a referee on the sideline. It can also run a small tournament on one phone, with no internet connection: one pool of three to eight fencers.
+HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a referee on the sideline. It can also run a small tournament on one phone, with no internet connection: pools of three to eight fencers.
 
 ## Language
 
@@ -69,7 +69,7 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
+The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
 _Avoid_: Preferences, options
 
 **Simple mode**:
@@ -258,11 +258,19 @@ _Avoid_: Next match, continue
 
 **Pool table**:
 A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received, from the recorded scores that count only (see Withdrawal), ordered by wins, then points scored minus received, then points scored, then the order the names were entered. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
-_Avoid_: Standings, ranking, leaderboard
+_Avoid_: Standings, ranking (the ranking is across a tournament's pools), leaderboard
 
 **Withdrawal**:
 A fencer leaving an open pool before it ends, by the referee's choice. The withdrawn fencer's bouts not yet fenced are not fenced. While every bout of theirs has a recorded score, all of them count in the pool table; while any has none, none of them counts, for anyone. The referee can return the fencer to the pool while it is open.
 _Avoid_: Retire, drop out, forfeit, abandon, scratch
+
+**Tournament**:
+Two to four pools run together on one device: the fencers are dealt into the pools at the start and ranked across them in the ranking.
+_Avoid_: Competition, event
+
+**Ranking**:
+A row per fencer of a tournament, from the recorded bouts of all its pools, each with the letter of the fencer's pool and their counts from its pool table, ordered by bouts won per bout fenced, then points scored minus received per bout fenced, then points scored per bout fenced, then the order the names were entered. A fencer with no bout fenced counts 0 on each.
+_Avoid_: Standings, leaderboard, seeding
 
 **Privacy**:
 The privacy text: what the scoreboard does with data, which is to collect none, and where to ask about it. Opened from the settings beside the Licences, and published as the page `privacy.html` of the site. Its one source is `privacy.txt`.

@@ -110,8 +110,10 @@ import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOST_BY_BOTH
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Pool
+import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
@@ -119,6 +121,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
+import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
@@ -263,13 +266,15 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var showPool by rememberSaveable { mutableStateOf(false) }
     // Here, not in the pool, so the names entered for a pool not yet started stay when the pool closes.
     var poolNames by rememberSaveable(stateSaver = enteredNamesSaver) { mutableStateOf(List(FEWEST_IN_POOL) { "" }) }
+    var poolCount by rememberSaveable { mutableStateOf(1) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     var judgeABout by rememberSaveable { mutableStateOf(false) }
     var showNextBout by rememberSaveable { mutableStateOf(false) }
     // The names of the pool bout Next bout opens, and of the pool bout on the scoreboard, while Next bout shows.
-    val next = pool.pool?.nextBout(bout.begun)?.let { pool.pool.order[it] }
-    val onScoreboard = pool.pool?.onScoreboard?.let { pool.pool.order[it] }
+    val playing = pool.pools.firstOrNull { it.onScoreboard != null }
+    val next = playing?.nextBout(bout.begun)?.let { playing.order[it] }
+    val onScoreboard = playing?.onScoreboard?.let { playing.order[it] }
     val judging = judges.judging
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
@@ -380,7 +385,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
             // A bout opened from the pool shows on the scoreboard.
-            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, volumeButtonsScore, onOpened = {
+            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, poolCount, { poolCount = it }, volumeButtonsScore, onOpened = {
                 showPool = false
                 showSettings = false
             }) { showPool = false }
@@ -391,7 +396,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 judgeABout = false
                 showSettings = false
             }) { judgeABout = false }
-            else -> SettingsDialog(bout, pool.pool, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = true }) {
+            else -> SettingsDialog(bout, pool.pools, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = true }) {
                 showSettings = false
             }
         }
@@ -457,14 +462,14 @@ private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 /**
  * The Simple mode switch, the fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch, the warnings switch, Results
  * and Pool; Device, with the flash, sound and volume buttons switches; About. In simple mode, only the switch, the bout
- * length, the point cap and About. Closes on a tap outside or back. While a [pool]
- * is open, the controls the bout rules then ignore are unavailable: simple mode, those of the ruleset, the bout length, the point cap and
+ * length, the point cap and About. Closes on a tap outside or back. While [pools]
+ * are open, the controls the bout rules then ignore are unavailable: simple mode, those of the ruleset, the bout length, the point cap and
  * doubles, and the names of a pool bout on the scoreboard.
  */
 @Composable
 private fun SettingsDialog(
     bout: BoutState,
-    pool: Pool?,
+    pools: List<Pool>,
     volumeButtonsScore: Boolean,
     onAction: (RefereeAction) -> Unit,
     onShowText: (SettingsText) -> Unit,
@@ -484,18 +489,18 @@ private fun SettingsDialog(
         // Scrolls in landscape on a phone, where the release number, Licences and Privacy fall below the display.
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
-            val open = pool == null
+            val open = pools.isEmpty()
             // Simple mode hides every setting but the bout length, the point cap and About.
             val full = !settings.simpleModeOn
             Setting(name = "Simple mode", on = !full, enabled = open, onSwitch = { onChange(settings.copy(simpleModeOn = it)) })
             BasicText(text = "Off shows every setting.", style = dialogNote)
             if (full) {
                 BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
-                Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), enabled = pool?.onScoreboard == null, onAction) }
+                Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), enabled = pools.none { it.onScoreboard != null }, onAction) }
             }
             Heading("Bout")
             when {
-                !open -> BasicText(text = "Fixed for the pool until it ends.", style = dialogNote)
+                !open -> BasicText(text = "Fixed for the ${if (pools.size > 1) "tournament" else "pool"} until it ends.", style = dialogNote)
                 bout.begun -> BasicText(text = "Applies from the next new bout.", style = dialogNote)
             }
             if (full) {
@@ -809,13 +814,15 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
 }
 
 /**
- * The pool the Scoreboard holds, or null, and starting one, opening one of its bouts, recording a score and ending it;
- * Next bout, which records the score and opens the next bout; and withdrawing a fencer and returning one to the pool.
+ * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; starting a pool or a
+ * tournament, opening a bout at a place in a pool's order, recording a score and ending it; Next bout, which records the
+ * score and opens the next bout; and withdrawing a fencer and returning one to the pool.
  */
 class PoolControl(
-    val pool: Pool?,
-    val onStart: (List<String>) -> Unit,
-    val onOpen: (Int) -> Unit,
+    val pools: List<Pool>,
+    val tournament: Tournament?,
+    val onStart: (names: List<String>, pools: Int) -> Unit,
+    val onOpen: (place: Int, pool: Int) -> Unit,
     val onRecord: () -> Unit,
     val onEnd: () -> Unit,
     val onNext: () -> Unit,
@@ -834,12 +841,14 @@ private const val ASK_FENCER = -10
 private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
 
 /**
- * The pool, in place of the settings. With no pool open: a name field per fencer, 3 to 8, and Start pool, unavailable
- * with a line saying why while the names cannot start one. With a pool open: the bout order, each bout by its names in
+ * The pool, in place of the settings. With no pool open: the count of pools, 1 to 4, a name field per fencer, 3 to 8 per
+ * pool, and Start pool, or Start tournament for more than one pool, unavailable with a line saying why while the names
+ * cannot start one. With a pool open: the bout order, each bout by its names in
  * their colours with its recorded score, or dimmed and "Not counted", and the bout on the scoreboard with its score and
  * Record score; then the pool table, End pool and Withdraw a fencer. A tap on a bout that counts opens it, after the
- * new-bout question when the bout on the scoreboard has begun.
- * Only the names, the bout order and the table scroll, so Close stays in reach.
+ * new-bout question when the bout on the scoreboard has begun. With a tournament open, a choice of Pool A, Pool B, … and
+ * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool.
+ * Only the names, the bout order and the tables scroll, so Close stays in reach.
  */
 @Composable
 private fun PoolDialog(
@@ -847,11 +856,20 @@ private fun PoolDialog(
     control: PoolControl,
     entered: List<String>,
     onEnter: (List<String>) -> Unit,
+    count: Int,
+    onCount: (Int) -> Unit,
     volumeButtonsScore: Boolean,
     onOpened: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val pool = control.pool
+    val pools = control.pools
+    val tournament = control.tournament
+    // The pool shown, or the count of pools for the ranking: at first the pool of the bout on the scoreboard, or Pool A.
+    var chosen by rememberSaveable { mutableStateOf(pools.indexOfFirst { it.onScoreboard != null }.coerceAtLeast(0)) }
+    val shown = if (tournament == null) 0 else chosen.coerceIn(0, pools.size)
+    // Null while the ranking shows or no pool is open.
+    val pool = pools.getOrNull(shown)
+    val what = if (tournament != null) "tournament" else "pool"
     // The place of the bout the new-bout question asks about, or ASK_RECORD, ASK_END, ASK_WITHDRAW or ASK_FENCER minus a
     // fencer's place, so the question stays across a rotation.
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -859,19 +877,23 @@ private fun PoolDialog(
     val scroll = rememberScrollState()
     val onScoreboard = pool?.onScoreboard?.let { pool.order[it] }
     fun open(place: Int) {
-        control.onOpen(place)
+        control.onOpen(place, shown)
         onOpened()
     }
     val asked = asking
-    if (pool != null && asked != null) {
+    if (pools.isNotEmpty() && asked != null) {
         val dismiss = { asking = null }
         when {
             asked == ASK_END -> Question(
-                "End the pool?",
-                "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays.",
-                cancel = "Keep the pool",
-                confirm = "End pool",
-                confirmLabel = "End the pool",
+                "End the $what?",
+                if (tournament != null) {
+                    "This clears the pools, their scores and pool tables, and the ranking. The bout on the scoreboard stays."
+                } else {
+                    "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays."
+                },
+                cancel = "Keep the $what",
+                confirm = "End $what",
+                confirmLabel = "End the $what",
                 volumeButtonsScore,
                 onConfirm = {
                     control.onEnd()
@@ -892,6 +914,7 @@ private fun PoolDialog(
                 },
                 onDismiss = dismiss,
             )
+            pool == null -> asking = null
             asked >= 0 -> ConfirmNewBout(begun = true, volumeButtonsScore, onConfirm = { open(asked) }, onDismiss = dismiss)
             asked == ASK_WITHDRAW -> WithdrawList(pool, volumeButtonsScore, onChoose = { asking = ASK_FENCER - pool.names.indexOf(it) }, onDismiss = dismiss)
             pool.names.getOrNull(ASK_FENCER - asked) in pool.withdrawn -> pool.names[ASK_FENCER - asked].let { name ->
@@ -932,9 +955,19 @@ private fun PoolDialog(
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = "Pool", style = dialogTitle)
-            val problem = poolNamesProblem(entered)
+            val problem = poolNamesProblem(entered, count)
+            if (tournament != null) {
+                FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup()) {
+                    pools.indices.forEach { index -> Choice("Pool ${'A' + index}", selected = index == shown) { chosen = index } }
+                    Choice("Ranking", selected = pool == null) { chosen = pools.size }
+                }
+            }
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
-                if (pool == null) {
+                if (pools.isEmpty()) {
+                    BasicText(text = "Pools", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                    FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+                        (1..MOST_POOLS).forEach { Choice("$it", selected = it == count) { onCount(it) } }
+                    }
                     entered.forEachIndexed { index, name ->
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             BasicText(text = "${index + 1}", modifier = Modifier.width(32.dp), style = dialogText)
@@ -957,8 +990,16 @@ private fun PoolDialog(
                             }
                         }
                     }
-                    if (entered.size < MOST_IN_POOL) Control("Add a fencer", "Add a fencer") { onEnter(entered + "") }
+                    if (entered.size < MOST_IN_POOL * count) Control("Add a fencer", "Add a fencer") { onEnter(entered + "") }
                     if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+                } else if (pool == null) {
+                    Heading("Ranking")
+                    PoolTableRow(null, listOf("W", "T", "L", "+", "−"), Modifier.clearAndSetSemantics { })
+                    tournament?.ranking?.forEachIndexed { index, (letter, row) ->
+                        val note = "Pool $letter" + if (row.withdrawn) ", withdrawn" else ""
+                        val description = "Place ${index + 1}, ${row.name}, $note: ${row.said()}"
+                        PoolTableRow("${index + 1}. ${row.name}", row.values(), Modifier.clearAndSetSemantics { contentDescription = description }, note)
+                    }
                 } else {
                     Heading("Bouts")
                     pool.order.forEachIndexed { place, names ->
@@ -1015,28 +1056,26 @@ private fun PoolDialog(
                     Heading("Pool table")
                     PoolTableRow(null, listOf("W", "T", "L", "+", "−"), Modifier.clearAndSetSemantics { })
                     pool.table.forEach { row ->
-                        val values = listOf(row.won, row.tied, row.lost, row.scored, row.received).map { if (row.counted) it.toString() else "–" }
                         val name = row.name + if (row.withdrawn) ", withdrawn" else ""
-                        val description = if (row.counted) {
-                            "$name: ${row.won} won, ${row.tied} tied, ${row.lost} lost, ${row.scored} points scored, ${row.received} received"
-                        } else {
-                            "$name: bouts not counted"
-                        }
-                        PoolTableRow(row.name, values, Modifier.clearAndSetSemantics { contentDescription = description }, withdrawn = row.withdrawn)
+                        val description = "$name: ${row.said()}"
+                        PoolTableRow(row.name, row.values(), Modifier.clearAndSetSemantics { contentDescription = description }, "Withdrawn".takeIf { row.withdrawn })
                     }
                 }
             }
             // Close stays at the end, after Start pool, or End pool and Withdraw a fencer, which wrap on a narrow phone.
             FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                if (pool == null) {
-                    Control("Start pool", "Start the pool", enabled = problem == null) {
+                if (pools.isEmpty()) {
+                    val started = if (count > 1) "tournament" else "pool"
+                    Control("Start $started", "Start the $started", enabled = problem == null) {
                         // A question saved for a pool that is gone, as after Android restored the app, must not open on the new one.
                         asking = null
-                        control.onStart(entered)
+                        chosen = 0
+                        control.onStart(entered, count)
                     }
                 } else {
-                    Control("End pool", "End the pool") { asking = ASK_END }
-                    Control("Withdraw a fencer", "Withdraw a fencer or return one to the pool") { asking = ASK_WITHDRAW }
+                    Control("End $what", "End the $what") { asking = ASK_END }
+                    // A fencer is withdrawn from the pool shown.
+                    if (pool != null) Control("Withdraw a fencer", "Withdraw a fencer or return one to the pool") { asking = ASK_WITHDRAW }
                 }
                 // Fills what its line leaves, so Close stays at the end of the line it wraps onto too.
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Control("Close", "Close the pool", onClick = onDismiss) }
@@ -1045,16 +1084,20 @@ private fun PoolDialog(
     }
 }
 
+// The counts of a row of the pool table or the ranking, and the words a screen reader says for them.
+private fun PoolRow.values() = listOf(won, tied, lost, scored, received).map { if (counted) it.toString() else "–" }
+private fun PoolRow.said() = if (counted) "$won won, $tied tied, $lost lost, $scored points scored, $received received" else "bouts not counted"
+
 /**
- * A row of the pool table: the fencer's [name], wrapping where it is long, with "Withdrawn" under it when [withdrawn],
- * then the five [values] in narrow columns.
+ * A row of the pool table or the ranking: the fencer's [name], wrapping where it is long, with its [note] under it, as
+ * "Withdrawn", then the five [values] in narrow columns.
  */
 @Composable
-private fun PoolTableRow(name: String?, values: List<String>, modifier: Modifier, withdrawn: Boolean = false) {
+private fun PoolTableRow(name: String?, values: List<String>, modifier: Modifier, note: String? = null) {
     Row(modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.weight(1f).padding(end = 4.dp)) {
             BasicText(text = name.orEmpty(), style = dialogText)
-            if (withdrawn) BasicText(text = "Withdrawn", style = dialogNote)
+            if (note != null) BasicText(text = note, style = dialogNote)
         }
         // Narrow enough that 8 names keep room beside the columns on a phone in portrait.
         values.forEach { BasicText(text = it, modifier = Modifier.width(36.dp), style = dialogText.copy(textAlign = TextAlign.Center)) }

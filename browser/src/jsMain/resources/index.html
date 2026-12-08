@@ -263,13 +263,18 @@
     </form>
   </div>
 </dialog>
-<!-- Opens over the settings, as Results does. Screen.kt fills it: with no pool open, a name field per fencer and Start pool;
-     with one open, the bout order, each bout a button that opens it, and the pool table. Only these scroll, so Close stays in reach. -->
+<!-- Opens over the settings, as Results does. Screen.kt fills it: with no pool open, the count of pools, a name field per
+     fencer and Start pool or Start tournament; with one open, the bout order, each bout a button that opens it, and the
+     pool table; with a tournament open, a choice of its pools and Ranking above them. Only what is below the choice
+     scrolls, so Close stays in reach. -->
 <dialog id="pool-dialog" aria-labelledby="pool-title">
   <div>
     <h1 id="pool-title" tabindex="-1" autofocus>Pool</h1>
+    <div id="pool-choice" class="row wrap" role="radiogroup" aria-label="Pool or ranking" hidden></div>
     <div class="scroll">
       <div id="pool-entry">
+        <p id="pool-count-label">Pools</p>
+        <div id="pool-count" class="row wrap" role="radiogroup" aria-labelledby="pool-count-label"></div>
         <div id="pool-names"></div>
         <div><button id="add-fencer" aria-label="Add a fencer">Add a fencer</button></div>
         <!-- Why Start pool is unavailable, while it is. -->
@@ -280,6 +285,13 @@
         <ol id="pool-bouts"></ol>
         <h2>Pool table</h2>
         <table id="pool-table">
+          <thead><tr><th aria-label="fencer"></th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="ranking" hidden>
+        <h2>Ranking</h2>
+        <table id="ranking-table">
           <thead><tr><th aria-label="fencer"></th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th></tr></thead>
           <tbody></tbody>
         </table>
