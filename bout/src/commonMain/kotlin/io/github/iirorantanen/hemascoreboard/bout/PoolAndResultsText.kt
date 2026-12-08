@@ -20,6 +20,16 @@ fun BoutState.onScoreboardText(): String = "On the scoreboard: " + Fencer.entrie
 fun BoutState.recordText(): String =
     Fencer.entries.joinToString(" – ") { "${names.getValue(it)} ${score(it)}" } + if (reachedDoubleLimit) DOUBLE_LIMIT_NOTE else ""
 
+/**
+ * The body of the "Delete the recorded score?" question for the bout at [place], as [recordText] words it from the
+ * recorded score: "Anna 1 – Bertil 0", with a line more for each withdrawn fencer whose bouts would then stop counting.
+ */
+fun Pool.deleteText(place: Int): String = scores.getValue(place).let { score ->
+    Fencer.entries.joinToString(" – ") { "${order[place].getValue(it)} ${score.getValue(it)}" } +
+        (if (place in lostByBoth) DOUBLE_LIMIT_NOTE else "") +
+        order[place].values.filter { it in withdrawn }.joinToString("") { "\nNone of $it's bouts will count." }
+}
+
 /** [fencer]'s name in the result, or their colour when none was entered: "Anna", "Blue". */
 fun Result.nameText(fencer: Fencer): String = names[fencer] ?: fencer.label
 

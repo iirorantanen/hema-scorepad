@@ -18,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,6 +77,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -128,6 +132,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
@@ -873,8 +878,8 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
 
 /**
  * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; whether Record score
- * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, recording a score and ending
- * it; Next bout, which records the score and opens the next bout; withdrawing a fencer and returning one to the pool;
+ * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, recording a score, deleting
+ * the recorded score at a place in a pool's order, and ending it; Next bout, which records the score and opens the next bout; withdrawing a fencer and returning one to the pool;
  * renaming a pool's fencers;
  * whether the elimination bout on the scoreboard needs a winner; starting the elimination and opening a bout of it; and
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard.
@@ -886,6 +891,7 @@ class PoolControl(
     val onStart: (names: List<String>, pools: Int) -> Unit,
     val onOpen: (place: Int, pool: Int) -> Unit,
     val onRecord: () -> Unit,
+    val onDeleteScore: (place: Int, pool: Int) -> Unit,
     val onEnd: () -> Unit,
     val onNext: () -> Unit,
     val onWithdraw: (String) -> Unit,
@@ -906,6 +912,9 @@ private const val ASK_START_ELIMINATION = -4
 private const val ASK_EDIT_NAMES = -5
 private const val ASK_FENCER = -10
 
+// ASK_DELETE minus a place in the order asks to delete that bout's recorded score.
+private const val ASK_DELETE = -100
+
 // The names entered for a pool not yet started stay across a rotation.
 private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
 
@@ -915,7 +924,8 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * cannot start one. With a pool open: the bout order, each bout by its names in
  * their colours with its recorded score, or dimmed and "Not counted", and the bout on the scoreboard with its score and
  * Record score; then the pool table, Edit names, Withdraw a fencer and End pool. A tap on a bout that counts opens it, after the
- * new-bout question when the bout on the scoreboard has begun. With a tournament open, a choice of Pool A, Pool B, … and
+ * new-bout question when the bout on the scoreboard has begun; a hold on one with a recorded score, or the accessibility
+ * action, asks before deleting that score. With a tournament open, a choice of Pool A, Pool B, … and
  * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool.
  * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
@@ -952,7 +962,8 @@ private fun PoolDialog(
     val goingOnChoices = tournament?.goingOnChoices.orEmpty()
     val going = goingOn.takeIf { it in goingOnChoices } ?: goingOnChoices.firstOrNull() ?: 0
     // The place of the bout the new-bout question asks about, or ASK_RECORD, ASK_END, ASK_WITHDRAW, ASK_START_ELIMINATION,
-    // ASK_EDIT_NAMES or ASK_FENCER minus a fencer's place, so the question stays across a rotation.
+    // ASK_EDIT_NAMES, ASK_FENCER minus a fencer's place or ASK_DELETE minus a place in the order, so the question stays
+    // across a rotation.
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
     // Outside the dialog, which a question replaces, so the pool comes back where the referee scrolled to.
     val scroll = rememberScrollState()
@@ -1022,6 +1033,20 @@ private fun PoolDialog(
                 onDismiss = dismiss,
             )
             asked == ASK_WITHDRAW -> WithdrawList(pool, volumeButtonsScore, onChoose = { asking = ASK_FENCER - pool.names.indexOf(it) }, onDismiss = dismiss)
+            // Asked only while the score is still there to delete, as it may not be after another change or a rotation.
+            asked <= ASK_DELETE && elimination == null && (ASK_DELETE - asked).let { it in pool.scores && pool.counts(it) } -> Question(
+                "Delete the recorded score?",
+                pool.deleteText(ASK_DELETE - asked),
+                cancel = "Keep the score",
+                confirm = "Delete",
+                confirmLabel = "Delete the recorded score",
+                volumeButtonsScore,
+                onConfirm = {
+                    control.onDeleteScore(ASK_DELETE - asked, shown)
+                    asking = null
+                },
+                onDismiss = dismiss,
+            )
             pool.names.getOrNull(ASK_FENCER - asked) in pool.withdrawn -> pool.names[ASK_FENCER - asked].let { name ->
                 Question(
                     "Return $name to the pool?",
@@ -1173,7 +1198,16 @@ private fun PoolDialog(
                                 .then(
                                     when {
                                         !counts -> Modifier.clearAndSetSemantics { contentDescription = "$against, not counted" }
-                                        elimination == null -> Modifier.clickable(onClickLabel = "Open the bout $against", role = Role.Button) {
+                                        // A recorded bout's score is deleted after a question, on a hold or the accessibility action, as a result is.
+                                        elimination == null && recorded != null -> Modifier.combinedClickable(
+                                            onClickLabel = "Open the bout $against",
+                                            role = Role.Button,
+                                            onLongClickLabel = "Delete the recorded score",
+                                            onLongClick = { asking = ASK_DELETE - place },
+                                        ) {
+                                            if (bout.begun) asking = place else open(place)
+                                        }
+                                        elimination == null -> Modifier.holdOpensNothing().clickable(onClickLabel = "Open the bout $against", role = Role.Button) {
                                             if (bout.begun) asking = place else open(place)
                                         }
                                         else -> Modifier.clearAndSetSemantics { contentDescription = against + recorded?.let { ", recorded $it" }.orEmpty() }
@@ -1241,6 +1275,20 @@ private fun PoolDialog(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Control("Close", "Close the pool", onClick = onDismiss) }
             }
         }
+    }
+}
+
+/**
+ * A hold, as long as a long press, ends with no click: only the lift that ends it is consumed before a click inside sees
+ * it, so a drag still scrolls.
+ */
+private fun Modifier.holdOpensNothing() = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.filter { it.changedToUp() && it.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis }.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
     }
 }
 
