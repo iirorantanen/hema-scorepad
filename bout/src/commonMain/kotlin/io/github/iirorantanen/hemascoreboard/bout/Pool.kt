@@ -56,6 +56,14 @@ data class Pool internal constructor(
     }
 
     /**
+     * The place in the [order] of the bout Next bout opens, or null when Next bout does not show: the first bout, other
+     * than the one [onScoreboard], with no recorded score, once the bout on the scoreboard has [begun].
+     */
+    fun nextBout(begun: Boolean): Int? = onScoreboard?.takeIf { begun }?.let { place ->
+        order.indices.firstOrNull { it != place && it !in scores }
+    }
+
+    /**
      * A row per fencer, from the recorded scores only: a bout is won by the higher score, and equal scores are a tie.
      * Ordered by wins, then points scored minus received, then points scored, then the order the names were entered.
      */

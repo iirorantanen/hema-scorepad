@@ -264,6 +264,10 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     var judgeABout by rememberSaveable { mutableStateOf(false) }
+    var showNextBout by rememberSaveable { mutableStateOf(false) }
+    // The names of the pool bout Next bout opens, and of the pool bout on the scoreboard, while Next bout shows.
+    val next = pool.pool?.nextBout(bout.begun)?.let { pool.pool.order[it] }
+    val onScoreboard = pool.pool?.onScoreboard?.let { pool.pool.order[it] }
     val judging = judges.judging
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
@@ -352,6 +356,11 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             Control("Swap", "Swap sides", outlined = false) { onAction(RefereeAction.SwapSides) }
             if (judging == null) {
                 Control("New bout", "Start a new bout", outlined = false) { showNewBoutConfirmation = true }
+                if (next != null) {
+                    Control("Next bout", "Record the score and open the next bout, ${next.getValue(Fencer.RED)} against ${next.getValue(Fencer.BLUE)}", outlined = false) {
+                        showNextBout = true
+                    }
+                }
                 // A glyph, not the word, so five controls fit in one row: measured on 2026-11-30 at 320dp up to
                 // font scale 1.0 and at 411dp up to 1.5, portrait.
                 Control("⚙", "Open the settings", outlined = false, modifier = Modifier.semantics { contentDescription = "Settings" }) { showSettings = true }
@@ -395,6 +404,26 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             },
             onDismiss = { showNewBoutConfirmation = false },
         )
+    }
+    if (showNextBout) {
+        if (next != null && onScoreboard != null) {
+            Question(
+                "Record the score and open the next bout?",
+                Fencer.entries.joinToString(" – ") { "${onScoreboard.getValue(it)} ${bout.score(it)}" } +
+                    "\nNext: " + Fencer.entries.joinToString(" – ") { next.getValue(it) },
+                cancel = "Leave the score unrecorded",
+                confirm = "Next bout",
+                confirmLabel = "Record the score and open the next bout",
+                volumeButtonsScore,
+                onConfirm = {
+                    showNextBout = false
+                    pool.onNext()
+                },
+                onDismiss = { showNextBout = false },
+            )
+        } else {
+            showNextBout = false
+        }
     }
 }
 
@@ -771,13 +800,17 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
     }
 }
 
-/** The pool the Scoreboard holds, or null, and starting one, opening one of its bouts, recording a score and ending it. */
+/**
+ * The pool the Scoreboard holds, or null, and starting one, opening one of its bouts, recording a score and ending it;
+ * and Next bout, which records the score and opens the next bout.
+ */
 class PoolControl(
     val pool: Pool?,
     val onStart: (List<String>) -> Unit,
     val onOpen: (Int) -> Unit,
     val onRecord: () -> Unit,
     val onEnd: () -> Unit,
+    val onNext: () -> Unit,
 )
 
 // What the pool asks about, besides the bout at a place in the order.

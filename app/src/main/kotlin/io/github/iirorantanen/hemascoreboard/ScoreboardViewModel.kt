@@ -88,6 +88,12 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         pool = scoreboard.pool
     }
 
+    fun nextBout() {
+        bout = scoreboard.nextBout()
+        results = scoreboard.results
+        pool = scoreboard.pool
+    }
+
     fun endPool() {
         scoreboard.endPool()
         pool = scoreboard.pool
