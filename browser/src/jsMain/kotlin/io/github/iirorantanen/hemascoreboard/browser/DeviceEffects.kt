@@ -13,6 +13,9 @@ import kotlinx.browser.window
 // The oldest waiting gives way, so the end-of-bout signal, always the newest of its burst, still plays.
 private const val MOST_WAITING = 3
 
+/** Whether the browser has a vibration interface. Safari on an iPhone has none. The settings' note on it uses this too. */
+val canVibrate: Boolean get() = window.navigator.asDynamic().vibrate != undefined
+
 /**
  * Gives a signal as vibration, where the browser has a vibration interface, as a flash while [flashOn] when it starts,
  * and as a sound while [soundOn] when it starts, for the [sounded] signals. Where the browser has no vibration interface
@@ -59,7 +62,7 @@ class SignalPlayer(private val flashOn: () -> Boolean, private val soundOn: () -
         // The browser's timings alternate on, off, on: the rhythm as it is.
         val timings = signal.rhythm.map { it.inWholeMilliseconds.toInt() }.toTypedArray()
         // Asked for with the flash on too.
-        if (window.navigator.asDynamic().vibrate != undefined) window.navigator.vibrate(timings)
+        if (canVibrate) window.navigator.vibrate(timings)
         // The flash and the sound follow the vibration's rhythm. Timing i = 2k is pulse k.
         val flash = flashOn()
         val sound = soundOn() && signal.sounded

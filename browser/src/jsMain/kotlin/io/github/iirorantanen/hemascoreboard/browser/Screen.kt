@@ -205,6 +205,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("point-cap-switch") { copy(pointCapOn = !pointCapOn) }
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
+    element("no-vibration-note").hidden = canVibrate
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
     change("warnings-switch") { copy(warningsOn = !warningsOn) }
     Fencer.entries.forEach { fencer ->
