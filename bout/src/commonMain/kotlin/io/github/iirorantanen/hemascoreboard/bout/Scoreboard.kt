@@ -145,7 +145,7 @@ class Scoreboard(
         // A running bout timer changes the bout every frame. Saving it once a second is enough:
         // a scoreboard that dies without leaving the foreground brings the bout back at most a second behind.
         val countingWithinASecond = update.state.timerRunning &&
-            update.state.timeRemaining.inWholeSeconds == bout.timeRemaining.inWholeSeconds
+            update.state.timeRemaining.secondsUp == bout.timeRemaining.secondsUp
         keep(update, save = !countingWithinASecond)
     }
 

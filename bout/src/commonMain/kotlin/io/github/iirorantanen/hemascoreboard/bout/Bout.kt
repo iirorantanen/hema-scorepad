@@ -89,7 +89,7 @@ sealed interface RefereeAction {
     data class NameFencer(val fencer: Fencer, val name: String) : RefereeAction
 
     /**
-     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme, the warnings switch, simple mode and the pause switch. Choosing a different ruleset sets the bout length and
+     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme, the warnings switch, simple mode, the pause switch and the count-up switch. Choosing a different ruleset sets the bout length and
      * the point cap, and whether each is on, to that ruleset's defaults, as [SaveRuleset] and [DeleteRuleset] do. The change applies from the next new bout,
      * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch, the volume buttons switch, the theme and the pause switch apply at once.
      * Simple mode changes what each of those is in effect, [Settings.inEffect], by the same rules.
@@ -127,7 +127,7 @@ enum class Theme(val label: String) {
     FENCER_COLOURS("Fencer colours"),
 }
 
-/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme, the warnings switch, simple mode and the pause switch. The bout length and the point cap can be switched off and keep their value while off. */
+/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme, the warnings switch, simple mode, the pause switch and the count-up switch. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
@@ -150,17 +150,22 @@ data class Settings(
     val simpleModeOn: Boolean = false,
     /** Whether each entry in the point log and each hit entered pauses a running bout timer. Like the flash switch, a change takes effect at once, also during a bout. */
     val pauseOn: Boolean = false,
+    /**
+     * Whether the bout timer counts up from 0:00, runs on past the bout length through the last exchange, and pauses at
+     * each point, exchange or double entered during it. Held back during a bout like the bout length.
+     */
+    val countUpOn: Boolean = false,
 ) {
     /**
      * The settings a bout is fenced under, as [BoutState.settings] holds them: these, or with simple mode on Points only,
-     * with doubles, warnings, the flash, the sound, the volume buttons and the pause switch off and the Standard theme. The bout length and
+     * with doubles, warnings, the flash, the sound, the volume buttons, the pause switch and the count-up switch off and the Standard theme. The bout length and
      * the point cap stay. Simple mode itself is the referee's choice, so only [BoutState.nextSettings] holds it.
      */
     val inEffect: Settings
         get() = if (!simpleModeOn) {
             this
         } else {
-            copy(ruleset = Ruleset.POINTS_ONLY, doublesOn = false, warningsOn = false, flashOn = false, soundOn = false, volumeButtonsOn = false, theme = Theme.STANDARD, simpleModeOn = false, pauseOn = false)
+            copy(ruleset = Ruleset.POINTS_ONLY, doublesOn = false, warningsOn = false, flashOn = false, soundOn = false, volumeButtonsOn = false, theme = Theme.STANDARD, simpleModeOn = false, pauseOn = false, countUpOn = false)
         }
 
     /** The settings written out as one line of a written-out bout. */
@@ -168,11 +173,11 @@ data class Settings(
         // A custom ruleset is named CUSTOM where a built-in one is named, and its words follow the sound switch. The theme
         // comes next, then the warnings switch, which v1.8 leaves unread. A custom ruleset's double rules come last, as
         // the releases before them leave the words after the warnings switch unread. The simple mode switch is last, after
-        // every word the builds before it read, and the pause switch after it, for the same reason.
+        // every word the builds before it read, and the pause switch and the count-up switch after it, for the same reason.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
             (if (builtIn == null) " ${ruleset.toWordsBeforeDoubles()}" else "") + " ${theme.name} $warningsOn" +
-            (if (builtIn == null) " ${ruleset.doubleWords()}" else "") + " $simpleModeOn $pauseOn"
+            (if (builtIn == null) " ${ruleset.doubleWords()}" else "") + " $simpleModeOn $pauseOn $countUpOn"
     }
 }
 
@@ -206,7 +211,9 @@ internal fun readSettings(text: String): Settings {
     val simpleModeOn = words.getOrNull(simpleModeAt)?.toBooleanStrict() ?: false
     // v1.8 and earlier, and the builds before the pause switch, wrote none: those settings have it off.
     val pauseOn = words.getOrNull(simpleModeAt + 1)?.toBooleanStrict() ?: false
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme, warningsOn, simpleModeOn, pauseOn)
+    // The builds before the count-up switch wrote none: those settings have it off.
+    val countUpOn = words.getOrNull(simpleModeAt + 2)?.toBooleanStrict() ?: false
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme, warningsOn, simpleModeOn, pauseOn, countUpOn)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
@@ -243,10 +250,12 @@ internal inline fun <T> readOrNull(read: () -> T): T? = try {
  * A bout timer reading as the display shows it, in minutes and seconds.
  * Rounded up to whole seconds, so 0:00 shows only once the bout timer has stopped.
  */
-fun Duration.reading(): String {
-    val seconds = (inWholeMilliseconds + 999) / 1000
-    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-}
+fun Duration.reading(): String = minutesAndSeconds(secondsUp)
+
+/** Whole seconds, rounded up; below zero too, where a count-up bout timer's time remaining goes past the bout length. */
+internal val Duration.secondsUp: Long get() = -(-inWholeMilliseconds).floorDiv(1000L)
+
+private fun minutesAndSeconds(seconds: Long) = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 
 data class BoutUpdate(val state: BoutState, val signals: List<Signal>)
 
@@ -337,9 +346,10 @@ data class BoutState(
     val nextSettings: Settings = settings,
     /** Every point still standing, oldest first. The score is the last entry's score. */
     val log: List<LoggedPoint> = emptyList(),
+    /** Below zero once a count-up bout timer has run past the bout length. */
     val timeRemaining: Duration = settings.boutLength,
     val timerRunning: Boolean = false,
-    /** Set when ten seconds remain, and kept for the rest of the bout unless a [RefereeAction.CorrectTimer] takes the reading above ten seconds. */
+    /** Set when ten seconds remain, or when counting up ten seconds before the bout length, and kept for the rest of the bout unless a [RefereeAction.CorrectTimer] takes the reading above ten seconds. */
     val inLastExchange: Boolean = false,
     /** The side arrangement: whether Red and Blue have swapped sides of the display. */
     val sidesSwapped: Boolean = false,
@@ -522,6 +532,13 @@ data class BoutState(
             else -> !reachedPointCap
         }
 
+    /**
+     * The [timeRemaining] of this bout, or of an entry in its point log, as the bout timer shows it: the time remaining,
+     * or with the count-up switch on the time elapsed, rounded down, so 0:00 shows until the first second has passed.
+     */
+    fun reading(timeRemaining: Duration): String =
+        if (settings.countUpOn) minutesAndSeconds((settings.boutLength - timeRemaining).inWholeSeconds) else timeRemaining.reading()
+
     fun handle(action: RefereeAction): BoutUpdate {
         val update = take(action)
         // With the pause switch on, each entry the scoreboard takes pauses the bout timer; an action it ignores changes nothing.
@@ -529,7 +546,11 @@ data class BoutState(
             is RefereeAction.AwardPoint, is RefereeAction.DeductPoint, is RefereeAction.EnterHit, RefereeAction.ConfirmExchange, RefereeAction.RecordDouble, is RefereeAction.RecordWarning -> true
             else -> false
         }
-        return if (settings.pauseOn && entry && update.state != this) update.copy(state = update.state.copy(timerRunning = false)) else update
+        // Counting up, a point, an exchange or a double entered in the last exchange ends it, and pauses the bout timer.
+        val endsLastExchange = settings.countUpOn &&
+            inLastExchange &&
+            (action is RefereeAction.AwardPoint || action == RefereeAction.ConfirmExchange || action == RefereeAction.RecordDouble)
+        return if ((settings.pauseOn && entry || endsLastExchange) && update.state != this) update.copy(state = update.state.copy(timerRunning = false)) else update
     }
 
     private fun take(action: RefereeAction): BoutUpdate = when (action) {
@@ -632,8 +653,10 @@ data class BoutState(
         is RefereeAction.CorrectTimer -> if (!timerCanBeCorrected(action.add)) {
             BoutUpdate(this, emptyList())
         } else {
-            val step = if (action.add) TIMER_STEP else -TIMER_STEP
-            val remaining = (timeRemaining + step).coerceIn(Duration.ZERO, settings.boutLength)
+            // Counting up, adding to the reading takes from the time remaining.
+            val step = if (action.add != settings.countUpOn) TIMER_STEP else -TIMER_STEP
+            // A count-up reading past the bout length can only be stepped down, and need not reach it.
+            val remaining = (timeRemaining + step).coerceIn(minOf(Duration.ZERO, timeRemaining), settings.boutLength)
             val corrected = copy(timeRemaining = remaining, inLastExchange = remaining <= LAST_EXCHANGE_AT)
             // A correction back to the full bout length of a bout with no entry leaves it not begun, so a change stored
             // during it applies now, as after undo. change() keeps the hits entered unless that change scores differently.
@@ -699,21 +722,21 @@ data class BoutState(
     val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
 
     /**
-     * A tap would start the bout timer: it is switched on, has time left, and no score has reached the point cap, which
+     * A tap would start the bout timer: it is switched on, has time left or counts up, and no score has reached the point cap, which
      * ends the bout. A deduction or an undo that takes every score back below the point cap lets it be started again.
      */
-    val timerCanBeStarted: Boolean get() = settings.timerOn && timeRemaining > Duration.ZERO && !reachedPointCap
+    val timerCanBeStarted: Boolean get() = settings.timerOn && (timeRemaining > Duration.ZERO || settings.countUpOn) && !reachedPointCap
 
     /** A correction of the bout timer is offered, its steps shown: the bout timer is switched on and paused. */
     val timerCorrectionOffered: Boolean get() = settings.timerOn && !timerRunning
 
     /**
      * Whether a [RefereeAction.CorrectTimer] that adds, or with [add] false takes off, moves the reading: while
-     * [timerCorrectionOffered], below the bout length to add and above 0:00 to take off.
+     * [timerCorrectionOffered], a reading below the bout length to add and above 0:00 to take off.
      */
     fun timerCanBeCorrected(add: Boolean): Boolean {
         if (!timerCorrectionOffered) return false
-        return if (add) timeRemaining < settings.boutLength else timeRemaining > Duration.ZERO
+        return if (add != settings.countUpOn) timeRemaining < settings.boutLength else timeRemaining > Duration.ZERO
     }
 
     // A fresh state under the [chosen] settings in effect, so nothing else can carry over; only the side arrangement, the
@@ -724,15 +747,16 @@ data class BoutState(
     /** Time has passed. The bout never reads a clock; the caller says how much. */
     fun elapse(elapsed: Duration): BoutUpdate {
         if (!timerRunning) return BoutUpdate(this, emptyList())
-        val remaining = (timeRemaining - elapsed).coerceAtLeast(Duration.ZERO)
+        // Counting up, it runs on past the bout length, with the time remaining below zero.
+        val remaining = (timeRemaining - elapsed).let { if (settings.countUpOn) it else it.coerceAtLeast(Duration.ZERO) }
         val lastTenSeconds = remaining <= LAST_EXCHANGE_AT
         // Given once, on entering the last ten seconds, so pause and resume do not repeat it.
-        // Not at 0:00: the bout timer stops without a signal.
-        val signal = lastTenSeconds && !inLastExchange && remaining > Duration.ZERO
+        // Not at 0:00: a countdown stops without a signal.
+        val signal = lastTenSeconds && !inLastExchange && (remaining > Duration.ZERO || settings.countUpOn)
         return BoutUpdate(
             copy(
                 timeRemaining = remaining,
-                timerRunning = remaining > Duration.ZERO,
+                timerRunning = remaining > Duration.ZERO || settings.countUpOn,
                 inLastExchange = inLastExchange || lastTenSeconds,
             ),
             if (signal) listOf(Signal.LAST_EXCHANGE) else emptyList(),

@@ -528,6 +528,11 @@ private fun SettingsDialog(
                 step = BOUT_LENGTH_STEP_TEXT,
                 onStep = { onChange(settings.stepped(boutLengthSteps = it)) },
             )
+            if (full) {
+                // Not fixed by a pool, as the warnings switch is not.
+                Setting(name = "Count up", on = settings.countUpOn, onSwitch = { onChange(settings.copy(countUpOn = it)) })
+                BasicText(text = "The bout timer counts up from 0:00, runs on past the bout length through the last exchange, and pauses when that exchange is entered.", style = dialogNote)
+            }
             // In simple mode the bout is under Points only, whatever the referee's own ruleset.
             if (settings.inEffect.ruleset.hitPoints) {
                 HitPoints(settings.pointCap, enabled = open) { onChange(settings.stepped(pointCapSteps = it)) }
@@ -1431,7 +1436,7 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (Re
 
 @Composable
 private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
-    val reading = bout.timeRemaining.reading()
+    val reading = bout.reading(bout.timeRemaining)
     val running = bout.timerRunning
     // A judge's device takes no tap on the bout timer, so it gets no correction either.
     val corrects = bout.timerCorrectionOffered && !LocalJudging.current
