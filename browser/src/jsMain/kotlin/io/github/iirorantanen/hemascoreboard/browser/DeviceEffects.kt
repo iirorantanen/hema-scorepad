@@ -2,6 +2,7 @@ package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.BETWEEN_SIGNALS
 import io.github.iirorantanen.hemascoreboard.bout.Signal
+import io.github.iirorantanen.hemascoreboard.bout.SignalQueue
 import io.github.iirorantanen.hemascoreboard.bout.flashedPulses
 import io.github.iirorantanen.hemascoreboard.bout.rhythm
 import io.github.iirorantanen.hemascoreboard.bout.sounded
@@ -9,11 +10,6 @@ import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.Element
 import org.w3c.dom.asList
-
-// Signals given close together play one after another. Three wait behind the one playing:
-// enough for a double that reaches the point cap, and a mash does not vibrate long after the last tap.
-// The oldest waiting gives way, so the end-of-bout signal, always the newest of its burst, still plays.
-private const val MOST_WAITING = 3
 
 /** Whether the browser has a vibration interface. Safari on an iPhone has none. The settings' note on it uses this too. */
 val canVibrate: Boolean get() = window.navigator.asDynamic().vibrate != undefined
@@ -24,8 +20,8 @@ val canVibrate: Boolean get() = window.navigator.asDynamic().vibrate != undefine
  * the flash and the sound play alone, or nothing does.
  */
 class SignalPlayer(private val flashOn: () -> Boolean, private val soundOn: () -> Boolean) {
-    private val waiting = ArrayDeque<Signal>()
-    private var playing = false
+    // Signals given close together play one after another.
+    private val signals = SignalQueue()
 
     // Null until the first tap with the sound on.
     private var audio: dynamic = null
@@ -51,16 +47,14 @@ class SignalPlayer(private val flashOn: () -> Boolean, private val soundOn: () -
     }
 
     fun play(signal: Signal) {
-        if (waiting.size == MOST_WAITING) waiting.removeFirst()
-        waiting.addLast(signal)
-        if (!playing) playNext()
+        if (signals.give(signal)) start(signal)
     }
 
-    /** Plays each signal to its end before the next. A vibration started while another plays would replace it. */
-    private fun playNext() {
-        val signal = waiting.removeFirstOrNull()
-        playing = signal != null
-        if (signal == null) return
+    /**
+     * Plays [signal], the queue's signal playing, to its end, then the next one waiting. Only the queue starts a signal:
+     * a vibration started while another plays would replace it.
+     */
+    private fun start(signal: Signal) {
         // The browser's timings alternate on, off, on: the rhythm as it is.
         val timings = signal.rhythm.map { it.inWholeMilliseconds.toInt() }.toTypedArray()
         // Asked for with the flash on too.
@@ -79,7 +73,7 @@ class SignalPlayer(private val flashOn: () -> Boolean, private val soundOn: () -
             }
             at += ms
         }
-        window.setTimeout(::playNext, timings.sum() + BETWEEN_SIGNALS.inWholeMilliseconds.toInt())
+        window.setTimeout({ signals.next()?.let(::start) }, timings.sum() + BETWEEN_SIGNALS.inWholeMilliseconds.toInt())
     }
 
     /** Plays the Android app's tone, from [from] ms on for [length] ms, on the audio clock. Nothing plays until a tap readies the audio. */
