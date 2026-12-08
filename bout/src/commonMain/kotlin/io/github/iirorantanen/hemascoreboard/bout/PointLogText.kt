@@ -42,7 +42,7 @@ fun LoggedPoint.callLines(): List<String> = calls.entries.sortedBy { it.key }.ma
 private fun scoreLine(red: Int, blue: Int, space: Char = ' ') = "Red$space$red$space– Blue$space$blue"
 
 /** The bout timer reading an entry starts with, and two spaces, or nothing with the bout timer off. */
-private fun BoutState.entryReading(entry: LoggedPoint) = if (settings.timerOn) "${entry.timeRemaining.reading()}  " else ""
+private fun BoutState.entryReading(entry: LoggedPoint) = if (settings.timerOn) "${reading(entry.timeRemaining)}  " else ""
 
 /**
  * An entry as the point log shows it: the reading, the label, and for an exchange its hits and each of its calls on
