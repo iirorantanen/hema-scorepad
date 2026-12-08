@@ -88,27 +88,35 @@
     <!-- Opening the settings focuses the title, not the first name field: a phone's keyboard opens only when the referee taps a field. -->
     <h1 id="settings-title" tabindex="-1" autofocus>Settings</h1>
     <div class="scroll">
-      <p>Fencers</p>
-      <!-- Screen.kt sets the most characters a name has. -->
-      <p><label for="red-name" class="red">Red</label><input id="red-name" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
-      <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+      <label class="switch">Simple mode<input type="checkbox" role="switch" id="simple-mode-switch"></label>
+      <p class="note">Off shows every setting.</p>
+      <!-- Simple mode hides each part marked "full": every setting but the bout length, the point cap and About. -->
+      <div class="full">
+        <p>Fencers</p>
+        <!-- Screen.kt sets the most characters a name has. -->
+        <p><label for="red-name" class="red">Red</label><input id="red-name" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+        <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+      </div>
       <h2>Bout</h2>
       <!-- Shown once the bout has begun, or in its place while a pool is open. -->
       <p id="bout-note" class="note" hidden>Applies from the next new bout.</p>
       <p id="pool-note" class="note" hidden>Fixed for the pool until it ends.</p>
-      <p id="ruleset-label">Ruleset</p>
-      <!-- Screen.kt puts a choice per ruleset here, the built-in ones first. -->
-      <div id="rulesets" class="row wrap" role="radiogroup" aria-labelledby="ruleset-label"></div>
-      <p class="note">A ruleset sets its own bout length and point cap.</p>
-      <!-- The ruleset editor and Add shared ruleset open over the settings, as the licences do. Share and Edit show while a custom ruleset is chosen. -->
-      <div class="row wrap">
-        <button id="share-ruleset" hidden>Share</button>
-        <button id="edit-ruleset" hidden>Edit</button>
-        <button id="new-ruleset">New ruleset</button>
-        <button id="add-shared-ruleset" aria-label="Add a ruleset shared from another device">Add shared ruleset</button>
+      <div class="full">
+        <p id="ruleset-label">Ruleset</p>
+        <!-- Screen.kt puts a choice per ruleset here, the built-in ones first. -->
+        <div id="rulesets" class="row wrap" role="radiogroup" aria-labelledby="ruleset-label"></div>
+        <p class="note">A ruleset sets its own bout length and point cap.</p>
+        <!-- The ruleset editor and Add shared ruleset open over the settings, as the licences do. Share and Edit show while a custom ruleset is chosen. -->
+        <div class="row wrap">
+          <button id="share-ruleset" hidden>Share</button>
+          <button id="edit-ruleset" hidden>Edit</button>
+          <button id="new-ruleset">New ruleset</button>
+          <button id="add-shared-ruleset" aria-label="Add a ruleset shared from another device">Add shared ruleset</button>
+        </div>
+        <!-- Where the browser has no share sheet, Share copies the shared ruleset and Screen.kt says so here. Never hidden while
+             the ruleset choice shows, so a screen reader announces the text. -->
+        <p id="ruleset-copied" class="note" role="status"></p>
       </div>
-      <!-- Where the browser has no share sheet, Share copies the shared ruleset and Screen.kt says so here. Never hidden, so a screen reader announces the text. -->
-      <p id="ruleset-copied" class="note" role="status"></p>
       <!-- A setting with a switch: its name and the switch, then, while it is on, a step down, its value and a step up.
            Screen.kt writes the bout length's and the point cap's steps and their names from the bout module's. -->
       <label class="switch">Bout length<input type="checkbox" role="switch" id="bout-length-switch"></label>
@@ -125,15 +133,17 @@
         <output id="point-cap-value"></output>
         <button id="point-cap-up"></button>
       </div>
-      <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
-      <label class="switch">Warnings<input type="checkbox" role="switch" id="warnings-switch"></label>
-      <!-- Results and the pool open over the settings, as the licences do. -->
-      <div><button id="results" aria-label="Show the results">Results</button></div>
-      <div><button id="pool" aria-label="Open the pool">Pool</button></div>
-      <h2>Device</h2>
-      <label class="switch">Flash<input type="checkbox" role="switch" id="flash-switch"></label>
-      <label class="switch">Sound<input type="checkbox" role="switch" id="sound-switch"></label>
-      <p id="no-vibration-note" class="note" hidden>This browser cannot vibrate. Switch on the flash to see each signal; the sound gives only the last exchange and the end of the bout.</p>
+      <div class="full">
+        <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
+        <label class="switch">Warnings<input type="checkbox" role="switch" id="warnings-switch"></label>
+        <!-- Results and the pool open over the settings, as the licences do. -->
+        <div><button id="results" aria-label="Show the results">Results</button></div>
+        <div><button id="pool" aria-label="Open the pool">Pool</button></div>
+        <h2>Device</h2>
+        <label class="switch">Flash<input type="checkbox" role="switch" id="flash-switch"></label>
+        <label class="switch">Sound<input type="checkbox" role="switch" id="sound-switch"></label>
+        <p id="no-vibration-note" class="note" hidden>This browser cannot vibrate. Switch on the flash to see each signal; the sound gives only the last exchange and the end of the bout.</p>
+      </div>
       <h2>About</h2>
       <!-- The release build writes the release number here (browser/build.gradle.kts). -->
       <p class="note">Test build</p>
