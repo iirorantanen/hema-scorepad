@@ -262,6 +262,12 @@ python3 scripts/brand/sheet.py build/icon-sheet.html
 
 The project's vocabulary (bout, fencer, referee, signal and so on) is defined in [GLOSSARY.md](GLOSSARY.md).
 
+## Credits
+
+The way this project is built, with agents that propose, triage and work its tickets, rests on [Matt Pocock's skills](https://github.com/mattpocock/skills). The skills in `.claude/skills/` and the agent docs in `docs/agents/` began as modified versions of his skills, and the night workflow that works tickets also runs his `mattpocock-skills` plugin. Thank you, Matt: the project could not have been built this way without your work.
+
 ## Licence
 
 HEMA Scorepad is under the [MIT licence](LICENSE). The licence covers the code and the artwork, Fiore the Boar included.
+
+The skills in `.claude/skills/` and the docs in `docs/agents/` derived from Matt Pocock's skills are also under the MIT licence of [mattpocock/skills](https://github.com/mattpocock/skills), copyright (c) 2026 Matt Pocock; its text is in [licences/mattpocock-skills-MIT.txt](licences/mattpocock-skills-MIT.txt).
