@@ -14,6 +14,8 @@ data class Tournament internal constructor(
     val pools: List<Pool>,
     /** As entered, for the last step of the ranking's order. */
     private val names: List<String>,
+    /** The elimination, once started. */
+    val elimination: Elimination? = null,
 ) {
     /**
      * A row per fencer, from the recorded scores each pool table counts, ordered by bouts won per bout fenced, then
@@ -29,6 +31,22 @@ data class Tournament internal constructor(
                 .thenByDescending { it.row.perBout(it.row.scored) }
                 .thenBy { names.indexOf(it.row.name) },
         )
+
+    /** Whether every pool bout that [Pool.counts] has a recorded score, so the elimination can start. */
+    val poolsRecorded: Boolean get() = pools.all { pool -> pool.order.indices.all { it in pool.scores || !pool.counts(it) } }
+
+    /** The counts of [ELIMINATION_SIZES] no larger than the fencers not withdrawn. */
+    val goingOnChoices: List<Int> get() = ranking.count { !it.row.withdrawn }.let { fencers -> ELIMINATION_SIZES.filter { it <= fencers } }
+
+    /** The elimination of the top [count] of the ranking, leaving out withdrawn fencers, seeded in its order. */
+    internal fun eliminationOf(count: Int) = Elimination(ranking.filterNot { it.row.withdrawn }.map { it.row.name }.take(count))
+
+    /**
+     * Every fencer of the tournament, once the final and the bronze match have a recorded score: the final's winner and
+     * loser, the bronze match's winner and loser, then the rest in the order of the ranking. Otherwise null.
+     */
+    val placings: List<String>?
+        get() = elimination?.podium?.let { podium -> podium + ranking.map { it.row.name }.filterNot(podium::contains) }
 
     internal companion object {
         /**

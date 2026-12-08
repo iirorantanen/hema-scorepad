@@ -101,19 +101,29 @@ class Scoreboard(
 
     private fun keepPools(pools: List<Pool>, index: Int, changed: Pool) = keepPools(pools.toMutableList().also { it[index] = changed })
 
+    private val elimination: Elimination? get() = tournament?.elimination
+
+    private fun keepElimination(elimination: Elimination) {
+        tournament = tournament!!.copy(elimination = elimination)
+    }
+
+    /** Whether a bout of a pool or of the elimination is on the scoreboard: its fencers' names come from there and do not change. */
+    val namesFixed: Boolean get() = pools.any { it.onScoreboard != null } || elimination?.onScoreboard != null
+
     fun handle(action: RefereeAction): BoutState {
         val pools = pools
-        // While a pool is open its bouts keep the settings of its start, and a pool bout's names come from the pool.
+        // While a pool is open its bouts keep the settings of its start, and a pool or elimination bout's names come from it.
         val allowed = when {
             pools.isEmpty() -> action
             action is RefereeAction.ChangeSettings -> RefereeAction.ChangeSettings(pools.first().fixed(action.settings))
             action is RefereeAction.SaveRuleset || action is RefereeAction.DeleteRuleset -> return bout
-            action is RefereeAction.NameFencer && pools.any { it.onScoreboard != null } -> return bout
+            action is RefereeAction.NameFencer && namesFixed -> return bout
             else -> action
         }
         if (action == RefereeAction.NewBout) {
             if (bout.begun) store.writeResults((listOf(bout.result(clock.now())) + results).take(MOST_RESULTS).toText())
             if (pools.any { it.onScoreboard != null }) keepPools(pools.map { it.copy(onScoreboard = null) })
+            elimination?.let { keepElimination(it.copy(onScoreboard = null)) }
         }
         val before = bout
         val update = before.handle(allowed)
@@ -134,11 +144,11 @@ class Scoreboard(
 
     /**
      * Replaces the bout on the scoreboard with the bout at [place] in the order of the [pool]th pool, as a confirmed New
-     * bout does, with its fencers' names, while that bout [Pool.counts].
+     * bout does, with its fencers' names, while that bout [Pool.counts] and the elimination has not started.
      */
     fun openPoolBout(place: Int, pool: Int = 0): BoutState {
         val pools = pools
-        val opening = pools.getOrNull(pool) ?: return bout
+        val opening = pools.getOrNull(pool)?.takeIf { elimination == null } ?: return bout
         // Checked before the bout on the scoreboard is replaced.
         val opened = opening.order.getOrNull(place)?.takeIf { opening.counts(place) } ?: return bout
         handle(RefereeAction.NewBout)
@@ -147,15 +157,52 @@ class Scoreboard(
         return bout
     }
 
-    /** Whether Record score is offered: a pool is open, a bout of it is on the scoreboard, and that bout has begun. */
-    val canRecordScore: Boolean get() = bout.begun && pools.any { it.onScoreboard != null }
+    /**
+     * Starts the elimination of the top [count] of the tournament's ranking, while the tournament has none, every pool
+     * bout is recorded ([Tournament.poolsRecorded]) and [count] is one of [Tournament.goingOnChoices]. From then on the
+     * pools' bouts neither open nor record, and no fencer is withdrawn or returned.
+     */
+    fun startElimination(count: Int) {
+        val open = tournament ?: return
+        if (open.elimination != null || !open.poolsRecorded || count !in open.goingOnChoices) return
+        tournament = open.copy(pools = open.pools.map { it.copy(onScoreboard = null) }, elimination = open.eliminationOf(count))
+    }
 
     /**
-     * Stores the score of the pool bout on the scoreboard in its pool, while [canRecordScore], and whether it ended at
-     * the double limit, in place of any recorded before.
+     * Replaces the bout on the scoreboard with the elimination's bout at [place], as a confirmed New bout does, with its
+     * fencers' names, while that bout [Elimination.opens].
+     */
+    fun openEliminationBout(place: Int): BoutState {
+        val opened = (elimination?.takeIf { it.opens(place) } ?: return bout).bout(place)!!
+        handle(RefereeAction.NewBout)
+        opened.forEach { (fencer, name) -> handle(RefereeAction.NameFencer(fencer, name)) }
+        keepElimination(elimination!!.copy(onScoreboard = place))
+        return bout
+    }
+
+    // An elimination bout on the scoreboard that has begun, whose score has no winner: equal, or lost by both at the double limit.
+    private val eliminationTied: Boolean?
+        get() = elimination?.onScoreboard?.takeIf { bout.begun }?.let { bout.reachedDoubleLimit || bout.score(Fencer.RED) == bout.score(Fencer.BLUE) }
+
+    /**
+     * Whether Record score is offered: a bout of a pool or of the elimination is on the scoreboard, and that bout has
+     * begun; for an elimination bout, while it has a winner.
+     */
+    val canRecordScore: Boolean get() = bout.begun && pools.any { it.onScoreboard != null } || eliminationTied == false
+
+    /** Whether the elimination bout on the scoreboard has begun and has no winner, so Record score shows unavailable. */
+    val needsWinner: Boolean get() = eliminationTied == true
+
+    /**
+     * Stores the score of the pool or elimination bout on the scoreboard, while [canRecordScore], and for a pool bout
+     * whether it ended at the double limit, in place of any recorded before.
      */
     fun recordScore() {
         if (!canRecordScore) return
+        // Once the elimination has started, only its bout on the scoreboard can be recorded.
+        elimination?.let {
+            return keepElimination(it.copy(scores = it.scores + (it.onScoreboard!! to Fencer.entries.associateWith(bout::score))))
+        }
         val pools = pools
         val index = pools.indexOfFirst { it.onScoreboard != null }
         val pool = pools[index]
@@ -180,9 +227,10 @@ class Scoreboard(
 
     /**
      * Withdraws [name] from their pool, while [Pool.canWithdraw]. A pool bout of theirs on the scoreboard stays as a plain
-     * bout, with its names and score, as New bout leaves one.
+     * bout, with its names and score, as New bout leaves one. Not once the elimination has started.
      */
     fun withdraw(name: String) {
+        if (elimination != null) return
         val pools = pools
         val index = pools.indexOfFirst { name in it.names }
         val pool = pools.getOrNull(index) ?: return
@@ -191,8 +239,9 @@ class Scoreboard(
         }
     }
 
-    /** Returns the withdrawn [name] to their pool: their bouts count and open as before the withdrawal. */
+    /** Returns the withdrawn [name] to their pool: their bouts count and open as before the withdrawal. Not once the elimination has started. */
     fun returnToPool(name: String) {
+        if (elimination != null) return
         val pools = pools
         val index = pools.indexOfFirst { name in it.withdrawn }
         val pool = pools.getOrNull(index) ?: return

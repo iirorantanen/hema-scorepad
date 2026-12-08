@@ -270,7 +270,7 @@
 <dialog id="pool-dialog" aria-labelledby="pool-title">
   <div>
     <h1 id="pool-title" tabindex="-1" autofocus>Pool</h1>
-    <div id="pool-choice" class="row wrap" role="radiogroup" aria-label="Pool or ranking" hidden></div>
+    <div id="pool-choice" class="row wrap" role="radiogroup" aria-label="Pool, ranking or elimination" hidden></div>
     <div class="scroll">
       <div id="pool-entry">
         <p id="pool-count-label">Pools</p>
@@ -295,6 +295,16 @@
           <thead><tr><th aria-label="fencer"></th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th></tr></thead>
           <tbody></tbody>
         </table>
+      </div>
+      <!-- Screen.kt fills the rounds and the placings once the elimination has started. -->
+      <div id="elimination" hidden>
+        <p id="elimination-wait">The elimination starts once every pool bout is recorded.</p>
+        <div id="elimination-start">
+          <p id="going-on-label">Fencers going on</p>
+          <div id="going-on" class="row wrap" role="radiogroup" aria-labelledby="going-on-label"></div>
+          <div><button type="button" id="start-elimination" aria-label="Start the elimination">Start elimination</button></div>
+        </div>
+        <div id="elimination-rounds"></div>
       </div>
     </div>
     <form method="dialog">

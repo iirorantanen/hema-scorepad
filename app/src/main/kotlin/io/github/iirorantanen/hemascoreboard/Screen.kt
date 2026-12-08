@@ -143,6 +143,7 @@ import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordText
 import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
+import io.github.iirorantanen.hemascoreboard.bout.seededText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
@@ -279,6 +280,8 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     // Here, not in the pool, so the names entered for a pool not yet started stay when the pool closes.
     var poolNames by rememberSaveable(stateSaver = enteredNamesSaver) { mutableStateOf(List(FEWEST_IN_POOL) { "" }) }
     var poolCount by rememberSaveable { mutableStateOf(1) }
+    // The count going on to the elimination, 8 at first, here for the same reason.
+    var goingOn by rememberSaveable { mutableStateOf(8) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     var judgeABout by rememberSaveable { mutableStateOf(false) }
@@ -390,7 +393,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
             // A bout opened from the pool shows on the scoreboard.
-            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, poolCount, { poolCount = it }, volumeButtonsScore, onOpened = {
+            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, poolCount, { poolCount = it }, goingOn, { goingOn = it }, volumeButtonsScore, onOpened = {
                 showPool = false
                 showSettings = false
             }) { showPool = false }
@@ -401,7 +404,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 judgeABout = false
                 showSettings = false
             }) { judgeABout = false }
-            else -> SettingsDialog(bout, pool.pools, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = true }) {
+            else -> SettingsDialog(bout, pool.pools, pool.namesFixed, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = true }) {
                 showSettings = false
             }
         }
@@ -469,12 +472,13 @@ private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
  * and Pool; Device, with the flash, sound and volume buttons switches; About. In simple mode, only the switch, the bout
  * length, the point cap and About. Closes on a tap outside or back. While [pools]
  * are open, the controls the bout rules then ignore are unavailable: simple mode, those of the ruleset, the bout length, the point cap and
- * doubles, and the names of a pool bout on the scoreboard.
+ * doubles, and the names while [namesFixed], as for a pool or elimination bout on the scoreboard.
  */
 @Composable
 private fun SettingsDialog(
     bout: BoutState,
     pools: List<Pool>,
+    namesFixed: Boolean,
     volumeButtonsScore: Boolean,
     onAction: (RefereeAction) -> Unit,
     onShowText: (SettingsText) -> Unit,
@@ -501,7 +505,7 @@ private fun SettingsDialog(
             BasicText(text = "Off shows every setting.", style = dialogNote)
             if (full) {
                 BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
-                Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), enabled = pools.none { it.onScoreboard != null }, onAction) }
+                Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), enabled = !namesFixed, onAction) }
             }
             Heading("Bout")
             when {
@@ -869,7 +873,9 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
 /**
  * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; whether Record score
  * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, recording a score and ending
- * it; Next bout, which records the score and opens the next bout; and withdrawing a fencer and returning one to the pool.
+ * it; Next bout, which records the score and opens the next bout; withdrawing a fencer and returning one to the pool;
+ * whether the elimination bout on the scoreboard needs a winner; starting the elimination and opening a bout of it; and
+ * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard.
  */
 class PoolControl(
     val pools: List<Pool>,
@@ -882,6 +888,10 @@ class PoolControl(
     val onNext: () -> Unit,
     val onWithdraw: (String) -> Unit,
     val onReturn: (String) -> Unit,
+    val needsWinner: Boolean,
+    val onStartElimination: (count: Int) -> Unit,
+    val onOpenElimination: (place: Int) -> Unit,
+    val namesFixed: Boolean,
 )
 
 // What the pool asks about, besides the bout at a place in the order: ASK_FENCER minus a fencer's place among the names
@@ -889,6 +899,7 @@ class PoolControl(
 private const val ASK_RECORD = -1
 private const val ASK_END = -2
 private const val ASK_WITHDRAW = -3
+private const val ASK_START_ELIMINATION = -4
 private const val ASK_FENCER = -10
 
 // The names entered for a pool not yet started stay across a rotation.
@@ -902,6 +913,8 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * Record score; then the pool table, End pool and Withdraw a fencer. A tap on a bout that counts opens it, after the
  * new-bout question when the bout on the scoreboard has begun. With a tournament open, a choice of Pool A, Pool B, … and
  * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool.
+ * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on and Start elimination, or once
+ * started its rounds, each bout as a pool bout shows, and the placings under the final.
  * Only the names, the bout order and the tables scroll, so Close stays in reach.
  */
 @Composable
@@ -912,36 +925,60 @@ private fun PoolDialog(
     onEnter: (List<String>) -> Unit,
     count: Int,
     onCount: (Int) -> Unit,
+    goingOn: Int,
+    onGoingOn: (Int) -> Unit,
     volumeButtonsScore: Boolean,
     onOpened: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val pools = control.pools
     val tournament = control.tournament
-    // The pool shown, or the count of pools for the ranking: at first the pool of the bout on the scoreboard, or Pool A.
-    var chosen by rememberSaveable { mutableStateOf(pools.indexOfFirst { it.onScoreboard != null }.coerceAtLeast(0)) }
-    val shown = if (tournament == null) 0 else chosen.coerceIn(0, pools.size)
-    // Null while the ranking shows or no pool is open.
+    val elimination = tournament?.elimination
+    // The pool shown, the count of pools for the ranking, or one more for the elimination: at first that of the bout on
+    // the scoreboard, or Pool A.
+    var chosen by rememberSaveable {
+        mutableStateOf(if (elimination?.onScoreboard != null) pools.size + 1 else pools.indexOfFirst { it.onScoreboard != null }.coerceAtLeast(0))
+    }
+    val shown = if (tournament == null) 0 else chosen.coerceIn(0, pools.size + 1)
+    val showsElimination = tournament != null && shown == pools.size + 1
+    // Null while the ranking or the elimination shows or no pool is open.
     val pool = pools.getOrNull(shown)
     val what = if (tournament != null) "tournament" else "pool"
-    // The place of the bout the new-bout question asks about, or ASK_RECORD, ASK_END, ASK_WITHDRAW or ASK_FENCER minus a
-    // fencer's place, so the question stays across a rotation.
+    // The count going on chosen, or 4 where it is not offered.
+    val goingOnChoices = tournament?.goingOnChoices.orEmpty()
+    val going = goingOn.takeIf { it in goingOnChoices } ?: goingOnChoices.firstOrNull() ?: 0
+    // The place of the bout the new-bout question asks about, or ASK_RECORD, ASK_END, ASK_WITHDRAW, ASK_START_ELIMINATION
+    // or ASK_FENCER minus a fencer's place, so the question stays across a rotation.
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
     // Outside the dialog, which a question replaces, so the pool comes back where the referee scrolled to.
     val scroll = rememberScrollState()
-    val onScoreboard = pool?.onScoreboard?.let { pool.order[it] }
+    val onScoreboard = pool?.onScoreboard?.let { pool.order[it] } ?: elimination?.onScoreboard?.takeIf { showsElimination }?.let(elimination::bout)
     fun open(place: Int) {
-        control.onOpen(place, shown)
+        if (showsElimination) control.onOpenElimination(place) else control.onOpen(place, shown)
         onOpened()
     }
     val asked = asking
     if (pools.isNotEmpty() && asked != null) {
         val dismiss = { asking = null }
         when {
+            asked == ASK_START_ELIMINATION && tournament != null -> Question(
+                "Start the elimination?",
+                "The top $going of the ranking go on.\nPool scores can no longer be recorded.",
+                cancel = "Do not start the elimination",
+                confirm = "Start",
+                confirmLabel = "Start the elimination",
+                volumeButtonsScore,
+                onConfirm = {
+                    control.onStartElimination(going)
+                    asking = null
+                },
+                onDismiss = dismiss,
+            )
+            asked >= 0 && showsElimination -> ConfirmNewBout(begun = true, volumeButtonsScore, onConfirm = { open(asked) }, onDismiss = dismiss)
             asked == ASK_END -> Question(
                 "End the $what?",
                 if (tournament != null) {
-                    "This clears the pools, their scores and pool tables, and the ranking. The bout on the scoreboard stays."
+                    "This clears the pools, their scores and pool tables, the ranking and the elimination. The bout on the scoreboard stays."
                 } else {
                     "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays."
                 },
@@ -1013,7 +1050,8 @@ private fun PoolDialog(
             if (tournament != null) {
                 FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup()) {
                     pools.indices.forEach { index -> Choice("Pool ${'A' + index}", selected = index == shown) { chosen = index } }
-                    Choice("Ranking", selected = pool == null) { chosen = pools.size }
+                    Choice("Ranking", selected = shown == pools.size) { chosen = pools.size }
+                    Choice("Elimination", selected = showsElimination) { chosen = pools.size + 1 }
                 }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
@@ -1046,6 +1084,73 @@ private fun PoolDialog(
                     }
                     if (entered.size < MOST_IN_POOL * count) Control("Add a fencer", "Add a fencer") { onEnter(entered + "") }
                     if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+                } else if (showsElimination && elimination == null) {
+                    if (tournament?.poolsRecorded != true) {
+                        BasicText(text = "The elimination starts once every pool bout is recorded.", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                    } else {
+                        BasicText(text = "Fencers going on", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                        FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+                            goingOnChoices.forEach { Choice("$it", selected = it == going, description = "$it fencers going on") { onGoingOn(it) } }
+                        }
+                        Control("Start elimination", "Start the elimination") { asking = ASK_START_ELIMINATION }
+                    }
+                } else if (showsElimination && elimination != null) {
+                    elimination.rounds.forEach { round ->
+                        Heading(round.heading)
+                        round.places.forEach { place ->
+                            val entrants = elimination.entrants(place)
+                            val recorded = elimination.recordedText(place)
+                            val against = elimination.pairText(place)
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .then(
+                                        when {
+                                            elimination.opens(place) -> Modifier.clickable(onClickLabel = "Open the bout $against", role = Role.Button) {
+                                                if (bout.begun) asking = place else open(place)
+                                            }
+                                            else -> Modifier.clearAndSetSemantics { contentDescription = against + recorded?.let { ", recorded $it" }.orEmpty() }
+                                        },
+                                    )
+                                    .border(1.dp, palette.disabled)
+                                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                BasicText(
+                                    text = buildAnnotatedString {
+                                        Fencer.entries.forEachIndexed { index, fencer ->
+                                            if (index > 0) append(" – ")
+                                            val name = entrants[fencer]
+                                            withStyle(SpanStyle(color = if (name != null) palette.colour(fencer) else palette.text)) { append(elimination.seededText(name)) }
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f).padding(end = 4.dp),
+                                    style = dialogText,
+                                )
+                                if (recorded != null) BasicText(text = recorded, style = dialogText)
+                            }
+                            if (place == elimination.onScoreboard) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    BasicText(text = bout.onScoreboardText(), modifier = Modifier.weight(1f), style = dialogNote)
+                                    if (control.canRecord || control.needsWinner) {
+                                        Control("Record score", "Record the score of $against", enabled = control.canRecord) { asking = ASK_RECORD }
+                                    }
+                                }
+                                if (control.needsWinner) BasicText(text = "An elimination bout needs a winner", style = dialogNote)
+                            }
+                        }
+                    }
+                    tournament.placings?.let { placings ->
+                        Heading("Placings")
+                        placings.forEachIndexed { index, name ->
+                            BasicText(
+                                text = "${index + 1}. $name",
+                                modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { contentDescription = "Place ${index + 1}, $name" },
+                                style = dialogText,
+                            )
+                        }
+                    }
                 } else if (pool == null) {
                     Heading("Ranking")
                     PoolTableRow(null, listOf("W", "T", "L", "+", "−"), Modifier.clearAndSetSemantics { })
@@ -1065,12 +1170,14 @@ private fun PoolDialog(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
-                                // A bout that does not count is dimmed and does not open.
+                                // A bout that does not count is dimmed and does not open; once the elimination has started none opens.
                                 .then(
-                                    if (counts) {
-                                        Modifier.clickable(onClickLabel = "Open the bout $against", role = Role.Button) { if (bout.begun) asking = place else open(place) }
-                                    } else {
-                                        Modifier.clearAndSetSemantics { contentDescription = "$against, not counted" }
+                                    when {
+                                        !counts -> Modifier.clearAndSetSemantics { contentDescription = "$against, not counted" }
+                                        elimination == null -> Modifier.clickable(onClickLabel = "Open the bout $against", role = Role.Button) {
+                                            if (bout.begun) asking = place else open(place)
+                                        }
+                                        else -> Modifier.clearAndSetSemantics { contentDescription = against + recorded?.let { ", recorded $it" }.orEmpty() }
                                     },
                                 )
                                 .border(1.dp, palette.disabled)
@@ -1126,7 +1233,7 @@ private fun PoolDialog(
                 } else {
                     Control("End $what", "End the $what") { asking = ASK_END }
                     // A fencer is withdrawn from the pool shown.
-                    if (pool != null) Control("Withdraw a fencer", "Withdraw a fencer or return one to the pool") { asking = ASK_WITHDRAW }
+                    if (pool != null && elimination == null) Control("Withdraw a fencer", "Withdraw a fencer or return one to the pool") { asking = ASK_WITHDRAW }
                 }
                 // Fills what its line leaves, so Close stays at the end of the line it wraps onto too.
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Control("Close", "Close the pool", onClick = onDismiss) }
@@ -1474,13 +1581,15 @@ private fun Steps(value: String, down: String, downName: String, up: String, upN
 
 /** One of several, in a row of them: the chosen one filled with the text colour, the others with a grey outline, dimmed unless [enabled]. */
 @Composable
-private fun Choice(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+private fun Choice(label: String, selected: Boolean, enabled: Boolean = true, description: String? = null, onClick: () -> Unit) {
     BasicText(
         text = label,
         // The padding outside keeps two outlines apart; the tap target is the outlined box, at least 48dp as a Control is.
         // Narrower than a Control's at the sides, so the three themes fit one row of the settings on a 360dp phone.
+        // A screen reader says the [description] in place of a label that is only a number.
         modifier = Modifier
             .padding(horizontal = 2.dp, vertical = 4.dp)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .background(if (selected) palette.text else Color.Transparent)
             .border(1.dp, if (selected) palette.text else palette.disabled)

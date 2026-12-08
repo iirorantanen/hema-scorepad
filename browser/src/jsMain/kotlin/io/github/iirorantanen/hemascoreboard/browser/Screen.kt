@@ -12,7 +12,6 @@ import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
-import io.github.iirorantanen.hemascoreboard.bout.Pool
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
@@ -21,6 +20,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Theme
+import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
@@ -37,6 +37,7 @@ import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordText
 import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
+import io.github.iirorantanen.hemascoreboard.bout.seededText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
@@ -132,7 +133,7 @@ fun showScreen(scoreboard: Scoreboard) {
         !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null && scoreboard.tournament == null
     }
     fun handle(action: RefereeAction) {
-        draw(scoreboard.handle(action), scoreboard.pools)
+        draw(scoreboard.handle(action), scoreboard)
         switchRelease()
     }
     Fencer.entries.forEach { fencer ->
@@ -186,14 +187,15 @@ fun showScreen(scoreboard: Scoreboard) {
     element("swap").onclick = { handle(RefereeAction.SwapSides) }
     // Asks before a new bout clears the current one. Cancel, a tap outside and back send no referee action.
     val confirmation = dialog("new-bout-confirmation")
-    // The place in a pool's order of the bout the new-bout question opens, and the pool's place, or null for New bout.
-    var opening: Pair<Int, Int>? = null
+    // The place in a pool's order of the bout the new-bout question opens, and the pool's place, or null for the
+    // elimination's bout at that place; or null for New bout.
+    var opening: Pair<Int, Int?>? = null
     element("new-bout").onclick = {
         opening = null
         confirmation.showModal()
     }
-    fun openPoolBout(place: Int, pool: Int) {
-        draw(scoreboard.openPoolBout(place, pool), scoreboard.pools)
+    fun openPoolBout(place: Int, pool: Int?) {
+        draw(if (pool == null) scoreboard.openEliminationBout(place) else scoreboard.openPoolBout(place, pool), scoreboard)
         // The bout opened shows on the scoreboard.
         listOf("pool-dialog", "settings-dialog").forEach { (element(it) as HTMLDialogElement).close() }
         switchRelease()
@@ -213,7 +215,7 @@ fun showScreen(scoreboard: Scoreboard) {
             }
         },
         onChange = {
-            draw(scoreboard.bout, scoreboard.pools)
+            draw(scoreboard.bout, scoreboard)
             switchRelease()
         },
     )
@@ -268,7 +270,7 @@ fun showScreen(scoreboard: Scoreboard) {
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     document.addEventListener("visibilitychange", {
-        if (document.asDynamic().visibilityState == "hidden") draw(scoreboard.leaveForeground(), scoreboard.pools)
+        if (document.asDynamic().visibilityState == "hidden") draw(scoreboard.leaveForeground(), scoreboard)
     })
     // A drag scrolls only where the display is taller than the screen, so elsewhere a touch that moves still taps.
     // The 1px allows for rounding at a page zoom where the display just fits.
@@ -278,7 +280,7 @@ fun showScreen(scoreboard: Scoreboard) {
         observe(main)
         observe(page)
     }
-    draw(scoreboard.bout, scoreboard.pools)
+    draw(scoreboard.bout, scoreboard)
     // Frame times are the clock: each frame tells the Scoreboard how long the last one took.
     var last = window.performance.now()
     fun frame(now: Double) {
@@ -290,10 +292,11 @@ fun showScreen(scoreboard: Scoreboard) {
 }
 
 /**
- * While [pools] are open, the controls the bout rules then ignore are unavailable: those of the ruleset, the bout length,
- * the point cap and doubles, and the names of a pool bout on the scoreboard.
+ * While the [scoreboard]'s pools are open, the controls the bout rules then ignore are unavailable: those of the ruleset,
+ * the bout length, the point cap and doubles, and the names of a pool or elimination bout on the scoreboard.
  */
-private fun draw(bout: BoutState, pools: List<Pool>) {
+private fun draw(bout: BoutState, scoreboard: Scoreboard) {
+    val pools = scoreboard.pools
     val pool = pools.firstOrNull { it.onScoreboard != null }
     val hits = bout.settings.ruleset.hits
     // Under hit points a deduction takes a hit point.
@@ -315,7 +318,7 @@ private fun draw(bout: BoutState, pools: List<Pool>) {
         // A name changed elsewhere, as New bout clearing it, shows instead.
         val field = nameField(fencer)
         if (field.value.trim() != name.orEmpty()) field.value = name.orEmpty()
-        field.disabled = pool?.onScoreboard != null
+        field.disabled = scoreboard.namesFixed
         warningControl(fencer).apply {
             val warnings = bout.warnings(fencer)
             hidden = !bout.settings.warningsOn
@@ -554,17 +557,20 @@ private fun showResults(scoreboard: Scoreboard) {
 
 /**
  * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in a pool's bout order,
- * and [onChange] follows each start, record, withdrawal, return and end. The names entered and the count of pools stay
- * while the page is open. With a tournament open, a choice of Pool A, Pool B, … and Ranking shows one of them.
+ * or with no pool the elimination's bout at that place, and [onChange] follows each start, record, withdrawal, return
+ * and end. The names entered, the count of pools and the count going on stay while the page is open. With a tournament
+ * open, a choice of Pool A, Pool B, …, Ranking and Elimination shows one of them.
  */
-private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int) -> Unit, onChange: () -> Unit) {
+private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) -> Unit, onChange: () -> Unit) {
     val pool = dialog("pool-dialog")
     val question = dialog("pool-question")
     val entered = MutableList(FEWEST_IN_POOL) { "" }
     var count = 1
-    // The pool shown, or the count of pools for the ranking.
+    // The count going on chosen, 8 at first, or 4 where 8 is not offered.
+    var goingOn = 8
+    // The pool shown, the count of pools for the ranking, or one more for the elimination.
     var chosen = 0
-    fun shown() = if (scoreboard.tournament == null) 0 else chosen.coerceIn(0, scoreboard.pools.size)
+    fun shown() = if (scoreboard.tournament == null) 0 else chosen.coerceIn(0, scoreboard.pools.size + 1)
     var onConfirm = {}
     fun drawProblem() {
         val problem = poolNamesProblem(entered, count)
@@ -646,27 +652,133 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int) -> 
         onConfirm = action
         question.showModal()
     }
+
+    // The elimination of the [tournament]: why it cannot start yet, or Fencers going on and Start elimination, or once
+    // started its rounds, each bout as a pool bout shows, and the placings under the final.
+    fun drawElimination(tournament: Tournament, draw: () -> Unit) {
+        val elimination = tournament.elimination
+        element("elimination-wait").hidden = elimination != null || tournament.poolsRecorded
+        element("elimination-start").hidden = elimination != null || !tournament.poolsRecorded
+        val choices = tournament.goingOnChoices
+        val going = goingOn.takeIf { it in choices } ?: choices.firstOrNull() ?: 0
+        val group = element("going-on")
+        // Rebuilt only when the counts offered change, so a choice keeps the focus.
+        if ((0 until group.children.length).map { group.children.item(it)!!.textContent } != choices.map { "$it" }) {
+            group.clear()
+            choices.forEach { count ->
+                choice(group, "going-on", "$count").onchange = {
+                    goingOn = count
+                    draw()
+                }
+            }
+        }
+        choices.forEachIndexed { index, count -> (group.children.item(index)!!.firstElementChild as HTMLInputElement).checked = count == going }
+        element("start-elimination").onclick = {
+            ask("Start the elimination?", "The top $going of the ranking go on.\nPool scores can no longer be recorded.", "Do not start the elimination", "Start", "Start the elimination") {
+                scoreboard.startElimination(going)
+            }
+        }
+        val rounds = element("elimination-rounds")
+        rounds.clear()
+        if (elimination == null) return
+        elimination.rounds.forEach { round ->
+            rounds.appendElement("h2") { textContent = round.heading }
+            rounds.appendElement("ol") {
+                round.places.forEach { place ->
+                    val against = elimination.pairText(place)
+                    val recorded = elimination.recordedText(place)
+                    val opens = elimination.opens(place)
+                    val entrants = elimination.entrants(place)
+                    appendElement("li") {
+                        val button = appendElement("button") {
+                            // A bout that does not open keeps its colours: it is not yet decided, or the next bout is recorded.
+                            className = if (opens) "pool-bout" else "pool-bout fixed"
+                            if (!opens) setAttribute("disabled", "")
+                            setAttribute("aria-label", (if (opens) "Open the bout " else "") + against + recorded?.let { ", recorded $it" }.orEmpty())
+                            appendElement("span") {
+                                Fencer.entries.forEachIndexed { index, fencer ->
+                                    if (index > 0) append(" – ")
+                                    val name = entrants[fencer]
+                                    appendElement("span") {
+                                        if (name != null) className = fencer.id
+                                        textContent = elimination.seededText(name)
+                                    }
+                                }
+                            }
+                            appendElement("span") { textContent = recorded.orEmpty() }
+                        } as HTMLElement
+                        button.onclick = { onOpen(place, null) }
+                        if (place == elimination.onScoreboard) {
+                            val bout = scoreboard.bout
+                            appendElement("p") {
+                                appendElement("span") {
+                                    className = "note"
+                                    textContent = bout.onScoreboardText()
+                                }
+                                if (scoreboard.canRecordScore || scoreboard.needsWinner) {
+                                    (appendElement("button") { textContent = "Record score" } as HTMLButtonElement).apply {
+                                        setAttribute("aria-label", "Record the score of $against")
+                                        disabled = !scoreboard.canRecordScore
+                                        onclick = {
+                                            ask("Record the score?", bout.recordText(), "Leave the score unrecorded", "Record", "Record the score") { scoreboard.recordScore() }
+                                        }
+                                    }
+                                }
+                            }
+                            if (scoreboard.needsWinner) {
+                                appendElement("p") {
+                                    className = "note"
+                                    textContent = "An elimination bout needs a winner"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        tournament.placings?.let { placings ->
+            rounds.appendElement("h2") { textContent = "Placings" }
+            rounds.appendElement("table") {
+                id = "placings"
+                appendElement("tbody") {
+                    placings.forEachIndexed { index, name ->
+                        appendElement("tr") {
+                            appendElement("th") {
+                                setAttribute("scope", "row")
+                                setAttribute("aria-label", "Place ${index + 1}, $name")
+                                textContent = "${index + 1}. $name"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     fun draw() {
         val pools = scoreboard.pools
         val tournament = scoreboard.tournament
+        val elimination = tournament?.elimination
         val what = if (tournament != null) "tournament" else "pool"
         val shown = shown()
         val open = pools.getOrNull(shown)
+        val showsElimination = tournament != null && shown == pools.size + 1
         listOf("pool-entry", "start-pool").forEach { element(it).hidden = pools.isNotEmpty() }
         element("end-pool").apply {
             hidden = pools.isEmpty()
             textContent = "End $what"
             setAttribute("aria-label", "End the $what")
         }
-        // A fencer is withdrawn from the pool shown.
-        listOf("pool-open", "withdraw-fencer").forEach { element(it).hidden = open == null }
-        element("ranking").hidden = tournament == null || open != null
+        element("pool-open").hidden = open == null
+        // A fencer is withdrawn from the pool shown, until the elimination starts.
+        element("withdraw-fencer").hidden = open == null || elimination != null
+        element("ranking").hidden = tournament == null || shown != pools.size
+        element("elimination").hidden = !showsElimination
         val choices = element("pool-choice")
         choices.hidden = tournament == null
         // Rebuilt only when the count of pools changes, so a choice keeps the focus.
-        if (tournament != null && choices.children.length != pools.size + 1) {
+        if (tournament != null && choices.children.length != pools.size + 2) {
             choices.clear()
-            (pools.indices.map { "Pool ${'A' + it}" } + "Ranking").forEachIndexed { index, label ->
+            (pools.indices.map { "Pool ${'A' + it}" } + "Ranking" + "Elimination").forEachIndexed { index, label ->
                 choice(choices, "pool-choice", label).onchange = {
                     chosen = index
                     draw()
@@ -675,6 +787,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int) -> 
         }
         (0 until choices.children.length).forEach { (choices.children.item(it)!!.firstElementChild as HTMLInputElement).checked = it == shown }
         if (pools.isEmpty()) return drawNames()
+        if (showsElimination) return drawElimination(tournament!!) { draw() }
         if (open == null) {
             val ranking = element("ranking-table").querySelector("tbody") as HTMLElement
             ranking.clear()
@@ -701,12 +814,17 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int) -> 
             val against = open.pairText(place)
             val counts = open.counts(place)
             val recorded = if (counts) open.recordedText(place) else "Not counted"
+            // Once the elimination has started, no pool bout opens.
+            val opens = counts && elimination == null
             bouts.appendElement("li") {
                 val button = appendElement("button") {
-                    className = "pool-bout"
-                    // A bout that does not count is dimmed and does not open.
-                    if (!counts) setAttribute("disabled", "")
-                    setAttribute("aria-label", if (counts) "Open the bout $against" + recorded?.let { ", recorded $it" }.orEmpty() else "$against, not counted")
+                    // A bout that does not count is dimmed and does not open; one fixed by the elimination keeps its colours.
+                    className = if (counts && !opens) "pool-bout fixed" else "pool-bout"
+                    if (!opens) setAttribute("disabled", "")
+                    setAttribute(
+                        "aria-label",
+                        if (counts) (if (opens) "Open the bout " else "") + against + recorded?.let { ", recorded $it" }.orEmpty() else "$against, not counted",
+                    )
                     appendElement("span") {
                         // Each name in its fencer's colour, Red first.
                         Fencer.entries.forEachIndexed { index, fencer ->
@@ -789,7 +907,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int) -> 
         }
     }
     element("pool").onclick = {
-        chosen = scoreboard.pools.indexOfFirst { it.onScoreboard != null }.coerceAtLeast(0)
+        val pools = scoreboard.pools
+        chosen = if (scoreboard.tournament?.elimination?.onScoreboard != null) pools.size + 1 else pools.indexOfFirst { it.onScoreboard != null }.coerceAtLeast(0)
         draw()
         pool.showModal()
     }
@@ -811,7 +930,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int) -> 
         if (scoreboard.tournament != null) {
             ask(
                 "End the tournament?",
-                "This clears the pools, their scores and pool tables, and the ranking. The bout on the scoreboard stays.",
+                "This clears the pools, their scores and pool tables, the ranking and the elimination. The bout on the scoreboard stays.",
                 "Keep the tournament",
                 "End tournament",
                 "End the tournament",
