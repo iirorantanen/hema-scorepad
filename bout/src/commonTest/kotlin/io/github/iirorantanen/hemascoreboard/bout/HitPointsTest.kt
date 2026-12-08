@@ -263,7 +263,7 @@ class HitPointsTest {
 
         assertEquals("HSR2 3,2 hitpoints 180000000000 true 10 true Health 0 3 false", line)
         assertEquals(SharedRulesetReading.Adds(health), BoutState().readSharedRuleset(line))
-        assertEquals("Health: hits 3, 2, each hit takes hit points", BoutState().readSharedRuleset(line).line)
+        assertEquals("${FSI}Health$PDI: hits 3, 2, each hit takes hit points", BoutState().readSharedRuleset(line).line)
         assertTrue(health.copy(hitPoints = false).sharedText().lines().last().startsWith("HSR1 "))
     }
 

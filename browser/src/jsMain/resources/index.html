@@ -27,8 +27,8 @@
     <button id="blue-warning" class="warning" hidden></button>
     <!-- The top part of each half: the score, and the fencer's name above it when the referee entered one. -->
     <div id="score-row">
-      <div id="red" class="half red"><button class="score"><span></span><span class="name" dir="auto" hidden></span></button></div>
-      <div id="blue" class="half blue"><button class="score"><span></span><span class="name" dir="auto" hidden></span></button></div>
+      <div id="red" class="half red"><button class="score"><span></span><span class="name" dir="auto" lang="" hidden></span></button></div>
+      <div id="blue" class="half blue"><button class="score"><span></span><span class="name" dir="auto" lang="" hidden></span></button></div>
     </div>
     <!-- Between the halves, on the line between the scores and the zones, so it covers no zone. -->
     <button id="confirm-exchange" hidden>Confirm</button>
@@ -96,8 +96,8 @@
       <div class="full">
         <p>Fencers</p>
         <!-- Screen.kt sets the most characters a name has. -->
-        <p><label for="red-name" class="red">Red</label><input id="red-name" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
-        <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+        <p><label for="red-name" class="red">Red</label><input id="red-name" dir="auto" lang="" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+        <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" dir="auto" lang="" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
       </div>
       <h2>Bout</h2>
       <!-- Shown once the bout has begun, or in its place while a pool is open. -->
@@ -167,7 +167,7 @@
 <dialog id="ruleset-editor" aria-labelledby="ruleset-editor-title">
   <div>
     <h1 id="ruleset-editor-title" tabindex="-1" autofocus></h1>
-    <p><label for="ruleset-name">Name</label><input id="ruleset-name" aria-label="The ruleset's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+    <p><label for="ruleset-name">Name</label><input id="ruleset-name" dir="auto" lang="" aria-label="The ruleset's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
     <div class="row wrap" role="radiogroup" aria-labelledby="enter-label">
       <span id="enter-label">Enter</span>
       <label class="choice"><input type="radio" name="enter" id="enter-points">Points</label>
