@@ -84,7 +84,8 @@ button {
 @media (orientation: portrait) {
   .doubles .score span, .warnings .score span { font-size: min(130cqw / var(--digits), 80cqh, 100cqh - 2 * (max(48px, 2.75rem) - 16px)); }
 }
-/* The fencer's name, on one line above the score, cut with an ellipsis where it does not fit the half.
+/* The fencer's name, on one line above the score, cut with an ellipsis at its end where it does not fit the half:
+   dir="auto" in index.html puts the end of a right-to-left name on the left.
    More specific than the rules for the score's digits above. */
 .half .score .name {
   position: absolute;
