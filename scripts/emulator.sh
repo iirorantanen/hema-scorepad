@@ -8,14 +8,24 @@ ADB=$SDK/platform-tools/adb
 APP=io.github.iirorantanen.hemascoreboard.test # the test build that installDebug installs
 ACTIVITY=$APP/io.github.iirorantanen.hemascoreboard.MainActivity
 # A leading 2 addresses the second device. It has its own virtual device: the emulator runs a virtual device once, unless
-# every instance of it is read-only, and the first device keeps what it stores.
-TWO=
+# every instance of it is read-only, and the first device keeps what it stores. A leading 11 addresses the Android 11
+# device, on a system image of its own, for what Android 8 to 11 does differently.
+LEAD=
 AVD=hema-scoreboard
 PORT=5554
+IMAGE="system-images;android-36;default;x86_64"
+OWN_IMAGE=hema-scoreboard # the virtual device whose first boot in GitHub Actions downloads IMAGE
 if [ "${1:-}" = 2 ]; then
-    TWO=2
+    LEAD=2
     AVD=hema-scoreboard-2
     PORT=5556
+    shift
+elif [ "${1:-}" = 11 ]; then
+    LEAD=11
+    AVD=hema-scoreboard-11
+    PORT=5558
+    IMAGE="system-images;android-30;default;x86_64"
+    OWN_IMAGE=$AVD
     shift
 fi
 export ANDROID_SERIAL=emulator-$PORT # keeps adb, and Gradle's install, on this emulator while another is connected
@@ -24,25 +34,25 @@ create_avd() {
     # The runner's command-line tools (12.0 on 2026-12-03) have no pixel_8. pixel_7 has the same display, 1080 x 2400 at 420 dpi.
     AVDMANAGER=$SDK/cmdline-tools/latest/bin/avdmanager
     DEVICE=$("$AVDMANAGER" list device -c | grep -x pixel_8 || echo pixel_7)
-    echo no | "$AVDMANAGER" create avd --name "$1" --package "system-images;android-36;default;x86_64" --device "$DEVICE" >/dev/null
+    echo no | "$AVDMANAGER" create avd --name "$1" --package "$IMAGE" --device "$DEVICE" >/dev/null
 }
 
 case "${1:-}" in
 boot)
     # In GitHub Actions, steps 1 and 2 of docs/agents/emulator.md, about 35 seconds, on the first boot of a run only:
     # a run whose change needs no emulator downloads none. Elsewhere they stay the maintainer's, after a yes.
-    if [ "${GITHUB_ACTIONS:-}" = true ] && ! "$SDK/emulator/emulator" -list-avds 2>/dev/null | grep -qx hema-scoreboard; then
+    if [ "${GITHUB_ACTIONS:-}" = true ] && ! "$SDK/emulator/emulator" -list-avds 2>/dev/null | grep -qx "$OWN_IMAGE"; then
         # GitHub's rule for hardware acceleration on its Linux runners: the runner's user may open /dev/kvm.
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
         # "|| true": sdkmanager closes the pipe when it is done, which fails `yes` under pipefail.
-        (yes || true) | "$SDK/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-36;default;x86_64" >/dev/null
-        create_avd hema-scoreboard
+        (yes || true) | "$SDK/cmdline-tools/latest/bin/sdkmanager" emulator "$IMAGE" >/dev/null
+        create_avd "$OWN_IMAGE"
         "$SDK/emulator/emulator" -accel-check | grep 'is installed and usable' || { echo "KVM is not usable" >&2; exit 1; }
     fi
-    # The second virtual device is made from the system image of step 1, with no download.
-    if [ -n "$TWO" ] && ! "$SDK/emulator/emulator" -list-avds 2>/dev/null | grep -qx "$AVD"; then create_avd "$AVD"; fi
+    # The second virtual device is made from the system image of step 1, with no download, and the Android 11 one from its own.
+    if [ -n "$LEAD" ] && ! "$SDK/emulator/emulator" -list-avds 2>/dev/null | grep -qx "$AVD"; then create_avd "$AVD"; fi
     # setsid: the emulator outlives the shell that started it, until "stop".
     setsid "$SDK/emulator/emulator" -avd "$AVD" -port $PORT -no-window -no-audio -no-boot-anim -no-snapshot >/dev/null 2>&1 &
     timeout 180 "$ADB" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
@@ -56,7 +66,7 @@ fresh)
     # A stored bout survives an emulator restart, so a launch alone can open mid-bout.
     "$ADB" shell pm clear "$APP"
     "$ADB" shell am start -W -n "$ACTIVITY" | grep Status
-    [ "$(scripts/emulator.sh $TWO display | grep -cE '\|(Red|Blue) 0$')" = 2 ] || { echo "the display is not at 0-0" >&2; exit 1; }
+    [ "$(scripts/emulator.sh $LEAD display | grep -cE '\|(Red|Blue) 0$')" = 2 ] || { echo "the display is not at 0-0" >&2; exit 1; }
     ;;
 display)
     # One line per element: its bounds, its text and, after the |, its description for a screen reader.
@@ -97,9 +107,9 @@ adb)
     exec "$ADB" "$@"
     ;;
 *)
-    echo "usage: scripts/emulator.sh [2] boot | install | fresh | display | shot <file.png> [full] | stop | adb <arguments>" >&2
+    echo "usage: scripts/emulator.sh [2 | 11] boot | install | fresh | display | shot <file.png> [full] | stop | adb <arguments>" >&2
     echo "       scripts/emulator.sh compare <a.png> <b.png> | ble" >&2
-    echo "A leading 2 addresses the second device." >&2
+    echo "A leading 2 addresses the second device, a leading 11 the Android 11 device." >&2
     exit 2
     ;;
 esac

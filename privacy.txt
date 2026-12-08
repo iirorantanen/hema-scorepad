@@ -2,7 +2,7 @@ HEMA Scorepad collects no data. It has no accounts, no ads and no analytics.
 
 The bout, the settings, the kept results and the pool, with any fencer names the referee entered, are saved on the device only. The browser version saves them in the browser's own storage. The scoreboard sends nothing by itself. The bout leaves it only when the referee shares the point log, as text, to an app the referee chooses, or, in the Android app, connects judges: their phones get the bout, without the fencers' names, over Bluetooth and nowhere else. A ruleset the referee shares goes only where the referee sends it; the scoreboard sends nothing by itself.
 
-The Android app has no internet permission. It asks for the Bluetooth permissions only to connect judges.
+The Android app has no internet permission. It asks for the Bluetooth permissions, and on Android 8 to 11 the location permission that Android requires for Bluetooth, only to connect judges; it never reads the location.
 
 The browser version is served by GitHub Pages. GitHub, as the host, receives the visitor's IP address when the page loads, under GitHub's privacy statement:
 https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
