@@ -237,6 +237,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
     element("no-vibration-note").hidden = canVibrate
+    change("pause-switch") { copy(pauseOn = !pauseOn) }
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
     change("warnings-switch") { copy(warningsOn = !warningsOn) }
     change("simple-mode-switch") { copy(simpleModeOn = !simpleModeOn) }
@@ -380,6 +381,7 @@ private fun draw(bout: BoutState, pool: Pool?) {
     element("point-cap-hit-points").style.color = if (fixed) "var(--disabled)" else ""
     drawSetting("flash", bout.nextSettings.flashOn)
     drawSetting("sound", bout.nextSettings.soundOn)
+    drawSetting("pause", bout.nextSettings.pauseOn)
     drawSetting("doubles", bout.nextSettings.doublesOn)
     drawSetting("warnings", bout.nextSettings.warningsOn)
     // The style sheet gives each theme's colours by its class on the body.

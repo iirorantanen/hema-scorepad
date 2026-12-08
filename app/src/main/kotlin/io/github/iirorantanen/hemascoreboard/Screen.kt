@@ -530,6 +530,8 @@ private fun SettingsDialog(
                 Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
                 Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
                 BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
+                Setting(name = "Pause the bout timer", on = settings.pauseOn, onSwitch = { onChange(settings.copy(pauseOn = it)) })
+                BasicText(text = "Each point, hit, deduction, double and warning pauses the bout timer.", style = dialogNote)
             }
             Heading("About")
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.

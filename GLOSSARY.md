@@ -69,11 +69,11 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The simple mode switch, the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch and the theme are the exceptions: they take effect at once. While a pool is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
+The simple mode switch, the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
 _Avoid_: Preferences, options
 
 **Simple mode**:
-A setting, on for a new scoreboard, that hides every setting but the bout length and the point cap and fences the bout under Points only with doubles, warnings, the flash, the sound and the volume buttons off, keeping the referee's own choices for when it is switched off. It is not a ruleset or a theme.
+A setting, on for a new scoreboard, that hides every setting but the bout length and the point cap and fences the bout under Points only with doubles, warnings, the flash, the sound, the volume buttons and the pause switch off, keeping the referee's own choices for when it is switched off. It is not a ruleset or a theme.
 _Avoid_: Basic mode, easy mode, beginner mode
 
 **Theme**:
@@ -157,7 +157,7 @@ The form of a signal the fencers can hear, from the phone's speaker: one tone pe
 _Avoid_: Buzzer, beep, alert
 
 **Bout timer**:
-A countdown from the bout length that keeps running while points are awarded, until the referee pauses it or the scoreboard leaves the foreground. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length. Once a score has reached the point cap, or under hit points a fencer has none left, it cannot be started, until a deduction or an undo takes every score back below the point cap, or under hit points an undo gives that fencer some back. A bout brought back at the next app launch has it paused.
+A countdown from the bout length that keeps running while points are awarded, until the referee pauses it or the scoreboard leaves the foreground, unless the pause switch is on, which pauses it at each entry in the point log and each hit entered. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length. Once a score has reached the point cap, or under hit points a fencer has none left, it cannot be started, until a deduction or an undo takes every score back below the point cap, or under hit points an undo gives that fencer some back. A bout brought back at the next app launch has it paused.
 _Avoid_: Clock, stopwatch
 
 **Timer correction**:

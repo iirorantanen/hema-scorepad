@@ -139,10 +139,11 @@ class SimpleModeTest {
     fun `settings saved by a build before simple mode come back with it off, a custom ruleset's double rules included`() {
         val counter = Ruleset("Counter", doublePoints = 2, doubleLimit = 4, doubleLimitOn = true)
         val custom = Settings(ruleset = counter, warningsOn = true)
-        val stored = custom.toText().substringBeforeLast(' ')
+        // Without the simple mode switch and the pause switch after it.
+        val beforeSimpleMode = { settings: Settings -> settings.toText().substringBeforeLast(' ').substringBeforeLast(' ') }
 
-        assertEquals(custom, readSettings(stored))
-        assertEquals(chosen, readSettings(chosen.toText().substringBeforeLast(' ')))
+        assertEquals(custom, readSettings(beforeSimpleMode(custom)))
+        assertEquals(chosen, readSettings(beforeSimpleMode(chosen)))
     }
 
     @Test
@@ -150,7 +151,8 @@ class SimpleModeTest {
         val counter = Ruleset("Counter", doublePoints = 2, doubleLimit = 4, doubleLimitOn = true)
         listOf(chosen, chosen.copy(ruleset = counter), Settings()).forEach { settings ->
             listOf(true, false).forEach { on ->
-                val text = settings.copy(simpleModeOn = on).toText()
+                // The pause switch, written after it, left out.
+                val text = settings.copy(simpleModeOn = on).toText().substringBeforeLast(' ')
 
                 assertEquals("$on", text.substringAfterLast(' '))
                 // A build before simple mode leaves the last word unread.
