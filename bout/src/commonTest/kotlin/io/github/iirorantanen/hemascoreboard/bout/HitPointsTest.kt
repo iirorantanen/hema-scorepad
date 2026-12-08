@@ -123,6 +123,48 @@ class HitPointsTest {
     }
 
     @Test
+    fun `a deduction that takes the last hit point clears the hits entered, Confirm then scores nothing, and undo does not bring them back`() {
+        val entered = under(health.copy(pointCap = 10)).exchange(null, 3).state.exchange(null, 3).state.exchange(null, 3).state
+            .then(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.EnterHit(Fencer.BLUE, 2))
+        assertEquals(listOf(1, 10), entered.scores)
+
+        val deducted = entered.handle(RefereeAction.DeductPoint(Fencer.RED))
+        assertEquals(listOf(0, 10), deducted.state.scores)
+        assertEquals(emptyMap(), deducted.state.hits)
+        assertFalse(deducted.state.timerRunning)
+        assertEquals(listOf(Signal.DEDUCTION, Signal.END_OF_BOUT), deducted.signals)
+
+        val confirmed = deducted.state.handle(RefereeAction.ConfirmExchange)
+        assertEquals(BoutUpdate(deducted.state, emptyList()), confirmed)
+        assertEquals(1, (deducted.signals + confirmed.signals).count { it == Signal.END_OF_BOUT })
+
+        val undone = deducted.state.handle(RefereeAction.Undo)
+        assertEquals(listOf(1, 10), undone.state.scores)
+        assertEquals(emptyMap(), undone.state.hits)
+        assertFalse(undone.state.timerRunning)
+        assertEquals(emptyList(), undone.signals)
+    }
+
+    @Test
+    fun `Confirm scores nothing once a fencer has no hit points, even with hits entered`() {
+        val ended = under(health.copy(pointCap = 3)).exchange(null, 3).state
+        val withHits = ended.copy(hits = mapOf(Fencer.RED to 3, Fencer.BLUE to 2))
+
+        assertEquals(BoutUpdate(withHits, emptyList()), withHits.handle(RefereeAction.ConfirmExchange))
+    }
+
+    @Test
+    fun `a deduction that leaves hit points, or any deduction under another ruleset, keeps the hits entered`() {
+        val hits = mapOf(Fencer.RED to 3, Fencer.BLUE to 2)
+        val entered = arrayOf(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.EnterHit(Fencer.BLUE, 2))
+        val minus = health.copy(label = "Minus", hitPoints = false)
+
+        assertEquals(hits, under().then(*entered, RefereeAction.DeductPoint(Fencer.RED)).hits)
+        assertEquals(hits, under(minus).exchange(3, null).state.then(*entered, RefereeAction.DeductPoint(Fencer.RED)).hits)
+        assertEquals(hits, BoutState(Settings(ruleset = Ruleset.NORDIC_3_2)).exchange(3, null).state.then(*entered, RefereeAction.DeductPoint(Fencer.RED)).hits)
+    }
+
+    @Test
     fun `a double takes its hit points from both fencers with the double signal, and undo gives them back`() {
         val update = under(health.copy(doublePoints = 2)).handle(RefereeAction.RecordDouble)
 

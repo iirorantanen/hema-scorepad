@@ -29,6 +29,7 @@ sealed interface RefereeAction {
     /**
      * Ends the exchange whose hits are entered, and gives the points the bout's ruleset works out from them. With judges
      * connected, the hits are the calls combined: the referee's and each connected judge's sent call. Never waits for a judge.
+     * Under hit points it does nothing once a fencer has none left.
      */
     data object ConfirmExchange : RefereeAction
 
@@ -579,7 +580,11 @@ data class BoutState(
             val after = copy(log = log + LoggedPoint(action.fencer, timeRemaining, red, blue, deduction = true))
             // Only under hit points can a deduction end the bout: one that takes the last hit point, in a bout not yet ended.
             val ends = !reachedPointCap && !reachedDoubleLimit && after.reachedPointCap
-            BoutUpdate(after.copy(timerRunning = timerRunning && !ends), listOf(Signal.DEDUCTION) + listOfNotNull(Signal.END_OF_BOUT.takeIf { ends }))
+            // Ending the bout clears the hits entered, as no exchange is confirmed after the end; undo does not bring them back.
+            BoutUpdate(
+                after.copy(timerRunning = timerRunning && !ends, hits = if (ends) emptyMap() else hits),
+                listOf(Signal.DEDUCTION) + listOfNotNull(Signal.END_OF_BOUT.takeIf { ends }),
+            )
         }
         is RefereeAction.EnterHit -> if (action.hit !in settings.ruleset.hits || !hitsCanBeEntered) {
             BoutUpdate(this, emptyList())
@@ -589,7 +594,7 @@ data class BoutState(
                 emptyList(),
             )
         }
-        RefereeAction.ConfirmExchange -> if (hits.isEmpty()) {
+        RefereeAction.ConfirmExchange -> if (hits.isEmpty() || settings.ruleset.hitPoints && reachedPointCap) {
             BoutUpdate(this, emptyList())
         } else {
             // With judges connected the referee's call counts among theirs, also when no judge has sent one.
@@ -599,7 +604,7 @@ data class BoutState(
             val after = copy(log = log + entry, hits = emptyMap(), calls = emptyMap(), exchange = exchange + 1)
             // No hit can be entered past the point cap, so an exchange that ends there is the first to.
             // Each fencer who gained gets their point signal, Red's first. Under hit points, each fencer with a hit does,
-            // as no hit is entered once a fencer has none left, so every hit takes some.
+            // as no exchange is confirmed once a fencer has none left, so every hit takes some.
             val scored = Fencer.entries.filter { if (settings.ruleset.hitPoints) it in combinedHits else after.score(it) > score(it) }
             BoutUpdate(
                 after.copy(timerRunning = timerRunning && !after.reachedPointCap),
