@@ -21,7 +21,7 @@ One continuous engagement between the fencers, from the referee's start call to 
 _Avoid_: Pass, phrase, rally
 
 **Hit**:
-What a fencer landed in an exchange, with a value set by the ruleset. The referee enters the hits and the scoreboard works out the points from them.
+What a fencer landed in an exchange, with a value set by the ruleset. The referee enters the hits and the scoreboard works out the points from them. With judges connected, each judge enters the hits they saw as well.
 _Avoid_: Touch, strike, score as a name for a hit
 
 **Double**:
@@ -97,8 +97,12 @@ The person operating the scoreboard from the sideline while watching the fencers
 _Avoid_: User, scorekeeper
 
 **Judge**:
-An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth. A judge does not run the bout: the referee's device holds it. Under Nordic 3–2 only.
+An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth, and enters a call for each exchange. A judge does not run the bout: the referee's device holds it. Under Nordic 3–2 only.
 _Avoid_: Assistant referee, corner judge, second display as a name for a judge's device
+
+**Call**:
+The hits one person enters for an exchange, the referee's or a judge's: each fencer's hit, or no hit. With judges connected, the scoreboard combines the calls when the referee confirms the exchange: each fencer's hit is the one more than half of the calls give, and the referee's where no hit does.
+_Avoid_: Vote, verdict, entry (an entry is in the point log)
 
 **Point**:
 One unit of score. Under a ruleset without hits the referee awards it directly to a fencer and the scoreboard does not know why; under a ruleset with hits the scoreboard works it out.

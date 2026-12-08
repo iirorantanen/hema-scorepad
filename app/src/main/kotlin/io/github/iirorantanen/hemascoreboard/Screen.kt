@@ -108,6 +108,7 @@ import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.callLines
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
@@ -202,7 +203,8 @@ private val LocalJudging = staticCompositionLocalOf { false }
 
 /**
  * Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. While this device
- * judges a scoreboard, it draws that scoreboard's bout read-only instead, with no flash and no settings.
+ * judges a scoreboard, it draws that scoreboard's bout instead, with no flash and no settings, where only the zones and
+ * Confirm, which make the judge's call, and Swap take a tap.
  */
 @Composable
 fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
@@ -224,7 +226,16 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, r
         } else {
             // A placeholder of 0–0 under the scoreboard's ruleset until its bout arrives, within a second of joining.
             val judged = judging.shown ?: BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
-            ThemedScreen(judged, null, { if (it == RefereeAction.SwapSides) judges.swap() }, results, pool, judges)
+            // The judge's zones and Confirm make the judge's call; the rest of the bout is the referee's.
+            val onJudgeAction = { action: RefereeAction ->
+                when (action) {
+                    RefereeAction.SwapSides -> judges.swap()
+                    is RefereeAction.EnterHit -> judges.enterHit(action.fencer, action.hit)
+                    RefereeAction.ConfirmExchange -> judges.sendCall()
+                    else -> Unit
+                }
+            }
+            ThemedScreen(judged, null, onJudgeAction, results, pool, judges)
         }
     }
 }
@@ -253,8 +264,12 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
                 Box(Modifier.width(2.dp).fillMaxHeight().background(palette.divider))
                 Half(right, WindowInsetsSides.End, bout, flash, onAction)
             }
-            // Between the halves, on the line between the scores and the zones, so it covers no zone.
-            if (bout.hits.isNotEmpty()) ConfirmExchange(bout.hits, onAction, Modifier.align(Alignment.Center))
+            // Between the halves, on the line between the scores and the zones, so it covers no zone. A judge's shows also
+            // with no hit entered, so a judge who saw nothing can say so.
+            val judgeCalls = judging != null && judging.bout != null && !judging.disconnected && bout.judgesCall && bout.hitsCanBeEntered
+            if (bout.hits.isNotEmpty() || judgeCalls) {
+                ConfirmExchange(bout.hits, judging?.sent == true, onAction, Modifier.align(Alignment.Center))
+            }
             // Double on the divider at the top, above Confirm; Swap sides does not move it. A warning control at the top corner of
             // each half on the outer side, which Swap sides moves with its half. Each score and name keeps clear of them (Half).
             // Double takes its width first, so at the largest font sizes in portrait the warning controls' text shrinks rather than cover it.
@@ -267,6 +282,15 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout.timeRemaining, bout.timerRunning, bout.inLastExchange, onAction)
+        // The judges' hits stay hidden until Confirm: the referee's call breaks a tie, and is the referee's own.
+        if (judging == null && bout.judges.isNotEmpty() && bout.judgesCall) {
+            val connected = bout.judges.size
+            BasicText(
+                text = "Calls: ${bout.calls.size} of $connected ${if (connected == 1) "judge" else "judges"}",
+                modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                style = dialogText.copy(textAlign = TextAlign.Center),
+            )
+        }
         if (judging != null) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
@@ -1278,10 +1302,11 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onDismiss: ()
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         BasicText(
                             // With the bout timer off there is no reading to show. An exchange adds its hits on a
-                            // second line, so each line stays short.
+                            // second line, so each line stays short, and each of its calls on a line of its own.
                             // A label too long for one line, as "Red +3, Blue +2", or "Blue −3, Red −2", breaks after the comma, never before a "+" or "−".
                             text = (if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else "") + point.label().replace(" +", " +").replace(" −", " −") +
-                                if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}",
+                                (if (point.hits.isEmpty() && point.calls.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}") +
+                                point.callLines().joinToString("") { "\n$it" },
                             // On a narrow phone the label wraps rather than pushing the score out.
                             modifier = Modifier.weight(1f).padding(end = 4.dp),
                             style = dialogText.copy(color = point.fencer?.let { palette.colour(it) } ?: palette.text),
@@ -1346,8 +1371,8 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
 private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     val score = bout.score(fencer)
     val judging = LocalJudging.current
-    // A judge's device shows no zones: the referee enters the hits.
-    val hits = if (judging) emptyList() else bout.settings.ruleset.hits
+    // A judge's device shows zones only where the judge's call counts.
+    val hits = if (judging && !bout.judgesCall) emptyList() else bout.settings.ruleset.hits
     val name = bout.names[fencer]
     // The height of the double control, from its padding, minimum height and text in DoubleControl, at the referee's font size.
     val doubleControlHeight = 8.dp + maxOf(40.dp, with(LocalDensity.current) { 24.sp.toDp() })
@@ -1441,9 +1466,13 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
     }
 }
 
-/** One zone of a half: a tap enters that hit for the fencer, or clears it when it is lit. A hold deducts a point, named by [deduct]. */
+/**
+ * One zone of a half: a tap enters that hit for the fencer, or clears it when it is lit. A hold deducts a point, named by
+ * [deduct], on the referee's device alone.
+ */
 @Composable
 private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, deduct: String, onAction: (RefereeAction) -> Unit) {
+    val judging = LocalJudging.current
     Box(
         Modifier
             .weight(1f)
@@ -1452,8 +1481,8 @@ private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, deduct: Str
             .outline(palette)
             .combinedClickable(
                 onClickLabel = if (lit) "Clear ${fencer.label}'s hit of $hit" else "Enter a hit of $hit for ${fencer.label}",
-                onLongClickLabel = deduct,
-                onLongClick = { onAction(RefereeAction.DeductPoint(fencer)) },
+                onLongClickLabel = deduct.takeUnless { judging },
+                onLongClick = if (judging) null else ({ onAction(RefereeAction.DeductPoint(fencer)) }),
                 hapticFeedbackEnabled = false,
             ) { onAction(RefereeAction.EnterHit(fencer, hit)) }
             .semantics {
@@ -1473,17 +1502,21 @@ private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, deduct: Str
     }
 }
 
-/** Ends the exchange whose hits are entered. Larger than the other controls: the referee taps it every exchange. */
+/**
+ * Ends the exchange whose hits are entered, or on a judge's device sends the judge's call, after which it reads "Sent" and
+ * takes no tap: [sent]. Larger than the other controls: it is tapped every exchange.
+ */
 @Composable
-private fun ConfirmExchange(hits: Map<Fencer, Int>, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
+private fun ConfirmExchange(hits: Map<Fencer, Int>, sent: Boolean, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
+    val confirm = if (LocalJudging.current) "Send the call" else "Confirm the exchange"
     BasicText(
-        text = "Confirm",
+        text = if (sent) "Sent" else "Confirm",
         modifier = modifier
             .background(palette.surface)
             .outline(palette)
-            .clickable(onClickLabel = "Confirm the exchange", role = Role.Button) { onAction(RefereeAction.ConfirmExchange) }
+            .clickable(enabled = !sent, onClickLabel = confirm, role = Role.Button) { onAction(RefereeAction.ConfirmExchange) }
             // In the name, not only the hint, which a screen reader can be set to skip.
-            .semantics { contentDescription = "Confirm the exchange: ${hits.hitsText()}" }
+            .semantics { contentDescription = "${if (sent) "Sent" else confirm}: ${hits.hitsText()}" }
             .padding(horizontal = 16.dp, vertical = 24.dp),
         style = TextStyle(color = palette.text, fontSize = 24.sp, fontWeight = FontWeight.Bold),
     )

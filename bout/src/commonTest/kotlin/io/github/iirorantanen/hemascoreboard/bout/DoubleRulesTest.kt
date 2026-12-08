@@ -201,7 +201,7 @@ class DoubleRulesTest {
 
         val read = BoutState.fromText(bout.toText())
 
-        assertEquals(bout.copy(timerRunning = false), read)
+        assertEquals(bout.copy(timerRunning = false, exchange = 0), read)
         assertEquals("Double +2 each", read?.log?.last()?.label())
         assertEquals(listOf(ruleset), read?.customRulesets)
     }
