@@ -257,7 +257,7 @@ Recording the score of the pool bout on the scoreboard and opening the first bou
 _Avoid_: Next match, continue
 
 **Pool table**:
-A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received, from the recorded scores only, ordered by wins, then points scored minus received, then points scored, then the order the names were entered.
+A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received, from the recorded scores only, ordered by wins, then points scored minus received, then points scored, then the order the names were entered. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received.
 _Avoid_: Standings, ranking, leaderboard
 
 **Privacy**:
