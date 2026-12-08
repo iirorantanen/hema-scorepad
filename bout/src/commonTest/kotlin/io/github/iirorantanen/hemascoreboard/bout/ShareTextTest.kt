@@ -94,6 +94,70 @@ class ShareTextTest {
     }
 
     @Test
+    fun `with both fencers named the score line gives each name with its colour, and the rest stays by colour`() {
+        val bout = BoutState(Settings(timerOn = false, doublesOn = true, warningsOn = true)).then(
+            RefereeAction.NameFencer(Fencer.RED, "Anna"),
+            RefereeAction.NameFencer(Fencer.BLUE, "Ben"),
+            RefereeAction.AwardPoint(Fencer.RED),
+            RefereeAction.RecordDouble,
+            RefereeAction.RecordWarning(Fencer.BLUE),
+        )
+
+        assertEquals(
+            """
+            HEMA Scorepad — Points only, point cap 10
+            Anna (Red) 1 – Ben (Blue) 0
+            Doubles: 1
+            Warnings: Red 0, Blue 1
+
+            Red  ·  Red 1 – Blue 0
+            Double  ·  Red 1 – Blue 0
+            Blue warning  ·  Red 1 – Blue 0
+            """.trimIndent(),
+            bout.shareText(),
+        )
+    }
+
+    @Test
+    fun `with one fencer named only that fencer's name is on the score line`() {
+        val bout = BoutState(Settings(timerOn = false)).then(RefereeAction.AwardPoint(Fencer.RED))
+
+        assertEquals(
+            """
+            HEMA Scorepad — Points only, point cap 10
+            Anna (Red) 1 – Blue 0
+
+            Red  ·  Red 1 – Blue 0
+            """.trimIndent(),
+            bout.then(RefereeAction.NameFencer(Fencer.RED, "Anna")).shareText(),
+        )
+        assertEquals(
+            """
+            HEMA Scorepad — Points only, point cap 10
+            Red 1 – Ben (Blue) 0
+
+            Red  ·  Red 1 – Blue 0
+            """.trimIndent(),
+            bout.then(RefereeAction.NameFencer(Fencer.BLUE, "Ben")).shareText(),
+        )
+    }
+
+    @Test
+    fun `with no names the text is as before`() {
+        val bout = BoutState(Settings(timerOn = false)).then(RefereeAction.AwardPoint(Fencer.RED))
+
+        assertEquals(
+            """
+            HEMA Scorepad — Points only, point cap 10
+            Red 1 – Blue 0
+
+            Red  ·  Red 1 – Blue 0
+            """.trimIndent(),
+            bout.shareText(),
+        )
+    }
+
+    @Test
     fun `hits entered and not confirmed are not in the text`() {
         val confirmed = nordic.then(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.ConfirmExchange)
 
