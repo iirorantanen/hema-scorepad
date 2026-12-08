@@ -175,12 +175,13 @@ data class Settings(
         // comes next, then the warnings switch, which v1.8 leaves unread. A custom ruleset's double rules come last, as
         // the releases before them leave the words after the warnings switch unread. The simple mode switch is last, after
         // every word the builds before it read, and the pause switch and the count-up switch after it, for the same reason.
-        // A custom ruleset's exchange limit follows the count-up switch, the last word the builds before it read.
+        // A custom ruleset's exchange limit follows the count-up switch, the last word the builds before it read, and its
+        // last-exchange time follows the exchange limit, for the same reason.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
             (if (builtIn == null) " ${ruleset.toWordsBeforeDoubles()}" else "") + " ${theme.name} $warningsOn" +
             (if (builtIn == null) " ${ruleset.doubleWords()}" else "") + " $simpleModeOn $pauseOn $countUpOn" +
-            (if (builtIn == null) " ${ruleset.exchangeLimitWords()}" else "")
+            (if (builtIn == null) " ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()}" else "")
     }
 }
 
@@ -192,10 +193,10 @@ internal fun readSettings(text: String): Settings {
     val ruleset = when {
         words.size <= 4 -> Ruleset.POINTS_ONLY
         // Only this release and later write a custom ruleset; its double rules, where written, follow the warnings switch,
-        // and its exchange limit, where written, the count-up switch.
+        // and its exchange limit and last-exchange time, where written, the count-up switch.
         words[4] == "CUSTOM" -> readRuleset(
             words.subList(9, themeAt) + words.drop(themeAt + 2).take(DOUBLE_RULE_WORDS) +
-                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(EXCHANGE_LIMIT_WORDS),
+                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(EXCHANGE_LIMIT_WORDS + 1),
         )
         else -> Ruleset.builtIn.getValue(words[4])
     }
@@ -227,9 +228,6 @@ internal fun readSettings(text: String): Settings {
 
 /** How far one correction moves the bout timer's reading. */
 val TIMER_STEP = 5.seconds
-
-/** The bout timer reading at or below which the last exchange is called. */
-private val LAST_EXCHANGE_AT = 10.seconds
 
 /** The most characters a fencer's name or a ruleset's name has: a half is half a phone's width. */
 const val LONGEST_NAME = 24
@@ -356,7 +354,10 @@ data class BoutState(
     /** Below zero once a count-up bout timer has run past the bout length. */
     val timeRemaining: Duration = settings.boutLength,
     val timerRunning: Boolean = false,
-    /** Set when ten seconds remain, or when counting up ten seconds before the bout length, and kept for the rest of the bout unless a [RefereeAction.CorrectTimer] takes the reading above ten seconds. */
+    /**
+     * Set when the ruleset's [Ruleset.lastExchange] remains, or when counting up that long before the bout length, and kept
+     * for the rest of the bout unless a [RefereeAction.CorrectTimer] takes the reading above it.
+     */
     val inLastExchange: Boolean = false,
     /** The side arrangement: whether Red and Blue have swapped sides of the display. */
     val sidesSwapped: Boolean = false,
@@ -684,7 +685,7 @@ data class BoutState(
             val step = if (action.add != settings.countUpOn) TIMER_STEP else -TIMER_STEP
             // A count-up reading past the bout length can only be stepped down, and need not reach it.
             val remaining = (timeRemaining + step).coerceIn(minOf(Duration.ZERO, timeRemaining), settings.boutLength)
-            val corrected = copy(timeRemaining = remaining, inLastExchange = remaining <= LAST_EXCHANGE_AT)
+            val corrected = copy(timeRemaining = remaining, inLastExchange = remaining <= settings.ruleset.lastExchange)
             // A correction back to the full bout length of a bout with no entry leaves it not begun, so a change stored
             // during it applies now, as after undo. change() keeps the hits entered unless that change scores differently.
             if (corrected.begun) BoutUpdate(corrected, emptyList()) else corrected.change(nextSettings, rulesetChosen = false)
@@ -780,15 +781,15 @@ data class BoutState(
         if (!timerRunning) return BoutUpdate(this, emptyList())
         // Counting up, it runs on past the bout length, with the time remaining below zero.
         val remaining = (timeRemaining - elapsed).let { if (settings.countUpOn) it else it.coerceAtLeast(Duration.ZERO) }
-        val lastTenSeconds = remaining <= LAST_EXCHANGE_AT
-        // Given once, on entering the last ten seconds, so pause and resume do not repeat it.
+        val last = remaining <= settings.ruleset.lastExchange
+        // Given once, on reaching the ruleset's last-exchange time, so pause and resume do not repeat it.
         // Not at 0:00: a countdown stops without a signal.
-        val signal = lastTenSeconds && !inLastExchange && (remaining > Duration.ZERO || settings.countUpOn)
+        val signal = last && !inLastExchange && (remaining > Duration.ZERO || settings.countUpOn)
         return BoutUpdate(
             copy(
                 timeRemaining = remaining,
                 timerRunning = remaining > Duration.ZERO || settings.countUpOn,
-                inLastExchange = inLastExchange || lastTenSeconds,
+                inLastExchange = inLastExchange || last,
             ),
             if (signal) listOf(Signal.LAST_EXCHANGE) else emptyList(),
         )

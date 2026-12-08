@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.seconds
  * A double gives both fencers [doublePoints], or under hit points takes them from both, and with [doubleLimitOn] the bout
  * ends, lost by both, once [doubleLimit] doubles stand in the point log. The double limit keeps its value while off.
  * With hits and [exchangeLimitOn], the bout ends once [exchangeLimit] exchanges, doubles among them, stand in the point
- * log. The exchange limit keeps its value while off.
+ * log. The exchange limit keeps its value while off. The last exchange is called when [lastExchange] remains on the bout timer.
  */
 data class Ruleset(
     val label: String,
@@ -30,6 +30,7 @@ data class Ruleset(
     val hitPoints: Boolean = false,
     val exchangeLimit: Int = 10,
     val exchangeLimitOn: Boolean = false,
+    val lastExchange: Duration = 10.seconds,
 ) {
     companion object {
         val POINTS_ONLY = Ruleset("Points only")
@@ -40,7 +41,7 @@ data class Ruleset(
     }
 }
 
-// Longer than the last ten seconds, so the last exchange never starts with the bout.
+// Longer than the longest of LAST_EXCHANGE_TIMES, so the last exchange never starts with the bout.
 internal val LOWEST_BOUT_LENGTH = 30.seconds
 internal const val LOWEST_POINT_CAP = 1
 
@@ -82,6 +83,9 @@ val DOUBLE_LIMITS = 1..9
 /** The values an exchange limit can have. */
 val EXCHANGE_LIMITS = 1..30
 
+/** The times before the end of the bout a custom ruleset can call the last exchange at. */
+val LAST_EXCHANGE_TIMES = listOf(10.seconds, 15.seconds, 20.seconds)
+
 /** Whether a custom ruleset is one the bout keeps: a name as [cleanedName] leaves it, and hits and defaults the editor allows. */
 internal val Ruleset.valid: Boolean get() =
     cleanedName(label) == label &&
@@ -93,6 +97,7 @@ internal val Ruleset.valid: Boolean get() =
         doublePoints in DOUBLE_POINTS &&
         doubleLimit in DOUBLE_LIMITS &&
         exchangeLimit in EXCHANGE_LIMITS &&
+        lastExchange in LAST_EXCHANGE_TIMES &&
         !(exchangeLimitOn && hits.isEmpty()) &&
         !(hitPoints && (eachHitCounts || hits.isEmpty()))
 
@@ -102,12 +107,15 @@ internal val Ruleset.plainDoubles: Boolean get() = doubleWords() == Ruleset(labe
 /** Whether the ruleset's exchange limit is that of a ruleset written before it was: off at 10. */
 internal val Ruleset.plainExchangeLimit: Boolean get() = exchangeLimitWords() == Ruleset(label).exchangeLimitWords()
 
+/** Whether the ruleset calls the last exchange as a ruleset written before the time was: at ten seconds. */
+internal val Ruleset.plainLastExchange: Boolean get() = lastExchange == Ruleset(label).lastExchange
+
 /**
  * The words a custom ruleset is written out as: its name with "%" and plain spaces escaped, so it is one word, then
  * [DOUBLE_RULE_WORDS] for its double rules, which releases before them leave unread, then [EXCHANGE_LIMIT_WORDS] for its
- * exchange limit, which releases before it leave unread in turn (ADR 0018).
+ * exchange limit, which releases before it leave unread in turn (ADR 0018), then its [lastExchangeWord] (ADR 0019).
  */
-internal fun Ruleset.toWords(): String = "${toWordsBeforeDoubles()} ${doubleWords()} ${exchangeLimitWords()}"
+internal fun Ruleset.toWords(): String = "${toWordsBeforeDoubles()} ${doubleWords()} ${exchangeLimitWords()} ${lastExchangeWord()}"
 
 /**
  * The first [RULESET_WORDS] of [toWords], as releases before the double rules wrote a custom ruleset. The second word is
@@ -124,12 +132,18 @@ internal fun Ruleset.doubleWords(): String = "$doublePoints $doubleLimit $double
 /** The words of the exchange limit, which follow the double rules in [toWords]. */
 internal fun Ruleset.exchangeLimitWords(): String = "$exchangeLimit $exchangeLimitOn"
 
+/** The last-exchange time in whole seconds, the word that follows the exchange limit in [toWords]. */
+internal fun Ruleset.lastExchangeWord(): String = "${lastExchange.inWholeSeconds}"
+
 internal const val RULESET_WORDS = 7
 internal const val DOUBLE_RULE_WORDS = 3
 internal const val EXCHANGE_LIMIT_WORDS = 2
 internal const val HIT_POINTS_WORD = "hitpoints"
 
-/** The custom ruleset [toWords] wrote, from [words]: the first [RULESET_WORDS], then the double rules and the exchange limit, each where it follows. */
+/**
+ * The custom ruleset [toWords] wrote, from [words]: the first [RULESET_WORDS], then the double rules, the exchange limit
+ * and the last-exchange time, each where it follows.
+ */
 internal fun readRuleset(words: List<String>): Ruleset {
     val (hits, way, boutLength, timerOn, pointCap) = words
     val ruleset = Ruleset(
@@ -148,7 +162,10 @@ internal fun readRuleset(words: List<String>): Ruleset {
     val withDoubles = if (doubles.size < DOUBLE_RULE_WORDS) ruleset else ruleset.copy(doublePoints = doubles[0].toInt(), doubleLimit = doubles[1].toInt(), doubleLimitOn = doubles[2].toBooleanStrict())
     // Releases before the exchange limit wrote none: those rulesets have it off at 10, and a short tail reads the same.
     val exchanges = doubles.drop(DOUBLE_RULE_WORDS)
-    return (if (exchanges.size < EXCHANGE_LIMIT_WORDS) withDoubles else withDoubles.copy(exchangeLimit = exchanges[0].toInt(), exchangeLimitOn = exchanges[1].toBooleanStrict()))
+    val withExchanges = if (exchanges.size < EXCHANGE_LIMIT_WORDS) withDoubles else withDoubles.copy(exchangeLimit = exchanges[0].toInt(), exchangeLimitOn = exchanges[1].toBooleanStrict())
+    // Releases before the last-exchange time wrote none: those rulesets call it at ten seconds.
+    val time = exchanges.drop(EXCHANGE_LIMIT_WORDS).firstOrNull()
+    return (if (time == null) withExchanges else withExchanges.copy(lastExchange = time.toInt().seconds))
         .also { require(it.valid) }
 }
 
@@ -192,14 +209,15 @@ fun Ruleset.enteringHits(): Ruleset = if (hits.isEmpty()) copy(hits = FIRST_HITS
 
 /**
  * The ruleset editor's bout length and point cap stepped as the settings' are, and what a double gives, the double
- * limit and the exchange limit by one, each within its values.
+ * limit, the exchange limit and the last-exchange time by one, each within its values.
  */
-fun Ruleset.stepped(boutLengthSteps: Int = 0, pointCapSteps: Int = 0, doublePointsSteps: Int = 0, doubleLimitSteps: Int = 0, exchangeLimitSteps: Int = 0): Ruleset = copy(
+fun Ruleset.stepped(boutLengthSteps: Int = 0, pointCapSteps: Int = 0, doublePointsSteps: Int = 0, doubleLimitSteps: Int = 0, exchangeLimitSteps: Int = 0, lastExchangeSteps: Int = 0): Ruleset = copy(
     boutLength = boutLength.steppedBoutLength(boutLengthSteps),
     pointCap = pointCap.steppedPointCap(pointCapSteps),
     doublePoints = (doublePoints + doublePointsSteps).coerceIn(DOUBLE_POINTS),
     doubleLimit = (doubleLimit + doubleLimitSteps).coerceIn(DOUBLE_LIMITS),
     exchangeLimit = (exchangeLimit + exchangeLimitSteps).coerceIn(EXCHANGE_LIMITS),
+    lastExchange = LAST_EXCHANGE_TIMES[(LAST_EXCHANGE_TIMES.indexOf(lastExchange) + lastExchangeSteps).coerceIn(LAST_EXCHANGE_TIMES.indices)],
 )
 
 /**
@@ -220,3 +238,6 @@ val Ruleset.doubleLimitText: String get() = if (doubleLimit == 1) "1 double" els
 
 /** The exchange limit, as the ruleset editor shows it: "1 exchange" or "10 exchanges". */
 val Ruleset.exchangeLimitText: String get() = if (exchangeLimit == 1) "1 exchange" else "$exchangeLimit exchanges"
+
+/** The last-exchange time, as the ruleset editor shows it: "10 seconds left". */
+val Ruleset.lastExchangeText: String get() = "${lastExchange.inWholeSeconds} seconds left"
