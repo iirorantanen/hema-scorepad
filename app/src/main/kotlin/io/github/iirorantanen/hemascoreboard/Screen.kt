@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -63,6 +65,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -335,7 +338,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
     }
     if (judging != null) return
     val volumeButtonsScore = bout.volumeButtonsScore
-    if (showLog) PointLog(bout, volumeButtonsScore) { showLog = false }
+    if (showLog) PointLog(bout, volumeButtonsScore, onAction) { showLog = false }
     if (showSettings) {
         // The licences, the privacy text, Results, the pool, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
         val text = settingsText
@@ -1286,19 +1289,31 @@ private fun Control(label: String, onClickLabel: String, enabled: Boolean = true
     )
 }
 
-/** Every entry still standing, oldest first, and Share once there is one. Closes on a tap outside or back. */
+/**
+ * Every entry still standing, oldest first, a deduct control per fencer, and Share once there is an entry. Closes on a
+ * tap outside or back.
+ */
 @Composable
-private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
+private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (RefereeAction) -> Unit, onDismiss: () -> Unit) {
     val log = bout.log
     val context = LocalContext.current
+    val scroll = rememberScrollState()
+    val opened = remember { log.size }
+    // A deduction from the point log brings its entry, the last, into sight. A frame first, so the entry is laid out.
+    LaunchedEffect(log.size) {
+        if (log.size > opened) {
+            withFrameNanos { }
+            scroll.animateScrollTo(scroll.maxValue)
+        }
+    }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        // Only the entries scroll, so Share stays in reach under a long point log.
+        // Only the entries scroll, so the deduct controls and Share stay in reach under a long point log.
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(
                 text = if (log.isEmpty()) "No points yet" else "Point log",
                 style = dialogTitle,
             )
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
                 log.forEach { point ->
                     // Two short texts rather than one line, which would wrap on a narrow phone. The score sits beside the
                     // entry while no word of the entry has to break, and otherwise on a line of its own under it, at the end.
@@ -1327,6 +1342,16 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onDismiss: ()
                             entered.placeRelative(0, 0)
                             scored.placeRelative(width - scored.width, if (beside) 0 else entered.height)
                         }
+                    }
+                }
+            }
+            // A deduction without a hold, for a referee who cannot hold a touch. Red first, whatever the side arrangement.
+            // Each takes half the row, at the height of the taller, and a label too long for its half wraps inside it.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 12.dp)) {
+                Fencer.entries.forEach { fencer ->
+                    val name = "Deduct a point from ${fencer.label}"
+                    Control("Deduct from ${fencer.label}", name, modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = name }) {
+                        onAction(RefereeAction.DeductPoint(fencer))
                     }
                 }
             }

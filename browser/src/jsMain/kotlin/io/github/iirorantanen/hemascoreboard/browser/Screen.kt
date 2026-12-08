@@ -138,6 +138,16 @@ fun showScreen(scoreboard: Scoreboard) {
         drawPointLog(scoreboard.bout)
         pointLog.showModal()
     }
+    // The point log stays open and shows the new entry, so the focus stays on the control. The entry pushes the
+    // control down, and in a long point log scrolling it back into sight shows the entry just above it too.
+    Fencer.entries.forEach { fencer ->
+        val deduct = element("deduct-${fencer.id}")
+        deduct.onclick = {
+            handle(RefereeAction.DeductPoint(fencer))
+            drawPointLog(scoreboard.bout)
+            deduct.scrollIntoView(json("block" to "nearest"))
+        }
+    }
     // The promise rejects when the referee closes the share sheet without sharing: nothing to do then.
     element("share-point-log").onclick = { window.navigator.asDynamic().share(json("text" to scoreboard.bout.shareText())).catch { } }
     element("swap").onclick = { handle(RefereeAction.SwapSides) }
