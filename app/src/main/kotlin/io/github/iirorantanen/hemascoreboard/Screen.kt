@@ -116,6 +116,7 @@ import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
+import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
@@ -143,6 +144,7 @@ import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
@@ -1415,7 +1417,7 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 13
+private const val RULESET_VALUES = 14
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
@@ -1424,6 +1426,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
             listOf(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
                 it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints, it.exchangeLimit, it.exchangeLimitOn,
+                it.lastExchange.inWholeSeconds,
             )
         }
     },
@@ -1433,6 +1436,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
             Ruleset(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
                 it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean, it[11] as Int, it[12] as Boolean,
+                (it[13] as Long).seconds,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -1548,6 +1552,21 @@ private fun RulesetEditor(
                 step = BOUT_LENGTH_STEP_TEXT,
                 onStep = { edit(draft.stepped(boutLengthSteps = it)) },
             )
+            // Shown whatever the bout length's switch, as the ruleset keeps the time either way.
+            BasicText(
+                text = "Last exchange",
+                modifier = Modifier.padding(top = 16.dp).semantics { contentDescription = "Last exchange, ${draft.lastExchangeText}" },
+                style = dialogText,
+            )
+            Steps(
+                draft.lastExchangeText,
+                "−",
+                "Call the last exchange 5 seconds later",
+                "+",
+                "Call the last exchange 5 seconds earlier",
+                downEnabled = draft.lastExchange > LAST_EXCHANGE_TIMES.first(),
+                upEnabled = draft.lastExchange < LAST_EXCHANGE_TIMES.last(),
+            ) { edit(draft.stepped(lastExchangeSteps = it)) }
             if (draft.hitPoints) {
                 HitPoints(draft.pointCap) { edit(draft.stepped(pointCapSteps = it)) }
             } else {

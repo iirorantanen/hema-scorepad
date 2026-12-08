@@ -12,11 +12,22 @@ private const val SHARED_RULESET_VERSION = 3
  * version mark. It holds the ruleset only, none of the referee's other settings. Each ruleset is written in the earliest
  * version that holds it, so the releases before a rule it does not use add it: version 1 without hit points, double rules
  * or an exchange limit, version 2 without an exchange limit, and version 3 with one, on or kept at another value than 10.
+ * A last-exchange time other than ten seconds keeps the version and is the last word, after the double rules, so every
+ * release that reads the version adds the ruleset, calling the last exchange at ten seconds (ADR 0019).
  */
-fun Ruleset.sharedText(): String = "$label, a ruleset for HEMA Scorepad\n" + when {
-    !plainExchangeLimit -> "$SHARED_RULESET_MARK$SHARED_RULESET_VERSION ${toWords()}"
-    plainDoubles && !hitPoints -> "${SHARED_RULESET_MARK}1 ${toWordsBeforeDoubles()}"
-    else -> "${SHARED_RULESET_MARK}2 ${toWordsBeforeDoubles()} ${doubleWords()}"
+fun Ruleset.sharedText(): String {
+    val version = when {
+        !plainExchangeLimit -> SHARED_RULESET_VERSION
+        plainDoubles && !hitPoints -> 1
+        else -> 2
+    }
+    val rules = listOfNotNull(
+        toWordsBeforeDoubles(),
+        doubleWords().takeIf { version > 1 || !plainLastExchange },
+        exchangeLimitWords().takeIf { version == SHARED_RULESET_VERSION },
+        lastExchangeWord().takeIf { !plainLastExchange },
+    )
+    return "$label, a ruleset for HEMA Scorepad\n$SHARED_RULESET_MARK$version ${rules.joinToString(" ")}"
 }
 
 /**
@@ -69,19 +80,30 @@ fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
     val version = words[0].removePrefix(SHARED_RULESET_MARK).toIntOrNull()
     if (version != null && version > SHARED_RULESET_VERSION) return SharedRulesetReading.NeedsNewerRelease
     // Version 1 has no double rules, version 2 has them whole after the name, and version 3 the exchange limit after them.
-    val doubleWords = when (version) {
+    val ruleWords = when (version) {
         1 -> 0
         2 -> DOUBLE_RULE_WORDS
         SHARED_RULESET_VERSION -> DOUBLE_RULE_WORDS + EXCHANGE_LIMIT_WORDS
         else -> return SharedRulesetReading.NotASharedRuleset
     }
     val rules = words.drop(1)
+    // A last-exchange time is a number after the true or false that ends versions 2 and 3. In version 1 it follows the double
+    // rules at "0 3 false", the only ones version 1 holds, so a name ending in a number is not taken for them.
+    val timeWords = (if (ruleWords == 0) DOUBLE_RULE_WORDS else ruleWords) + 1
+    val timed = rules.size >= RULESET_WORDS + timeWords &&
+        rules.last().toIntOrNull() != null &&
+        (ruleWords != 0 || rules.takeLast(timeWords).dropLast(1) == Ruleset("").doubleWords().split(' '))
+    val tail = rules.takeLast(if (timed) timeWords else ruleWords)
     // The name's plain spaces are escaped, so a space left between its words was a non-breaking one, or a messenger's
-    // change of one. Words after the name are therefore read into it: a form that adds words takes the next version.
-    val name = rules.drop(RULESET_WORDS - 1).dropLast(doubleWords).joinToString(Typography.nbsp.toString())
+    // change of one. Words after the name are therefore read into it: a form that adds words takes the next version, or,
+    // as the last-exchange time does, a form every reader of its version can tell from a name.
+    val name = rules.drop(RULESET_WORDS - 1).dropLast(tail.size).joinToString(Typography.nbsp.toString())
+    // As stored: a time follows the double rules and the exchange limit, each at its default where the version has none.
+    val defaults = Ruleset(name).let { "${it.doubleWords()} ${it.exchangeLimitWords()}" }.split(' ')
+    val stored = if (timed) tail.dropLast(1).let { it + defaults.drop(it.size) } + tail.last() else tail
     val ruleset = readOrNull {
-        require(rules.size >= RULESET_WORDS + doubleWords)
-        readRuleset(rules.take(RULESET_WORDS - 1) + name + rules.takeLast(doubleWords))
+        require(rules.size >= RULESET_WORDS + tail.size)
+        readRuleset(rules.take(RULESET_WORDS - 1) + name + stored)
     } ?: return SharedRulesetReading.NotASharedRuleset
     // The first name that is free, or that an equal ruleset already has, so pasting the same text again adds nothing.
     val named = generateSequence(1) { it + 1 }
