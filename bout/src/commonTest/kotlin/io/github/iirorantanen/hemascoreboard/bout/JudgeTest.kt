@@ -61,6 +61,18 @@ class JudgeTest {
     }
 
     @Test
+    fun `a judge sees each fencer's hit points under a ruleset with hit points, before a hit and after one`() {
+        val referee = BoutState().then(RefereeAction.SaveRuleset(Ruleset("Health", hits = listOf(3, 2), hitPoints = true)))
+
+        val judge = judged(referee.then(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.ConfirmExchange))
+
+        assertEquals(10, judged(referee).score(Fencer.RED))
+        assertEquals(10, judged(referee).score(Fencer.BLUE))
+        assertEquals(10, judge.score(Fencer.RED))
+        assertEquals(7, judge.score(Fencer.BLUE))
+    }
+
+    @Test
     fun `undo and a new bout reach the judge as the referee's bout after them`() {
         val referee = nordic.then(RefereeAction.EnterHit(Fencer.RED, 2), RefereeAction.ConfirmExchange, RefereeAction.RecordDouble)
 
@@ -84,6 +96,7 @@ class JudgeTest {
 
         assertNull(judgedBout(text.replaceFirst("$JUDGE_LINK_VERSION ", "${JUDGE_LINK_VERSION + 1} ")))
         assertNull(judgedBout(text.dropLast(3)))
+        assertNull(judgedBout(text.substringAfter(' ')))
         assertNull(judgedBout(""))
     }
 }
