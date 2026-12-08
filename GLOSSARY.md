@@ -249,7 +249,7 @@ The order of a pool's bouts, fixed when the pool starts, the fencer named first 
 _Avoid_: Schedule, fixture list
 
 **Record score**:
-Storing the score of the pool or elimination bout on the scoreboard as that bout's score in the pool or the elimination, in place of any recorded before. Unlike a result, it is kept only there. An elimination bout is recorded only with a winner.
+Storing the score of the pool or elimination bout on the scoreboard as that bout's score in the pool or the elimination, in place of any recorded before. Unlike a result, it is kept only there. An elimination bout is recorded only with a winner. The referee can delete a recorded score while the pool is open, which leaves that bout not fenced.
 _Avoid_: Save result, submit
 
 **Next bout**:
