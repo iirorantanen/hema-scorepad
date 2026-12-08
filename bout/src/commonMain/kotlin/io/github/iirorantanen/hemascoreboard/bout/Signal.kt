@@ -45,3 +45,34 @@ val Signal.sounded: Boolean get() = this == Signal.LAST_EXCHANGE || this == Sign
  * Longer than the gap inside a Blue point, so Red then Blue does not feel like Blue then Red.
  */
 val BETWEEN_SIGNALS = 400.milliseconds
+
+/**
+ * The signal queue: the signal playing and the signals given while it plays, waiting to play one after another, oldest first.
+ * Three wait: an exchange in which both fencers gain and the point cap is reached gives Red's point signal, Blue's point
+ * signal and the end-of-bout signal, and a fast run of taps does not vibrate long after the last tap. A further signal
+ * takes the place of the oldest one waiting, so the end-of-bout signal, the newest of its burst, still plays.
+ */
+class SignalQueue {
+    private val waiting = ArrayDeque<Signal>()
+
+    /** The signal playing, or null when none plays. */
+    var playing: Signal? = null
+        private set
+
+    /** Gives [signal]; true when it plays at once, as none was playing, false when it waits. */
+    fun give(signal: Signal): Boolean {
+        if (playing == null) {
+            playing = signal
+            return true
+        }
+        if (waiting.size == 3) waiting.removeFirst()
+        waiting.addLast(signal)
+        return false
+    }
+
+    /** Ends the signal playing: the next one waiting plays and is returned, or null when none waits. */
+    fun next(): Signal? {
+        playing = waiting.removeFirstOrNull()
+        return playing
+    }
+}

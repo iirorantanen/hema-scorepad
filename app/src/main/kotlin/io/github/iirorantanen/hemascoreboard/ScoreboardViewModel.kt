@@ -13,7 +13,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Signal
-import kotlinx.coroutines.channels.BufferOverflow
+import io.github.iirorantanen.hemascoreboard.bout.SignalQueue
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.nanoseconds
@@ -23,11 +23,12 @@ import kotlin.time.Duration.Companion.nanoseconds
  * This outlives the activity: the vibrator and the link must come from the application context, and the store must not hold the activity.
  */
 class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: JudgeLink) : ViewModel() {
-    // Queued, so signals given close together play one after another. Three wait behind the one playing:
-    // enough for a double that reaches the point cap, and a mash does not vibrate long after the last tap.
-    // The oldest goes first, so the end-of-bout signal, always the newest of its burst, still plays.
-    private val signals = Channel<Signal>(3, BufferOverflow.DROP_OLDEST)
-    private val scoreboard = Scoreboard(store, announce = { announcement = if (announcement == it) "$it " else it }) { signals.trySend(it) }
+    // Queued, so signals given close together play one after another. The wake starts the player when a signal plays at once.
+    private val signals = SignalQueue()
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val scoreboard = Scoreboard(store, announce = { announcement = if (announcement == it) "$it " else it }) {
+        if (signals.give(it)) wake.trySend(Unit)
+    }
 
     /**
      * The last announcement, for the Screen's live region. The same words twice in a row differ by a trailing no-break
@@ -53,7 +54,7 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         private set
 
     init {
-        viewModelScope.launch { play(signals, vibrator, { bout.settings.flashOn }, { bout.settings.soundOn }) { flash = it } }
+        viewModelScope.launch { play(signals, wake, vibrator, { bout.settings.flashOn }, { bout.settings.soundOn }) { flash = it } }
         // Judges only under Nordic 3–2: choosing another ruleset switches Judges off at once, also during a bout.
         viewModelScope.launch {
             snapshotFlow { bout }.collect {

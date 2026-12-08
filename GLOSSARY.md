@@ -140,6 +140,10 @@ _Avoid_: Notification, alert, signal
 One vibration within a signal. A Red point is one pulse, a Blue point two, a deduction three, a double two medium pulses, the last exchange one long pulse and the end of the bout three medium ones. The pulses and the gaps between them are the signal's rhythm, and a flash and a sound follow it: a point flashes its first pulse only.
 _Avoid_: Buzz, beat, tick
 
+**Signal queue**:
+The signals given while another plays, waiting to play one after another, oldest first. At most three wait behind the one playing; a further signal takes the place of the oldest one waiting.
+_Avoid_: Signal buffer, backlog
+
 **Flash**:
 The form of a signal on the display: the fencer's half or the whole display lighting up for a moment. It is off until the referee switches it on.
 _Avoid_: Blink, highlight, visual signal
