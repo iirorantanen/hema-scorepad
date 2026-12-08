@@ -114,7 +114,6 @@ import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
-import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
@@ -132,11 +131,14 @@ import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
+import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
+import io.github.iirorantanen.hemascoreboard.bout.enteringHits
+import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
@@ -158,6 +160,8 @@ import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
+import io.github.iirorantanen.hemascoreboard.bout.way
+import io.github.iirorantanen.hemascoreboard.bout.withWay
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -1487,11 +1491,8 @@ private fun RulesetEditor(
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(text = "Enter", modifier = Modifier.weight(1f), style = dialogText)
-                // Hit points and the exchange limit belong to hits, so entering points leaves them; the limit keeps its value.
-                Choice("Points", selected = draft.hits.isEmpty()) { edit(draft.copy(hits = emptyList(), hitPoints = false, exchangeLimitOn = false)) }
-                Choice("Hits", selected = draft.hits.isNotEmpty()) {
-                    if (draft.hits.isEmpty()) edit(draft.copy(hits = FIRST_HITS))
-                }
+                Choice("Points", selected = draft.hits.isEmpty()) { edit(draft.enteringPoints()) }
+                Choice("Hits", selected = draft.hits.isNotEmpty()) { edit(draft.enteringHits()) }
             }
             if (draft.hits.isNotEmpty()) {
                 draft.hits.forEach { hit ->
@@ -1504,9 +1505,9 @@ private fun RulesetEditor(
                 }
                 if (draft.hits.size < MOST_HITS) Control("Add a hit value", "Add a hit value") { edit(draft.copy(hits = draft.hits.addHit())) }
                 FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
-                    Choice("Higher hit minus lower", selected = !draft.eachHitCounts && !draft.hitPoints) { edit(draft.copy(eachHitCounts = false, hitPoints = false)) }
-                    Choice("Each fencer's hit counts", selected = draft.eachHitCounts) { edit(draft.copy(eachHitCounts = true, hitPoints = false)) }
-                    Choice("Each hit takes hit points", selected = draft.hitPoints) { edit(draft.copy(eachHitCounts = false, hitPoints = true)) }
+                    Choice("Higher hit minus lower", selected = draft.way == Way.HIGHER_MINUS_LOWER) { edit(draft.withWay(Way.HIGHER_MINUS_LOWER)) }
+                    Choice("Each fencer's hit counts", selected = draft.way == Way.EACH_HIT_COUNTS) { edit(draft.withWay(Way.EACH_HIT_COUNTS)) }
+                    Choice("Each hit takes hit points", selected = draft.way == Way.HIT_POINTS) { edit(draft.withWay(Way.HIT_POINTS)) }
                 }
             }
             val (doubleDoes, stepName) = if (draft.hitPoints) "takes" to "Take one hit point" else "gives" to "Give one point"
