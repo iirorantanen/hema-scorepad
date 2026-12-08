@@ -315,8 +315,9 @@ dialog button:disabled { color: var(--disabled); }
 #result-list { margin: 0; padding: 0; list-style: none; }
 #result-list li { padding-top: 12px; }
 #result-list li > div { display: flex; justify-content: space-between; gap: 4px; overflow-wrap: anywhere; }
-/* Keeps the two spaces between the time and the ruleset, as the Android app shows them. */
-#result-list .note { white-space: pre-wrap; }
+/* Keeps the two spaces between the time and the ruleset, as the Android app shows them, and the ruleset's own element
+   right after them. */
+#result-list .note { display: block; white-space: pre-wrap; }
 #result-list li:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 /* Unavailable while a pool is open: dimmed, the chosen ruleset still filled. */
 .switch:has(:disabled), .choice:has(:disabled):not(:has(:checked)), dialog input:disabled { color: var(--disabled); }
