@@ -30,6 +30,14 @@ fun LoggedPoint.label(): String = when {
     else -> fencer.label
 }
 
+/**
+ * An exchange's calls, one line each, the referee's first, then each judge's by number: "Referee: Red 3, Blue no hit",
+ * "Judge 1: Red 3, Blue 2". None for an exchange confirmed with no judge connected.
+ */
+fun LoggedPoint.callLines(): List<String> = calls.entries.sortedBy { it.key }.map { (who, hits) ->
+    "${if (who == REFEREE) "Referee" else "Judge $who"}: ${hits.hitsText()}"
+}
+
 private fun scoreLine(red: Int, blue: Int) = "Red $red – Blue $blue"
 
 /**
@@ -43,7 +51,8 @@ fun BoutState.shareText(): String {
         if (settings.ruleset.hitPoints) "hit points ${settings.pointCap}" else "point cap ${settings.pointCap}".takeIf { settings.pointCapOn },
     ).joinToString(", ")
     val entries = log.map { entry ->
-        val hits = if (entry.hits.isEmpty()) "" else " (${entry.hits.hitsText()})"
+        // An exchange combined to no hit has its brackets too, for its calls.
+        val hits = if (entry.hits.isEmpty() && entry.calls.isEmpty()) "" else " (${(listOf(entry.hits.hitsText()) + entry.callLines()).joinToString("; ")})"
         val reading = if (settings.timerOn) "${entry.timeRemaining.reading()}  " else ""
         "$reading${entry.label()}$hits  ·  ${scoreLine(entry.red, entry.blue)}"
     }

@@ -26,7 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.JUDGE_LINK_VERSION
+import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.callText
 import io.github.iirorantanen.hemascoreboard.bout.judgeText
 import io.github.iirorantanen.hemascoreboard.bout.judgedBout
 import java.util.UUID
@@ -38,6 +41,9 @@ private val SERVICE = ParcelUuid.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4
 /** The bout as [judgeText] writes it: read, and notified at each change. */
 private val BOUT = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d47")
 
+/** A judge's call as [callText] writes it: written by the judge's device. */
+private val CALL = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d48")
+
 /** The descriptor a client writes to receive notifications, Bluetooth's own. */
 private val NOTIFICATIONS = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
@@ -46,15 +52,25 @@ const val CANNOT_HOST = "This phone cannot host judges"
 /** A scoreboard with Judges on, as a judge's device finds it nearby. */
 class NearbyScoreboard(val device: BluetoothDevice, val number: Int, val full: Boolean, val sameRelease: Boolean)
 
-/** The scoreboard a judge's device follows: its [number], its bout once one arrived, and the judge's own side arrangement. */
-data class Judging(val number: Int, val bout: BoutState? = null, val sidesSwapped: Boolean? = null, val disconnected: Boolean = false) {
-    /** The bout as the judge's display shows it, or null before the first arrived. */
-    val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped)
+/**
+ * The scoreboard a judge's device follows: its [number], its bout once one arrived, the judge's own side arrangement, the
+ * hits the judge entered for the exchange in progress, and whether the judge sent them as the call.
+ */
+data class Judging(
+    val number: Int,
+    val bout: BoutState? = null,
+    val sidesSwapped: Boolean? = null,
+    val disconnected: Boolean = false,
+    val hits: Map<Fencer, Int> = emptyMap(),
+    val sent: Boolean = false,
+) {
+    /** The bout as the judge's display shows it, with the judge's hits, or null before the first arrived. */
+    val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped, hits = hits)
 }
 
 /**
  * The Bluetooth LE link between a referee's scoreboard and one judge's device (ADR 0011). Hosting: a GATT server whose one
- * characteristic holds the bout, and advertising with the link version, whether a judge is connected and the scoreboard's
+ * characteristic holds the bout and another takes the judge's call, and advertising with the link version, whether a judge is connected and the scoreboard's
  * number. Judging: scanning, and a GATT client that follows the bout. Nothing is stored, and nothing reconnects by itself.
  * Every Bluetooth callback comes back to the main thread before it changes anything.
  */
@@ -71,6 +87,19 @@ class JudgeLink(private val context: Context) {
     /** Whether a judge is connected to this scoreboard. */
     var judgeConnected by mutableStateOf(false)
         private set
+
+    /** Takes the judges connected, by number, at each change, in order with [onCall]. */
+    var onJudges: (Set<Int>) -> Unit = {}
+
+    /** Takes the call a connected judge sent, by the judge's number, as text the bout module reads. */
+    var onCall: (Int, String) -> Unit = { _, _ -> }
+
+    // shortcut: one judge, so the judge connected is Judge 1; #163 numbers up to four.
+    private fun connect(device: BluetoothDevice?) {
+        judge = device
+        judgeConnected = device != null
+        onJudges(if (device != null) setOf(1) else emptySet())
+    }
 
     /** Why Judges could not be switched on, or null. */
     var hostProblem by mutableStateOf<String?>(null)
@@ -108,8 +137,14 @@ class JudgeLink(private val context: Context) {
             BluetoothGattCharacteristic.PERMISSION_READ,
         ).apply { addDescriptor(BluetoothGattDescriptor(NOTIFICATIONS, BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE)) }
         characteristic = boutCharacteristic
+        val call = BluetoothGattCharacteristic(CALL, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE)
         server = bluetooth.openGattServer(context, serverCallback)?.apply {
-            addService(BluetoothGattService(SERVICE.uuid, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply { addCharacteristic(boutCharacteristic) })
+            addService(
+                BluetoothGattService(SERVICE.uuid, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
+                    addCharacteristic(boutCharacteristic)
+                    addCharacteristic(call)
+                },
+            )
         }
         number = Random.nextInt(1000, 10000)
         advertise()
@@ -135,8 +170,7 @@ class JudgeLink(private val context: Context) {
             closing?.close()
         }, 500)
         server = null
-        judge = null
-        judgeConnected = false
+        connect(null)
         number = null
     }
 
@@ -188,8 +222,7 @@ class JudgeLink(private val context: Context) {
             if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 main.post {
                     if (device != judge) return@post
-                    judge = null
-                    judgeConnected = false
+                    connect(null)
                     advertise()
                 }
             }
@@ -214,8 +247,7 @@ class JudgeLink(private val context: Context) {
             main.post {
                 when (judge) {
                     null -> {
-                        judge = device
-                        judgeConnected = true
+                        connect(device)
                         sent = ByteArray(0)
                         notifying = false
                         advertise()
@@ -226,6 +258,21 @@ class JudgeLink(private val context: Context) {
                     else -> server?.cancelConnection(device)
                 }
             }
+        }
+
+        override fun onCharacteristicWriteRequest(
+            device: BluetoothDevice,
+            requestId: Int,
+            characteristic: BluetoothGattCharacteristic,
+            preparedWrite: Boolean,
+            responseNeeded: Boolean,
+            offset: Int,
+            value: ByteArray?,
+        ) {
+            if (responseNeeded) server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
+            val text = value?.decodeToString() ?: return
+            // shortcut: one judge, so the judge is Judge 1; #163 numbers up to four.
+            main.post { if (device == judge && characteristic.uuid == CALL) onCall(1, text) }
         }
 
         override fun onNotificationSent(device: BluetoothDevice, status: Int) {
@@ -278,6 +325,24 @@ class JudgeLink(private val context: Context) {
         judging = judging?.let { it.copy(sidesSwapped = !(it.sidesSwapped ?: it.bout?.sidesSwapped ?: false)) }
     }
 
+    /** Enters, changes or clears the judge's hit for [fencer], as the referee's zones do, until the call is sent or the link drops. */
+    fun enterHit(fencer: Fencer, hit: Int) {
+        val judging = judging ?: return
+        val bout = judging.shown ?: return
+        if (!judging.sent && !judging.disconnected && bout.judgesCall) this.judging = judging.copy(hits = bout.handle(RefereeAction.EnterHit(fencer, hit)).state.hits)
+    }
+
+    /** Sends the judge's hits to the scoreboard as the call for the exchange in progress, once. */
+    @Suppress("DEPRECATION") // writeCharacteristic with the value needs API 33, and judges start at 31.
+    fun sendCall() {
+        val judging = judging ?: return
+        val bout = judging.shown ?: return
+        val call = gatt?.getService(SERVICE.uuid)?.getCharacteristic(CALL) ?: return
+        if (judging.sent || !bout.judgesCall || !bout.hitsCanBeEntered) return
+        call.value = bout.callText().encodeToByteArray()
+        if (gatt?.writeCharacteristic(call) == true) this.judging = judging.copy(sent = true)
+    }
+
     /** Drops the link and shows "Disconnected", as a dropped link does. */
     private fun drop() {
         gatt?.close()
@@ -321,6 +386,11 @@ class JudgeLink(private val context: Context) {
             gatt.writeDescriptor(descriptor)
         }
 
+        // A call the scoreboard did not get can be sent again.
+        override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
+            if (status != BluetoothGatt.GATT_SUCCESS) main.post { if (gatt == this@JudgeLink.gatt) judging = judging?.copy(sent = false) }
+        }
+
         // The callback with the value needs API 33; Android calls this one too.
         @Deprecated("Deprecated in Java")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
@@ -336,8 +406,15 @@ class JudgeLink(private val context: Context) {
             main.post {
                 val judging = judging
                 if (gatt != this@JudgeLink.gatt || judging == null) return@post
-                // The side arrangement starts as the referee's, and the judge's own after that.
-                this@JudgeLink.judging = judging.copy(bout = bout, sidesSwapped = judging.sidesSwapped ?: bout.sidesSwapped)
+                // The side arrangement starts as the referee's, and the judge's own after that. The judge's hits and call
+                // last until the referee ends the exchange.
+                val sameExchange = bout.exchange == judging.bout?.exchange
+                this@JudgeLink.judging = judging.copy(
+                    bout = bout,
+                    sidesSwapped = judging.sidesSwapped ?: bout.sidesSwapped,
+                    hits = if (sameExchange) judging.hits else emptyMap(),
+                    sent = sameExchange && judging.sent,
+                )
             }
         }
     }

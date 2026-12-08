@@ -26,12 +26,27 @@ sealed interface RefereeAction {
      */
     data class EnterHit(val fencer: Fencer, val hit: Int) : RefereeAction
 
-    /** Ends the exchange whose hits are entered, and gives the points the bout's ruleset works out from them. */
+    /**
+     * Ends the exchange whose hits are entered, and gives the points the bout's ruleset works out from them. With judges
+     * connected, the hits are the calls combined: the referee's and each connected judge's sent call. Never waits for a judge.
+     */
     data object ConfirmExchange : RefereeAction
 
     /**
+     * The judges connected to the scoreboard, by number, as the judge link reports them. A judge no longer connected loses
+     * the call sent for the exchange in progress.
+     */
+    data class ConnectJudges(val judges: Set<Int>) : RefereeAction
+
+    /**
+     * A connected judge's call for the exchange in progress, as [callText] on the judge's device wrote it. Taken once per
+     * judge and exchange, and only while hits can be entered: a call for an exchange already ended is not.
+     */
+    data class SendCall(val judge: Int, val text: String) : RefereeAction
+
+    /**
      * Records a double, with the doubles switch on: both fencers gain what the ruleset's double gives, none under the
-     * built-in rulesets, or under hit points lose it, and hits entered are cleared. Does nothing when [BoutState.doubleCanBeRecorded] is false.
+     * built-in rulesets, or under hit points lose it, and hits entered and the judges' calls are cleared. Does nothing when [BoutState.doubleCanBeRecorded] is false.
      */
     data object RecordDouble : RefereeAction
 
@@ -42,7 +57,7 @@ sealed interface RefereeAction {
     data class RecordWarning(val fencer: Fencer) : RefereeAction
 
     /**
-     * Clears the hits being entered, if any. Otherwise takes back the most recent entry in the point log, a point,
+     * Clears the hits being entered, if any, and leaves the judges' calls. Otherwise takes back the most recent entry in the point log, a point,
      * a deduction, an exchange, a double or a warning. There is no redo.
      */
     data object Undo : RefereeAction
@@ -221,7 +236,34 @@ data class LoggedPoint(
     val warning: Boolean = false,
     /** An exchange or a double under a ruleset with hit points: the hit points each fencer lost, for each who lost any. */
     val hitPointsLost: Map<Fencer, Int> = emptyMap(),
+    /**
+     * An exchange confirmed with judges connected: the calls its [hits] were combined from, by who made each, [REFEREE]
+     * for the referee's and the judge's number for a judge's. Empty otherwise.
+     */
+    val calls: Map<Int, Map<Fencer, Int>> = emptyMap(),
 )
+
+/** The referee's place among an exchange's calls, where each judge's is the judge's number. */
+const val REFEREE = 0
+
+/**
+ * Each fencer's hit from the [calls] of an exchange: the one more than half of the calls give, "no hit" counting as one,
+ * and where none does the [REFEREE]'s.
+ */
+private fun combined(calls: Map<Int, Map<Fencer, Int>>): Map<Fencer, Int> = Fencer.entries.mapNotNull { fencer ->
+    val majority = calls.values.groupingBy { it[fencer] }.eachCount().entries.firstOrNull { it.value * 2 > calls.size }
+    val hit = if (majority != null) majority.key else calls.getValue(REFEREE)[fencer]
+    hit?.let { fencer to it }
+}.toMap()
+
+/** Each fencer's hit as the bout writes it out, in the order of Fencer.entries, "-" for none. */
+internal fun Map<Fencer, Int>.hitWords() = Fencer.entries.joinToString(" ") { "${this[it] ?: "-"}" }
+
+/** The hits [hitWords] wrote. */
+internal fun readHits(words: List<String>): Map<Fencer, Int> {
+    require(words.size == Fencer.entries.size)
+    return Fencer.entries.zip(words).filter { it.second != "-" }.associate { it.first to it.second.toInt() }
+}
 
 /** The hit points each fencer lost from the score before, [red] and [blue], to the score after, for each who lost any. */
 private fun hitPointsLost(red: Int, blue: Int, after: LoggedPoint) =
@@ -271,6 +313,15 @@ data class BoutState(
     val names: Map<Fencer, String> = emptyMap(),
     /** The custom rulesets the referee saved, in the order created. Kept by a new bout, as the settings are. */
     val customRulesets: List<Ruleset> = emptyList(),
+    /** The judges connected to the scoreboard, by number. Not written out. */
+    val judges: Set<Int> = emptySet(),
+    /** The calls the connected judges sent for the exchange in progress, by judge. Not written out. */
+    val calls: Map<Int, Map<Fencer, Int>> = emptyMap(),
+    /**
+     * Counts the exchanges ended by Confirm, a double or a new bout, so a judge's call names the exchange it is for and a
+     * judge's device sees the exchange end. Not written out.
+     */
+    val exchange: Int = 0,
 ) {
     /** The rulesets the referee can choose: the built-in ones, then the custom ones in the order created. */
     val rulesets: List<Ruleset> get() = Ruleset.builtIn.values + customRulesets
@@ -294,9 +345,11 @@ data class BoutState(
                 val time = it.timeRemaining.inWholeNanoseconds
                 when {
                     // The fencer and the points are worked out again from the hits when read back.
-                    it.hits.isNotEmpty() ->
-                        "exchange $time ${it.red} ${it.blue} " +
-                            Fencer.entries.joinToString(" ") { fencer -> "${it.hits[fencer] ?: "-"}" }
+                    // An exchange combined to no hit has none, and its calls. v1.8 and earlier read no calls, so they read no
+                    // bout holding one.
+                    it.hits.isNotEmpty() || it.calls.isNotEmpty() ->
+                        "exchange $time ${it.red} ${it.blue} ${it.hits.hitWords()}" +
+                            it.calls.entries.joinToString("") { (who, hits) -> " $who ${hits.hitWords()}" }
                     it.double -> "double $time ${it.red} ${it.blue}"
                     // v1.8 and earlier read no warning, so they read no bout holding one.
                     else -> "${it.fencer} $time ${it.red} ${it.blue}" + when {
@@ -337,13 +390,13 @@ data class BoutState(
                         return@map LoggedPoint(null, time.toLong().nanoseconds, red.toInt(), blue.toInt(), points = settings.ruleset.doublePoints, double = true)
                     }
                     if (fencer == "exchange") {
-                        // One hit per fencer, in the order of Fencer.entries, "-" for none.
-                        val hitWords = words.drop(4)
-                        require(hitWords.size == Fencer.entries.size)
-                        val hits = Fencer.entries.zip(hitWords).filter { it.second != "-" }.associate { it.first to it.second.toInt() }
-                        require(hits.isNotEmpty() && hits.values.all { it in settings.ruleset.hits })
+                        // The hits, then each call as who made it and its hits; v1.8 and earlier wrote no calls.
+                        val (hitWords, callWords) = words.drop(4).let { it.take(Fencer.entries.size) to it.drop(Fencer.entries.size) }
+                        val hits = readHits(hitWords)
+                        val calls = callWords.chunked(1 + Fencer.entries.size).associate { it[0].toInt() to readHits(it.drop(1)) }
+                        require((hits.isNotEmpty() || calls.isNotEmpty()) && (calls.values + hits).all { it.values.all { hit -> hit in settings.ruleset.hits } })
                         return@map exchangeEntry(hits, settings.ruleset, time.toLong().nanoseconds, 0, 0)
-                            .copy(red = red.toInt(), blue = blue.toInt())
+                            .copy(red = red.toInt(), blue = blue.toInt(), calls = calls)
                     }
                     // An awarded point has four words, as v1.1 and earlier wrote every entry; a deduction or a warning adds a fifth.
                     val entry = LoggedPoint(Fencer.valueOf(fencer), time.toLong().nanoseconds, red.toInt(), blue.toInt())
@@ -407,6 +460,15 @@ data class BoutState(
     /** The doubles in the point log have reached the ruleset's double limit: the bout has ended, lost by both fencers. */
     private val reachedDoubleLimit: Boolean get() = settings.ruleset.doubleLimitOn && doubles >= settings.ruleset.doubleLimit
 
+    /** Until the point cap or the double limit ends the bout: under a ruleset with hits, the referee or a judge can enter hits. */
+    val hitsCanBeEntered: Boolean get() = !reachedPointCap && !reachedDoubleLimit
+
+    /**
+     * The bout is under Nordic 3–2, the one ruleset judges connect under: the judges' calls count. In a bout under another
+     * ruleset, as one begun before the referee chose Nordic 3–2 for the next, the judges connected make no call.
+     */
+    val judgesCall: Boolean get() = settings.ruleset == Ruleset.NORDIC_3_2
+
     /** The doubles in the point log. */
     val doubles: Int get() = log.count { it.double }
 
@@ -452,7 +514,7 @@ data class BoutState(
             val ends = !reachedPointCap && !reachedDoubleLimit && after.reachedPointCap
             BoutUpdate(after.copy(timerRunning = timerRunning && !ends), listOf(Signal.DEDUCTION) + listOfNotNull(Signal.END_OF_BOUT.takeIf { ends }))
         }
-        is RefereeAction.EnterHit -> if (action.hit !in settings.ruleset.hits || reachedPointCap || reachedDoubleLimit) {
+        is RefereeAction.EnterHit -> if (action.hit !in settings.ruleset.hits || !hitsCanBeEntered) {
             BoutUpdate(this, emptyList())
         } else {
             BoutUpdate(
@@ -463,12 +525,15 @@ data class BoutState(
         RefereeAction.ConfirmExchange -> if (hits.isEmpty()) {
             BoutUpdate(this, emptyList())
         } else {
-            val entry = exchangeEntry(hits, settings.ruleset, timeRemaining, score(Fencer.RED), score(Fencer.BLUE))
-            val after = copy(log = log + entry, hits = emptyMap())
+            // With judges connected the referee's call counts among theirs, also when no judge has sent one.
+            val exchangeCalls = if (judges.isEmpty() || !judgesCall) emptyMap() else mapOf(REFEREE to hits) + calls
+            val combinedHits = if (exchangeCalls.isEmpty()) hits else combined(exchangeCalls)
+            val entry = exchangeEntry(combinedHits, settings.ruleset, timeRemaining, score(Fencer.RED), score(Fencer.BLUE)).copy(calls = exchangeCalls)
+            val after = copy(log = log + entry, hits = emptyMap(), calls = emptyMap(), exchange = exchange + 1)
             // No hit can be entered past the point cap, so an exchange that ends there is the first to.
             // Each fencer who gained gets their point signal, Red's first. Under hit points, each fencer with a hit does,
             // as no hit is entered once a fencer has none left, so every hit takes some.
-            val scored = Fencer.entries.filter { if (settings.ruleset.hitPoints) it in hits else after.score(it) > score(it) }
+            val scored = Fencer.entries.filter { if (settings.ruleset.hitPoints) it in combinedHits else after.score(it) > score(it) }
             BoutUpdate(
                 after.copy(timerRunning = timerRunning && !after.reachedPointCap),
                 scored.map { it.signal } + listOfNotNull(Signal.END_OF_BOUT.takeIf { after.reachedPointCap }),
@@ -485,7 +550,7 @@ data class BoutState(
             val double = LoggedPoint(null, timeRemaining, red, blue, points = points, double = true)
             // Empty unless under hit points, where scores go down.
             val entry = double.copy(hitPointsLost = hitPointsLost(score(Fencer.RED), score(Fencer.BLUE), double))
-            val after = copy(log = log + entry, hits = emptyMap())
+            val after = copy(log = log + entry, hits = emptyMap(), calls = emptyMap(), exchange = exchange + 1)
             // A double that gives no points can follow one fencer reaching the point cap, whose end was given then.
             val ends = after.reachedDoubleLimit || (!reachedPointCap && after.reachedPointCap)
             BoutUpdate(after.copy(timerRunning = timerRunning && !ends), listOf(Signal.DOUBLE) + listOfNotNull(Signal.END_OF_BOUT.takeIf { ends }))
@@ -500,13 +565,26 @@ data class BoutState(
             BoutUpdate(copy(hits = emptyMap()), emptyList())
         } else {
             val undone = copy(log = log.dropLast(1))
-            // Undoing the only entry leaves a bout that has not begun, so a change stored during it applies now.
-            BoutUpdate(if (undone.begun) undone else undone.fresh(nextSettings), emptyList())
+            // Undoing the only entry leaves a bout that has not begun, so a change stored during it applies now. The
+            // judges' calls for the exchange in progress stay.
+            BoutUpdate(if (undone.begun) undone else undone.fresh(nextSettings).copy(calls = calls), emptyList())
+        }
+        is RefereeAction.ConnectJudges -> BoutUpdate(copy(judges = action.judges, calls = calls.filterKeys { it in action.judges }), emptyList())
+        is RefereeAction.SendCall -> {
+            val call = readCall(action.text)
+            val taken = call != null &&
+                call.first == exchange &&
+                action.judge in judges &&
+                action.judge !in calls &&
+                judgesCall &&
+                hitsCanBeEntered &&
+                call.second.values.all { it in settings.ruleset.hits }
+            BoutUpdate(if (taken) copy(calls = calls + (action.judge to call.second)) else this, emptyList())
         }
         RefereeAction.ToggleTimer ->
             BoutUpdate(copy(timerRunning = !timerRunning && settings.timerOn && timeRemaining > Duration.ZERO), emptyList())
         RefereeAction.SwapSides -> BoutUpdate(copy(sidesSwapped = !sidesSwapped), emptyList())
-        RefereeAction.NewBout -> BoutUpdate(fresh(nextSettings, names = emptyMap()), emptyList())
+        RefereeAction.NewBout -> BoutUpdate(fresh(nextSettings, names = emptyMap()).copy(exchange = exchange + 1), emptyList())
         is RefereeAction.NameFencer -> {
             val name = cleanedName(action.name)
             BoutUpdate(copy(names = if (name == null) names - action.fencer else names + (action.fencer to name)), emptyList())
@@ -554,7 +632,7 @@ data class BoutState(
             val sameScoring = chosen.ruleset.hits == this.settings.ruleset.hits &&
                 chosen.ruleset.eachHitCounts == this.settings.ruleset.eachHitCounts &&
                 chosen.ruleset.hitPoints == this.settings.ruleset.hitPoints
-            fresh(chosen).copy(hits = if (sameScoring) hits else emptyMap())
+            fresh(chosen).copy(hits = if (sameScoring) hits else emptyMap(), calls = if (sameScoring) calls else emptyMap())
         }
         return BoutUpdate(update, emptyList())
     }
@@ -562,9 +640,10 @@ data class BoutState(
     /** False while the point log is empty and the bout timer has not run. */
     val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
 
-    // A fresh state, so nothing else can carry over; only the side arrangement, the names and the custom rulesets are kept.
+    // A fresh state, so nothing else can carry over; only the side arrangement, the names, the custom rulesets, the judges
+    // connected and the count of exchanges are kept.
     private fun fresh(settings: Settings, names: Map<Fencer, String> = this.names) =
-        BoutState(settings, sidesSwapped = sidesSwapped, names = names, customRulesets = customRulesets)
+        BoutState(settings, sidesSwapped = sidesSwapped, names = names, customRulesets = customRulesets, judges = judges, exchange = exchange)
 
     /** Time has passed. The bout never reads a clock; the caller says how much. */
     fun elapse(elapsed: Duration): BoutUpdate {
