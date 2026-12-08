@@ -204,6 +204,13 @@
         <button id="ruleset-exchange-limit-up" aria-label="Raise the exchange limit by 1">+1</button>
       </div>
     </div>
+    <label class="switch">Warnings cost a point<input type="checkbox" role="switch" id="ruleset-warning-cost-switch"></label>
+    <div id="ruleset-warning-cost-steps" class="row steps">
+      <button id="ruleset-warning-cost-down" aria-label="Lower the first warning that costs a point by 1">−1</button>
+      <output id="ruleset-warning-cost-value"></output>
+      <button id="ruleset-warning-cost-up" aria-label="Raise the first warning that costs a point by 1">+1</button>
+    </div>
+    <p class="note">Warnings count with warnings switched on in the settings.</p>
     <label class="switch">Bout length<input type="checkbox" role="switch" id="ruleset-bout-length-switch"></label>
     <div id="ruleset-bout-length-steps" class="row steps">
       <button id="ruleset-bout-length-down"></button>

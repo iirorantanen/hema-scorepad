@@ -15,3 +15,4 @@ Settings saved by v1.8 or earlier read back with warnings off, and a bout saved 
 - v1.8 and earlier read no bout holding a warning: its entry is not one they know. They start with an empty point log and keep the stored settings, by the existing rule for a bout they cannot read.
 - A result from a bout with warnings on keeps each fencer's count of warnings, stored as ADR 0017 records.
 - The warnings switch is not part of a custom ruleset or a shared ruleset.
+- A custom ruleset's warning cost is part of the ruleset, stored after its other words and shared under its own version mark, as ADR 0020 records; a warning that costs a point stays a `warning` entry, with the score after the cost.

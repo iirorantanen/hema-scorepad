@@ -12,7 +12,7 @@ fun Map<Fencer, Int>.hitsText(): String = Fencer.entries.joinToString(", ") { "$
 
 /**
  * What an entry gave, without an exchange's hits: "Red", "Blue −1", "Blue +1", "Red +3, Blue +2", "No points", "Double",
- * "Double +2 each" or "Red warning", or under hit points what it took: "Blue −3, Red −2" or "Double −2 each".
+ * "Double +2 each", "Red warning" or, where it cost a point, "Red warning −1", or under hit points what it took: "Blue −3, Red −2" or "Double −2 each".
  */
 fun LoggedPoint.label(): String = when {
     double -> when {
@@ -24,7 +24,7 @@ fun LoggedPoint.label(): String = when {
     hitPointsLost.isNotEmpty() -> Fencer.entries.reversed().filter { it in hitPointsLost }.joinToString(", ") { "${it.label} −${hitPointsLost[it]}" }
     eachHitCounts -> Fencer.entries.filter { it in hits }.joinToString(", ") { "${it.label} +${hits[it]}" }
     fencer == null -> "No points"
-    warning -> "${fencer.label} warning"
+    warning -> if (points > 0) "${fencer.label} warning −1" else "${fencer.label} warning"
     deduction -> "${fencer.label} −1"
     hits.isNotEmpty() -> "${fencer.label} +$points"
     else -> fencer.label

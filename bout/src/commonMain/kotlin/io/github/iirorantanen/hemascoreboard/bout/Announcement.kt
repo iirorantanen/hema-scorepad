@@ -17,7 +17,7 @@ private fun BoutState.said(entry: LoggedPoint): String {
         entry.hitPointsLost.isNotEmpty() -> Fencer.entries.reversed().filter { it in entry.hitPointsLost }.joinToString(", ") { "${it.label} loses ${points(entry.hitPointsLost.getValue(it))}" }
         entry.eachHitCounts -> Fencer.entries.filter { it in entry.hits }.joinToString(", ") { "${it.label} gains ${points(entry.hits.getValue(it))}" }
         fencer == null -> "No points"
-        entry.warning -> "${fencer.label} warning"
+        entry.warning -> if (entry.points > 0) "${fencer.label} warning, loses a $unit" else "${fencer.label} warning"
         entry.deduction -> "${fencer.label} loses a $unit"
         entry.hits.isNotEmpty() -> "${fencer.label} gains ${points(entry.points)}"
         else -> "${fencer.label} gains a point"
@@ -36,15 +36,17 @@ private fun BoutState.tally(entry: LoggedPoint): String {
 
 /**
  * What a screen reader is told after [action] took this bout to [update], or null for nothing: a point, a deduction, an
- * exchange or a double, then the score, and what ended the bout; or what undo took back, then the score.
+ * exchange, a double or a warning that cost a point, then the score, and what ended the bout; or what undo took back, then the score.
  */
 internal fun BoutState.announcement(action: RefereeAction, update: BoutUpdate): String? {
     val after = update.state
     return when (action) {
-        is RefereeAction.AwardPoint, is RefereeAction.DeductPoint, RefereeAction.ConfirmExchange, RefereeAction.RecordDouble -> {
+        is RefereeAction.AwardPoint, is RefereeAction.DeductPoint, RefereeAction.ConfirmExchange, RefereeAction.RecordDouble, is RefereeAction.RecordWarning -> {
             // A tap or hold that changes nothing adds no entry.
             if (after.log.size == log.size) return null
             val entry = after.log.last()
+            // A warning that takes nothing is not announced.
+            if (entry.warning && entry.points == 0) return null
             val ended = when {
                 Signal.END_OF_BOUT !in update.signals -> null
                 after.reachedDoubleLimit -> "Double limit reached"

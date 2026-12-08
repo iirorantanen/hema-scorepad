@@ -163,8 +163,9 @@ class LastExchangeTimeTest {
         val rulesetBefore = "3,2 false 180000000000 true 10 true Fifteen 0 3 false 10 false"
         val settingsBefore = "180000000000 true 10 true CUSTOM false false false false 3,2 false 180000000000 true 10 true Fifteen STANDARD false 0 3 false false true true 10 false"
 
-        assertEquals("$rulesetBefore 15", fifteen.toWords())
-        assertEquals("$settingsBefore 15", Settings(ruleset = fifteen, pauseOn = true, countUpOn = true).toText())
+        // The warning cost follows the time (ADR 0020).
+        assertEquals("$rulesetBefore 15 2 false", fifteen.toWords())
+        assertEquals("$settingsBefore 15 2 false", Settings(ruleset = fifteen, pauseOn = true, countUpOn = true).toText())
         assertEquals(fifteen.copy(lastExchange = 10.seconds), readRuleset(fifteen.toWords().split(' ').take(12)))
     }
 

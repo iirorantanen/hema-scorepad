@@ -139,6 +139,7 @@ import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_COSTS_FROM
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
@@ -169,6 +170,7 @@ import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
+import io.github.iirorantanen.hemascoreboard.bout.warningCostText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withWay
@@ -1426,7 +1428,7 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 14
+private const val RULESET_VALUES = 16
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
@@ -1435,7 +1437,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
             listOf(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
                 it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints, it.exchangeLimit, it.exchangeLimitOn,
-                it.lastExchange.inWholeSeconds,
+                it.lastExchange.inWholeSeconds, it.warningCostFrom, it.warningCostOn,
             )
         }
     },
@@ -1445,7 +1447,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
             Ruleset(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
                 it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean, it[11] as Int, it[12] as Boolean,
-                (it[13] as Long).seconds,
+                (it[13] as Long).seconds, it[14] as Int, it[15] as Boolean,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -1553,6 +1555,19 @@ private fun RulesetEditor(
                     onStep = { edit(draft.stepped(exchangeLimitSteps = it)) },
                 )
             }
+            Setting(
+                name = "Warnings cost a point",
+                on = draft.warningCostOn,
+                onSwitch = { edit(draft.copy(warningCostOn = it)) },
+                value = draft.warningCostText,
+                step = "1",
+                stepName = "first warning that costs a point",
+                canLower = draft.warningCostFrom > WARNING_COSTS_FROM.first,
+                canRaise = draft.warningCostFrom < WARNING_COSTS_FROM.last,
+                description = "Warnings cost a point, ${draft.warningCostText.lowercase()}",
+                onStep = { edit(draft.stepped(warningCostSteps = it)) },
+            )
+            BasicText(text = "Warnings count with warnings switched on in the settings.", style = dialogNote)
             Setting(
                 name = "Bout length",
                 on = draft.timerOn,
