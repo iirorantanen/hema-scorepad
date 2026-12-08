@@ -152,7 +152,7 @@ class SimpleModeTest {
         listOf(chosen, chosen.copy(ruleset = counter), Settings()).forEach { settings ->
             listOf(true, false).forEach { on ->
                 // The pause switch and the count-up switch, written after it, left out.
-                val text = settings.copy(simpleModeOn = on).toText().substringBeforeLast(' ').substringBeforeLast(' ')
+                val text = settings.copy(simpleModeOn = on).textBeforeExchangeLimit().substringBeforeLast(' ').substringBeforeLast(' ')
 
                 assertEquals("$on", text.substringAfterLast(' '))
                 // A build before simple mode leaves the last word unread.

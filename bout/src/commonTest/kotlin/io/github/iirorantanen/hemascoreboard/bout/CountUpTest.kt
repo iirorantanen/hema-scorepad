@@ -266,7 +266,7 @@ class CountUpTest {
         val counter = Ruleset("Counter", doublePoints = 2, doubleLimit = 4, doubleLimitOn = true)
         listOf(Settings(simpleModeOn = true, pauseOn = true), Settings(ruleset = counter, warningsOn = true), Settings(ruleset = Ruleset.NORDIC_3_2, flashOn = true)).forEach { settings ->
             listOf(true, false).forEach { on ->
-                val text = settings.copy(countUpOn = on).toText()
+                val text = settings.copy(countUpOn = on).textBeforeExchangeLimit()
 
                 assertEquals("$on", text.substringAfterLast(' '))
                 assertEquals(settings, readSettings(text.substringBeforeLast(' ')))

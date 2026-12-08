@@ -112,6 +112,7 @@ import androidx.core.location.LocationManagerCompat
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
@@ -137,6 +138,7 @@ import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
 import io.github.iirorantanen.hemascoreboard.bout.entryText
+import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.nameText
@@ -1409,7 +1411,7 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 11
+private const val RULESET_VALUES = 13
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
@@ -1417,7 +1419,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
         listOfNotNull(editing?.draft, editing?.replacing).flatMap {
             listOf(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
-                it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints,
+                it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints, it.exchangeLimit, it.exchangeLimitOn,
             )
         }
     },
@@ -1426,7 +1428,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
         val rulesets = values.chunked(RULESET_VALUES) {
             Ruleset(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
-                it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean,
+                it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean, it[11] as Int, it[12] as Boolean,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -1485,8 +1487,8 @@ private fun RulesetEditor(
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(text = "Enter", modifier = Modifier.weight(1f), style = dialogText)
-                // Hit points are a way of scoring hits, so entering points leaves them.
-                Choice("Points", selected = draft.hits.isEmpty()) { edit(draft.copy(hits = emptyList(), hitPoints = false)) }
+                // Hit points and the exchange limit belong to hits, so entering points leaves them; the limit keeps its value.
+                Choice("Points", selected = draft.hits.isEmpty()) { edit(draft.copy(hits = emptyList(), hitPoints = false, exchangeLimitOn = false)) }
                 Choice("Hits", selected = draft.hits.isNotEmpty()) {
                     if (draft.hits.isEmpty()) edit(draft.copy(hits = FIRST_HITS))
                 }
@@ -1519,9 +1521,24 @@ private fun RulesetEditor(
                 value = draft.doubleLimitText,
                 step = "1",
                 stepName = "double limit",
+                description = "Bout ends after ${draft.doubleLimitText}",
                 onStep = { edit(draft.stepped(doubleLimitSteps = it)) },
             )
             BasicText(text = "Doubles count with doubles switched on in the settings.", style = dialogNote)
+            if (draft.hits.isNotEmpty()) {
+                Setting(
+                    name = "Bout ends after",
+                    on = draft.exchangeLimitOn,
+                    onSwitch = { edit(draft.copy(exchangeLimitOn = it)) },
+                    value = draft.exchangeLimitText,
+                    step = "1",
+                    stepName = "exchange limit",
+                    canLower = draft.exchangeLimit > EXCHANGE_LIMITS.first,
+                    canRaise = draft.exchangeLimit < EXCHANGE_LIMITS.last,
+                    description = "Bout ends after ${draft.exchangeLimitText}",
+                    onStep = { edit(draft.stepped(exchangeLimitSteps = it)) },
+                )
+            }
             Setting(
                 name = "Bout length",
                 on = draft.timerOn,
@@ -1625,12 +1642,17 @@ private fun Setting(
     value: String = "",
     step: String? = null,
     stepName: String = name.lowercase(),
+    canLower: Boolean = true,
+    canRaise: Boolean = true,
+    // What a screen reader names the switch, where the name alone is not unique.
+    description: String? = null,
     onStep: (Int) -> Unit = {},
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onSwitch)
             .defaultMinSize(minHeight = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1654,7 +1676,7 @@ private fun Setting(
         }
     }
     // Hidden while off, where a step would change a value the referee cannot see. The value is kept while off.
-    if (on && step != null) Steps(value, "−$step", "Lower the $stepName by $step", "+$step", "Raise the $stepName by $step", enabled, onStep)
+    if (on && step != null) Steps(value, "−$step", "Lower the $stepName by $step", "+$step", "Raise the $stepName by $step", enabled, enabled && canLower, enabled && canRaise, onStep)
 }
 
 /**
@@ -1664,16 +1686,26 @@ private fun Setting(
 @Composable
 private fun HitPoints(hitPoints: Int, enabled: Boolean = true, onStep: (Int) -> Unit) {
     BasicText(text = "Hit points", modifier = Modifier.padding(top = 16.dp), style = if (enabled) dialogText else dialogText.copy(color = palette.disabled))
-    Steps(hitPoints.toString(), "−$POINT_CAP_STEP_TEXT", "Lower the hit points by $POINT_CAP_STEP_TEXT", "+$POINT_CAP_STEP_TEXT", "Raise the hit points by $POINT_CAP_STEP_TEXT", enabled, onStep)
+    Steps(hitPoints.toString(), "−$POINT_CAP_STEP_TEXT", "Lower the hit points by $POINT_CAP_STEP_TEXT", "+$POINT_CAP_STEP_TEXT", "Raise the hit points by $POINT_CAP_STEP_TEXT", enabled, onStep = onStep)
 }
 
 /** A row of a step down, the [value] and a step up, at its end. The value is at least as wide as a bout length, and apart from the steps. */
 @Composable
-private fun Steps(value: String, down: String, downName: String, up: String, upName: String, enabled: Boolean = true, onStep: (Int) -> Unit) {
+private fun Steps(
+    value: String,
+    down: String,
+    downName: String,
+    up: String,
+    upName: String,
+    enabled: Boolean = true,
+    downEnabled: Boolean = enabled,
+    upEnabled: Boolean = enabled,
+    onStep: (Int) -> Unit,
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        Control(down, downName, enabled = enabled) { onStep(-1) }
+        Control(down, downName, enabled = downEnabled) { onStep(-1) }
         BasicText(text = value, modifier = Modifier.padding(horizontal = 4.dp).widthIn(min = 56.dp), style = dialogText.copy(textAlign = TextAlign.Center))
-        Control(up, upName, enabled = enabled) { onStep(1) }
+        Control(up, upName, enabled = upEnabled) { onStep(1) }
     }
 }
 

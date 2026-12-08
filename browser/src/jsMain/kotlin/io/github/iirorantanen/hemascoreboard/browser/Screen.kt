@@ -3,6 +3,7 @@ package io.github.iirorantanen.hemascoreboard.browser
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
@@ -27,6 +28,7 @@ import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
 import io.github.iirorantanen.hemascoreboard.bout.entryText
+import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.nameText
@@ -494,8 +496,8 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("edit-ruleset").onclick = { open(scoreboard.bout.nextSettings.ruleset, scoreboard.bout.nextSettings.ruleset) }
     name.maxLength = LONGEST_NAME
     name.oninput = { edit(draft.copy(label = name.value)) }
-    // Hit points are a way of scoring hits, so entering points leaves them.
-    element("enter-points").onchange = { edit(draft.copy(hits = emptyList(), hitPoints = false)) }
+    // Hit points and the exchange limit belong to hits, so entering points leaves them; the limit keeps its value.
+    element("enter-points").onchange = { edit(draft.copy(hits = emptyList(), hitPoints = false, exchangeLimitOn = false)) }
     element("enter-hits").onchange = { if (draft.hits.isEmpty()) edit(draft.copy(hits = FIRST_HITS)) }
     element("add-hit").onclick = { edit(draft.copy(hits = draft.hits.addHit())) }
     element("higher-minus-lower").onchange = { edit(draft.copy(eachHitCounts = false, hitPoints = false)) }
@@ -506,6 +508,9 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("ruleset-double-limit-down").onclick = { edit(draft.stepped(doubleLimitSteps = -1)) }
     element("ruleset-double-limit-up").onclick = { edit(draft.stepped(doubleLimitSteps = 1)) }
     element("ruleset-double-limit-switch").onchange = { edit(draft.copy(doubleLimitOn = !draft.doubleLimitOn)) }
+    element("ruleset-exchange-limit-down").onclick = { edit(draft.stepped(exchangeLimitSteps = -1)) }
+    element("ruleset-exchange-limit-up").onclick = { edit(draft.stepped(exchangeLimitSteps = 1)) }
+    element("ruleset-exchange-limit-switch").onchange = { edit(draft.copy(exchangeLimitOn = !draft.exchangeLimitOn)) }
     element("ruleset-bout-length-down").onclick = { edit(draft.stepped(boutLengthSteps = -1)) }
     element("ruleset-bout-length-up").onclick = { edit(draft.stepped(boutLengthSteps = 1)) }
     element("ruleset-bout-length-switch").onchange = { edit(draft.copy(timerOn = !draft.timerOn)) }
@@ -1143,6 +1148,13 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     element("double-points-up").setAttribute("aria-label", "$stepName more for a double")
     element("double-points-value").textContent = draft.doublePointsText
     drawSetting("ruleset-double-limit", draft.doubleLimitOn, draft.doubleLimitText)
+    element("ruleset-exchange-limit").hidden = hits.isEmpty()
+    drawSetting("ruleset-exchange-limit", draft.exchangeLimitOn, draft.exchangeLimitText)
+    // Both switches read "Bout ends after", so a screen reader names each with its value.
+    element("ruleset-double-limit-switch").setAttribute("aria-label", "Bout ends after ${draft.doubleLimitText}")
+    element("ruleset-exchange-limit-switch").setAttribute("aria-label", "Bout ends after ${draft.exchangeLimitText}")
+    (element("ruleset-exchange-limit-down") as HTMLButtonElement).disabled = draft.exchangeLimit == EXCHANGE_LIMITS.first
+    (element("ruleset-exchange-limit-up") as HTMLButtonElement).disabled = draft.exchangeLimit == EXCHANGE_LIMITS.last
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
     drawSteps("ruleset-bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
     drawPointCap("ruleset-point-cap", draft.hitPoints, draft.pointCapOn, draft.pointCap)
