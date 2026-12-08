@@ -1,0 +1,6 @@
+Browser version (Chromium, 375x812), navigator.vibrate recorded; Red tapped 3 times then Blue 3 times in one go.
+Scores after: Red 3, Blue 3. Played (ms from the first tap, pattern):
+2     120           Red point (the one playing)
+522   120,150,120   Blue point
+1313  120,150,120   Blue point
+2103  120,150,120   Blue point
