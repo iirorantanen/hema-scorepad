@@ -754,7 +754,8 @@ private fun drawPointLog(bout: BoutState) {
                 // A label too long for one line, as "Red +3, Blue +2", or "Blue −3, Red −2", breaks after the comma, never before a "+" or "−".
                 textContent = reading + point.label().replace(" +", " +").replace(" −", " −") + if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}"
             }
-            appendElement("span") { textContent = "Red ${point.red} – Blue ${point.blue}" }
+            // The no-break spaces leave the space after the dash as the only place the score may break.
+            appendElement("span") { textContent = "Red ${point.red} – Blue ${point.blue}" }
         }
     }
 }
