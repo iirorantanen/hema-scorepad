@@ -13,8 +13,9 @@ private fun under(ruleset: Ruleset, settings: Settings = Settings()): BoutState 
     return saved.handle(RefereeAction.ToggleTimer).state
 }
 
-/** The settings as a build before the exchange limit writes them: without its words or the last-exchange time, which follow every other word. */
-internal fun Settings.textBeforeExchangeLimit(): String = toText().removeSuffix(" ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()}")
+/** The settings as a build before the exchange limit writes them: without its words, the last-exchange time or the warning cost, which follow every other word. */
+internal fun Settings.textBeforeExchangeLimit(): String =
+    toText().removeSuffix(" ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()} ${ruleset.warningCostWords()}")
 
 private fun BoutState.then(vararg actions: RefereeAction): BoutState = actions.fold(this) { bout, action -> bout.handle(action).state }
 
@@ -170,9 +171,9 @@ class ExchangeLimitTest {
         val rulesetBefore = "3,2 false 180000000000 true 10 true Three%20exchanges 0 3 false"
         val settingsBefore = "180000000000 true 10 true CUSTOM false false false false 3,2 false 180000000000 true 10 true Three%20exchanges STANDARD false 0 3 false false true true"
 
-        // The last-exchange time follows the two words (ADR 0019).
-        assertEquals("$rulesetBefore 3 true 10", threeExchanges.toWords())
-        assertEquals("$settingsBefore 3 true 10", Settings(ruleset = threeExchanges, pauseOn = true, countUpOn = true).toText())
+        // The last-exchange time follows the two words (ADR 0019), and the warning cost the time (ADR 0020).
+        assertEquals("$rulesetBefore 3 true 10 2 false", threeExchanges.toWords())
+        assertEquals("$settingsBefore 3 true 10 2 false", Settings(ruleset = threeExchanges, pauseOn = true, countUpOn = true).toText())
     }
 
     @Test

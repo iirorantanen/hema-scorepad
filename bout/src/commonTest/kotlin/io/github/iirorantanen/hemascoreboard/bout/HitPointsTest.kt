@@ -236,7 +236,7 @@ class HitPointsTest {
         assertEquals(bout.copy(timerRunning = false, exchange = 0), read)
         assertEquals(counting.copy(timerRunning = false, exchange = 0), BoutState.fromText(counting.toText()))
         assertEquals(listOf("Blue −3, Red −2", "Blue −1", "Double −1 each", "Blue −3"), read?.log?.map { it.label() })
-        assertEquals("ruleset 3,2 hitpoints 180000000000 true 10 true Health 1 3 false 10 false 10", text.lines().last())
+        assertEquals("ruleset 3,2 hitpoints 180000000000 true 10 true Health 1 3 false 10 false 10 2 false", text.lines().last())
         // Release 1.8 reads the second word of a ruleset as true or false, and nothing else.
         assertNull("hitpoints".toBooleanStrictOrNull())
     }

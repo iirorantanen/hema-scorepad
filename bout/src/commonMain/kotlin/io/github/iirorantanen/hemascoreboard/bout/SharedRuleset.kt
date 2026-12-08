@@ -3,30 +3,38 @@ package io.github.iirorantanen.hemascoreboard.bout
 // A shared ruleset (GLOSSARY.md) goes between releases and between the Android app and the browser version, so every
 // later release reads the form of version 1. A form that cannot stay readable that way gets the next version: version 2
 // adds the double rules, which version 1 would read past, and hit points, which version 1 cannot read (ADR 0015).
-// Version 3 adds the exchange limit after the double rules, which version 2 would read past (ADR 0018).
+// Version 3 adds the exchange limit after the double rules, which version 2 would read past (ADR 0018). Version 4 adds the
+// warning cost, which version 3 would read past, and holds every word as a custom ruleset is stored (ADR 0020).
 private const val SHARED_RULESET_MARK = "HSR"
-private const val SHARED_RULESET_VERSION = 3
+private const val SHARED_RULESET_VERSION = 4
+private const val EXCHANGE_LIMIT_VERSION = 3
 
 /**
  * The ruleset as a shared ruleset: a line naming it and HEMA Scorepad, then the ruleset on one line, starting with the
  * version mark. It holds the ruleset only, none of the referee's other settings. Each ruleset is written in the earliest
  * version that holds it, so the releases before a rule it does not use add it: version 1 without hit points, double rules
- * or an exchange limit, version 2 without an exchange limit, and version 3 with one, on or kept at another value than 10.
- * A last-exchange time other than ten seconds keeps the version and is the last word, after the double rules, so every
- * release that reads the version adds the ruleset, calling the last exchange at ten seconds (ADR 0019).
+ * or an exchange limit, version 2 without an exchange limit, version 3 with one, on or kept at another value than 10, and
+ * version 4 with a warning cost, on or kept at another warning than the 2nd. Up to version 3, a last-exchange time other
+ * than ten seconds keeps the version and is the last word, after the double rules, so every release that reads the version
+ * adds the ruleset, calling the last exchange at ten seconds (ADR 0019).
  */
 fun Ruleset.sharedText(): String {
     val version = when {
-        !plainExchangeLimit -> SHARED_RULESET_VERSION
+        !plainWarningCost -> SHARED_RULESET_VERSION
+        !plainExchangeLimit -> EXCHANGE_LIMIT_VERSION
         plainDoubles && !hitPoints -> 1
         else -> 2
     }
-    val rules = listOfNotNull(
-        toWordsBeforeDoubles(),
-        doubleWords().takeIf { version > 1 || !plainLastExchange },
-        exchangeLimitWords().takeIf { version == SHARED_RULESET_VERSION },
-        lastExchangeWord().takeIf { !plainLastExchange },
-    )
+    val rules = if (version == SHARED_RULESET_VERSION) {
+        listOf(toWords())
+    } else {
+        listOfNotNull(
+            toWordsBeforeDoubles(),
+            doubleWords().takeIf { version > 1 || !plainLastExchange },
+            exchangeLimitWords().takeIf { version == EXCHANGE_LIMIT_VERSION },
+            lastExchangeWord().takeIf { !plainLastExchange },
+        )
+    }
     return "$label, a ruleset for HEMA Scorepad\n$SHARED_RULESET_MARK$version ${rules.joinToString(" ")}"
 }
 
@@ -79,11 +87,13 @@ fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
     val words = line.split(' ', '\t', Typography.nbsp).filter { it.isNotEmpty() }
     val version = words[0].removePrefix(SHARED_RULESET_MARK).toIntOrNull()
     if (version != null && version > SHARED_RULESET_VERSION) return SharedRulesetReading.NeedsNewerRelease
-    // Version 1 has no double rules, version 2 has them whole after the name, and version 3 the exchange limit after them.
+    // Version 1 has no double rules, version 2 has them whole after the name, version 3 the exchange limit after them, and
+    // version 4 every word after the name, the last-exchange time and the warning cost too, so its last word is no number.
     val ruleWords = when (version) {
         1 -> 0
         2 -> DOUBLE_RULE_WORDS
-        SHARED_RULESET_VERSION -> DOUBLE_RULE_WORDS + EXCHANGE_LIMIT_WORDS
+        EXCHANGE_LIMIT_VERSION -> DOUBLE_RULE_WORDS + EXCHANGE_LIMIT_WORDS
+        SHARED_RULESET_VERSION -> DOUBLE_RULE_WORDS + EXCHANGE_LIMIT_WORDS + 1 + WARNING_COST_WORDS
         else -> return SharedRulesetReading.NotASharedRuleset
     }
     val rules = words.drop(1)
