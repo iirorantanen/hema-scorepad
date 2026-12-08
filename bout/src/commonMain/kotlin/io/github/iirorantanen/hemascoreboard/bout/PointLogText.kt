@@ -61,7 +61,7 @@ fun BoutState.entryText(entry: LoggedPoint): String =
 fun LoggedPoint.scoreText(): String = scoreLine(red, blue, ' ')
 
 /**
- * The bout as the text the referee shares from the point log: the settings it started with, the score, the count of
+ * The bout as the text the referee shares from the point log: the settings it started with, the score with each name entered, the count of
  * doubles with doubles on, each fencer's count of warnings with warnings on, then each entry still standing, oldest first. Hits not yet confirmed are left out.
  */
 fun BoutState.shareText(): String {
@@ -78,7 +78,8 @@ fun BoutState.shareText(): String {
     return (
         listOfNotNull(
             header,
-            scoreLine(score(Fencer.RED), score(Fencer.BLUE)),
+            // A named fencer keeps the colour in brackets, as the entries below name fencers by colour: "Anna (Red) 1 – Blue 0".
+            Fencer.entries.joinToString(" – ") { fencer -> "${if (fencer in names) "${names[fencer]} (${fencer.label})" else fencer.label} ${score(fencer)}" },
             "Doubles: $doubles".takeIf { settings.doublesOn },
             "Warnings: ${Fencer.entries.joinToString(", ") { "${it.label} ${warnings(it)}" }}".takeIf { settings.warningsOn },
         ) +
