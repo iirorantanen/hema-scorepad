@@ -1254,7 +1254,7 @@ private fun ConfirmNewBout(begun: Boolean, volumeButtonsScore: Boolean, onConfir
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = "Start a new bout?", style = dialogTitle)
             BasicText(
-                text = "This clears the score, the point log and the bout timer.",
+                text = "This clears the score, the point log, the bout timer and the fencers' names.",
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogText,
             )
