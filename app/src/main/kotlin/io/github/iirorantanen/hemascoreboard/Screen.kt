@@ -114,14 +114,15 @@ import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
-import io.github.iirorantanen.hemascoreboard.bout.callLines
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
+import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
+import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
@@ -1321,16 +1322,10 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (Re
                         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                         content = {
                             BasicText(
-                                // With the bout timer off there is no reading to show. An exchange adds its hits on a
-                                // second line, so each line stays short, and each of its calls on a line of its own.
-                                // A label too long for one line, as "Red +3, Blue +2", or "Blue −3, Red −2", breaks after the comma, never before a "+" or "−".
-                                text = (if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else "") + point.label().replace(" +", " +").replace(" −", " −") +
-                                    (if (point.hits.isEmpty() && point.calls.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}") +
-                                    point.callLines().joinToString("") { "\n$it" },
+                                text = bout.entryText(point),
                                 style = dialogText.copy(color = point.fencer?.let { palette.colour(it) } ?: palette.text),
                             )
-                            // The no-break spaces leave the space after the dash as the only place the score may break.
-                            BasicText(text = "Red ${point.red} – Blue ${point.blue}", style = dialogText.copy(textAlign = TextAlign.End))
+                            BasicText(text = point.scoreText(), style = dialogText.copy(textAlign = TextAlign.End))
                         },
                     ) { (entry, score), constraints ->
                         val width = constraints.maxWidth
