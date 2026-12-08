@@ -253,7 +253,7 @@ dialog button { margin: 4px; border: 1px solid var(--disabled); }
 dialog p, #points li { display: flex; justify-content: space-between; margin: 0; padding-top: 12px; }
 .note { color: var(--dim); }
 /* Empty until Share copies, and then taking no room. */
-#ruleset-copied:empty { padding: 0; }
+#ruleset-copied:empty, #point-log-copied:empty { padding: 0; }
 /* Level with a name field beside it. */
 dialog label { align-self: center; }
 /* A fencer's name field, and the ruleset's: a text field has no type. Its text can be selected and edited, which the body forbids elsewhere. */
