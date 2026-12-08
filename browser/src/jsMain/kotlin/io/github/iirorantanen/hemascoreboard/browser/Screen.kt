@@ -19,11 +19,13 @@ import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
+import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
+import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
@@ -774,14 +776,9 @@ private fun drawPointLog(bout: BoutState) {
         points.appendElement("li") {
             appendElement("span") {
                 className = point.fencer?.id ?: ""
-                // With the bout timer off there is no reading to show.
-                val reading = if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else ""
-                // An exchange adds its hits on a second line, so each line stays short.
-                // A label too long for one line, as "Red +3, Blue +2", or "Blue −3, Red −2", breaks after the comma, never before a "+" or "−".
-                textContent = reading + point.label().replace(" +", " +").replace(" −", " −") + if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}"
+                textContent = bout.entryText(point)
             }
-            // The no-break spaces leave the space after the dash as the only place the score may break.
-            appendElement("span") { textContent = "Red ${point.red} – Blue ${point.blue}" }
+            appendElement("span") { textContent = point.scoreText() }
         }
     }
 }

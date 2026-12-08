@@ -38,7 +38,27 @@ fun LoggedPoint.callLines(): List<String> = calls.entries.sortedBy { it.key }.ma
     "${if (who == REFEREE) "Referee" else "Judge $who"}: ${hits.hitsText()}"
 }
 
-private fun scoreLine(red: Int, blue: Int) = "Red $red – Blue $blue"
+/** "Red 1 – Blue 0", with [space] everywhere but after the dash. */
+private fun scoreLine(red: Int, blue: Int, space: Char = ' ') = "Red$space$red$space– Blue$space$blue"
+
+/** The bout timer reading an entry starts with, and two spaces, or nothing with the bout timer off. */
+private fun BoutState.entryReading(entry: LoggedPoint) = if (settings.timerOn) "${entry.timeRemaining.reading()}  " else ""
+
+/**
+ * An entry as the point log shows it: the reading, the label, and for an exchange its hits and each of its calls on
+ * lines of their own, so each line stays short. A label too long for one line, as "Red +3, Blue +2", or "Blue −3, Red −2",
+ * breaks after the comma, never before a "+" or "−".
+ */
+fun BoutState.entryText(entry: LoggedPoint): String =
+    entryReading(entry) + entry.label().replace(" +", " +").replace(" −", " −") +
+        (if (entry.hits.isEmpty() && entry.calls.isEmpty()) "" else "\nHits: ${entry.hits.hitsText()}") +
+        entry.callLines().joinToString("") { "\n$it" }
+
+/**
+ * The score after an entry, as the point log shows it beside the entry: "Red 1 – Blue 0". The no-break spaces leave the
+ * space after the dash as the only place it may break.
+ */
+fun LoggedPoint.scoreText(): String = scoreLine(red, blue, ' ')
 
 /**
  * The bout as the text the referee shares from the point log: the settings it started with, the score, the count of
@@ -53,8 +73,7 @@ fun BoutState.shareText(): String {
     val entries = log.map { entry ->
         // An exchange combined to no hit has its brackets too, for its calls.
         val hits = if (entry.hits.isEmpty() && entry.calls.isEmpty()) "" else " (${(listOf(entry.hits.hitsText()) + entry.callLines()).joinToString("; ")})"
-        val reading = if (settings.timerOn) "${entry.timeRemaining.reading()}  " else ""
-        "$reading${entry.label()}$hits  ·  ${scoreLine(entry.red, entry.blue)}"
+        "${entryReading(entry)}${entry.label()}$hits  ·  ${scoreLine(entry.red, entry.blue)}"
     }
     return (
         listOfNotNull(
