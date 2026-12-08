@@ -198,10 +198,12 @@ dialog h2 { margin: 0; padding-top: 24px; color: var(--dim); font-size: 0.875rem
 /* A control in a dialog has a grey outline, so it does not look like a label or a value. The margin keeps two outlines apart. */
 dialog button { margin: 4px; border: 1px solid var(--disabled); }
 #points { margin: 0; padding: 0; list-style: none; white-space: pre; }
-/* A long label, as "Red +3, Blue +2", keeps clear of the score beside it, and wraps rather than pushing the score out. */
-#points li { gap: 4px; }
-#points li > :first-child { white-space: pre-wrap; }
-#points li > :last-child { flex-shrink: 0; }
+/* A long label, as "Red +3, Blue +2", keeps clear of the score beside it and wraps at its spaces. Where even its longest word
+   leaves the score no room, the score takes a line of its own under it, at the end: the entry's flex basis of 0 makes its
+   longest word the size the row wraps at. */
+#points li { flex-wrap: wrap; column-gap: 4px; }
+#points li > :first-child { flex: 1 1 0; white-space: pre-wrap; }
+#points li > :last-child { margin-inline-start: auto; text-align: end; white-space: normal; }
 dialog p, #points li { display: flex; justify-content: space-between; margin: 0; padding-top: 12px; }
 .note { color: var(--dim); }
 /* Empty until Share copies, and then taking no room. */
