@@ -815,6 +815,27 @@ class BoutTest {
     }
 
     @Test
+    fun `the settings step the bout length by 30 seconds down to 0_30, and the point cap by one down to 1`() {
+        fun BoutState.step(change: Settings.() -> Settings) = handle(RefereeAction.ChangeSettings(nextSettings.change())).state
+        // From the defaults, 3:00 and 10: five steps down to 0:30 and nine down to 1.
+        val lowest = (1..5).fold(BoutState()) { state, _ -> state.step { stepped(boutLengthSteps = -1) } }
+            .let { state -> (1..9).fold(state) { it, _ -> it.step { stepped(pointCapSteps = -1) } } }
+
+        assertEquals(30.seconds, lowest.nextSettings.boutLength)
+        assertEquals(1, lowest.nextSettings.pointCap)
+
+        val further = lowest.step { stepped(boutLengthSteps = -1, pointCapSteps = -1) }
+
+        assertEquals(30.seconds, further.nextSettings.boutLength)
+        assertEquals(1, further.nextSettings.pointCap)
+
+        val raised = further.step { stepped(boutLengthSteps = 1, pointCapSteps = 1) }
+
+        assertEquals(1.minutes, raised.nextSettings.boutLength)
+        assertEquals(2, raised.nextSettings.pointCap)
+    }
+
+    @Test
     fun `a bout length and point cap changed before the bout has begun apply to that bout`() {
         val changed = BoutState().handle(RefereeAction.SwapSides).state
             .handle(RefereeAction.ChangeSettings(Settings(boutLength = 90.seconds, pointCap = 5)))
