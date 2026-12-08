@@ -315,7 +315,8 @@ class PoolTest {
             val nextLaunch = Scoreboard(InMemoryBoutStore(store.text, store.results, unreadable)) {}
 
             assertNull(nextLaunch.pool)
-            assertEquals(bout, nextLaunch.bout)
+            // The count of exchanges ended is not written out.
+            assertEquals(bout.copy(exchange = 0), nextLaunch.bout)
             assertEquals(results, nextLaunch.results)
             nextLaunch.handle(RefereeAction.NameFencer(Fencer.RED, "Zed"))
             assertEquals("Zed", nextLaunch.bout.names[Fencer.RED])

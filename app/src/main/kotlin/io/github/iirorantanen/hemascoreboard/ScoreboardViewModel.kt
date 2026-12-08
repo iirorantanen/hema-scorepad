@@ -53,6 +53,8 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
                 if (it.nextSettings.ruleset == Ruleset.NORDIC_3_2) judges.publish(it) else judges.stopHosting()
             }
         }
+        judges.onJudges = { handle(RefereeAction.ConnectJudges(it)) }
+        judges.onCall = { judge, text -> handle(RefereeAction.SendCall(judge, text)) }
     }
 
     fun handle(action: RefereeAction) {
