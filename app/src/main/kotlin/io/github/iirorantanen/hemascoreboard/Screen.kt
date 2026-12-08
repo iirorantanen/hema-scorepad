@@ -1,10 +1,15 @@
 package io.github.iirorantanen.hemascoreboard
 
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.os.Build
 import android.text.format.DateFormat
 import android.view.KeyEvent
 import android.view.WindowInsetsController
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,6 +52,8 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -190,9 +197,15 @@ private fun Modifier.flash(colour: Color?) = drawWithContent {
     if (colour != null) drawRect(colour)
 }
 
-/** Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. */
+/** True on a judge's device while it follows a scoreboard: a half, the bout timer, Double and Warning take no tap. */
+private val LocalJudging = staticCompositionLocalOf { false }
+
+/**
+ * Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. While this device
+ * judges a scoreboard, it draws that scoreboard's bout read-only instead, with no flash and no settings.
+ */
 @Composable
-fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl) {
+fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
     // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
     val theme = Theme.STANDARD
     val view = LocalView.current
@@ -204,11 +217,20 @@ fun Screen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, r
             view.windowInsetsController?.setSystemBarsAppearance(if (theme == Theme.LIGHT) light else 0, light)
         }
     }
-    CompositionLocalProvider(LocalPalette provides theme.palette) { ThemedScreen(bout, flash, onAction, results, pool) }
+    val judging = judges.judging
+    CompositionLocalProvider(LocalPalette provides theme.palette, LocalJudging provides (judging != null)) {
+        if (judging == null) {
+            ThemedScreen(bout, flash, onAction, results, pool, judges)
+        } else {
+            // A placeholder of 0–0 under the scoreboard's ruleset until its bout arrives, within a second of joining.
+            val judged = judging.shown ?: BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
+            ThemedScreen(judged, null, { if (it == RefereeAction.SwapSides) judges.swap() }, results, pool, judges)
+        }
+    }
 }
 
 @Composable
-private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl) {
+private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
     val palette = palette
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -220,6 +242,8 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
     var poolNames by rememberSaveable(stateSaver = enteredNamesSaver) { mutableStateOf(List(FEWEST_IN_POOL) { "" }) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
+    var judgeABout by rememberSaveable { mutableStateOf(false) }
+    val judging = judges.judging
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
@@ -243,6 +267,20 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout.timeRemaining, bout.timerRunning, bout.inLastExchange, onAction)
+        if (judging != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = if (judging.disconnected) "Disconnected" else "Judging scoreboard ${judging.number}",
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = dialogText,
+                )
+                Control("Leave", "Leave the scoreboard and return to this device's bout", onClick = judges::leave)
+            }
+        }
         // Small controls in their own bar. The top padding is a dead strip, so a tap slightly high
         // on a control, or slightly low on the timer, lands on nothing. Controls that do not fit
         // one row at their full size wrap onto a second row of the control bar, and the halves give up its height.
@@ -255,15 +293,21 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
                 ),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Control("Undo", "Undo the most recent entry", outlined = false) { onAction(RefereeAction.Undo) }
-            Control("Log", "Show the point log", outlined = false) { showLog = true }
+            // A judge's device holds Swap alone, which swaps only its own display.
+            if (judging == null) {
+                Control("Undo", "Undo the most recent entry", outlined = false) { onAction(RefereeAction.Undo) }
+                Control("Log", "Show the point log", outlined = false) { showLog = true }
+            }
             Control("Swap", "Swap sides", outlined = false) { onAction(RefereeAction.SwapSides) }
-            Control("New bout", "Start a new bout", outlined = false) { showNewBoutConfirmation = true }
-            // A glyph, not the word, so five controls fit in one row: measured on 2026-11-30 at 320dp up to
-            // font scale 1.0 and at 411dp up to 1.5, portrait.
-            Control("⚙", "Open the settings", outlined = false) { showSettings = true }
+            if (judging == null) {
+                Control("New bout", "Start a new bout", outlined = false) { showNewBoutConfirmation = true }
+                // A glyph, not the word, so five controls fit in one row: measured on 2026-11-30 at 320dp up to
+                // font scale 1.0 and at 411dp up to 1.5, portrait.
+                Control("⚙", "Open the settings", outlined = false) { showSettings = true }
+            }
         }
     }
+    if (judging != null) return
     val volumeButtonsScore = bout.volumeButtonsScore
     if (showLog) PointLog(bout, volumeButtonsScore) { showLog = false }
     if (showSettings) {
@@ -280,7 +324,12 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
             }) { showPool = false }
             editing != null -> RulesetEditor(bout, editing, volumeButtonsScore, { rulesetEditing = it }, onAction) { rulesetEditing = null }
             addingSharedRuleset -> AddSharedRuleset(bout, volumeButtonsScore, onAction) { addingSharedRuleset = false }
-            else -> SettingsDialog(bout, pool.pool, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }) {
+            // Joining shows the scoreboard joined, in place of this device's bout.
+            judgeABout -> JudgeABout(judges, volumeButtonsScore, onJoined = {
+                judgeABout = false
+                showSettings = false
+            }) { judgeABout = false }
+            else -> SettingsDialog(bout, pool.pool, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = true }) {
                 showSettings = false
             }
         }
@@ -339,6 +388,8 @@ private fun SettingsDialog(
     onShowPool: () -> Unit,
     onEditRuleset: (RulesetEditing) -> Unit,
     onAddSharedRuleset: () -> Unit,
+    judges: JudgeLink,
+    onJudgeABout: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val settings = bout.nextSettings
@@ -404,6 +455,12 @@ private fun SettingsDialog(
             }
             Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
             Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
+            // From Android 12: before it, scanning also needs the location permission, which #164 brings.
+            if (Build.VERSION.SDK_INT >= 31) {
+                if (settings.ruleset == Ruleset.NORDIC_3_2) Judges(bout, judges)
+                // Opens in place of the settings, as Licences does.
+                Control("Judge a bout", "Find a scoreboard to judge", onClick = onJudgeABout)
+            }
             // Each opens in place of the settings, as Licences does.
             Control("Results", "Show the results", onClick = onShowResults)
             Control("Pool", "Open the pool", onClick = onShowPool)
@@ -426,6 +483,79 @@ private fun SettingsDialog(
             )
             Row {
                 SettingsText.entries.forEach { text -> Control(text.title, "Show the ${text.what}") { onShowText(text) } }
+            }
+        }
+    }
+}
+
+/**
+ * Asks for [permissions] and for Bluetooth to be switched on, then calls [onReady]. Returns what starts the asking.
+ * A refusal, or a phone with no Bluetooth, calls [onProblem] with the line to show instead.
+ */
+@Composable
+private fun rememberBluetooth(permissions: Array<String>, noBluetooth: String, onProblem: (String) -> Unit, onReady: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val adapter = remember { context.getSystemService(BluetoothManager::class.java)?.adapter }
+    val switchOn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (adapter?.isEnabled == true) onReady() else onProblem("Bluetooth is off")
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        when {
+            !granted.values.all { it } -> onProblem("The Bluetooth permission is needed")
+            adapter?.isEnabled == true -> onReady()
+            else -> switchOn.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        }
+    }
+    return { if (adapter == null) onProblem(noBluetooth) else ask.launch(permissions) }
+}
+
+/** The Judges switch, the scoreboard's number while it is on, the judge connected, and why it could not be switched on. */
+@Composable
+private fun Judges(bout: BoutState, judges: JudgeLink) {
+    var problem by remember { mutableStateOf<String?>(null) }
+    val start = rememberBluetooth(arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT), CANNOT_HOST, { problem = it }) {
+        problem = null
+        judges.host(bout)
+    }
+    val number = judges.number
+    Setting(name = "Judges", on = number != null, onSwitch = { if (it) start() else judges.stopHosting() })
+    if (number != null) {
+        BasicText(text = "Scoreboard $number", style = dialogText)
+        BasicText(text = if (judges.judgeConnected) "Judge 1" else "No judge yet", modifier = Modifier.padding(top = 4.dp), style = dialogNote)
+    }
+    (problem ?: judges.hostProblem)?.let { BasicText(text = it, style = dialogNote) }
+}
+
+/**
+ * Judge a bout, in place of the settings: the scoreboards with Judges on nearby, each by its number. One that is full or
+ * speaks another link version shows why, and cannot be joined. A tap on another joins it, and [onJoined] follows.
+ */
+@Composable
+private fun JudgeABout(judges: JudgeLink, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
+    var problem by remember { mutableStateOf<String?>(null) }
+    val start = rememberBluetooth(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), "This phone has no Bluetooth", { problem = it }) {
+        judges.scan()
+    }
+    LaunchedEffect(Unit) { start() }
+    DisposableEffect(Unit) { onDispose { judges.stopScan() } }
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            BasicText(text = "Judge a bout", style = dialogTitle)
+            problem?.let { BasicText(text = it, modifier = Modifier.padding(top = 12.dp), style = dialogNote) }
+            if (problem == null && judges.nearby.isEmpty()) BasicText(text = "Looking for scoreboards with Judges on", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+            judges.nearby.values.sortedBy { it.number }.forEach { scoreboard ->
+                val why = when {
+                    !scoreboard.sameRelease -> "Different release"
+                    scoreboard.full -> "Full: one judge"
+                    else -> null
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Control("Scoreboard ${scoreboard.number}", "Judge scoreboard ${scoreboard.number}", enabled = why == null) {
+                        judges.join(scoreboard)
+                        onJoined()
+                    }
+                    why?.let { BasicText(text = it, style = dialogNote) }
+                }
             }
         }
     }
@@ -1179,7 +1309,7 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
         // clickable comes before the padding so the whole bar is the tap target.
         Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = if (running) "Pause the bout timer" else "Start the bout timer") {
+            .clickable(enabled = !LocalJudging.current, onClickLabel = if (running) "Pause the bout timer" else "Start the bout timer") {
                 onAction(RefereeAction.ToggleTimer)
             }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
@@ -1215,7 +1345,9 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
 @Composable
 private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
     val score = bout.score(fencer)
-    val hits = bout.settings.ruleset.hits
+    val judging = LocalJudging.current
+    // A judge's device shows no zones: the referee enters the hits.
+    val hits = if (judging) emptyList() else bout.settings.ruleset.hits
     val name = bout.names[fencer]
     // The height of the double control, from its padding, minimum height and text in DoubleControl, at the referee's font size.
     val doubleControlHeight = 8.dp + maxOf(40.dp, with(LocalDensity.current) { 24.sp.toDp() })
@@ -1240,6 +1372,7 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                 .weight(1f)
                 .fillMaxWidth()
                 .combinedClickable(
+                    enabled = !judging,
                     // Under a ruleset with hits the bout rules award nothing for this tap: the zones enter hits.
                     onClickLabel = if (hits.isEmpty()) "Award a point to ${fencer.label}" else null,
                     onLongClickLabel = deduct,
@@ -1359,6 +1492,7 @@ private fun ConfirmExchange(hits: Map<Fencer, Int>, onAction: (RefereeAction) ->
 /** Records a double, and shows the bout's count of doubles. */
 @Composable
 private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
+    val judging = LocalJudging.current
     BasicText(
         text = "Double $doubles",
         modifier = modifier
@@ -1366,9 +1500,9 @@ private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modif
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .background(palette.surface)
             .outline(palette)
-            .clickable(onClickLabel = "Record a double", role = Role.Button) { onAction(RefereeAction.RecordDouble) }
+            .clickable(enabled = !judging, onClickLabel = "Record a double", role = Role.Button) { onAction(RefereeAction.RecordDouble) }
             // In the name, not only the hint, which a screen reader can be set to skip.
-            .semantics { contentDescription = "Double $doubles, record a double" }
+            .semantics { contentDescription = if (judging) "Double $doubles" else "Double $doubles, record a double" }
             // Half reserves room for this height above the scores: change both together. No taller than a tap target needs: in landscape on a phone, Confirm sits just below it.
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
@@ -1380,6 +1514,7 @@ private fun DoubleControl(doubles: Int, onAction: (RefereeAction) -> Unit, modif
 /** Records a warning for the fencer, and shows the fencer's count of warnings. Styled as [DoubleControl], whose row it shares. [outside] is its half's edge of the display. */
 @Composable
 private fun WarningControl(fencer: Fencer, warnings: Int, outside: WindowInsetsSides, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
+    val judging = LocalJudging.current
     BasicText(
         text = "Warning $warnings",
         modifier = modifier
@@ -1387,9 +1522,9 @@ private fun WarningControl(fencer: Fencer, warnings: Int, outside: WindowInsetsS
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + outside))
             .background(palette.surface)
             .outline(palette)
-            .clickable(onClickLabel = "Record a warning for ${fencer.label}", role = Role.Button) { onAction(RefereeAction.RecordWarning(fencer)) }
+            .clickable(enabled = !judging, onClickLabel = "Record a warning for ${fencer.label}", role = Role.Button) { onAction(RefereeAction.RecordWarning(fencer)) }
             // In the name, not only the hint, which a screen reader can be set to skip.
-            .semantics { contentDescription = "${fencer.label} warning $warnings, record a warning for ${fencer.label}" }
+            .semantics { contentDescription = "${fencer.label} warning $warnings" + if (judging) "" else ", record a warning for ${fencer.label}" }
             // Half reserves room for this size beside and above the scores: change both together.
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)

@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
                 ScoreboardViewModel(
                     BoutStorage(getPreferences(MODE_PRIVATE)),
                     applicationContext.getSystemService(Vibrator::class.java),
+                    JudgeLink(applicationContext),
                 )
             }
         }
@@ -40,7 +41,8 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             val bout = viewModel.bout
-            val running = bout.timerRunning
+            // While judging, this device's own bout waits untouched, its bout timer with it.
+            val running = bout.timerRunning && viewModel.judges.judging == null
             LaunchedEffect(running) {
                 if (!running) return@LaunchedEffect
                 // Frame times are the clock: each frame tells the Scoreboard how long the last one took.
@@ -57,6 +59,7 @@ class MainActivity : ComponentActivity() {
                 viewModel::handle,
                 KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
                 PoolControl(viewModel.pool, viewModel::startPool, viewModel::openPoolBout, viewModel::recordScore, viewModel::endPool),
+                viewModel.judges,
             )
         }
     }
@@ -71,9 +74,10 @@ class MainActivity : ComponentActivity() {
         else -> null
     }
 
-    /** The fencer the bout rules give the volume button at the moment, or null while the volume buttons do not score. */
+    /** The fencer the bout rules give the volume button at the moment, or null while the volume buttons do not score, as while judging. */
     @Suppress("DEPRECATION") // Activity.getDisplay needs API 30.
-    private fun fencer(button: VolumeButton): Fencer? = viewModel.bout.fencerFor(button, windowManager.defaultDisplay.rotation)
+    private fun fencer(button: VolumeButton): Fencer? =
+        viewModel.bout.fencerFor(button, windowManager.defaultDisplay.rotation).takeIf { viewModel.judges.judging == null }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val button = volumeButton(keyCode)

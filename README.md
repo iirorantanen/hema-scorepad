@@ -17,6 +17,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - The sound, switched on in the settings, lets the fencers hear the last exchange and the end of the bout.
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
 - Warnings, switched on in the settings, are recorded for a fencer with one tap and counted on that fencer's half.
+- Judges: under Nordic 3–2, one judge follows the bout read-only on their own phone, connected over Bluetooth, without the fencers' names. Android 12 and later.
 - Undo takes back the most recent entry, and the point log lists every point, deduction, exchange, double and warning that stands, and can be shared as text.
 - Results keeps the final score of each bout, with the fencers' names, to look up after the session. One result or all of them can be deleted.
 - A pool of three to eight fencers: the scoreboard sets the bout order, opens each bout with the two names, and totals the recorded scores in the pool table.
@@ -74,7 +75,7 @@ On an Android phone, in Chrome:
 
 Open the scoreboard once from the home screen while the phone still has a network connection. A phone can keep the files for the home screen apart from those of the browser.
 
-An iPhone gives no vibration, so a signal shows there only with the flash switched on, and the last exchange and the end of the bout are heard there with the sound switched on. The behaviour reference lists [the other differences](docs/behaviour.md#browser-version).
+An iPhone gives no vibration, so a signal shows there only with the flash switched on, and the last exchange and the end of the bout are heard there with the sound switched on. No judges: they connect only in the Android app. The behaviour reference lists [the other differences](docs/behaviour.md#browser-version).
 
 ## Development
 
