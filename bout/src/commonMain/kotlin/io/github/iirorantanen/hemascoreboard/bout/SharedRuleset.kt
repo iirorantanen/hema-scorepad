@@ -80,6 +80,6 @@ fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
     // The first name that is free, or that an equal ruleset already has, so pasting the same text again adds nothing.
     val named = generateSequence(1) { it + 1 }
         .map { n -> ruleset.copy(label = if (n == 1) ruleset.label else "${cutName(ruleset.label, LONGEST_NAME - " $n".length)} $n") }
-        .first { named -> named in rulesets || rulesets.none { it.label == named.label } }
-    return if (named in rulesets) SharedRulesetReading.AlreadyOnDevice(named) else SharedRulesetReading.Adds(named)
+        .first { named -> named in held || held.none { it.label == named.label } }
+    return if (named in held) SharedRulesetReading.AlreadyOnDevice(named) else SharedRulesetReading.Adds(named)
 }
