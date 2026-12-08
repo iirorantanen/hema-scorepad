@@ -66,6 +66,9 @@
       <button id="deduct-red" aria-label="Deduct a point from Red">Deduct from Red</button>
       <button id="deduct-blue" aria-label="Deduct a point from Blue">Deduct from Blue</button>
     </div>
+    <!-- Where the browser has no share sheet, Share copies the point log and Screen.kt says so here. Never hidden, so a
+         screen reader announces the text. -->
+    <p id="point-log-copied" class="note" role="status"></p>
     <!-- A phone without a back button, and a screen reader, need a control that closes the point log. -->
     <form method="dialog">
       <button type="button" id="share-point-log" aria-label="Share the point log as text">Share</button>
