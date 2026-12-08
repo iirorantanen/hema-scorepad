@@ -231,7 +231,9 @@ dialog input:not([type]), dialog textarea {
 dialog textarea { width: 100%; margin-top: 12px; padding: 8px; resize: vertical; }
 /* The last control of a row stays at its end, whether or not the others are shown. */
 dialog form, .row { display: flex; }
-dialog form { padding-top: 12px; }
+dialog form, #deduct { padding-top: 12px; }
+/* The two share one row, each half of it, and a label too long for its half wraps inside its control. */
+#deduct > button { flex: 1 1 0; }
 dialog form > :last-child, .row > :last-child { margin-inline-start: auto; }
 /* A row whose controls stay together, wrapping onto more rows where they do not fit: the ruleset choice and the editor's rows. */
 .wrap { flex-wrap: wrap; }

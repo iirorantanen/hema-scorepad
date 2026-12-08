@@ -48,6 +48,11 @@
   <div>
     <h1 id="point-log-title"></h1>
     <ol id="points"></ol>
+    <!-- A deduction without a hold, for a keyboard, a screen reader or a referee who cannot hold a touch. Red first, whatever the side arrangement. -->
+    <div id="deduct" class="row">
+      <button id="deduct-red" aria-label="Deduct a point from Red">Deduct from Red</button>
+      <button id="deduct-blue" aria-label="Deduct a point from Blue">Deduct from Blue</button>
+    </div>
     <!-- A phone without a back button, and a screen reader, need a control that closes the point log. -->
     <form method="dialog">
       <button type="button" id="share-point-log" aria-label="Share the point log as text">Share</button>
