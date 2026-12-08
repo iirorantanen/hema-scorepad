@@ -109,20 +109,21 @@
       </div>
       <!-- Where the browser has no share sheet, Share copies the shared ruleset and Screen.kt says so here. Never hidden, so a screen reader announces the text. -->
       <p id="ruleset-copied" class="note" role="status"></p>
-      <!-- A setting with a switch: its name and the switch, then, while it is on, a step down, its value and a step up. -->
+      <!-- A setting with a switch: its name and the switch, then, while it is on, a step down, its value and a step up.
+           Screen.kt writes the bout length's and the point cap's steps and their names from the bout module's. -->
       <label class="switch">Bout length<input type="checkbox" role="switch" id="bout-length-switch"></label>
       <div id="bout-length-steps" class="row steps">
-        <button id="bout-length-down" aria-label="Lower the bout length by 30 s">−30 s</button>
+        <button id="bout-length-down"></button>
         <output id="bout-length-value"></output>
-        <button id="bout-length-up" aria-label="Raise the bout length by 30 s">+30 s</button>
+        <button id="bout-length-up"></button>
       </div>
       <label class="switch" id="point-cap-row">Point cap<input type="checkbox" role="switch" id="point-cap-switch"></label>
       <!-- In the point cap's place under a ruleset with hit points, which are always on, so with no switch. -->
       <p id="point-cap-hit-points" hidden>Hit points</p>
       <div id="point-cap-steps" class="row steps">
-        <button id="point-cap-down" aria-label="Lower the point cap by 1">−1</button>
+        <button id="point-cap-down"></button>
         <output id="point-cap-value"></output>
-        <button id="point-cap-up" aria-label="Raise the point cap by 1">+1</button>
+        <button id="point-cap-up"></button>
       </div>
       <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
       <label class="switch">Warnings<input type="checkbox" role="switch" id="warnings-switch"></label>
@@ -179,16 +180,16 @@
     <p class="note">Doubles count with doubles switched on in the settings.</p>
     <label class="switch">Bout length<input type="checkbox" role="switch" id="ruleset-bout-length-switch"></label>
     <div id="ruleset-bout-length-steps" class="row steps">
-      <button id="ruleset-bout-length-down" aria-label="Lower the bout length by 30 s">−30 s</button>
+      <button id="ruleset-bout-length-down"></button>
       <output id="ruleset-bout-length-value"></output>
-      <button id="ruleset-bout-length-up" aria-label="Raise the bout length by 30 s">+30 s</button>
+      <button id="ruleset-bout-length-up"></button>
     </div>
     <label class="switch" id="ruleset-point-cap-row">Point cap<input type="checkbox" role="switch" id="ruleset-point-cap-switch"></label>
     <p id="ruleset-point-cap-hit-points" hidden>Hit points</p>
     <div id="ruleset-point-cap-steps" class="row steps">
-      <button id="ruleset-point-cap-down" aria-label="Lower the point cap by 1">−1</button>
+      <button id="ruleset-point-cap-down"></button>
       <output id="ruleset-point-cap-value"></output>
-      <button id="ruleset-point-cap-up" aria-label="Raise the point cap by 1">+1</button>
+      <button id="ruleset-point-cap-up"></button>
     </div>
     <!-- Why Save is unavailable, while it is. -->
     <p id="ruleset-problem" class="note"></p>
