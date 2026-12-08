@@ -378,6 +378,118 @@ class PoolTest {
         assertNull(Scoreboard(store) {}.pool!!.onScoreboard)
     }
 
+    // The pool's settings, started in one tab, and the other tab's own, chosen before the pool started.
+    private val poolSettings = Settings(boutLength = 2.minutes, pointCap = 7, doublesOn = true)
+    private val ownSettings = Settings(ruleset = Ruleset.NORDIC_3_2, flashOn = true)
+
+    private fun twoTabs(store: InMemoryBoutStore = InMemoryBoutStore()): Pair<Scoreboard, Scoreboard> {
+        val one = Scoreboard(store) {}
+        val other = Scoreboard(store) {}
+        one.handle(RefereeAction.ChangeSettings(poolSettings))
+        other.handle(RefereeAction.ChangeSettings(ownSettings))
+        return one to other
+    }
+
+    @Test
+    fun `in a second tab a pool bout is fenced under the pool's settings, and the tab's next settings show them`() {
+        val (one, other) = twoTabs()
+        one.startPool(names.take(3))
+
+        // A bout not begun takes them at once, as a settings change does.
+        assertEquals(poolSettings.copy(flashOn = true), other.bout.settings)
+        val bout = other.openPoolBout(1)
+
+        assertEquals(poolSettings.copy(flashOn = true), bout.settings)
+        assertEquals(poolSettings.copy(flashOn = true), other.bout.nextSettings)
+    }
+
+    @Test
+    fun `in a second tab a plain New bout while the pool is open is under the pool's settings`() {
+        val (one, other) = twoTabs()
+        one.startPool(names.take(3))
+
+        other.handle(RefereeAction.ChangeSettings(Settings(ruleset = Ruleset.NORDIC_3_2, pointCap = 3)))
+        val bout = other.handle(RefereeAction.NewBout)
+
+        assertEquals(poolSettings, bout.settings)
+    }
+
+    @Test
+    fun `in a second tab a tournament's pool bout is fenced under the tournament's settings`() {
+        val (one, other) = twoTabs()
+        one.startPool(listOf("Anna", "Bertil", "Cecilia", "David", "Eva", "Frida"), pools = 2)
+
+        assertEquals(poolSettings.copy(flashOn = true), other.openPoolBout(0, pool = 1).settings)
+    }
+
+    @Test
+    fun `a bout the second tab had begun before the pool started keeps its settings until New bout, with the pool's as its next settings`() {
+        val (one, other) = twoTabs()
+        fun scoreThree() = listOf(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.ConfirmExchange).forEach { other.handle(it) }
+        scoreThree()
+        val begun = other.bout.settings
+        one.startPool(names.take(3))
+
+        // A hit of 3 scores only under Nordic 3–2, the bout's own ruleset.
+        scoreThree()
+        assertEquals(begun, other.bout.settings)
+        assertEquals(6, other.bout.score(Fencer.RED))
+        assertEquals(poolSettings.copy(flashOn = true), other.bout.nextSettings)
+
+        assertEquals(poolSettings.copy(flashOn = true), other.handle(RefereeAction.NewBout).settings)
+    }
+
+    @Test
+    fun `at launch the next settings are the pool's, whichever tab stored its bout last, and when the stored bout cannot be read`() {
+        val store = InMemoryBoutStore()
+        val (one, _) = twoTabs(store)
+        one.startPool(names.take(3))
+
+        assertEquals(poolSettings.copy(flashOn = true), Scoreboard(store) {}.bout.nextSettings)
+        assertEquals(poolSettings, Scoreboard(InMemoryBoutStore("not a bout", pool = store.pool)) {}.bout.nextSettings)
+
+        // The tab that started the pool stores its bout last.
+        one.handle(RefereeAction.SwapSides)
+        assertEquals(poolSettings, Scoreboard(store) {}.bout.nextSettings)
+    }
+
+    @Test
+    fun `a pool under a custom ruleset the second tab does not hold is chosen and listed there, not saved, and stays chosen after End pool`() {
+        val store = InMemoryBoutStore()
+        val one = Scoreboard(store) {}
+        val other = Scoreboard(store) {}
+        val custom = Ruleset("Club rules", hits = listOf(2, 1), pointCap = 6)
+        one.handle(RefereeAction.SaveRuleset(custom))
+        one.startPool(names.take(3))
+
+        assertEquals(custom, other.bout.nextSettings.ruleset)
+        assertEquals(custom, other.bout.rulesets.last())
+        assertEquals(emptyList(), other.bout.customRulesets)
+        assertEquals(null, other.bout.rulesetNameProblem("Club rules", null))
+
+        other.endPool()
+        // A reload of the other tab, which stored its bout when it met the pool.
+        assertEquals(custom, Scoreboard(store) {}.bout.nextSettings.ruleset)
+        other.handle(RefereeAction.ChangeSettings(other.bout.nextSettings.copy(flashOn = true)))
+        assertEquals(custom, other.bout.nextSettings.ruleset)
+        assertEquals(custom, other.bout.rulesets.last())
+    }
+
+    @Test
+    fun `the pool's custom ruleset, shared, is added in a tab that does not hold it`() {
+        val store = InMemoryBoutStore()
+        val one = Scoreboard(store) {}
+        val other = Scoreboard(store) {}
+        val custom = Ruleset("Club rules", hits = listOf(2, 1), pointCap = 6)
+        one.handle(RefereeAction.SaveRuleset(custom))
+        one.startPool(names.take(3))
+
+        other.handle(RefereeAction.AddSharedRuleset(custom.sharedText()))
+
+        assertEquals(listOf(custom), other.bout.customRulesets)
+        assertEquals(1, other.bout.rulesets.count { it == custom })
+    }
+
     @Test
     fun `with a store that keeps nothing, the pool lasts while the scoreboard runs`() {
         val scoreboard = Scoreboard(object : BoutStore by InMemoryBoutStore() {

@@ -37,11 +37,44 @@ class Scoreboard(
     private val announce: (String) -> Unit = {},
     private val giveSignal: (Signal) -> Unit,
 ) {
+    // The pool or tournament text last written, for a store that keeps nothing, as a browser with site data blocked: it then lasts while the page does.
+    private var poolText: String? = null
+
+    private val stored: String? get() = store.readPool() ?: poolText
+
+    // The last text read as a tournament and what it read as: an action reads the same text several times, and another tab's write changes the text.
+    private var lastRead: Pair<String?, Tournament?>? = null
+
+    private fun readTournament(text: String?): Tournament? =
+        lastRead?.takeIf { it.first == text }?.second ?: tournamentFromText(text).also { lastRead = text to it }
+
+    // The pool or tournament text whose settings the bout last took: the bout is read every frame, and the text changes seldom.
+    private var poolMet: String? = null
+
+    /**
+     * The bout on the scoreboard. While a pool or tournament is open, its next settings are those [Pool.fixed] keeps, from
+     * the first read after it starts, also in a browser tab other than the one that started it, and at launch.
+     */
     // Only a scoreboard with nothing saved starts in simple mode: settings that do not read were a referee's own.
     var bout: BoutState = when (val text = store.read()) {
         null -> BoutState(nextSettings = Settings(simpleModeOn = true))
         else -> BoutState.fromText(text) ?: BoutState.newBoutFromText(text) ?: BoutState()
     }
+        get() {
+            val text = stored
+            if (text != poolMet) {
+                poolMet = text
+                val tournament = readTournament(text)
+                val pools = if (tournament != null) tournament.pools else listOfNotNull(poolFromText(text))
+                val met = pools.firstOrNull()?.let { field.underPool(it.fixed(field.nextSettings)) }
+                // Saved, as every change is, so a reload after the pool ends still has the pool's settings.
+                if (met != null && met != field) {
+                    field = met
+                    store.write(met.toText())
+                }
+            }
+            return field
+        }
         private set
 
     /**
@@ -70,17 +103,6 @@ class Scoreboard(
             elimination.seeds.indices.firstOrNull { elimination.bout(it) == bout.names }
         }
     }
-
-    // The pool or tournament text last written, for a store that keeps nothing, as a browser with site data blocked: it then lasts while the page does.
-    private var poolText: String? = null
-
-    private val stored: String? get() = store.readPool() ?: poolText
-
-    // The last text read as a tournament and what it read as: an action reads the same text several times, and another tab's write changes the text.
-    private var lastRead: Pair<String?, Tournament?>? = null
-
-    private fun readTournament(text: String?): Tournament? =
-        lastRead?.takeIf { it.first == text }?.second ?: tournamentFromText(text).also { lastRead = text to it }
 
     // [pools] with this scoreboard's bout on the scoreboard, while the bout still has that pair's names and has counted
     // since it opened, and none once the elimination has started.

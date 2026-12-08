@@ -370,8 +370,15 @@ data class BoutState(
      */
     val exchange: Int = 0,
 ) {
-    /** The rulesets the referee can choose: the built-in ones, then the custom ones in the order created. */
-    val rulesets: List<Ruleset> get() = Ruleset.builtIn.values + customRulesets
+    /**
+     * The rulesets the referee can choose: the built-in ones, then the custom ones in the order created, then the chosen
+     * one when it is none of them, as a pool another browser tab started under a custom ruleset this tab does not hold.
+     */
+    val rulesets: List<Ruleset>
+        get() = held.let { if (nextSettings.ruleset in it) it else it + nextSettings.ruleset }
+
+    /** The rulesets this scoreboard holds: the built-in ones and the custom ones, without a chosen one it does not hold. */
+    internal val held: List<Ruleset> get() = Ruleset.builtIn.values + customRulesets
 
     /**
      * Why [name] cannot be saved as the name of a custom ruleset, the one [editing] or a new one, or null when it can.
@@ -379,7 +386,7 @@ data class BoutState(
      */
     fun rulesetNameProblem(name: String, editing: Ruleset?): String? {
         val kept = cleanedName(name) ?: return "Name the ruleset"
-        return "A ruleset of this name exists".takeIf { rulesets.any { it != editing && it.label == kept } }
+        return "A ruleset of this name exists".takeIf { held.any { it != editing && it.label == kept } }
     }
 
     /**
@@ -696,6 +703,9 @@ data class BoutState(
             BoutUpdate(if (added == null) this else copy(customRulesets = customRulesets + added), emptyList())
         }
     }
+
+    /** Takes the [fixed] settings of an open pool as [RefereeAction.ChangeSettings] does, keeping their bout length and point cap whatever the ruleset. */
+    internal fun underPool(fixed: Settings): BoutState = if (fixed == nextSettings) this else change(fixed, rulesetChosen = false).state
 
     /** Applies the [changed] settings. [rulesetChosen] says the ruleset is chosen anew, so it brings its bout length and point cap. */
     private fun change(changed: Settings, rulesetChosen: Boolean): BoutUpdate {
