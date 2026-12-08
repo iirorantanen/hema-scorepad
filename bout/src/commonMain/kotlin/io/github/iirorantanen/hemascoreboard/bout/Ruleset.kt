@@ -13,6 +13,8 @@ import kotlin.time.Duration.Companion.seconds
  * each with its switch, are the defaults choosing the ruleset sets; hit points are on whatever the point cap's switch.
  * A double gives both fencers [doublePoints], or under hit points takes them from both, and with [doubleLimitOn] the bout
  * ends, lost by both, once [doubleLimit] doubles stand in the point log. The double limit keeps its value while off.
+ * With hits and [exchangeLimitOn], the bout ends once [exchangeLimit] exchanges, doubles among them, stand in the point
+ * log. The exchange limit keeps its value while off.
  */
 data class Ruleset(
     val label: String,
@@ -26,6 +28,8 @@ data class Ruleset(
     val doubleLimit: Int = 3,
     val doubleLimitOn: Boolean = false,
     val hitPoints: Boolean = false,
+    val exchangeLimit: Int = 10,
+    val exchangeLimitOn: Boolean = false,
 ) {
     companion object {
         val POINTS_ONLY = Ruleset("Points only")
@@ -75,6 +79,9 @@ val DOUBLE_POINTS = 0..9
 /** The values a double limit can have. */
 val DOUBLE_LIMITS = 1..9
 
+/** The values an exchange limit can have. */
+val EXCHANGE_LIMITS = 1..30
+
 /** Whether a custom ruleset is one the bout keeps: a name as [cleanedName] leaves it, and hits and defaults the editor allows. */
 internal val Ruleset.valid: Boolean get() =
     cleanedName(label) == label &&
@@ -85,16 +92,22 @@ internal val Ruleset.valid: Boolean get() =
         pointCap >= LOWEST_POINT_CAP &&
         doublePoints in DOUBLE_POINTS &&
         doubleLimit in DOUBLE_LIMITS &&
+        exchangeLimit in EXCHANGE_LIMITS &&
+        !(exchangeLimitOn && hits.isEmpty()) &&
         !(hitPoints && (eachHitCounts || hits.isEmpty()))
 
 /** Whether the ruleset's double rules are those of a ruleset written before they were: no points and no double limit. */
 internal val Ruleset.plainDoubles: Boolean get() = doubleWords() == Ruleset(label).doubleWords()
 
+/** Whether the ruleset's exchange limit is that of a ruleset written before it was: off at 10. */
+internal val Ruleset.plainExchangeLimit: Boolean get() = exchangeLimitWords() == Ruleset(label).exchangeLimitWords()
+
 /**
  * The words a custom ruleset is written out as: its name with "%" and plain spaces escaped, so it is one word, then
- * [DOUBLE_RULE_WORDS] for its double rules, which releases before them leave unread.
+ * [DOUBLE_RULE_WORDS] for its double rules, which releases before them leave unread, then [EXCHANGE_LIMIT_WORDS] for its
+ * exchange limit, which releases before it leave unread in turn (ADR 0018).
  */
-internal fun Ruleset.toWords(): String = "${toWordsBeforeDoubles()} ${doubleWords()}"
+internal fun Ruleset.toWords(): String = "${toWordsBeforeDoubles()} ${doubleWords()} ${exchangeLimitWords()}"
 
 /**
  * The first [RULESET_WORDS] of [toWords], as releases before the double rules wrote a custom ruleset. The second word is
@@ -108,11 +121,15 @@ internal fun Ruleset.toWordsBeforeDoubles(): String =
 /** The last [DOUBLE_RULE_WORDS] of [toWords]. */
 internal fun Ruleset.doubleWords(): String = "$doublePoints $doubleLimit $doubleLimitOn"
 
+/** The words of the exchange limit, which follow the double rules in [toWords]. */
+internal fun Ruleset.exchangeLimitWords(): String = "$exchangeLimit $exchangeLimitOn"
+
 internal const val RULESET_WORDS = 7
 internal const val DOUBLE_RULE_WORDS = 3
+internal const val EXCHANGE_LIMIT_WORDS = 2
 internal const val HIT_POINTS_WORD = "hitpoints"
 
-/** The custom ruleset [toWords] wrote, from [words]: the first [RULESET_WORDS], then the double rules where they follow. */
+/** The custom ruleset [toWords] wrote, from [words]: the first [RULESET_WORDS], then the double rules and the exchange limit, each where it follows. */
 internal fun readRuleset(words: List<String>): Ruleset {
     val (hits, way, boutLength, timerOn, pointCap) = words
     val ruleset = Ruleset(
@@ -128,7 +145,10 @@ internal fun readRuleset(words: List<String>): Ruleset {
     // Releases before the double rules wrote none: those rulesets give no points for a double and have no double limit.
     // A tail too short to be the double rules is read the same, so it does not cost the ruleset.
     val doubles = words.drop(RULESET_WORDS)
-    return (if (doubles.size < DOUBLE_RULE_WORDS) ruleset else ruleset.copy(doublePoints = doubles[0].toInt(), doubleLimit = doubles[1].toInt(), doubleLimitOn = doubles[2].toBooleanStrict()))
+    val withDoubles = if (doubles.size < DOUBLE_RULE_WORDS) ruleset else ruleset.copy(doublePoints = doubles[0].toInt(), doubleLimit = doubles[1].toInt(), doubleLimitOn = doubles[2].toBooleanStrict())
+    // Releases before the exchange limit wrote none: those rulesets have it off at 10, and a short tail reads the same.
+    val exchanges = doubles.drop(DOUBLE_RULE_WORDS)
+    return (if (exchanges.size < EXCHANGE_LIMIT_WORDS) withDoubles else withDoubles.copy(exchangeLimit = exchanges[0].toInt(), exchangeLimitOn = exchanges[1].toBooleanStrict()))
         .also { require(it.valid) }
 }
 
@@ -149,14 +169,15 @@ fun List<Int>.addHit(): List<Int> =
     (this + ((min() - 1 downTo HIT_VALUES.first).firstOrNull { it !in this } ?: HIT_VALUES.first { it !in this })).sortedDescending()
 
 /**
- * The ruleset editor's bout length and point cap stepped as the settings' are, and what a double gives and the double
- * limit by one, each within its values.
+ * The ruleset editor's bout length and point cap stepped as the settings' are, and what a double gives, the double
+ * limit and the exchange limit by one, each within its values.
  */
-fun Ruleset.stepped(boutLengthSteps: Int = 0, pointCapSteps: Int = 0, doublePointsSteps: Int = 0, doubleLimitSteps: Int = 0): Ruleset = copy(
+fun Ruleset.stepped(boutLengthSteps: Int = 0, pointCapSteps: Int = 0, doublePointsSteps: Int = 0, doubleLimitSteps: Int = 0, exchangeLimitSteps: Int = 0): Ruleset = copy(
     boutLength = boutLength.steppedBoutLength(boutLengthSteps),
     pointCap = pointCap.steppedPointCap(pointCapSteps),
     doublePoints = (doublePoints + doublePointsSteps).coerceIn(DOUBLE_POINTS),
     doubleLimit = (doubleLimit + doubleLimitSteps).coerceIn(DOUBLE_LIMITS),
+    exchangeLimit = (exchangeLimit + exchangeLimitSteps).coerceIn(EXCHANGE_LIMITS),
 )
 
 /**
@@ -174,3 +195,6 @@ val Ruleset.doublePointsText: String get() {
 
 /** The double limit, as the ruleset editor shows it: "1 double" or "3 doubles". */
 val Ruleset.doubleLimitText: String get() = if (doubleLimit == 1) "1 double" else "$doubleLimit doubles"
+
+/** The exchange limit, as the ruleset editor shows it: "1 exchange" or "10 exchanges". */
+val Ruleset.exchangeLimitText: String get() = if (exchangeLimit == 1) "1 exchange" else "$exchangeLimit exchanges"

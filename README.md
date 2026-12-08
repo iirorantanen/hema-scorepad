@@ -11,10 +11,10 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - The display is split into a Red half and a Blue half, each showing that fencer's score, and their name when the referee enters one.
 - Simple mode, on for a new scoreboard, shows only the bout length and the point cap in the settings and scores every bout under Points only. Switched off, the settings reach everything the rest of this list names.
 - Two rulesets are built in: Points only, where the referee awards each point, and Nordic 3–2, where the referee enters each fencer's hit and the scoreboard works out the points.
-- Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, hit points that each hit takes away in place of points, what a double gives, after how many doubles the bout ends, bout length and point cap, and share one with another device as text.
+- Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, hit points that each hit takes away in place of points, what a double gives, after how many doubles or exchanges the bout ends, bout length and point cap, and share one with another device as text.
 - A signal follows each point, or each exchange that gives points: one vibration for Red, two for Blue, so the referee keeps watching the fencers.
 - A bout timer counts down from the bout length, with a signal for the last exchange, or with "Count up" switched on in the settings counts up from 0:00, runs on past the bout length and pauses when the last exchange is entered. Its reading can be corrected while it is paused, and "Pause the bout timer", switched on in the settings, pauses it at each point, hit, deduction, double and warning.
-- A point cap, or a custom ruleset's double limit, ends the bout with a signal and stops the bout timer, which cannot be started again while a score is at the point cap or the doubles are at the double limit.
+- A point cap, or a custom ruleset's double limit or exchange limit, ends the bout with a signal and stops the bout timer, which cannot be started again while a score is at the point cap or the doubles or exchanges are at their limit.
 - The sound, switched on in the settings, lets the fencers hear the last exchange and the end of the bout.
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
 - Warnings, switched on in the settings, are recorded for a fencer with one tap and counted on that fencer's half.

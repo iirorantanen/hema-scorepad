@@ -217,7 +217,7 @@ class PauseSwitchTest {
         listOf(Settings(simpleModeOn = true), Settings(ruleset = counter, warningsOn = true), Settings(ruleset = Ruleset.NORDIC_3_2, flashOn = true)).forEach { settings ->
             listOf(true, false).forEach { on ->
                 // The count-up switch, written after it, left out.
-                val text = settings.copy(pauseOn = on).toText().substringBeforeLast(' ')
+                val text = settings.copy(pauseOn = on).textBeforeExchangeLimit().substringBeforeLast(' ')
 
                 assertEquals("$on", text.substringAfterLast(' '))
                 // A build before the pause switch leaves the last word unread, and so reads settings it wrote with the switch off.

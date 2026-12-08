@@ -116,6 +116,20 @@ class AnnouncementTest {
     }
 
     @Test
+    fun `the exchange that reaches the exchange limit says so after the score`() {
+        val heard = Heard(Settings(ruleset = Ruleset("Two exchanges", hits = listOf(3, 2), exchangeLimit = 2, exchangeLimitOn = true))).apply { exchange(Fencer.RED to 3) }
+
+        assertEquals(listOf("Blue gains 2 points. Red 3, Blue 2. Exchange limit reached"), heard.next { exchange(Fencer.BLUE to 2) })
+    }
+
+    @Test
+    fun `an exchange that takes the last hit point at the exchange limit says no hit points are left`() {
+        val heard = Heard(Settings(pointCap = 6, ruleset = health.copy(exchangeLimit = 2, exchangeLimitOn = true))).apply { exchange(Fencer.RED to 3) }
+
+        assertEquals(listOf("Blue loses 3 hit points. Red 6, Blue 0. No hit points left"), heard.next { exchange(Fencer.RED to 3) })
+    }
+
+    @Test
     fun `under hit points an exchange, a deduction and a double say the hit points lost, and the last one says none are left`() {
         val heard = Heard(Settings(doublesOn = true, ruleset = health, pointCap = 7))
 
