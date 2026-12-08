@@ -13,19 +13,30 @@
 <script>navigator.serviceWorker?.register("sw.js").catch(() => {})</script>
 </head>
 <body>
-<!-- DeviceEffects.kt puts the class "flash" on a half or on main while a flash shows. Screen.kt puts the class of the theme shown on the body. -->
+<!-- DeviceEffects.kt puts the class "flash" on both parts of a half or on main while a flash shows. Screen.kt puts the class of the theme shown on the body. -->
 <!-- Screen.kt fills in the scores, the zones, the bout timer, the accessible names of the halves and the bout timer, the point log
      and the settings, and puts the halves in the order of the side arrangement. -->
 <main>
+  <!-- In display order, top to bottom and left to right, so a screen reader and the Tab key meet them as they show: the
+       warning controls either side of the double control, each half's score part, Confirm, then each half's zones. -->
   <div id="halves">
-    <!-- Each half: the score, the fencer's name above it when the referee entered one, the warning control, shown with the
-         warnings switch on, and, under a ruleset with hits, a zone per hit value. -->
-    <div id="red" class="half red"><button class="score"><span></span><span class="name" dir="auto" hidden></span></button><button class="warning" hidden></button><div class="zones"></div></div>
-    <div id="blue" class="half blue"><button class="score"><span></span><span class="name" dir="auto" hidden></span></button><button class="warning" hidden></button><div class="zones"></div></div>
-    <!-- Between the halves, on the line between the scores and the zones, so it covers no zone. -->
-    <button id="confirm-exchange" hidden>Confirm</button>
+    <!-- At the top corner of each half on the outer side, shown with the warnings switch on. -->
+    <button id="red-warning" class="warning" hidden></button>
     <!-- The double control, on the divider at the top. Shown with the doubles switch on. -->
     <button id="double" hidden></button>
+    <button id="blue-warning" class="warning" hidden></button>
+    <!-- The top part of each half: the score, and the fencer's name above it when the referee entered one. -->
+    <div id="score-row">
+      <div id="red" class="half red"><button class="score"><span></span><span class="name" dir="auto" hidden></span></button></div>
+      <div id="blue" class="half blue"><button class="score"><span></span><span class="name" dir="auto" hidden></span></button></div>
+    </div>
+    <!-- Between the halves, on the line between the scores and the zones, so it covers no zone. -->
+    <button id="confirm-exchange" hidden>Confirm</button>
+    <!-- The bottom part of each half under a ruleset with hits: a zone per hit value. -->
+    <div id="zone-row" hidden>
+      <div id="red-zones" class="half red"><div class="zones"></div></div>
+      <div id="blue-zones" class="half blue"><div class="zones"></div></div>
+    </div>
   </div>
   <!-- The bout timer, with the steps that correct its reading either side of it, shown while it is paused. -->
   <div id="bout-timer">

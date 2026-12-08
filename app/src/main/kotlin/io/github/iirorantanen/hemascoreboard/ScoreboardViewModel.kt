@@ -27,7 +27,14 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     // enough for a double that reaches the point cap, and a mash does not vibrate long after the last tap.
     // The oldest goes first, so the end-of-bout signal, always the newest of its burst, still plays.
     private val signals = Channel<Signal>(3, BufferOverflow.DROP_OLDEST)
-    private val scoreboard = Scoreboard(store) { signals.trySend(it) }
+    private val scoreboard = Scoreboard(store, announce = { announcement = if (announcement == it) "$it " else it }) { signals.trySend(it) }
+
+    /**
+     * The last announcement, for the Screen's live region. The same words twice in a row differ by a trailing no-break
+     * space, so the live region changes and a screen reader says them again.
+     */
+    var announcement by mutableStateOf("")
+        private set
 
     /** The bout the Scoreboard holds, as Compose state so the Screen redraws when it changes. */
     var bout by mutableStateOf(scoreboard.bout)
