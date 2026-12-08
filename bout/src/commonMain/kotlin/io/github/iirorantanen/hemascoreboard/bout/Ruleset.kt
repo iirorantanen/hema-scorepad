@@ -91,7 +91,7 @@ internal val Ruleset.valid: Boolean get() =
 internal val Ruleset.plainDoubles: Boolean get() = doubleWords() == Ruleset(label).doubleWords()
 
 /**
- * The words a custom ruleset is written out as: its name with "%" and spaces escaped, so it is one word, then
+ * The words a custom ruleset is written out as: its name with "%" and plain spaces escaped, so it is one word, then
  * [DOUBLE_RULE_WORDS] for its double rules, which releases before them leave unread.
  */
 internal fun Ruleset.toWords(): String = "${toWordsBeforeDoubles()} ${doubleWords()}"

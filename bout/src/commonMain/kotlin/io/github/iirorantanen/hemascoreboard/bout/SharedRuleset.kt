@@ -59,18 +59,24 @@ fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
     // The last line with the mark, as the naming line before it may start with a name that does.
     val line = text.lines().map { it.trim() }.lastOrNull { it.startsWith(SHARED_RULESET_MARK) }
         ?: return SharedRulesetReading.NotASharedRuleset
-    // A messenger can double a space or make it a tab or a non-breaking one; the name's own spaces are escaped.
-    val words = line.split(' ', '\t', ' ').filter { it.isNotEmpty() }
+    // A messenger can double a space or make it a tab or a non-breaking one.
+    val words = line.split(' ', '\t', Typography.nbsp).filter { it.isNotEmpty() }
     val version = words[0].removePrefix(SHARED_RULESET_MARK).toIntOrNull()
     if (version != null && version > SHARED_RULESET_VERSION) return SharedRulesetReading.NeedsNewerRelease
-    // Version 1 has no double rules, and version 2 has them whole; words after either are left unread.
-    val ruleWords = when (version) {
-        1 -> RULESET_WORDS
-        SHARED_RULESET_VERSION -> RULESET_WORDS + DOUBLE_RULE_WORDS
+    // Version 1 has no double rules, and version 2 has them whole after the name.
+    val doubleWords = when (version) {
+        1 -> 0
+        SHARED_RULESET_VERSION -> DOUBLE_RULE_WORDS
         else -> return SharedRulesetReading.NotASharedRuleset
     }
-    val ruleset = readOrNull { readRuleset(words.drop(1).take(ruleWords).also { require(it.size == ruleWords) }) }
-        ?: return SharedRulesetReading.NotASharedRuleset
+    val rules = words.drop(1)
+    // The name's plain spaces are escaped, so a space left between its words was a non-breaking one, or a messenger's
+    // change of one. Words after the name are therefore read into it: a form that adds words takes the next version.
+    val name = rules.drop(RULESET_WORDS - 1).dropLast(doubleWords).joinToString(Typography.nbsp.toString())
+    val ruleset = readOrNull {
+        require(rules.size >= RULESET_WORDS + doubleWords)
+        readRuleset(rules.take(RULESET_WORDS - 1) + name + rules.takeLast(doubleWords))
+    } ?: return SharedRulesetReading.NotASharedRuleset
     // The first name that is free, or that an equal ruleset already has, so pasting the same text again adds nothing.
     val named = generateSequence(1) { it + 1 }
         .map { n -> ruleset.copy(label = if (n == 1) ruleset.label else "${cutName(ruleset.label, LONGEST_NAME - " $n".length)} $n") }
