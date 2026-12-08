@@ -56,6 +56,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -1448,19 +1449,23 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                BasicText(
-                    text = score.toString(),
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .padding(vertical = if (bout.names.isEmpty()) doubleRoom else 0.dp)
-                        .semantics { contentDescription = "${fencer.label} $score" },
-                    style = TextStyle(color = palette.onHalf(fencer), fontWeight = FontWeight.Bold),
-                    // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
-                    // Under a name it may go smaller, as in landscape on a phone, where the zones leave little height.
-                    softWrap = false,
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = if (bout.names.isEmpty()) 48.sp else 24.sp, maxFontSize = 400.sp, stepSize = 8.sp),
-                )
+                // Seen on the Compose BOM 2026.11.01 (#120): a score whose room changed kept its old size until its digits
+                // changed. So a new score text for each room it can have: the area, the name line and Double's room.
+                key(this@BoxWithConstraints.maxWidth, this@BoxWithConstraints.maxHeight, bout.names, doubleRoom) {
+                    BasicText(
+                        text = score.toString(),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(vertical = if (bout.names.isEmpty()) doubleRoom else 0.dp)
+                            .semantics { contentDescription = "${fencer.label} $score" },
+                        style = TextStyle(color = palette.onHalf(fencer), fontWeight = FontWeight.Bold),
+                        // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
+                        // Under a name it may go smaller, as in landscape on a phone, where the zones leave little height.
+                        softWrap = false,
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = if (bout.names.isEmpty()) 48.sp else 24.sp, maxFontSize = 400.sp, stepSize = 8.sp),
+                    )
+                }
                 // As much room below the score as the name takes above it, so in a tall score area the score shrinks
                 // about its centre and comes no nearer Confirm.
                 if (bout.names.isNotEmpty() && tall) BasicText(text = "", modifier = Modifier.padding(bottom = doubleRoom), style = nameStyle)
