@@ -2,11 +2,13 @@ package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LOST_BY_BOTH
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
@@ -610,7 +612,9 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: ()
         bouts.clear()
         open.order.forEachIndexed { place, names ->
             val against = "${names[Fencer.RED]} against ${names[Fencer.BLUE]}"
-            val recorded = open.scores[place]?.let { score -> Fencer.entries.joinToString("–") { "${score[it]}" } }
+            val recorded = open.scores[place]?.let { score ->
+                Fencer.entries.joinToString("–") { "${score[it]}" } + if (place in open.lostByBoth) LOST_BY_BOTH else ""
+            }
             bouts.appendElement("li") {
                 val button = appendElement("button") {
                     className = "pool-bout"
@@ -639,7 +643,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: ()
                             (appendElement("button") { textContent = "Record score" } as HTMLElement).apply {
                                 setAttribute("aria-label", "Record the score of $against")
                                 onclick = {
-                                    val score = Fencer.entries.joinToString(" – ") { "${names[it]} ${bout.score(it)}" }
+                                    val score = Fencer.entries.joinToString(" – ") { "${names[it]} ${bout.score(it)}" } +
+                                        if (bout.reachedDoubleLimit) DOUBLE_LIMIT_NOTE else ""
                                     ask("Record the score?", score, "Leave the score unrecorded", "Record", "Record the score") { scoreboard.recordScore() }
                                 }
                             }
@@ -689,6 +694,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: ()
         val current = open?.onScoreboard?.let { open.order[it] }
         if (next != null && current != null) {
             val text = Fencer.entries.joinToString(" – ") { "${current[it]} ${bout.score(it)}" } +
+                (if (bout.reachedDoubleLimit) DOUBLE_LIMIT_NOTE else "") +
                 "\nNext: " + Fencer.entries.joinToString(" – ") { next.getValue(it) }
             ask("Record the score and open the next bout?", text, "Leave the score unrecorded", "Next bout", "Record the score and open the next bout") {
                 scoreboard.nextBout()
