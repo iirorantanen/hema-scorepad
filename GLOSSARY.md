@@ -153,7 +153,7 @@ The form of a signal the fencers can hear, from the phone's speaker: one tone pe
 _Avoid_: Buzzer, beep, alert
 
 **Bout timer**:
-A countdown from the bout length that keeps running while points are awarded, until the referee pauses it or the scoreboard leaves the foreground. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length. A bout brought back at the next app launch has it paused.
+A countdown from the bout length that keeps running while points are awarded, until the referee pauses it or the scoreboard leaves the foreground. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length. Once a score has reached the point cap, or under hit points a fencer has none left, it cannot be started, until a deduction or an undo takes every score back below the point cap, or under hit points an undo gives that fencer some back. A bout brought back at the next app launch has it paused.
 _Avoid_: Clock, stopwatch
 
 **Timer correction**:
