@@ -49,7 +49,19 @@ import kotlin.time.Duration.Companion.seconds
 private val Fencer.id get() = name.lowercase()
 
 /** The warning control on the fencer's half. */
-private fun warningControl(fencer: Fencer) = element(fencer.id).querySelector(".warning") as HTMLElement
+private fun warningControl(fencer: Fencer) = element("${fencer.id}-warning")
+
+/** The zones of the fencer's half, in its part below the score. */
+private fun zonesOf(fencer: Fencer) = element("${fencer.id}-zones").firstElementChild as HTMLElement
+
+/**
+ * Has a screen reader say [text], in the live region of index.html. The same words as the last differ by a no-break space
+ * at the end, so the region changes and they are said again.
+ */
+fun announce(text: String) {
+    val region = element("announcement")
+    region.textContent = if (region.textContent == text) "$text " else text
+}
 
 /** The class of the body in index.html that gives the theme's colours. */
 private val Theme.className get() = name.lowercase().replace('_', '-')
@@ -115,7 +127,7 @@ fun showScreen(scoreboard: Scoreboard) {
         warningControl(fencer).onclick = { handle(RefereeAction.RecordWarning(fencer)) }
         // A zone for every hit value a ruleset can have, highest first; draw shows those of the bout's ruleset.
         HIT_VALUES.reversed().forEach { hit ->
-            val zone = half.lastElementChild!!.appendElement("button") { textContent = hit.toString() } as HTMLElement
+            val zone = zonesOf(fencer).appendElement("button") { textContent = hit.toString() } as HTMLElement
             onTapAndHold(
                 zone,
                 onTap = { handle(RefereeAction.EnterHit(fencer, hit)) },
@@ -131,7 +143,7 @@ fun showScreen(scoreboard: Scoreboard) {
             handle(RefereeAction.CorrectTimer(add))
             // The new reading is said after a step, and "Last exchange" with it, as the Android app's live regions say them.
             val bout = scoreboard.bout
-            element("announcement").textContent = "Bout timer ${bout.timeRemaining.reading()}" + if (bout.inLastExchange) ", last exchange" else ""
+            announce("Bout timer ${bout.timeRemaining.reading()}" + if (bout.inLastExchange) ", last exchange" else "")
         }
     }
     element("undo").onclick = { handle(RefereeAction.Undo) }
@@ -280,8 +292,7 @@ private fun draw(bout: BoutState, pool: Pool?) {
         }
         // The style sheet sizes the digits to fit the score's part of the half.
         half.style.setProperty("--digits", score.length.toString())
-        val zones = half.lastElementChild as HTMLElement
-        zones.hidden = hits.isEmpty()
+        val zones = zonesOf(fencer)
         (0 until zones.children.length).map { zones.children.item(it) as HTMLElement }.forEach { zone ->
             val hit = zone.textContent!!.toInt()
             val lit = bout.hits[fencer] == hit
@@ -298,13 +309,21 @@ private fun draw(bout: BoutState, pool: Pool?) {
     double.hidden = !bout.settings.doublesOn
     double.textContent = "Double ${bout.doubles}"
     double.setAttribute("aria-label", "Double ${bout.doubles}, record a double")
-    // The halves are in the page in the order of the side arrangement, so a screen reader meets them left to right.
+    element("zone-row").hidden = hits.isEmpty()
     val halves = element("halves")
     halves.classList.toggle("doubles", bout.settings.doublesOn)
     halves.classList.toggle("warnings", bout.settings.warningsOn)
     halves.classList.toggle("named", bout.names.isNotEmpty())
-    val left = if (bout.sidesSwapped) Fencer.BLUE else Fencer.RED
-    if (halves.firstElementChild!!.id != left.id) halves.insertBefore(element(left.id), halves.firstElementChild)
+    // Each part of the halves is in the page in the order of the side arrangement, so a screen reader and the Tab key meet
+    // them left to right. Moved only when the sides swap: a moved control loses the focus.
+    val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
+    if (element("score-row").firstElementChild!!.id != left.id) {
+        listOf(element(left.id), element("${left.id}-zones")).forEach { it.parentElement!!.prepend(it) }
+        element("double").apply {
+            before(warningControl(left))
+            after(warningControl(right))
+        }
+    }
     drawTimer(bout)
     val fixed = pool != null
     element("bout-note").hidden = !bout.begun || fixed

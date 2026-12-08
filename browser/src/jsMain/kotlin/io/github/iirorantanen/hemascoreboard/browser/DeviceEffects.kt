@@ -7,6 +7,8 @@ import io.github.iirorantanen.hemascoreboard.bout.rhythm
 import io.github.iirorantanen.hemascoreboard.bout.sounded
 import kotlinx.browser.document
 import kotlinx.browser.window
+import org.w3c.dom.Element
+import org.w3c.dom.asList
 
 // Signals given close together play one after another. Three wait behind the one playing:
 // enough for a double that reaches the point cap, and a mash does not vibrate long after the last tap.
@@ -102,11 +104,11 @@ class SignalPlayer(private val flashOn: () -> Boolean, private val soundOn: () -
 
 /** Shows [signal]'s flash in index.html, over the half of the fencer whose point it is or the whole display, or puts it out for null. */
 private fun light(signal: Signal?) {
-    document.querySelector(".flash")?.classList?.remove("flash")
+    document.querySelectorAll(".flash").asList().forEach { (it as Element).classList.remove("flash") }
     if (signal == null) return
-    // The ids of the halves in index.html are the fencers' names.
-    val lit = signal.fencer?.let { document.getElementById(it.name.lowercase()) } ?: document.querySelector("main")
-    lit?.classList?.add("flash")
+    // A half is two parts in index.html: the score's, whose id is the fencer's name, and the zones'.
+    val lit = signal.fencer?.name?.lowercase()?.let { listOf("#$it", "#$it-zones") } ?: listOf("main")
+    lit.forEach { document.querySelector(it)?.classList?.add("flash") }
 }
 
 /**

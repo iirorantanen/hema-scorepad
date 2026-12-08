@@ -132,6 +132,10 @@ _Avoid_: Revert, correction, remove point
 Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap or the doubles reach the double limit. Under a ruleset with hit points, a Red point means Red's hit took hit points from Blue, and the end of the bout comes when a fencer has none left. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
 _Avoid_: Alert, notification, haptic
 
+**Announcement**:
+What the scoreboard tells a screen reader, in words, after a change to the bout: a point, a deduction, an exchange, a double, undo or the end of the bout, with the score after it, as "Red gains a point. Red 3, Blue 2". It is not a signal: it adds no vibration, flash or sound.
+_Avoid_: Notification, alert, signal
+
 **Pulse**:
 One vibration within a signal. A Red point is one pulse, a Blue point two, a deduction three, a double two medium pulses, the last exchange one long pulse and the end of the bout three medium ones. The pulses and the gaps between them are the signal's rhythm, and a flash and a sound follow it: a point flashes its first pulse only.
 _Avoid_: Buzz, beat, tick

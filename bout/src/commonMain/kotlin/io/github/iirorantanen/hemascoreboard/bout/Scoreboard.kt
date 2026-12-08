@@ -27,9 +27,15 @@ interface BoutStore {
 /**
  * What the referee operates: keeps the current bout, brings it back paused at the next launch, remembers the settings,
  * keeps the results and the pool, and passes each signal on as the bout gives it. [clock] gives the date and time a result is kept.
- * Every change to the bout starts with a call here, so the returned bout is all a screen needs to draw.
+ * [announce] gets each announcement, also one in the words of the one before. Every change to the bout starts with a call
+ * here, so the returned bout is all a screen needs to draw.
  */
-class Scoreboard(private val store: BoutStore, private val clock: Clock = Clock.System, private val giveSignal: (Signal) -> Unit) {
+class Scoreboard(
+    private val store: BoutStore,
+    private val clock: Clock = Clock.System,
+    private val announce: (String) -> Unit = {},
+    private val giveSignal: (Signal) -> Unit,
+) {
     var bout: BoutState = store.read()?.let { BoutState.fromText(it) ?: BoutState.newBoutFromText(it) } ?: BoutState()
         private set
 
@@ -82,7 +88,11 @@ class Scoreboard(private val store: BoutStore, private val clock: Clock = Clock.
             if (bout.begun) store.writeResults((listOf(bout.result(clock.now())) + results).take(MOST_RESULTS).toText())
             if (pool?.onScoreboard != null) keepPool(pool.copy(onScoreboard = null))
         }
-        return keep(bout.handle(allowed))
+        val before = bout
+        val update = before.handle(allowed)
+        keep(update)
+        before.announcement(allowed, update)?.let(announce)
+        return bout
     }
 
     /** Starts a pool of [names] as entered, when no pool is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout. */
