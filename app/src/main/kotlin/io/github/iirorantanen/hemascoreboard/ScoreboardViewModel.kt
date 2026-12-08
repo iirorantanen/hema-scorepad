@@ -53,9 +53,14 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var tournament by mutableStateOf(scoreboard.tournament)
         private set
 
+    /** Whether Record score is offered, as Compose state. Only a referee action changes it, and each one redraws the pools. */
+    var canRecordScore by mutableStateOf(scoreboard.canRecordScore)
+        private set
+
     private fun drawPools() {
         pools = scoreboard.pools
         tournament = scoreboard.tournament
+        canRecordScore = scoreboard.canRecordScore
     }
 
     /** The signal whose flash shows on the display at the moment, or null. */

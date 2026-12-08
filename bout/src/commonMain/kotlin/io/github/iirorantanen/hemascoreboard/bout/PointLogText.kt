@@ -80,8 +80,8 @@ fun BoutState.shareText(): String {
             header,
             // A named fencer keeps the colour in brackets, as the entries below name fencers by colour: "Anna (Red) 1 – Blue 0".
             Fencer.entries.joinToString(" – ") { fencer -> "${if (fencer in names) "${names[fencer]} (${fencer.label})" else fencer.label} ${score(fencer)}" },
-            "Doubles: $doubles".takeIf { settings.doublesOn },
-            "Warnings: ${Fencer.entries.joinToString(", ") { "${it.label} ${warnings(it)}" }}".takeIf { settings.warningsOn },
+            doublesLine(doubles).takeIf { settings.doublesOn },
+            warningsLine(::warnings).takeIf { settings.warningsOn },
         ) +
             "" + entries
         ).joinToString("\n")

@@ -8,7 +8,6 @@ import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
-import io.github.iirorantanen.hemascoreboard.bout.LOST_BY_BOTH
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
@@ -25,17 +24,24 @@ import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
+import io.github.iirorantanen.hemascoreboard.bout.doublesText
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.nameText
+import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
+import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
+import io.github.iirorantanen.hemascoreboard.bout.recordText
+import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
+import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.dom.appendElement
@@ -692,15 +698,9 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int) -> 
         val bouts = element("pool-bouts")
         bouts.clear()
         open.order.forEachIndexed { place, names ->
-            val against = "${names[Fencer.RED]} against ${names[Fencer.BLUE]}"
+            val against = open.pairText(place)
             val counts = open.counts(place)
-            val recorded = if (!counts) {
-                "Not counted"
-            } else {
-                open.scores[place]?.let { score ->
-                    Fencer.entries.joinToString("–") { "${score[it]}" } + if (place in open.lostByBoth) LOST_BY_BOTH else ""
-                }
-            }
+            val recorded = if (counts) open.recordedText(place) else "Not counted"
             bouts.appendElement("li") {
                 val button = appendElement("button") {
                     className = "pool-bout"
@@ -725,15 +725,13 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int) -> 
                     appendElement("p") {
                         appendElement("span") {
                             className = "note"
-                            textContent = "On the scoreboard: " + Fencer.entries.joinToString("–") { "${bout.score(it)}" }
+                            textContent = bout.onScoreboardText()
                         }
-                        if (bout.begun) {
+                        if (scoreboard.canRecordScore) {
                             (appendElement("button") { textContent = "Record score" } as HTMLElement).apply {
                                 setAttribute("aria-label", "Record the score of $against")
                                 onclick = {
-                                    val score = Fencer.entries.joinToString(" – ") { "${names[it]} ${bout.score(it)}" } +
-                                        if (bout.reachedDoubleLimit) DOUBLE_LIMIT_NOTE else ""
-                                    ask("Record the score?", score, "Leave the score unrecorded", "Record", "Record the score") { scoreboard.recordScore() }
+                                    ask("Record the score?", bout.recordText(), "Leave the score unrecorded", "Record", "Record the score") { scoreboard.recordScore() }
                                 }
                             }
                         }
@@ -878,15 +876,12 @@ private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
             Fencer.entries.forEach { fencer ->
                 appendElement("div") {
                     className = fencer.id
-                    appendElement("span") { textContent = result.names[fencer] ?: fencer.label }
-                    appendElement("span") { textContent = result.scores.getValue(fencer).toString() + if (result.hitPoints) " hit points left" else "" }
+                    appendElement("span") { textContent = result.nameText(fencer) }
+                    appendElement("span") { textContent = result.scoreText(fencer) }
                 }
             }
-            result.doubles?.let { appendElement("div") { textContent = "Doubles: $it" } }
-            // Labelled by colour, Red first, as in the shared text.
-            result.warnings?.let { counts ->
-                appendElement("div") { textContent = "Warnings: " + Fencer.entries.joinToString(", ") { "${it.label} ${counts.getValue(it)}" } }
-            }
+            result.doublesText()?.let { appendElement("div") { textContent = it } }
+            result.warningsText()?.let { appendElement("div") { textContent = it } }
         } as HTMLElement
         onTapAndHold(item, onTap = {}, onHold = { onAsk(result) })
         item.onkeydown = { if (it.key == "Delete") onAsk(result) }

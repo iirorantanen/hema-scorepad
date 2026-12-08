@@ -127,9 +127,6 @@ data class Pool internal constructor(
 private const val LOST_WORD = "lost"
 private const val WITHDRAWN_WORD = "withdrawn"
 
-/** After the recorded score of a bout [Pool.lostByBoth] in the bout order, as it shows and as a screen reader reads it. */
-const val LOST_BY_BOTH = ", lost by both"
-
 /** The line the questions that record a pool bout's score add under its names and scores when it has ended at the double limit. */
 const val DOUBLE_LIMIT_NOTE = "\nLost by both: the double limit was reached."
 
