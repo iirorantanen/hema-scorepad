@@ -10,9 +10,18 @@ val Fencer.label: String get() = when (this) {
 /** Each fencer's hit, as the point log and the confirm control name them: "Red 3, Blue no hit". */
 fun Map<Fencer, Int>.hitsText(): String = Fencer.entries.joinToString(", ") { "${it.label} ${this[it] ?: "no hit"}" }
 
-/** What an entry gave, without an exchange's hits: "Red", "Blue −1", "Blue +1", "Red +3, Blue +2", "No points", "Double", "Double +2 each" or "Red warning". */
+/**
+ * What an entry gave, without an exchange's hits: "Red", "Blue −1", "Blue +1", "Red +3, Blue +2", "No points", "Double",
+ * "Double +2 each" or "Red warning", or under hit points what it took: "Blue −3, Red −2" or "Double −2 each".
+ */
 fun LoggedPoint.label(): String = when {
-    double -> if (points == 0) "Double" else "Double +$points each"
+    double -> when {
+        points == 0 -> "Double"
+        hitPointsLost.isNotEmpty() -> "Double −$points each"
+        else -> "Double +$points each"
+    }
+    // Blue's loss first, as Red's hit took it.
+    hitPointsLost.isNotEmpty() -> Fencer.entries.reversed().filter { it in hitPointsLost }.joinToString(", ") { "${it.label} −${hitPointsLost[it]}" }
     eachHitCounts -> Fencer.entries.filter { it in hits }.joinToString(", ") { "${it.label} +${hits[it]}" }
     fencer == null -> "No points"
     warning -> "${fencer.label} warning"
@@ -31,7 +40,7 @@ fun BoutState.shareText(): String {
     val header = listOfNotNull(
         "HEMA Scorepad — ${settings.ruleset.label}",
         settings.boutLength.reading().takeIf { settings.timerOn },
-        "point cap ${settings.pointCap}".takeIf { settings.pointCapOn },
+        if (settings.ruleset.hitPoints) "hit points ${settings.pointCap}" else "point cap ${settings.pointCap}".takeIf { settings.pointCapOn },
     ).joinToString(", ")
     val entries = log.map { entry ->
         val hits = if (entry.hits.isEmpty()) "" else " (${entry.hits.hitsText()})"

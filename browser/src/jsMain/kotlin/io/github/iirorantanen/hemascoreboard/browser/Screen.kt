@@ -231,6 +231,8 @@ fun showScreen(scoreboard: Scoreboard) {
  */
 private fun draw(bout: BoutState, pool: Pool?) {
     val hits = bout.settings.ruleset.hits
+    // Under hit points a deduction takes a hit point.
+    val point = if (bout.settings.ruleset.hitPoints) "a hit point" else "a point"
     Fencer.entries.forEach { fencer ->
         val score = bout.score(fencer).toString()
         val name = bout.names[fencer]
@@ -238,7 +240,7 @@ private fun draw(bout: BoutState, pool: Pool?) {
         val scoreButton = half.firstElementChild as HTMLElement
         val award = if (hits.isEmpty()) "award a point, " else ""
         val named = name?.let { "$it, " }.orEmpty()
-        scoreButton.setAttribute("aria-label", "$named${fencer.label} $score, ${award}hold to deduct a point from ${fencer.label}")
+        scoreButton.setAttribute("aria-label", "$named${fencer.label} $score, ${award}hold to deduct $point from ${fencer.label}")
         scoreButton.firstElementChild!!.textContent = score
         (scoreButton.lastElementChild as HTMLElement).apply {
             hidden = name == null
@@ -265,7 +267,7 @@ private fun draw(bout: BoutState, pool: Pool?) {
             zone.hidden = hit !in hits
             zone.setAttribute("aria-pressed", lit.toString())
             val action = if (lit) "clear the hit" else "enter the hit"
-            zone.setAttribute("aria-label", "${fencer.label} hit $hit, $action, hold to deduct a point from ${fencer.label}")
+            zone.setAttribute("aria-label", "${fencer.label} hit $hit, $action, hold to deduct $point from ${fencer.label}")
         }
     }
     val confirm = element("confirm-exchange")
@@ -309,7 +311,9 @@ private fun draw(bout: BoutState, pool: Pool?) {
     }
     element("ruleset-copied").textContent = ""
     drawSetting("bout-length", bout.nextSettings.timerOn, bout.nextSettings.boutLength.reading())
-    drawSetting("point-cap", bout.nextSettings.pointCapOn, bout.nextSettings.pointCap.toString())
+    drawPointCap("point-cap", bout.nextSettings.ruleset.hitPoints, bout.nextSettings.pointCapOn, bout.nextSettings.pointCap)
+    // Dimmed with the steps, as the point cap's name is by its disabled switch.
+    element("point-cap-hit-points").style.color = if (fixed) "var(--disabled)" else ""
     drawSetting("flash", bout.nextSettings.flashOn)
     drawSetting("sound", bout.nextSettings.soundOn)
     drawSetting("doubles", bout.nextSettings.doublesOn)
@@ -338,6 +342,16 @@ private fun drawSetting(id: String, on: Boolean, value: String? = null) {
         // Hidden while off, where a step would change a value the referee cannot see. The value is kept while off.
         element("$id-steps").hidden = !on
     }
+}
+
+/** The point cap of [id], or under a ruleset with [hitPoints] the hit points in its place: always on, so with no switch. */
+private fun drawPointCap(id: String, hitPoints: Boolean, on: Boolean, value: Int) {
+    drawSetting(id, on || hitPoints, value.toString())
+    element("$id-row").hidden = hitPoints
+    element("$id-hit-points").hidden = !hitPoints
+    val name = if (hitPoints) "hit points" else "point cap"
+    element("$id-down").setAttribute("aria-label", "Lower the $name by 1")
+    element("$id-up").setAttribute("aria-label", "Raise the $name by 1")
 }
 
 /**
@@ -372,11 +386,13 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("edit-ruleset").onclick = { open(scoreboard.bout.nextSettings.ruleset, scoreboard.bout.nextSettings.ruleset) }
     name.maxLength = LONGEST_NAME
     name.oninput = { edit(draft.copy(label = name.value)) }
-    element("enter-points").onchange = { edit(draft.copy(hits = emptyList())) }
+    // Hit points are a way of scoring hits, so entering points leaves them.
+    element("enter-points").onchange = { edit(draft.copy(hits = emptyList(), hitPoints = false)) }
     element("enter-hits").onchange = { if (draft.hits.isEmpty()) edit(draft.copy(hits = FIRST_HITS)) }
     element("add-hit").onclick = { edit(draft.copy(hits = draft.hits.addHit())) }
-    element("higher-minus-lower").onchange = { edit(draft.copy(eachHitCounts = false)) }
-    element("each-hit-counts").onchange = { edit(draft.copy(eachHitCounts = true)) }
+    element("higher-minus-lower").onchange = { edit(draft.copy(eachHitCounts = false, hitPoints = false)) }
+    element("each-hit-counts").onchange = { edit(draft.copy(eachHitCounts = true, hitPoints = false)) }
+    element("hit-points").onchange = { edit(draft.copy(eachHitCounts = false, hitPoints = true)) }
     element("double-points-down").onclick = { edit(draft.stepped(doublePointsSteps = -1)) }
     element("double-points-up").onclick = { edit(draft.stepped(doublePointsSteps = 1)) }
     element("ruleset-double-limit-down").onclick = { edit(draft.stepped(doubleLimitSteps = -1)) }
@@ -615,7 +631,7 @@ private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
                 appendElement("div") {
                     className = fencer.id
                     appendElement("span") { textContent = result.names[fencer] ?: fencer.label }
-                    appendElement("span") { textContent = result.scores.getValue(fencer).toString() }
+                    appendElement("span") { textContent = result.scores.getValue(fencer).toString() + if (result.hitPoints) " hit points left" else "" }
                 }
             }
             result.doubles?.let { appendElement("div") { textContent = "Doubles: $it" } }
@@ -679,12 +695,17 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     }
     element("add-hit").hidden = hits.isEmpty() || hits.size >= MOST_HITS
     element("ways").hidden = hits.isEmpty()
-    (element("higher-minus-lower") as HTMLInputElement).checked = !draft.eachHitCounts
+    (element("higher-minus-lower") as HTMLInputElement).checked = !draft.eachHitCounts && !draft.hitPoints
     (element("each-hit-counts") as HTMLInputElement).checked = draft.eachHitCounts
+    (element("hit-points") as HTMLInputElement).checked = draft.hitPoints
+    val (doubleDoes, stepName) = if (draft.hitPoints) "takes" to "Take one hit point" else "gives" to "Give one point"
+    element("double-points-label").textContent = "A double $doubleDoes"
+    element("double-points-down").setAttribute("aria-label", "$stepName fewer for a double")
+    element("double-points-up").setAttribute("aria-label", "$stepName more for a double")
     element("double-points-value").textContent = draft.doublePointsText
     drawSetting("ruleset-double-limit", draft.doubleLimitOn, draft.doubleLimitText)
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
-    drawSetting("ruleset-point-cap", draft.pointCapOn, draft.pointCap.toString())
+    drawPointCap("ruleset-point-cap", draft.hitPoints, draft.pointCapOn, draft.pointCap)
     val problem = bout.rulesetNameProblem(draft.label, replacing)
     element("ruleset-problem").apply {
         hidden = problem == null
@@ -730,8 +751,8 @@ private fun drawPointLog(bout: BoutState) {
                 // With the bout timer off there is no reading to show.
                 val reading = if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else ""
                 // An exchange adds its hits on a second line, so each line stays short.
-                // A label too long for one line, as "Red +3, Blue +2", breaks after the comma, never before a "+".
-                textContent = reading + point.label().replace(" +", " +") + if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}"
+                // A label too long for one line, as "Red +3, Blue +2", or "Blue −3, Red −2", breaks after the comma, never before a "+" or "−".
+                textContent = reading + point.label().replace(" +", " +").replace(" −", " −") + if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}"
             }
             appendElement("span") { textContent = "Red ${point.red} – Blue ${point.blue}" }
         }

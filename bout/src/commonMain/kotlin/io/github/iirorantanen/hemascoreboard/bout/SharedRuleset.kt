@@ -2,22 +2,29 @@ package io.github.iirorantanen.hemascoreboard.bout
 
 // A shared ruleset (GLOSSARY.md) goes between releases and between the Android app and the browser version, so every
 // later release reads the form of version 1. A form that cannot stay readable that way gets the next version: version 2
-// adds the double rules, which version 1 would read past.
+// adds the double rules, which version 1 would read past, and hit points, which version 1 cannot read (ADR 0015).
 private const val SHARED_RULESET_MARK = "HSR"
 private const val SHARED_RULESET_VERSION = 2
 
 /**
  * The ruleset as a shared ruleset: a line naming it and HEMA Scorepad, then the ruleset on one line, starting with the
- * version mark. It holds the ruleset only, none of the referee's other settings. A ruleset whose double gives no points
- * and that has no double limit is written in version 1, so the releases before the double rules add it.
+ * version mark. It holds the ruleset only, none of the referee's other settings. A ruleset without hit points whose
+ * double gives no points and that has no double limit is written in version 1, so the releases before the double rules add it.
  */
 fun Ruleset.sharedText(): String = "$label, a ruleset for HEMA Scorepad\n" +
-    if (plainDoubles) "${SHARED_RULESET_MARK}1 ${toWordsBeforeDoubles()}" else "$SHARED_RULESET_MARK$SHARED_RULESET_VERSION ${toWords()}"
+    if (plainDoubles && !hitPoints) "${SHARED_RULESET_MARK}1 ${toWordsBeforeDoubles()}" else "$SHARED_RULESET_MARK$SHARED_RULESET_VERSION ${toWords()}"
 
-/** What the ruleset scores, as Add shared ruleset shows it: "hits 4, 1, higher hit minus lower" or "points entered directly". */
+/**
+ * What the ruleset scores, as Add shared ruleset shows it: "hits 4, 1, higher hit minus lower", "hits 3, 2, each hit
+ * takes hit points" or "points entered directly".
+ */
 private val Ruleset.scoring: String get() = when {
     hits.isEmpty() -> "points entered directly"
-    else -> "hits ${hits.joinToString(", ")}, " + if (eachHitCounts) "each fencer's hit counts" else "higher hit minus lower"
+    else -> "hits ${hits.joinToString(", ")}, " + when {
+        hitPoints -> "each hit takes hit points"
+        eachHitCounts -> "each fencer's hit counts"
+        else -> "higher hit minus lower"
+    }
 }
 
 /** What the scoreboard makes of text pasted into Add shared ruleset, with the [line] it shows. */
