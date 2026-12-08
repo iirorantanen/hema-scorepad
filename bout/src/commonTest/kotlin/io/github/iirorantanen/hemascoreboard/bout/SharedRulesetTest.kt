@@ -8,6 +8,7 @@ import kotlin.time.Duration.Companion.seconds
 private val fourOne = Ruleset("Four one", hits = listOf(4, 1), boutLength = 2.minutes, pointCap = 7)
 private val eachCounts = Ruleset("Each counts", hits = listOf(5, 3, 1), eachHitCounts = true, timerOn = false, pointCap = 5, pointCapOn = false)
 private val counter = Ruleset("Counter 100% 😀", boutLength = 90.seconds, pointCap = 15)
+private val longSword = Ruleset("Long${Typography.nbsp}sword", hits = listOf(4, 1))
 
 /** A bout with each ruleset saved as a custom ruleset, then Points only chosen again. */
 private fun withRulesets(vararg rulesets: Ruleset): BoutState =
@@ -83,6 +84,52 @@ class SharedRulesetTest {
         assertEquals("HSR1 4,1  false\t120000000000 true 7 true Four%20one", mangled.lines().last())
 
         assertEquals(SharedRulesetReading.Adds(fourOne), BoutState().readSharedRuleset(mangled))
+    }
+
+    @Test
+    fun `a name with a non-breaking space reads back whole`() {
+        val text = longSword.sharedText()
+
+        assertEquals(SharedRulesetReading.Adds(longSword), BoutState().readSharedRuleset(text))
+        assertEquals("Long${Typography.nbsp}sword: hits 4, 1, higher hit minus lower", BoutState().readSharedRuleset(text).line)
+        val withDoubles = longSword.copy(doublePoints = 1)
+        assertEquals(SharedRulesetReading.Adds(withDoubles), BoutState().readSharedRuleset(withDoubles.sharedText()))
+    }
+
+    @Test
+    fun `a name with a non-breaking space is matched against the device by the whole name`() {
+        assertEquals(SharedRulesetReading.Adds(longSword), withRulesets(longSword.copy(label = "Long")).readSharedRuleset(longSword.sharedText()))
+        assertEquals(SharedRulesetReading.AlreadyOnDevice(longSword), withRulesets(longSword).readSharedRuleset(longSword.sharedText()))
+        assertEquals(
+            SharedRulesetReading.Adds(longSword.copy(label = "${longSword.label} 2")),
+            withRulesets(longSword.copy(pointCap = 9)).readSharedRuleset(longSword.sharedText()),
+        )
+    }
+
+    @Test
+    fun `a name with a non-breaking space a messenger changed still reads whole`() {
+        listOf(longSword, longSword.copy(doublePoints = 1)).forEach { ruleset ->
+            val text = ruleset.sharedText()
+            listOf(" ", "\t", "  ").forEach { space ->
+                val mangled = text.replace(Typography.nbsp.toString(), space)
+                assertEquals(SharedRulesetReading.Adds(ruleset), BoutState().readSharedRuleset(mangled), mangled)
+                assertEquals(SharedRulesetReading.Adds(ruleset), BoutState().readSharedRuleset(mangled.replace(' ', Typography.nbsp)), mangled)
+            }
+        }
+    }
+
+    @Test
+    fun `a name with a narrow non-breaking space reads back as an equal ruleset`() {
+        val narrow = longSword.copy(label = "Long${Char(0x202F)}sword")
+
+        assertEquals(SharedRulesetReading.Adds(narrow), BoutState().readSharedRuleset(narrow.sharedText()))
+    }
+
+    @Test
+    fun `a ruleset line v1_8 wrote with a non-breaking space in its name reads with the whole name`() {
+        val line = "HSR1 4,1 false 180000000000 true 10 true Long${Typography.nbsp}sword"
+
+        assertEquals(SharedRulesetReading.Adds(longSword), BoutState().readSharedRuleset(line))
     }
 
     @Test
