@@ -1,0 +1,344 @@
+package io.github.iirorantanen.hemascoreboard
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothGattServer
+import android.bluetooth.BluetoothGattServerCallback
+import android.bluetooth.BluetoothGattService
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelUuid
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.JUDGE_LINK_VERSION
+import io.github.iirorantanen.hemascoreboard.bout.judgeText
+import io.github.iirorantanen.hemascoreboard.bout.judgedBout
+import java.util.UUID
+import kotlin.random.Random
+
+/** What a scoreboard with Judges on advertises, and a judge's device scans for. Every release keeps it, so "Different release" can show. */
+private val SERVICE = ParcelUuid.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46")
+
+/** The bout as [judgeText] writes it: read, and notified at each change. */
+private val BOUT = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d47")
+
+/** The descriptor a client writes to receive notifications, Bluetooth's own. */
+private val NOTIFICATIONS = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+
+const val CANNOT_HOST = "This phone cannot host judges"
+
+/** A scoreboard with Judges on, as a judge's device finds it nearby. */
+class NearbyScoreboard(val device: BluetoothDevice, val number: Int, val full: Boolean, val sameRelease: Boolean)
+
+/** The scoreboard a judge's device follows: its [number], its bout once one arrived, and the judge's own side arrangement. */
+data class Judging(val number: Int, val bout: BoutState? = null, val sidesSwapped: Boolean? = null, val disconnected: Boolean = false) {
+    /** The bout as the judge's display shows it, or null before the first arrived. */
+    val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped)
+}
+
+/**
+ * The Bluetooth LE link between a referee's scoreboard and one judge's device (ADR 0011). Hosting: a GATT server whose one
+ * characteristic holds the bout, and advertising with the link version, whether a judge is connected and the scoreboard's
+ * number. Judging: scanning, and a GATT client that follows the bout. Nothing is stored, and nothing reconnects by itself.
+ * Every Bluetooth callback comes back to the main thread before it changes anything.
+ */
+// The screen asks for the permissions of each role before starting it, and a refusal starts none.
+@SuppressLint("MissingPermission")
+class JudgeLink(private val context: Context) {
+    private val bluetooth = context.getSystemService(BluetoothManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
+
+    /** The scoreboard's number while Judges is on, or null. */
+    var number by mutableStateOf<Int?>(null)
+        private set
+
+    /** Whether a judge is connected to this scoreboard. */
+    var judgeConnected by mutableStateOf(false)
+        private set
+
+    /** Why Judges could not be switched on, or null. */
+    var hostProblem by mutableStateOf<String?>(null)
+        private set
+
+    /** The scoreboards found nearby while Judge a bout is open, by their address. */
+    var nearby by mutableStateOf(mapOf<String, NearbyScoreboard>())
+        private set
+
+    /** The scoreboard this device judges, or null for its own bout. */
+    var judging by mutableStateOf<Judging?>(null)
+        private set
+
+    private var server: BluetoothGattServer? = null
+    private var characteristic: BluetoothGattCharacteristic? = null
+    private var judge: BluetoothDevice? = null
+    private var text = ByteArray(0)
+    private var sent = ByteArray(0)
+    private var notifying = false
+    private var gatt: BluetoothGatt? = null
+
+    /** Switches Judges on for [bout]: a new number, advertising, and the server a judge connects to. */
+    fun host(bout: BoutState) {
+        stopHosting()
+        val adapter = bluetooth?.adapter
+        if (adapter?.bluetoothLeAdvertiser == null || !adapter.isMultipleAdvertisementSupported) {
+            hostProblem = CANNOT_HOST
+            return
+        }
+        hostProblem = null
+        text = bout.judgeText().encodeToByteArray()
+        val boutCharacteristic = BluetoothGattCharacteristic(
+            BOUT,
+            BluetoothGattCharacteristic.PROPERTY_READ or BluetoothGattCharacteristic.PROPERTY_NOTIFY,
+            BluetoothGattCharacteristic.PERMISSION_READ,
+        ).apply { addDescriptor(BluetoothGattDescriptor(NOTIFICATIONS, BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE)) }
+        characteristic = boutCharacteristic
+        server = bluetooth.openGattServer(context, serverCallback)?.apply {
+            addService(BluetoothGattService(SERVICE.uuid, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply { addCharacteristic(boutCharacteristic) })
+        }
+        number = Random.nextInt(1000, 10000)
+        advertise()
+    }
+
+    /** Switches Judges off, and disconnects the judge. */
+    fun stopHosting() {
+        if (number == null) return
+        bluetooth?.adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertising)
+        // Closing the server leaves the judge's link up until it times out: an empty bout tells the judge at once, and
+        // the server closes once it had time to go.
+        val closing = server
+        val device = judge
+        characteristic?.let { characteristic ->
+            if (device == null || closing == null) return@let
+            @Suppress("DEPRECATION")
+            characteristic.value = ByteArray(0)
+            @Suppress("DEPRECATION")
+            closing.notifyCharacteristicChanged(device, characteristic, false)
+        }
+        main.postDelayed({
+            device?.let { closing?.cancelConnection(it) }
+            closing?.close()
+        }, 500)
+        server = null
+        judge = null
+        judgeConnected = false
+        number = null
+    }
+
+    /** Sends the referee's [bout] to the judge when what a judge sees of it changed. */
+    fun publish(bout: BoutState) {
+        if (number == null) return
+        text = bout.judgeText().encodeToByteArray()
+        notifyJudge()
+    }
+
+    /** Advertises the link version, whether a judge is connected, and the number, which a judge's device lists the scoreboard by. */
+    private fun advertise() {
+        val advertiser = bluetooth?.adapter?.bluetoothLeAdvertiser ?: return
+        val number = number ?: return
+        advertiser.stopAdvertising(advertising)
+        advertiser.startAdvertising(
+            AdvertiseSettings.Builder().setConnectable(true).setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY).build(),
+            AdvertiseData.Builder().addServiceUuid(SERVICE).build(),
+            // In the scan response: with the service's 128-bit UUID the advertisement has no room left for it.
+            AdvertiseData.Builder().addServiceData(SERVICE, byteArrayOf(JUDGE_LINK_VERSION.toByte(), if (judge != null) 1 else 0, (number shr 8).toByte(), number.toByte())).build(),
+            advertising,
+        )
+    }
+
+    private val advertising = object : AdvertiseCallback() {
+        override fun onStartFailure(errorCode: Int) {
+            if (errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED) {
+                main.post {
+                    stopHosting()
+                    hostProblem = CANNOT_HOST
+                }
+            }
+        }
+    }
+
+    // One notification at a time: the next goes once the last is sent, with the bout as it is then.
+    @Suppress("DEPRECATION") // notifyCharacteristicChanged with the value needs API 33, and judges start at 31.
+    private fun notifyJudge() {
+        val device = judge ?: return
+        val characteristic = characteristic ?: return
+        if (notifying || sent.contentEquals(text)) return
+        sent = text
+        characteristic.value = text
+        notifying = server?.notifyCharacteristicChanged(device, characteristic, false) == true
+    }
+
+    private val serverCallback = object : BluetoothGattServerCallback() {
+        override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
+            if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                main.post {
+                    if (device != judge) return@post
+                    judge = null
+                    judgeConnected = false
+                    advertise()
+                }
+            }
+        }
+
+        override fun onCharacteristicReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic) {
+            val value = text
+            server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value.copyOfRange(offset.coerceAtMost(value.size), value.size))
+        }
+
+        // A device is the judge once it subscribes to the bout, so a watch or headphones connected to the phone are no judge.
+        override fun onDescriptorWriteRequest(
+            device: BluetoothDevice,
+            requestId: Int,
+            descriptor: BluetoothGattDescriptor,
+            preparedWrite: Boolean,
+            responseNeeded: Boolean,
+            offset: Int,
+            value: ByteArray?,
+        ) {
+            if (responseNeeded) server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
+            main.post {
+                when (judge) {
+                    null -> {
+                        judge = device
+                        judgeConnected = true
+                        sent = ByteArray(0)
+                        notifying = false
+                        advertise()
+                        notifyJudge()
+                    }
+                    device -> Unit
+                    // One judge: a second is let go, and finds the scoreboard full.
+                    else -> server?.cancelConnection(device)
+                }
+            }
+        }
+
+        override fun onNotificationSent(device: BluetoothDevice, status: Int) {
+            main.post {
+                notifying = false
+                notifyJudge()
+            }
+        }
+    }
+
+    /** Looks for scoreboards with Judges on, until [stopScan]. */
+    fun scan() {
+        nearby = emptyMap()
+        bluetooth?.adapter?.bluetoothLeScanner?.startScan(
+            listOf(ScanFilter.Builder().setServiceUuid(SERVICE).build()),
+            ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+            scanning,
+        )
+    }
+
+    fun stopScan() {
+        // Android refuses the call with Bluetooth off, where no scan runs.
+        if (bluetooth?.adapter?.isEnabled == true) bluetooth.adapter.bluetoothLeScanner?.stopScan(scanning)
+    }
+
+    private val scanning = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            val data = result.scanRecord?.getServiceData(SERVICE)?.takeIf { it.size >= 4 } ?: return
+            // The version comes first in every release; the rest is read as this release writes it.
+            val found = NearbyScoreboard(
+                result.device,
+                number = (data[2].toInt() and 0xff shl 8) or (data[3].toInt() and 0xff),
+                full = data[1].toInt() != 0,
+                sameRelease = data[0].toInt() == JUDGE_LINK_VERSION,
+            )
+            main.post { nearby = nearby + (result.device.address to found) }
+        }
+    }
+
+    /** Joins [scoreboard] as its judge. Switches Judges off here, as one device either holds a bout or follows one. */
+    fun join(scoreboard: NearbyScoreboard) {
+        stopScan()
+        stopHosting()
+        judging = Judging(scoreboard.number)
+        gatt = scoreboard.device.connectGatt(context, false, client, BluetoothDevice.TRANSPORT_LE)
+    }
+
+    /** Swaps the sides of the judge's display only. */
+    fun swap() {
+        judging = judging?.let { it.copy(sidesSwapped = !(it.sidesSwapped ?: it.bout?.sidesSwapped ?: false)) }
+    }
+
+    /** Drops the link and shows "Disconnected", as a dropped link does. */
+    private fun drop() {
+        gatt?.close()
+        gatt = null
+        judging = judging?.copy(disconnected = true)
+    }
+
+    /** Drops the link and returns to this device's own bout. */
+    fun leave() {
+        drop()
+        judging = null
+    }
+
+    /** Leaving the foreground drops each link: Judges switches off, and a judge's device shows "Disconnected". */
+    fun leaveForeground() {
+        stopScan()
+        stopHosting()
+        if (judging != null) drop()
+    }
+
+    private val client = object : BluetoothGattCallback() {
+        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+            if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                // Room for the whole bout in one notification.
+                gatt.requestMtu(517)
+            } else {
+                main.post { if (gatt == this@JudgeLink.gatt) drop() }
+            }
+        }
+
+        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            gatt.discoverServices()
+        }
+
+        @Suppress("DEPRECATION") // writeDescriptor with the value needs API 33, and judges start at 31.
+        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+            val characteristic = gatt.getService(SERVICE.uuid)?.getCharacteristic(BOUT)
+            val descriptor = characteristic?.getDescriptor(NOTIFICATIONS) ?: return gatt.disconnect()
+            gatt.setCharacteristicNotification(characteristic, true)
+            descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+            gatt.writeDescriptor(descriptor)
+        }
+
+        // The callback with the value needs API 33; Android calls this one too.
+        @Deprecated("Deprecated in Java")
+        override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+            @Suppress("DEPRECATION")
+            val value = characteristic.value
+            // An empty bout is the scoreboard switching Judges off.
+            if (value.isEmpty()) {
+                main.post { if (gatt == this@JudgeLink.gatt) drop() }
+                return
+            }
+            // A bout this release cannot read, cut short or of another version, leaves the last one showing.
+            val bout = judgedBout(value.decodeToString()) ?: return
+            main.post {
+                val judging = judging
+                if (gatt != this@JudgeLink.gatt || judging == null) return@post
+                // The side arrangement starts as the referee's, and the judge's own after that.
+                this@JudgeLink.judging = judging.copy(bout = bout, sidesSwapped = judging.sidesSwapped ?: bout.sidesSwapped)
+            }
+        }
+    }
+}

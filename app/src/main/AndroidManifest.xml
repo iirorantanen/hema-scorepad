@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The only permission. No INTERNET: the app sends nothing by itself. Sharing the point log goes through the share sheet, which needs none. -->
+    <!-- No INTERNET: the app sends nothing over the internet. Sharing the point log goes through the share sheet, which needs none.
+         The three Bluetooth permissions are asked for only to connect judges, when Judges is switched on or Judge a bout is
+         opened, never at launch. Scanning finds scoreboards, never a location. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <!-- Judges need Bluetooth LE; the scoreboard does not, so a phone without it still installs the app. -->
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <!-- The label is the short name: a launcher cuts "HEMA Scorepad" to "HEMA Sc…" under the icon (#55).
          It is set per build type in build.gradle.kts: the test build is "Test Scorepad". -->
