@@ -2,7 +2,7 @@
 
 The sequence for checking on a device what the app looks like and what it does. Commands run from the repo root.
 
-From step 3 on, every command is a verb of `scripts/emulator.sh`. The script reads the SDK path from `local.properties` and keeps adb on the emulator while a phone is plugged in. `scripts/emulator.sh adb <arguments>` runs any other adb command the same way. `local.properties has no sdk.dir` from the script means stop and report it, as the Gradle build needs the same line. A second device runs beside the first for checks between two devices: step 12.
+From step 3 on, every command is a verb of `scripts/emulator.sh`. The script reads the SDK path from `local.properties` and keeps adb on the emulator while a phone is plugged in. `scripts/emulator.sh adb <arguments>` runs any other adb command the same way. `local.properties has no sdk.dir` from the script means stop and report it, as the Gradle build needs the same line. A second device runs beside the first for checks between two devices: step 12. An Android 11 device checks what Android 8 to 11 does differently: step 13.
 
 ## 1. Emulator and system image, once per machine
 
@@ -235,6 +235,32 @@ Measured on the Work ticket runner on 2026-12-07, which has 4 CPUs and 16 GB of 
 
 - The first boot of the second device takes about 36 seconds, its virtual device's creation included, and a boot after `2 stop` about 23 seconds. The first device's boot took 74 seconds in the same run, the download of step 1 included.
 - With both devices running, the runner uses about 7.3 GB of its 16 GB, and 8.6 GB stays available. During `./gradlew check` with both running, at least 6.8 GB stayed available, and no swap was used. The two fit the runner with room to spare.
+
+## 13. The Android 11 device
+
+A leading `11` addresses a third device, a phone on Android 11 (API 30), for what the app does differently on Android 8 to 11: the Bluetooth permissions granted at install, and the location permission and Location that Judge a bout needs there. Every verb of steps 3 to 11 takes it, as the `2` does.
+
+```bash
+scripts/emulator.sh 11 boot
+scripts/emulator.sh 11 install
+scripts/emulator.sh 11 display
+scripts/emulator.sh 11 stop
+```
+
+It is `emulator-5558`, with the virtual device `hema-scoreboard-11` on the system image `system-images;android-30;default;x86_64`, the same display as the others. In GitHub Actions its first boot downloads that image and creates the virtual device, as the first device's does with its own. Elsewhere the image is a download like step 1's, after a yes:
+
+```bash
+SDK=$(sed -n 's/^sdk.dir=//p' local.properties); yes | $SDK/cmdline-tools/latest/bin/sdkmanager "system-images;android-30;default;x86_64"
+```
+
+Location switches off and on with:
+
+```bash
+scripts/emulator.sh 11 adb shell settings put secure location_mode 0
+scripts/emulator.sh 11 adb shell settings put secure location_mode 3
+```
+
+Done when `scripts/emulator.sh 11 adb shell getprop ro.build.version.sdk` prints `30`.
 
 ## What the emulator cannot show
 

@@ -200,7 +200,7 @@ class JudgeLink(private val context: Context) {
      * Drops the link of [device]. Cancelling it leaves the link up until it times out: an empty bout tells the judge's
      * device at once, and the link is cancelled once that had time to go.
      */
-    @Suppress("DEPRECATION") // notifyCharacteristicChanged with the value needs API 33, and judges start at 31.
+    @Suppress("DEPRECATION") // notifyCharacteristicChanged with the value needs API 33, and judges start at 26.
     private fun letGo(device: BluetoothDevice) {
         val server = server ?: return
         characteristic?.let {
@@ -252,7 +252,7 @@ class JudgeLink(private val context: Context) {
     }
 
     // One notification at a time to each judge: the next goes once the last is sent, with the bout as it is then.
-    @Suppress("DEPRECATION") // notifyCharacteristicChanged with the value needs API 33, and judges start at 31.
+    @Suppress("DEPRECATION") // notifyCharacteristicChanged with the value needs API 33, and judges start at 26.
     private fun notifyJudge(device: BluetoothDevice) {
         val characteristic = characteristic ?: return
         if (device in notifying || sent[device].contentEquals(text)) return
@@ -439,7 +439,7 @@ class JudgeLink(private val context: Context) {
     }
 
     /** Sends the judge's hits to the scoreboard as the call for the exchange in progress, once. */
-    @Suppress("DEPRECATION") // writeCharacteristic with the value needs API 33, and judges start at 31.
+    @Suppress("DEPRECATION") // writeCharacteristic with the value needs API 33, and judges start at 26.
     fun sendCall() {
         val judging = judging ?: return
         val bout = judging.shown ?: return
@@ -508,14 +508,14 @@ class JudgeLink(private val context: Context) {
         }
 
         // The identifier first, then the subscription that makes this device a judge: one request at a time.
-        @Suppress("DEPRECATION") // writeCharacteristic with the value needs API 33, and judges start at 31.
+        @Suppress("DEPRECATION") // writeCharacteristic with the value needs API 33, and judges start at 26.
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
             val judge = gatt.getService(SERVICE.uuid)?.getCharacteristic(JUDGE) ?: return gatt.disconnect()
             judge.value = id.encodeToByteArray()
             if (!gatt.writeCharacteristic(judge)) gatt.disconnect()
         }
 
-        @Suppress("DEPRECATION") // writeDescriptor with the value needs API 33, and judges start at 31.
+        @Suppress("DEPRECATION") // writeDescriptor with the value needs API 33, and judges start at 26.
         override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
             if (characteristic.uuid == JUDGE) {
                 val bout = gatt.getService(SERVICE.uuid)?.getCharacteristic(BOUT)

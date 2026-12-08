@@ -3,7 +3,11 @@ package io.github.iirorantanen.hemascoreboard
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.location.LocationManager
 import android.os.Build
 import android.text.format.DateFormat
 import android.view.KeyEvent
@@ -100,6 +104,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.location.LocationManagerCompat
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
@@ -558,12 +563,9 @@ private fun SettingsDialog(
             if (full) {
                 Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
                 Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
-                // From Android 12: before it, scanning also needs the location permission, which #164 brings.
-                if (Build.VERSION.SDK_INT >= 31) {
-                    if (settings.ruleset == Ruleset.NORDIC_3_2) Judges(bout, judges)
-                    // Opens in place of the settings, as Licences does.
-                    Control("Judge a bout", "Find a scoreboard to judge", onClick = onJudgeABout)
-                }
+                if (settings.ruleset == Ruleset.NORDIC_3_2) Judges(bout, judges)
+                // Opens in place of the settings, as Licences does.
+                Control("Judge a bout", "Find a scoreboard to judge", onClick = onJudgeABout)
                 // Each opens in place of the settings, as Licences does.
                 Control("Results", "Show the results", onClick = onShowResults)
                 Control("Pool", "Open the pool", onClick = onShowPool)
@@ -596,10 +598,16 @@ private fun SettingsDialog(
 
 /**
  * Asks for [permissions] and for Bluetooth to be switched on, then calls [onReady]. Returns what starts the asking.
- * A refusal, or a phone with no Bluetooth, calls [onProblem] with the line to show instead.
+ * A refusal, or a phone with no Bluetooth, calls [onProblem] with the line to show instead: [refused], or [noBluetooth].
  */
 @Composable
-private fun rememberBluetooth(permissions: Array<String>, noBluetooth: String, onProblem: (String) -> Unit, onReady: () -> Unit): () -> Unit {
+private fun rememberBluetooth(
+    permissions: Array<String>,
+    noBluetooth: String,
+    onProblem: (String) -> Unit,
+    refused: String = "The Bluetooth permission is needed",
+    onReady: () -> Unit,
+): () -> Unit {
     val context = LocalContext.current
     val adapter = remember { context.getSystemService(BluetoothManager::class.java)?.adapter }
     val switchOn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -607,7 +615,7 @@ private fun rememberBluetooth(permissions: Array<String>, noBluetooth: String, o
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         when {
-            !granted.values.all { it } -> onProblem("The Bluetooth permission is needed")
+            !granted.values.all { it } -> onProblem(refused)
             adapter?.isEnabled == true -> onReady()
             else -> switchOn.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
         }
@@ -619,7 +627,9 @@ private fun rememberBluetooth(permissions: Array<String>, noBluetooth: String, o
 @Composable
 private fun Judges(bout: BoutState, judges: JudgeLink) {
     var problem by remember { mutableStateOf<String?>(null) }
-    val start = rememberBluetooth(arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT), CANNOT_HOST, { problem = it }) {
+    // Before Android 12 the Bluetooth permissions are granted at install, and advertising asks for none.
+    val permissions = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT) else emptyArray()
+    val start = rememberBluetooth(permissions, CANNOT_HOST, { problem = it }) {
         problem = null
         judges.host(bout)
     }
@@ -646,17 +656,34 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
 @Composable
 private fun JudgeABout(judges: JudgeLink, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
-    val start = rememberBluetooth(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), "This phone has no Bluetooth", { problem = it }) {
-        judges.scan()
+    var ready by remember { mutableStateOf(false) }
+    // Before Android 12 a Bluetooth LE scan needs the location permission, and finds nothing with Location off.
+    val beforeS = Build.VERSION.SDK_INT < 31
+    val start = if (beforeS) {
+        rememberBluetooth(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), "This phone has no Bluetooth", { problem = it }, "Finding scoreboards needs the location permission") { ready = true }
+    } else {
+        rememberBluetooth(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), "This phone has no Bluetooth", { problem = it }) { ready = true }
     }
+    val locationOn = if (beforeS) rememberLocationOn() else true
     LaunchedEffect(Unit) { start() }
+    // A scan started with Location off finds nothing even once it is on, so each switch on starts a new one.
+    LaunchedEffect(ready, locationOn) {
+        if (ready && locationOn) {
+            judges.stopScan()
+            judges.scan()
+        }
+    }
     DisposableEffect(Unit) { onDispose { judges.stopScan() } }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Judge a bout", style = dialogTitle)
             problem?.let { BasicText(text = it, modifier = Modifier.padding(top = 12.dp), style = dialogNote) }
-            if (problem == null && judges.nearby.isEmpty()) BasicText(text = "Looking for scoreboards with Judges on", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
-            judges.nearby.values.sortedBy { it.number }.forEach { scoreboard ->
+            // With Location off its line takes the place of the list.
+            val noLocation = ready && !locationOn
+            val nearby = if (noLocation) emptyList() else judges.nearby.values.sortedBy { it.number }
+            if (noLocation) BasicText(text = "Switch on Location to find scoreboards", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+            if (problem == null && !noLocation && nearby.isEmpty()) BasicText(text = "Looking for scoreboards with Judges on", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+            nearby.forEach { scoreboard ->
                 val why = when {
                     !scoreboard.sameRelease -> "Different release"
                     scoreboard.full -> "Full: four judges"
@@ -672,6 +699,24 @@ private fun JudgeABout(judges: JudgeLink, volumeButtonsScore: Boolean, onJoined:
             }
         }
     }
+}
+
+/** Whether Location is switched on, followed while shown. */
+@Composable
+private fun rememberLocationOn(): Boolean {
+    val context = LocalContext.current
+    val manager = remember { context.getSystemService(LocationManager::class.java) }
+    var on by remember { mutableStateOf(LocationManagerCompat.isLocationEnabled(manager)) }
+    DisposableEffect(Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                on = LocationManagerCompat.isLocationEnabled(manager)
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter(LocationManager.MODE_CHANGED_ACTION))
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return on
 }
 
 /** The field where the referee enters the fencer's name. Each change reaches the bout at once. Dimmed and unchangeable unless [enabled]. */
