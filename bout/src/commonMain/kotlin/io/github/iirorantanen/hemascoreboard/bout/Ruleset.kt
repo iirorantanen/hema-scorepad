@@ -40,6 +40,26 @@ data class Ruleset(
 internal val LOWEST_BOUT_LENGTH = 30.seconds
 internal const val LOWEST_POINT_CAP = 1
 
+/** The step the bout length changes by in the settings and the ruleset editor. */
+internal val BOUT_LENGTH_STEP = 30.seconds
+
+/** The step the point cap, or the hit points in its place, changes by in the settings and the ruleset editor. */
+internal const val POINT_CAP_STEP = 1
+
+/** The bout length's step as its step controls show it: "30 s". */
+val BOUT_LENGTH_STEP_TEXT = "${BOUT_LENGTH_STEP.inWholeSeconds} s"
+
+/** The point cap's step as its step controls show it: "1". */
+const val POINT_CAP_STEP_TEXT = "$POINT_CAP_STEP"
+
+private fun Duration.steppedBoutLength(steps: Int) = (this + BOUT_LENGTH_STEP * steps).coerceAtLeast(LOWEST_BOUT_LENGTH)
+
+private fun Int.steppedPointCap(steps: Int) = (this + POINT_CAP_STEP * steps).coerceAtLeast(LOWEST_POINT_CAP)
+
+/** The settings' bout length and point cap each moved by a number of steps, neither below its lowest value. */
+fun Settings.stepped(boutLengthSteps: Int = 0, pointCapSteps: Int = 0): Settings =
+    copy(boutLength = boutLength.steppedBoutLength(boutLengthSteps), pointCap = pointCap.steppedPointCap(pointCapSteps))
+
 /** The most hit values a ruleset has, as the owner chose on #62. */
 const val MOST_HITS = 3
 
@@ -129,12 +149,12 @@ fun List<Int>.addHit(): List<Int> =
     (this + ((min() - 1 downTo HIT_VALUES.first).firstOrNull { it !in this } ?: HIT_VALUES.first { it !in this })).sortedDescending()
 
 /**
- * The ruleset editor's bout length stepped by 30 seconds and its point cap by one, neither below its lowest value, and
- * what a double gives and the double limit by one, each within its values.
+ * The ruleset editor's bout length and point cap stepped as the settings' are, and what a double gives and the double
+ * limit by one, each within its values.
  */
 fun Ruleset.stepped(boutLengthSteps: Int = 0, pointCapSteps: Int = 0, doublePointsSteps: Int = 0, doubleLimitSteps: Int = 0): Ruleset = copy(
-    boutLength = (boutLength + 30.seconds * boutLengthSteps).coerceAtLeast(LOWEST_BOUT_LENGTH),
-    pointCap = (pointCap + pointCapSteps).coerceAtLeast(LOWEST_POINT_CAP),
+    boutLength = boutLength.steppedBoutLength(boutLengthSteps),
+    pointCap = pointCap.steppedPointCap(pointCapSteps),
     doublePoints = (doublePoints + doublePointsSteps).coerceIn(DOUBLE_POINTS),
     doubleLimit = (doubleLimit + doubleLimitSteps).coerceIn(DOUBLE_LIMITS),
 )

@@ -1,5 +1,6 @@
 package io.github.iirorantanen.hemascoreboard.browser
 
+import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
@@ -8,6 +9,7 @@ import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Pool
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
@@ -43,7 +45,6 @@ import org.w3c.dom.pointerevents.PointerEvent
 import kotlin.js.Date
 import kotlin.js.json
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 /** The id of the fencer's half in index.html, and the class that gives the fencer's colour. */
 private val Fencer.id get() = name.lowercase()
@@ -206,7 +207,7 @@ fun showScreen(scoreboard: Scoreboard) {
     element("privacy").onclick = { privacy.showModal() }
     showResults(scoreboard)
     listOf(pointLog, confirmation, settings).forEach { it.addEventListener("close", { switchRelease() }) }
-    // The bout rules stop a step below the lowest bout length and point cap, and set both to the defaults of a different ruleset.
+    // The bout rules set the bout length and point cap to the defaults of a different ruleset.
     // A switch and a choice change on their change event, which arrow keys in a choice give as well as a tap.
     fun change(id: String, changed: Settings.() -> Settings) {
         val control = element(id)
@@ -221,11 +222,11 @@ fun showScreen(scoreboard: Scoreboard) {
     }
     showRulesetEditor(scoreboard, ::handle)
     showSharedRulesets(scoreboard, ::handle)
-    change("bout-length-down") { copy(boutLength = boutLength - 30.seconds) }
-    change("bout-length-up") { copy(boutLength = boutLength + 30.seconds) }
+    change("bout-length-down") { stepped(boutLengthSteps = -1) }
+    change("bout-length-up") { stepped(boutLengthSteps = 1) }
     change("bout-length-switch") { copy(timerOn = !timerOn) }
-    change("point-cap-down") { copy(pointCap = pointCap - 1) }
-    change("point-cap-up") { copy(pointCap = pointCap + 1) }
+    change("point-cap-down") { stepped(pointCapSteps = -1) }
+    change("point-cap-up") { stepped(pointCapSteps = 1) }
     change("point-cap-switch") { copy(pointCapOn = !pointCapOn) }
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
@@ -351,6 +352,7 @@ private fun draw(bout: BoutState, pool: Pool?) {
     }
     element("ruleset-copied").textContent = ""
     drawSetting("bout-length", bout.nextSettings.timerOn, bout.nextSettings.boutLength.reading())
+    drawSteps("bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
     drawPointCap("point-cap", bout.nextSettings.ruleset.hitPoints, bout.nextSettings.pointCapOn, bout.nextSettings.pointCap)
     // Dimmed with the steps, as the point cap's name is by its disabled switch.
     element("point-cap-hit-points").style.color = if (fixed) "var(--disabled)" else ""
@@ -389,9 +391,19 @@ private fun drawPointCap(id: String, hitPoints: Boolean, on: Boolean, value: Int
     drawSetting(id, on || hitPoints, value.toString())
     element("$id-row").hidden = hitPoints
     element("$id-hit-points").hidden = !hitPoints
-    val name = if (hitPoints) "hit points" else "point cap"
-    element("$id-down").setAttribute("aria-label", "Lower the $name by 1")
-    element("$id-up").setAttribute("aria-label", "Raise the $name by 1")
+    drawSteps(id, if (hitPoints) "hit points" else "point cap", POINT_CAP_STEP_TEXT)
+}
+
+/** The step controls of [id], which lower and raise the [name] by [step]. */
+private fun drawSteps(id: String, name: String, step: String) {
+    element("$id-down").apply {
+        textContent = "−$step"
+        setAttribute("aria-label", "Lower the $name by $step")
+    }
+    element("$id-up").apply {
+        textContent = "+$step"
+        setAttribute("aria-label", "Raise the $name by $step")
+    }
 }
 
 /**
@@ -745,6 +757,7 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     element("double-points-value").textContent = draft.doublePointsText
     drawSetting("ruleset-double-limit", draft.doubleLimitOn, draft.doubleLimitText)
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
+    drawSteps("ruleset-bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
     drawPointCap("ruleset-point-cap", draft.hitPoints, draft.pointCapOn, draft.pointCap)
     val problem = bout.rulesetNameProblem(draft.label, replacing)
     element("ruleset-problem").apply {

@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
+import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
@@ -107,6 +108,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Pool
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
@@ -479,18 +481,17 @@ private fun SettingsDialog(
                 }
                 Control("Add shared ruleset", "Add a ruleset shared from another device", onClick = onAddSharedRuleset)
             }
-            // The bout rules stop a step below the lowest bout length and point cap.
             Setting(
                 name = "Bout length",
                 on = settings.timerOn,
                 enabled = open,
                 onSwitch = { onChange(settings.copy(timerOn = it)) },
                 value = settings.boutLength.reading(),
-                step = "30 s",
-                onStep = { onChange(settings.copy(boutLength = settings.boutLength + 30.seconds * it)) },
+                step = BOUT_LENGTH_STEP_TEXT,
+                onStep = { onChange(settings.stepped(boutLengthSteps = it)) },
             )
             if (settings.ruleset.hitPoints) {
-                HitPoints(settings.pointCap, enabled = open) { onChange(settings.copy(pointCap = settings.pointCap + it)) }
+                HitPoints(settings.pointCap, enabled = open) { onChange(settings.stepped(pointCapSteps = it)) }
             } else {
                 Setting(
                     name = "Point cap",
@@ -498,8 +499,8 @@ private fun SettingsDialog(
                     enabled = open,
                     onSwitch = { onChange(settings.copy(pointCapOn = it)) },
                     value = settings.pointCap.toString(),
-                    step = "1",
-                    onStep = { onChange(settings.copy(pointCap = settings.pointCap + it)) },
+                    step = POINT_CAP_STEP_TEXT,
+                    onStep = { onChange(settings.stepped(pointCapSteps = it)) },
                 )
             }
             Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
@@ -1084,7 +1085,7 @@ private fun RulesetEditor(
                 on = draft.timerOn,
                 onSwitch = { edit(draft.copy(timerOn = it)) },
                 value = draft.boutLength.reading(),
-                step = "30 s",
+                step = BOUT_LENGTH_STEP_TEXT,
                 onStep = { edit(draft.stepped(boutLengthSteps = it)) },
             )
             if (draft.hitPoints) {
@@ -1095,7 +1096,7 @@ private fun RulesetEditor(
                     on = draft.pointCapOn,
                     onSwitch = { edit(draft.copy(pointCapOn = it)) },
                     value = draft.pointCap.toString(),
-                    step = "1",
+                    step = POINT_CAP_STEP_TEXT,
                     onStep = { edit(draft.stepped(pointCapSteps = it)) },
                 )
             }
@@ -1221,7 +1222,7 @@ private fun Setting(
 @Composable
 private fun HitPoints(hitPoints: Int, enabled: Boolean = true, onStep: (Int) -> Unit) {
     BasicText(text = "Hit points", modifier = Modifier.padding(top = 16.dp), style = if (enabled) dialogText else dialogText.copy(color = palette.disabled))
-    Steps(hitPoints.toString(), "−1", "Lower the hit points by 1", "+1", "Raise the hit points by 1", enabled, onStep)
+    Steps(hitPoints.toString(), "−$POINT_CAP_STEP_TEXT", "Lower the hit points by $POINT_CAP_STEP_TEXT", "+$POINT_CAP_STEP_TEXT", "Raise the hit points by $POINT_CAP_STEP_TEXT", enabled, onStep)
 }
 
 /** A row of a step down, the [value] and a step up, at its end. The value is at least as wide as a bout length, and apart from the steps. */
