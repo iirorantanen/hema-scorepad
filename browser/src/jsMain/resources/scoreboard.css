@@ -327,6 +327,14 @@ dialog button:disabled { color: var(--disabled); }
 /* A bout of the pool: its names, each in its fencer's colour, wrapping clear of the recorded score. */
 .pool-bout { display: flex; justify-content: space-between; gap: 4px; width: calc(100% - 8px); color: var(--text); text-align: start; overflow-wrap: anywhere; }
 #pool-bouts p { align-items: center; padding-top: 0; }
+/* A bout that does not count: dimmed, its names too. */
+.pool-bout:disabled, .pool-bout:disabled span { color: var(--disabled); }
+/* Under the name of a withdrawn fencer in the pool table. */
+.withdrawn { display: block; }
+/* End pool, Withdraw a fencer and Close wrap on a narrow phone, Close at the end. */
+#pool-dialog form { flex-wrap: wrap; }
+/* A fencer in Withdraw a fencer, the full width. */
+#withdraw-list button { width: calc(100% - 8px); }
 /* Narrow columns, so 8 names keep room beside them on a phone in portrait. A long name wraps. */
 #pool-table { width: 100%; margin-top: 8px; border-collapse: collapse; }
 #pool-table th, #pool-table td { padding: 4px 0; font-weight: normal; }
