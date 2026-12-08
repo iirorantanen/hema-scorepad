@@ -36,6 +36,7 @@ import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordText
 import io.github.iirorantanen.hemascoreboard.bout.recordedText
+import io.github.iirorantanen.hemascoreboard.bout.renameProblem
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.seededText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
@@ -554,10 +555,28 @@ private fun showResults(scoreboard: Scoreboard) {
     })
 }
 
+/** The numbered field of the fencer at [index], with [name], named for a screen reader as at the start; [onInput] gets each change. */
+private fun Element.appendNameField(idPrefix: String, index: Int, name: String, onInput: (String) -> Unit) {
+    appendElement("label") {
+        setAttribute("for", "$idPrefix-$index")
+        textContent = "${index + 1}"
+    }
+    val field = appendElement("input") {
+        id = "$idPrefix-$index"
+        setAttribute("aria-label", "Fencer ${index + 1}'s name")
+        setAttribute("autocomplete", "off")
+        setAttribute("autocapitalize", "words")
+        setAttribute("spellcheck", "false")
+    } as HTMLInputElement
+    field.maxLength = LONGEST_NAME
+    field.value = name
+    field.oninput = { onInput(field.value) }
+}
+
 /**
  * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in a pool's bout order,
- * or with no pool the elimination's bout at that place, and [onChange] follows each start, record, withdrawal, return
- * and end. The names entered, the count of pools and the count going on stay while the page is open. With a tournament
+ * or with no pool the elimination's bout at that place, and [onChange] follows each start, record, rename, withdrawal,
+ * return and end. The names entered, the count of pools and the count going on stay while the page is open. With a tournament
  * open, a choice of Pool A, Pool B, …, Ranking and Elimination shows one of them.
  */
 private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) -> Unit, onChange: () -> Unit) {
@@ -584,21 +603,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         names.clear()
         entered.forEachIndexed { index, name ->
             names.appendElement("p") {
-                appendElement("label") {
-                    setAttribute("for", "pool-name-$index")
-                    textContent = "${index + 1}"
-                }
-                val field = appendElement("input") {
-                    id = "pool-name-$index"
-                    setAttribute("aria-label", "Fencer ${index + 1}'s name")
-                    setAttribute("autocomplete", "off")
-                    setAttribute("autocapitalize", "words")
-                    setAttribute("spellcheck", "false")
-                } as HTMLInputElement
-                field.maxLength = LONGEST_NAME
-                field.value = name
-                field.oninput = {
-                    entered[index] = field.value
+                appendNameField("pool-name", index, name) {
+                    entered[index] = it
                     drawProblem()
                 }
                 if (entered.size > FEWEST_IN_POOL) {
@@ -768,8 +774,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             setAttribute("aria-label", "End the $what")
         }
         element("pool-open").hidden = open == null
-        // A fencer is withdrawn from the pool shown, until the elimination starts.
-        element("withdraw-fencer").hidden = open == null || elimination != null
+        // A fencer is renamed or withdrawn in the pool shown, until the elimination starts.
+        listOf("edit-names", "withdraw-fencer").forEach { element(it).hidden = open == null || elimination != null }
         element("ranking").hidden = tournament == null || shown != pools.size
         element("elimination").hidden = !showsElimination
         val choices = element("pool-choice")
@@ -874,6 +880,48 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                 appendCounts(row)
             }
         }
+    }
+    val editNames = dialog("edit-names-dialog")
+    // The pool's names as the referee changes them, and the pool shown when Edit names opened, with its names then.
+    val editing = mutableListOf<String>()
+    var editingPool = 0
+    var editingFrom = emptyList<String>()
+    fun drawEditProblem() {
+        val problem = renameProblem(scoreboard.pools, editingPool, editing)
+        element("edit-names-problem").apply {
+            hidden = problem == null
+            textContent = problem.orEmpty()
+        }
+        (element("save-names") as HTMLButtonElement).disabled = problem != null
+    }
+    element("edit-names").onclick = {
+        editingPool = shown()
+        scoreboard.pools.getOrNull(editingPool)?.let { open ->
+            editingFrom = open.names
+            editing.clear()
+            editing.addAll(open.names)
+            val list = element("edit-names-list")
+            list.clear()
+            editing.forEachIndexed { index, name ->
+                list.appendElement("p") {
+                    appendNameField("edit-name", index, name) {
+                        editing[index] = it
+                        drawEditProblem()
+                    }
+                }
+            }
+            drawEditProblem()
+            editNames.showModal()
+        }
+    }
+    // The Scoreboard reads the stored pool first: a pool another tab ended, or whose names it changed, stores nothing,
+    // and draw shows the pool as stored.
+    element("save-names").onclick = {
+        scoreboard.rename(editingFrom, editing.toList())
+        editNames.close()
+        draw()
+        onChange()
+        element("pool-title").focus()
     }
     val withdrawList = dialog("withdraw-dialog")
     // The fencers of the pool shown in the order entered: each still in by name, while one can be withdrawn, and each withdrawn one as Return <name>.

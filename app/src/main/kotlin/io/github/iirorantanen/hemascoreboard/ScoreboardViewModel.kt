@@ -144,6 +144,12 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         drawPools()
     }
 
+    fun rename(from: List<String>, names: List<String>) {
+        scoreboard.rename(from, names)
+        bout = scoreboard.bout
+        drawPools()
+    }
+
     fun deleteResult(result: Result) {
         scoreboard.deleteResult(result)
         results = scoreboard.results

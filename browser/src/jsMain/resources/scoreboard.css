@@ -307,10 +307,10 @@ dialog button:disabled { color: var(--disabled); }
 .choice:has(:checked) { border-color: var(--text); background: var(--text); color: var(--surface); }
 .choice input { position: absolute; inset: 0; margin: 0; appearance: none; }
 .switch input:focus-visible, .choice:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
-/* The text, the settings or the results scroll between the title and Close, so Close stays in reach. */
+/* The text, the settings, the results or the names scroll between the title and Close or Save, so those stay in reach. */
 #licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div, #settings-dialog[open], #settings-dialog > div,
-#results-dialog[open], #results-dialog > div, #pool-dialog[open], #pool-dialog > div { display: flex; flex-direction: column; }
-#licences-dialog > div, #privacy-dialog > div, #settings-dialog > div, #results-dialog > div, #pool-dialog > div { min-height: 0; }
+#results-dialog[open], #results-dialog > div, #pool-dialog[open], #pool-dialog > div, #edit-names-dialog[open], #edit-names-dialog > div { display: flex; flex-direction: column; }
+#licences-dialog > div, #privacy-dialog > div, #settings-dialog > div, #results-dialog > div, #pool-dialog > div, #edit-names-dialog > div { min-height: 0; }
 /* A result: its date, time and ruleset, then a line per fencer, the name wrapping clear of the score, and the doubles. */
 #result-list { margin: 0; padding: 0; list-style: none; }
 #result-list li { padding-top: 12px; }
@@ -321,8 +321,8 @@ dialog button:disabled { color: var(--disabled); }
 /* Unavailable while a pool is open: dimmed, the chosen ruleset still filled. */
 .switch:has(:disabled), .choice:has(:disabled):not(:has(:checked)), dialog input:disabled { color: var(--disabled); }
 /* A name field of the pool takes the room its number and Remove leave. */
-#pool-names label { min-width: 2em; }
-#pool-names input { flex: 1; width: auto; min-width: 0; }
+#pool-names label, #edit-names-list label { min-width: 2em; }
+#pool-names input, #edit-names-list input { flex: 1; width: auto; min-width: 0; }
 #pool-bouts, #elimination-rounds ol { margin: 0; padding: 0; list-style: none; }
 /* A bout of the pool or the elimination: its names, each in its fencer's colour, wrapping clear of the recorded score. */
 .pool-bout { display: flex; justify-content: space-between; gap: 4px; width: calc(100% - 8px); color: var(--text); text-align: start; overflow-wrap: anywhere; }
@@ -334,7 +334,7 @@ dialog button:disabled { color: var(--disabled); }
 #placings th { padding: 4px 0; font-weight: normal; text-align: start; overflow-wrap: anywhere; }
 /* Under the name of a withdrawn fencer in the pool table, and of each fencer in the ranking. */
 .withdrawn { display: block; }
-/* End pool, Withdraw a fencer and Close wrap on a narrow phone, Close at the end. */
+/* Edit names, Withdraw a fencer, End pool and Close wrap on a narrow phone, Close at the end. */
 #pool-dialog form { flex-wrap: wrap; }
 /* A fencer in Withdraw a fencer, the full width. */
 #withdraw-list button { width: calc(100% - 8px); }

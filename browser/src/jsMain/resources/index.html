@@ -309,9 +309,23 @@
     </div>
     <form method="dialog">
       <button type="button" id="start-pool" aria-label="Start the pool">Start pool</button>
-      <button type="button" id="end-pool" aria-label="End the pool">End pool</button>
+      <button type="button" id="edit-names" aria-label="Edit the fencers' names">Edit names</button>
       <button type="button" id="withdraw-fencer" aria-label="Withdraw a fencer or return one to the pool">Withdraw a fencer</button>
+      <button type="button" id="end-pool" aria-label="End the pool">End pool</button>
       <button aria-label="Close the pool">Close</button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the pool. Screen.kt fills it with a name field per fencer of the pool shown, in the order entered. -->
+<dialog id="edit-names-dialog" aria-labelledby="edit-names-title">
+  <div>
+    <h1 id="edit-names-title">Edit names</h1>
+    <div id="edit-names-list" class="scroll"></div>
+    <!-- Why Save is unavailable, while it is. -->
+    <p id="edit-names-problem" class="note"></p>
+    <form method="dialog">
+      <button aria-label="Keep the names">Cancel</button>
+      <button type="button" id="save-names" aria-label="Save the names">Save</button>
     </form>
   </div>
 </dialog>
