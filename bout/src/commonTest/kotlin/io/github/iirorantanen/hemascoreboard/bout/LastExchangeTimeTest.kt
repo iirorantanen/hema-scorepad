@@ -219,7 +219,7 @@ class LastExchangeTimeTest {
     @Test
     fun `neither the shared text's first line nor Add shared ruleset's line names the time`() {
         assertEquals("Fifteen, a ruleset for HEMA Scorepad", fifteen.sharedText().lines().first())
-        assertEquals("Fifteen: hits 3, 2, higher hit minus lower", BoutState().readSharedRuleset(fifteen.sharedText()).line)
+        assertEquals("${FSI}Fifteen$PDI: hits 3, 2, higher hit minus lower", BoutState().readSharedRuleset(fifteen.sharedText()).line)
     }
 
     @Test

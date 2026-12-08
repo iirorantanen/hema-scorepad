@@ -402,7 +402,9 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
     val labels = bout.rulesets.map { it.label }
     if ((0 until rulesets.children.length).map { rulesets.children.item(it)!!.textContent } != labels) {
         rulesets.clear()
-        labels.forEachIndexed { index, label -> choice(rulesets, "ruleset", label).setAttribute("data-index", index.toString()) }
+        bout.rulesets.forEachIndexed { index, ruleset ->
+            choice(rulesets, "ruleset", ruleset.label, typed = ruleset.label !in BUILT_IN_LABELS).setAttribute("data-index", index.toString())
+        }
     }
     bout.rulesets.forEachIndexed { index, ruleset ->
         (rulesets.children.item(index)!!.firstElementChild as HTMLInputElement).apply {
@@ -433,14 +435,33 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
     Theme.entries.forEach { theme -> document.body!!.classList.toggle(theme.className, theme == Theme.STANDARD) }
 }
 
-/** Adds to [group] one choice of several, named [label], and gives its radio button. index.html styles it by the class "choice". */
-private fun choice(group: HTMLElement, name: String, label: String): HTMLInputElement {
+/**
+ * Marks the element as holding a name the referee typed: its direction comes from the name's own first letter, and its
+ * language is unknown rather than the page's English. A dir attribute also keeps the name apart from the words around it.
+ */
+private fun Element.typedName() {
+    setAttribute("dir", "auto")
+    setAttribute("lang", "")
+}
+
+/**
+ * Adds to [group] one choice of several, named [label], [typed] by the referee or not, and gives its radio button.
+ * index.html styles it by the class "choice".
+ */
+private fun choice(group: HTMLElement, name: String, label: String, typed: Boolean = false): HTMLInputElement {
     val choice = group.appendElement("label") { className = "choice" }
     val input = choice.appendElement("input") {
         setAttribute("type", "radio")
         setAttribute("name", name)
     } as HTMLInputElement
-    choice.append(label)
+    if (typed) {
+        choice.appendElement("span") {
+            typedName()
+            textContent = label
+        }
+    } else {
+        choice.append(label)
+    }
     return input
 }
 
@@ -532,7 +553,15 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("save-ruleset").onclick = { handle(RefereeAction.SaveRuleset(draft, replacing)) }
     val deleteConfirmation = dialog("delete-ruleset-confirmation")
     element("delete-ruleset").onclick = {
-        element("delete-ruleset-title").textContent = "Delete ${replacing?.label}?"
+        // The title names the dialog, so the name is kept apart by its element, which adds no characters.
+        element("delete-ruleset-title").apply {
+            textContent = "Delete "
+            appendElement("span") {
+                typedName()
+                textContent = replacing?.label
+            }
+            append("?")
+        }
         deleteConfirmation.showModal()
     }
     element("confirm-delete-ruleset").onclick = {
@@ -1063,6 +1092,9 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     })
 }
 
+// The scoreboard's own ruleset names, English like its other words; a custom ruleset cannot take one.
+private val BUILT_IN_LABELS = setOf(Ruleset.POINTS_ONLY.label, Ruleset.NORDIC_3_2.label)
+
 /** Each result, newest first, in Results of index.html. Touch and hold, or the Delete key on a focused result, calls [onAsk]. */
 private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
     element("no-results").hidden = results.isNotEmpty()
@@ -1078,13 +1110,20 @@ private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
             setAttribute("aria-keyshortcuts", "Delete")
             appendElement("div") {
                 className = "note"
-                textContent = "$keptAt  ${result.ruleset}"
+                append("$keptAt  ")
+                appendElement("span") {
+                    textContent = result.ruleset
+                    if (result.ruleset !in BUILT_IN_LABELS) typedName()
+                }
             }
             // Red first, whatever the side arrangement.
             Fencer.entries.forEach { fencer ->
                 appendElement("div") {
                     className = fencer.id
-                    appendElement("span") { textContent = result.nameText(fencer) }
+                    appendElement("span") {
+                        textContent = result.nameText(fencer)
+                        if (fencer in result.names) typedName()
+                    }
                     appendElement("span") { textContent = result.scoreText(fencer) }
                 }
             }

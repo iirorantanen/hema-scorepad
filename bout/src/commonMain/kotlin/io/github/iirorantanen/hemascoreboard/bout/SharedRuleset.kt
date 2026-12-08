@@ -49,12 +49,12 @@ sealed interface SharedRulesetReading {
 
     /** A ruleset Add shared ruleset adds once the referee confirms, under the name it gets on this device. */
     data class Adds(val ruleset: Ruleset) : SharedRulesetReading {
-        override val line get() = "${ruleset.label}: ${ruleset.scoring}"
+        override val line get() = "${isolatedName(ruleset.label)}: ${ruleset.scoring}"
     }
 
     /** A ruleset equal in name and rules to one on the device. */
     data class AlreadyOnDevice(val ruleset: Ruleset) : SharedRulesetReading {
-        override val line get() = "${ruleset.label} is already on the device"
+        override val line get() = "${isolatedName(ruleset.label)} is already on the device"
     }
 
     data object NotASharedRuleset : SharedRulesetReading {

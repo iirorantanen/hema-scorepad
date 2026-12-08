@@ -107,6 +107,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
@@ -149,6 +150,7 @@ import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
+import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
@@ -853,7 +855,8 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
                                 }
                             },
                     ) {
-                        BasicText(text = "$keptAt  ${result.ruleset}", style = dialogNote)
+                        // Left to right as the app's words are, so a date in a right-to-left locale still comes first, on the left.
+                        BasicText(text = "$keptAt  ${isolatedName(result.ruleset)}", style = dialogNote.copy(textDirection = TextDirection.Ltr))
                         Fencer.entries.forEach { fencer ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 val style = dialogText.copy(color = palette.colour(fencer))
@@ -1645,7 +1648,7 @@ private fun AddSharedRuleset(bout: BoutState, volumeButtonsScore: Boolean, onAct
 private fun ConfirmDeleteRuleset(ruleset: Ruleset, volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
-            BasicText(text = "Delete ${ruleset.label}?", style = dialogTitle)
+            BasicText(text = "Delete ${isolatedName(ruleset.label)}?", style = dialogTitle)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Control("Cancel", "Keep the ruleset", onClick = onDismiss)
                 Control("Delete", "Delete the ruleset", onClick = onConfirm)

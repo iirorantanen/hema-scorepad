@@ -41,6 +41,20 @@ data class Ruleset(
     }
 }
 
+/**
+ * A name the referee typed, for a sentence on the screen: between First Strong Isolate and Pop Directional Isolate, so
+ * the name takes its direction from its own first letter and a right-to-left name leaves the sentence's English words and
+ * punctuation in their order. Direction controls in the name are left out, so none ends the isolate early. Not for a
+ * text handed out or a spoken label, which stay as they were.
+ */
+fun isolatedName(name: String) = "$FIRST_STRONG_ISOLATE${name.filterNot { it in DIRECTION_EMBEDDINGS || it in DIRECTION_ISOLATES }}$POP_DIRECTIONAL_ISOLATE"
+
+// The Unicode direction controls, by code point so none sits invisibly in the source.
+private val FIRST_STRONG_ISOLATE = Char(0x2068)
+private val POP_DIRECTIONAL_ISOLATE = Char(0x2069)
+private val DIRECTION_EMBEDDINGS = Char(0x202A)..Char(0x202E)
+private val DIRECTION_ISOLATES = Char(0x2066)..Char(0x2069)
+
 // Longer than the longest of LAST_EXCHANGE_TIMES, so the last exchange never starts with the bout.
 internal val LOWEST_BOUT_LENGTH = 30.seconds
 internal const val LOWEST_POINT_CAP = 1

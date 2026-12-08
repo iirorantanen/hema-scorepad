@@ -10,6 +10,10 @@ private val eachCounts = Ruleset("Each counts", hits = listOf(5, 3, 1), eachHitC
 private val counter = Ruleset("Counter 100% 😀", boutLength = 90.seconds, pointCap = 15)
 private val longSword = Ruleset("Long${Typography.nbsp}sword", hits = listOf(4, 1))
 
+/** First Strong Isolate and Pop Directional Isolate, which keep a name apart from the sentence it sits in. */
+internal val FSI = Char(0x2068)
+internal val PDI = Char(0x2069)
+
 /** A bout with each ruleset saved as a custom ruleset, then Points only chosen again. */
 private fun withRulesets(vararg rulesets: Ruleset): BoutState =
     rulesets.fold(BoutState()) { bout, ruleset -> bout.handle(RefereeAction.SaveRuleset(ruleset)).state }
@@ -36,9 +40,24 @@ class SharedRulesetTest {
 
     @Test
     fun `the reading says the name and what the ruleset scores`() {
-        assertEquals("Four one: hits 4, 1, higher hit minus lower", BoutState().readSharedRuleset(fourOne.sharedText()).line)
-        assertEquals("Each counts: hits 5, 3, 1, each fencer's hit counts", BoutState().readSharedRuleset(eachCounts.sharedText()).line)
-        assertEquals("Counter 100% 😀: points entered directly", BoutState().readSharedRuleset(counter.sharedText()).line)
+        assertEquals("${FSI}Four one$PDI: hits 4, 1, higher hit minus lower", BoutState().readSharedRuleset(fourOne.sharedText()).line)
+        assertEquals("${FSI}Each counts$PDI: hits 5, 3, 1, each fencer's hit counts", BoutState().readSharedRuleset(eachCounts.sharedText()).line)
+        assertEquals("${FSI}Counter 100% 😀$PDI: points entered directly", BoutState().readSharedRuleset(counter.sharedText()).line)
+    }
+
+    @Test
+    fun `the reading keeps a right-to-left name apart from its English words, so they stay in order`() {
+        val nordic = Ruleset("נורדי (2)", hits = listOf(3, 2))
+
+        assertEquals("${FSI}נורדי (2)$PDI: hits 3, 2, higher hit minus lower", BoutState().readSharedRuleset(nordic.sharedText()).line)
+        assertEquals("${FSI}נורדי (2)$PDI is already on the device", withRulesets(nordic).readSharedRuleset(nordic.sharedText()).line)
+    }
+
+    @Test
+    fun `a direction control pasted into a name cannot end the name's isolate early`() {
+        val broken = Ruleset("נורדי$PDI (2)${Char(0x202E)}", hits = listOf(3, 2))
+
+        assertEquals("${FSI}נורדי (2)$PDI: hits 3, 2, higher hit minus lower", BoutState().readSharedRuleset(broken.sharedText()).line)
     }
 
     @Test
@@ -74,7 +93,7 @@ class SharedRulesetTest {
         val bout = withRulesets(fourOne).handle(RefereeAction.AddSharedRuleset(other.sharedText())).state
 
         assertEquals(SharedRulesetReading.AlreadyOnDevice(other.copy(label = "Four one 2")), bout.readSharedRuleset(other.sharedText()))
-        assertEquals("Four one 2 is already on the device", bout.readSharedRuleset(other.sharedText()).line)
+        assertEquals("${FSI}Four one 2$PDI is already on the device", bout.readSharedRuleset(other.sharedText()).line)
         assertEquals(bout, bout.handle(RefereeAction.AddSharedRuleset(other.sharedText())).state)
     }
 
@@ -91,7 +110,7 @@ class SharedRulesetTest {
         val text = longSword.sharedText()
 
         assertEquals(SharedRulesetReading.Adds(longSword), BoutState().readSharedRuleset(text))
-        assertEquals("Long${Typography.nbsp}sword: hits 4, 1, higher hit minus lower", BoutState().readSharedRuleset(text).line)
+        assertEquals("${FSI}Long${Typography.nbsp}sword$PDI: hits 4, 1, higher hit minus lower", BoutState().readSharedRuleset(text).line)
         val withDoubles = longSword.copy(doublePoints = 1)
         assertEquals(SharedRulesetReading.Adds(withDoubles), BoutState().readSharedRuleset(withDoubles.sharedText()))
     }
@@ -148,7 +167,7 @@ class SharedRulesetTest {
         val bout = withRulesets(fourOne)
 
         assertEquals(SharedRulesetReading.AlreadyOnDevice(fourOne), bout.readSharedRuleset(fourOne.sharedText()))
-        assertEquals("Four one is already on the device", bout.readSharedRuleset(fourOne.sharedText()).line)
+        assertEquals("${FSI}Four one$PDI is already on the device", bout.readSharedRuleset(fourOne.sharedText()).line)
         assertEquals(bout, bout.handle(RefereeAction.AddSharedRuleset(fourOne.sharedText())).state)
         assertEquals(SharedRulesetReading.AlreadyOnDevice(Ruleset.NORDIC_3_2), bout.readSharedRuleset(Ruleset.NORDIC_3_2.sharedText()))
     }
