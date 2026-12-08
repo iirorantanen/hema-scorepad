@@ -41,7 +41,7 @@ A hit a fencer lands just after being hit, in answer to it. The scoreboard does 
 _Avoid_: Double as a name for an afterblow
 
 **Ruleset**:
-The rules a bout is scored by: what the referee enters for an exchange, how that becomes points, what a double gives, and the default bout length and point cap. Points only and Nordic 3–2 are built in, and Points only is the default. The referee can create others, each a custom ruleset.
+The rules a bout is scored by: what the referee enters for an exchange, how that becomes points, what a double gives, when the last exchange is called, and the default bout length and point cap. Points only and Nordic 3–2 are built in, and Points only is the default. The referee can create others, each a custom ruleset.
 _Avoid_: Preset, mode, format, rules
 
 **Points only**:
@@ -65,7 +65,7 @@ The text a referee sends to share a custom ruleset with another device, and that
 _Avoid_: Ruleset code, ruleset file
 
 **Last exchange**:
-The final exchange of a bout, called by the referee when ten seconds remain on the bout timer, or ten seconds before the bout length when it counts up. It is fought to its finish, whether that comes before or after the timer reaches zero.
+The final exchange of a bout, called by the referee when ten seconds remain on the bout timer, or the time a custom ruleset sets, 15 or 20 seconds, or that long before the bout length when it counts up. It is fought to its finish, whether that comes before or after the timer reaches zero.
 _Avoid_: Final pass, overtime, sudden death
 
 **Bout length**:

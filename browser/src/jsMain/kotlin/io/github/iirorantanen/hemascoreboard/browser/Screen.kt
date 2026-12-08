@@ -7,6 +7,7 @@ import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
+import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
@@ -33,6 +34,7 @@ import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
@@ -517,6 +519,8 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("ruleset-bout-length-down").onclick = { edit(draft.stepped(boutLengthSteps = -1)) }
     element("ruleset-bout-length-up").onclick = { edit(draft.stepped(boutLengthSteps = 1)) }
     element("ruleset-bout-length-switch").onchange = { edit(draft.copy(timerOn = !draft.timerOn)) }
+    element("ruleset-last-exchange-down").onclick = { edit(draft.stepped(lastExchangeSteps = -1)) }
+    element("ruleset-last-exchange-up").onclick = { edit(draft.stepped(lastExchangeSteps = 1)) }
     element("ruleset-point-cap-down").onclick = { edit(draft.stepped(pointCapSteps = -1)) }
     element("ruleset-point-cap-up").onclick = { edit(draft.stepped(pointCapSteps = 1)) }
     element("ruleset-point-cap-switch").onchange = { edit(draft.copy(pointCapOn = !draft.pointCapOn)) }
@@ -1160,6 +1164,11 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     (element("ruleset-exchange-limit-up") as HTMLButtonElement).disabled = draft.exchangeLimit == EXCHANGE_LIMITS.last
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
     drawSteps("ruleset-bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
+    // Shown whatever the bout length's switch, as the ruleset keeps the time either way.
+    element("ruleset-last-exchange").setAttribute("aria-label", "Last exchange, ${draft.lastExchangeText}")
+    element("ruleset-last-exchange-value").textContent = draft.lastExchangeText
+    (element("ruleset-last-exchange-down") as HTMLButtonElement).disabled = draft.lastExchange == LAST_EXCHANGE_TIMES.first()
+    (element("ruleset-last-exchange-up") as HTMLButtonElement).disabled = draft.lastExchange == LAST_EXCHANGE_TIMES.last()
     drawPointCap("ruleset-point-cap", draft.hitPoints, draft.pointCapOn, draft.pointCap)
     val problem = bout.rulesetNameProblem(draft.label, replacing)
     element("ruleset-problem").apply {
