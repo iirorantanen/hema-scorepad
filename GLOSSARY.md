@@ -69,7 +69,7 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch and the theme are the exceptions: they take effect at once. While a pool is open, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started.
+The ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch and the theme are the exceptions: they take effect at once. While a pool is open, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
 _Avoid_: Preferences, options
 
 **Theme**:
@@ -94,7 +94,11 @@ _Avoid_: Left/right, fencer 1/fencer 2
 
 **Referee**:
 The person operating the scoreboard from the sideline while watching the fencers.
-_Avoid_: User, judge, scorekeeper
+_Avoid_: User, scorekeeper
+
+**Judge**:
+An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth. A judge does not run the bout: the referee's device holds it. Under Nordic 3–2 only.
+_Avoid_: Assistant referee, corner judge, second display as a name for a judge's device
 
 **Point**:
 One unit of score. Under a ruleset without hits the referee awards it directly to a fencer and the scoreboard does not know why; under a ruleset with hits the scoreboard works it out.

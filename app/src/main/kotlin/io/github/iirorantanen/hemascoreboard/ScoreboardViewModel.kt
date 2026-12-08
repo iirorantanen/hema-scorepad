@@ -4,11 +4,13 @@ import android.os.Vibrator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.iirorantanen.hemascoreboard.bout.BoutStore
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
+import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import kotlinx.coroutines.channels.BufferOverflow
@@ -17,10 +19,10 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration
 
 /**
- * Holds the Scoreboard and the signal player, so the bout and the signals still waiting to play survive rotation.
- * This outlives the activity: the vibrator must come from the application context, and the store must not hold the activity.
+ * Holds the Scoreboard, the signal player and the link to judges, so the bout, the signals still waiting to play and the link survive rotation.
+ * This outlives the activity: the vibrator and the link must come from the application context, and the store must not hold the activity.
  */
-class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?) : ViewModel() {
+class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: JudgeLink) : ViewModel() {
     // Queued, so signals given close together play one after another. Three wait behind the one playing:
     // enough for a double that reaches the point cap, and a mash does not vibrate long after the last tap.
     // The oldest goes first, so the end-of-bout signal, always the newest of its burst, still plays.
@@ -45,6 +47,12 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?) : ViewModel() {
 
     init {
         viewModelScope.launch { play(signals, vibrator, { bout.settings.flashOn }, { bout.settings.soundOn }) { flash = it } }
+        // Judges only under Nordic 3–2: choosing another ruleset switches Judges off at once, also during a bout.
+        viewModelScope.launch {
+            snapshotFlow { bout }.collect {
+                if (it.nextSettings.ruleset == Ruleset.NORDIC_3_2) judges.publish(it) else judges.stopHosting()
+            }
+        }
     }
 
     fun handle(action: RefereeAction) {
@@ -86,9 +94,14 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?) : ViewModel() {
 
     fun leaveForeground() {
         bout = scoreboard.leaveForeground()
+        judges.leaveForeground()
     }
 
     fun elapse(elapsed: Duration) {
         bout = scoreboard.elapse(elapsed)
+    }
+
+    override fun onCleared() {
+        judges.leaveForeground()
     }
 }
