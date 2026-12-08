@@ -150,7 +150,7 @@ fun showScreen(scoreboard: Scoreboard) {
             handle(RefereeAction.CorrectTimer(add))
             // The new reading is said after a step, and "Last exchange" with it, as the Android app's live regions say them.
             val bout = scoreboard.bout
-            announce("Bout timer ${bout.timeRemaining.reading()}" + if (bout.inLastExchange) ", last exchange" else "")
+            announce("Bout timer ${bout.reading(bout.timeRemaining)}" + if (bout.inLastExchange) ", last exchange" else "")
         }
     }
     element("undo").onclick = { handle(RefereeAction.Undo) }
@@ -232,6 +232,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("bout-length-down") { stepped(boutLengthSteps = -1) }
     change("bout-length-up") { stepped(boutLengthSteps = 1) }
     change("bout-length-switch") { copy(timerOn = !timerOn) }
+    change("count-up-switch") { copy(countUpOn = !countUpOn) }
     change("point-cap-down") { stepped(pointCapSteps = -1) }
     change("point-cap-up") { stepped(pointCapSteps = 1) }
     change("point-cap-switch") { copy(pointCapOn = !pointCapOn) }
@@ -381,6 +382,7 @@ private fun draw(bout: BoutState, pool: Pool?) {
     element("ruleset-copied").textContent = ""
     drawSetting("bout-length", bout.nextSettings.timerOn, bout.nextSettings.boutLength.reading())
     drawSteps("bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
+    drawSetting("count-up", bout.nextSettings.countUpOn)
     // In simple mode the bout is under Points only, whatever the referee's own ruleset.
     drawPointCap("point-cap", bout.nextSettings.inEffect.ruleset.hitPoints, bout.nextSettings.pointCapOn, bout.nextSettings.pointCap)
     // Dimmed with the steps, as the point cap's name is by its disabled switch.
@@ -830,7 +832,7 @@ private fun drawTimer(bout: BoutState) {
         step.hidden = !bout.timerCorrectionOffered
         step.disabled = !bout.timerCanBeCorrected(add)
     }
-    val reading = bout.timeRemaining.reading()
+    val reading = bout.reading(bout.timeRemaining)
     val name = "Bout timer $reading" + (if (bout.inLastExchange) ", last exchange" else "") +
         when {
             bout.timerRunning -> ", pause"

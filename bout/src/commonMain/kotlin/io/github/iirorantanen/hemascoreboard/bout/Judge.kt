@@ -15,11 +15,8 @@ private const val JUDGE_WORDS = 11
  * fencers' names, the hits not confirmed, the calls, the point log's entries and the custom rulesets. The reading is rounded
  * up as [reading] rounds it, so the text changes once a second while the bout timer runs, not at every frame.
  */
-fun BoutState.judgeText(): String {
-    val seconds = (timeRemaining.inWholeMilliseconds + 999) / 1000
-    return "$JUDGE_LINK_VERSION ${seconds.seconds.inWholeNanoseconds} $timerRunning $inLastExchange $sidesSwapped " +
-        "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange\n${settings.toText()}"
-}
+fun BoutState.judgeText(): String = "$JUDGE_LINK_VERSION ${timeRemaining.secondsUp.seconds.inWholeNanoseconds} $timerRunning $inLastExchange $sidesSwapped " +
+    "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange\n${settings.toText()}"
 
 /**
  * The bout a judge's device shows for [text] that [judgeText] wrote, or null when the text is not such a bout: another
