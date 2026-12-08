@@ -116,6 +116,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.judges.returnToForeground()
+    }
+
     override fun onStop() {
         super.onStop()
         // A rotation also stops the activity, and must not pause the bout timer.

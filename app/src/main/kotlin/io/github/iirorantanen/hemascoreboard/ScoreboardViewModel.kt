@@ -154,6 +154,6 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     }
 
     override fun onCleared() {
-        judges.leaveForeground()
+        judges.end()
     }
 }

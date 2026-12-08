@@ -106,6 +106,7 @@ import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
@@ -326,15 +327,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout, onAction)
-        // The judges' hits stay hidden until Confirm: the referee's call breaks a tie, and is the referee's own.
-        if (judging == null && bout.judges.isNotEmpty() && bout.judgesCall) {
-            val connected = bout.judges.size
-            BasicText(
-                text = "Calls: ${bout.calls.size} of $connected ${if (connected == 1) "judge" else "judges"}",
-                modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                style = dialogText.copy(textAlign = TextAlign.Center),
-            )
-        }
+        if (judging == null && judges.judges.isNotEmpty() && bout.judgesCall) JudgesLine(bout, judges.judges, onAction)
         if (judging != null) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
@@ -342,10 +335,11 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicText(
-                    text = if (judging.disconnected) "Disconnected" else "Judging scoreboard ${judging.number}",
+                    text = judging.away ?: "Judging scoreboard ${judging.number}",
                     modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = dialogText,
                 )
+                if (judging.disconnected) Control("Join again", "Join scoreboard ${judging.number} again", onClick = judges::joinAgain)
                 Control("Leave", "Leave the scoreboard and return to this device's bout", onClick = judges::leave)
             }
         }
@@ -621,7 +615,7 @@ private fun rememberBluetooth(permissions: Array<String>, noBluetooth: String, o
     return { if (adapter == null) onProblem(noBluetooth) else ask.launch(permissions) }
 }
 
-/** The Judges switch, the scoreboard's number while it is on, the judges connected by number, and why it could not be switched on. */
+/** The Judges switch, the scoreboard's number while it is on, the judges holding a place by number, each with Remove, and why it could not be switched on. */
 @Composable
 private fun Judges(bout: BoutState, judges: JudgeLink) {
     var problem by remember { mutableStateOf<String?>(null) }
@@ -633,7 +627,14 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
     Setting(name = "Judges", on = number != null, onSwitch = { if (it) start() else judges.stopHosting() })
     if (number != null) {
         BasicText(text = "Scoreboard $number", style = dialogText)
-        judges.connected.keys.map { "Judge $it" }.ifEmpty { listOf("No judge yet") }.forEach { BasicText(text = it, modifier = Modifier.padding(top = 4.dp), style = dialogNote) }
+        if (judges.judges.isEmpty()) BasicText(text = "No judge yet", modifier = Modifier.padding(top = 4.dp), style = dialogNote)
+        // Remove asks nothing: it changes nothing in the bout, and a removed judge can join again with one tap.
+        judges.judges.forEach { (judge, place) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                BasicText(text = if (place.device == null) "Judge $judge gone" else "Judge $judge", style = dialogNote)
+                Control("Remove", "Remove Judge $judge") { judges.remove(judge) }
+            }
+        }
     }
     (problem ?: judges.hostProblem)?.let { BasicText(text = it, style = dialogNote) }
 }
@@ -1583,10 +1584,7 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
         // clickable comes before the padding so the whole bar is the tap target.
         Modifier
             .fillMaxWidth()
-            // Once the bout has ended at the point cap a paused bout timer offers no start, and is announced as unavailable.
-            .clickable(enabled = !LocalJudging.current && (running || bout.timerCanBeStarted), onClickLabel = if (running) "Pause the bout timer" else "Start the bout timer") {
-                onAction(RefereeAction.ToggleTimer)
-            }
+            .togglesTimer(bout, LocalJudging.current, onAction)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1628,6 +1626,40 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
             }
         }
     }
+}
+
+/** A tap starts and pauses the bout timer. Once the bout has ended at the point cap a paused bout timer offers no start, and is announced as unavailable. */
+private fun Modifier.togglesTimer(bout: BoutState, judging: Boolean, onAction: (RefereeAction) -> Unit): Modifier =
+    clickable(enabled = !judging && (bout.timerRunning || bout.timerCanBeStarted), onClickLabel = if (bout.timerRunning) "Pause the bout timer" else "Start the bout timer") {
+        onAction(RefereeAction.ToggleTimer)
+    }
+
+/**
+ * The line under the bout timer: each judge holding a place, by number, a gone one as "Judge 2 gone" in the "Last
+ * exchange" colour, then, with a judge connected, the calls the connected judges sent for the exchange in progress. The
+ * judges' hits stay hidden until Confirm: the referee's call breaks a tie, and is the referee's own. Below the bout timer
+ * and part of its tap target, so it adds no dead strip; with the bout timer off it takes no tap.
+ */
+@Composable
+private fun JudgesLine(bout: BoutState, judges: Map<Int, JudgePlace<*>>, onAction: (RefereeAction) -> Unit) {
+    val connected = bout.judges.size
+    val gone = SpanStyle(color = palette.lastExchange)
+    val text = buildAnnotatedString {
+        judges.forEach { (number, place) ->
+            if (length > 0) append(" · ")
+            if (place.device == null) withStyle(gone) { append("Judge $number gone") } else append("Judge $number")
+        }
+        if (connected > 0) append(" · Calls: ${bout.calls.size} of $connected ${if (connected == 1) "judge" else "judges"}")
+    }
+    BasicText(
+        text = text,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (bout.settings.timerOn) Modifier.togglesTimer(bout, judging = false, onAction) else Modifier)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        style = dialogText.copy(textAlign = TextAlign.Center),
+    )
 }
 
 /**

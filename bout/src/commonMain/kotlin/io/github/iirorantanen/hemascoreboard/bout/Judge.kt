@@ -10,17 +10,26 @@ const val JUDGE_LINK_VERSION = 3
 const val MAX_JUDGES = 4
 
 /**
- * The judge list with [device] joined as the judge of the lowest free number, 1 to [MAX_JUDGES], in number order; as it
- * was for a device already joined; or null when every number is taken.
+ * A judge's place on the referee's judge list: the identifier the judge's device sent on joining, and that device while
+ * connected, or null while the judge is gone. A gone judge keeps their number until they join again or the referee
+ * removes them, which is the list without that number.
  */
-fun <D> Map<Int, D>.join(device: D): Map<Int, D>? {
-    if (device in values) return this
-    val number = (1..MAX_JUDGES).firstOrNull { it !in this } ?: return null
-    return (this + (number to device)).entries.sortedBy { it.key }.associate { it.toPair() }
+data class JudgePlace<D>(val id: String, val device: D?)
+
+/**
+ * The judge list with [device] joined: in the place [id] holds, connected again, or else as the judge of the lowest
+ * number, 1 to [MAX_JUDGES], that no judge holds, gone or not, in number order. Null when every number is held.
+ */
+fun <D> Map<Int, JudgePlace<D>>.join(id: String, device: D): Map<Int, JudgePlace<D>>? {
+    val number = entries.firstOrNull { it.value.id == id }?.key ?: (1..MAX_JUDGES).firstOrNull { it !in this } ?: return null
+    return (this + (number to JudgePlace(id, device))).entries.sortedBy { it.key }.associate { it.toPair() }
 }
 
-/** The judge list without [device]: the other judges keep their numbers. */
-fun <D> Map<Int, D>.leave(device: D): Map<Int, D> = filterValues { it != device }
+/** The judge list with the judge of [device] gone: they keep their number and place. */
+fun <D> Map<Int, JudgePlace<D>>.drop(device: D): Map<Int, JudgePlace<D>> = mapValues { (_, place) -> if (place.device == device) place.copy(device = null) else place }
+
+/** The numbers of the judges connected, whose calls count. */
+val <D> Map<Int, JudgePlace<D>>.connected: Set<Int> get() = filterValues { it.device != null }.keys
 
 /** The words of the first line of [judgeText], the version first. */
 private const val JUDGE_WORDS = 11
