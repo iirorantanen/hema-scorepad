@@ -145,8 +145,12 @@ The form of a signal the fencers can hear, from the phone's speaker: one tone pe
 _Avoid_: Buzzer, beep, alert
 
 **Bout timer**:
-A countdown from the bout length that keeps running while points are awarded, until the referee pauses it or the scoreboard leaves the foreground. A bout brought back at the next app launch has it paused.
+A countdown from the bout length that keeps running while points are awarded, until the referee pauses it or the scoreboard leaves the foreground. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length. A bout brought back at the next app launch has it paused.
 _Avoid_: Clock, stopwatch
+
+**Timer correction**:
+Moving the reading of the paused bout timer by 5 seconds with the steps either side of it, "−5" and "+5", shown while the bout timer is paused. It stops at 0:00 and at the bout length, is not an entry in the point log, and undo does not take it back.
+_Avoid_: Adjustment, timer edit
 
 **Half**:
 The part of the display that belongs to one fencer. It shows that fencer's score in their colour, and the referee deducts a point by touching and holding it. Under a ruleset without hits the referee awards a point by tapping anywhere on it; under a ruleset with hits it also holds that fencer's zones. A half is a fencer's and a side is a place: the Red half is on the left side or the right side of the display, and swap sides moves it to the other.
@@ -193,7 +197,7 @@ The final score of a bout that had begun, with the fencers' names, kept on the d
 _Avoid_: History, record, match
 
 **Begun**:
-A bout has begun once an entry stands in its point log or its bout timer has run. A new bout has not begun, and undo can take a bout whose bout timer has not run back to not begun.
+A bout has begun once an entry stands in its point log, or its bout timer has run or its reading has been corrected away from the bout length. A new bout has not begun. Undo can take a bout whose bout timer has not run back to not begun, and so can a correction of the paused bout timer to the full bout length while the point log is empty.
 _Avoid_: Started, in progress, underway
 
 **Fiore the Boar**:

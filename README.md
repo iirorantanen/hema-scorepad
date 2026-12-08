@@ -12,7 +12,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Two rulesets are built in: Points only, where the referee awards each point, and Nordic 3–2, where the referee enters each fencer's hit and the scoreboard works out the points.
 - Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, hit points that each hit takes away in place of points, what a double gives, after how many doubles the bout ends, bout length and point cap, and share one with another device as text.
 - A signal follows each point, or each exchange that gives points: one vibration for Red, two for Blue, so the referee keeps watching the fencers.
-- A bout timer counts down from the bout length, with a signal for the last exchange.
+- A bout timer counts down from the bout length, with a signal for the last exchange. Its reading can be corrected while it is paused.
 - A point cap ends the bout with a signal and stops the bout timer.
 - The sound, switched on in the settings, lets the fencers hear the last exchange and the end of the bout.
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
@@ -29,7 +29,7 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 
 1. Tap ⚙ to open the settings, enter the fencers' names if you like, and choose the ruleset, the bout length and the point cap.
 2. Tap Swap if the Red half is not on the Red fencer's side.
-3. Tap the bout timer to start it, and tap it again to pause or resume it.
+3. Tap the bout timer to start it, and tap it again to pause or resume it. While it is paused, −5 and +5 beside it correct its reading by 5 seconds.
 4. Under Points only, tap a fencer's half to award a point: one vibration for Red, two for Blue.
 5. Under Nordic 3–2, tap the 3 or 2 zone of each fencer who landed a hit in the exchange, then tap Confirm. The fencer with the higher hit gets the difference: 3 against 2 gives one point.
 6. With Doubles switched on in the settings, tap Double at the top of the display to record a double: two medium vibrations, and the points the ruleset gives a double, none under the built-in rulesets.
@@ -136,7 +136,7 @@ python3 -m http.server 8081 --bind 127.0.0.1 --directory browser/build/dist/js/p
 
 Open `http://localhost:8081/` in a browser on the development machine, stop the server and open the address again: the scoreboard opens and awards points. A browser runs a service worker only at `localhost` or over HTTPS, so this check does not work from a phone on the same network.
 
-To check a new release, start the server again, change a file of the browser version and build the site again. Switch to another tab and back: a page on a bout that has not begun reloads onto the new release, with any open pool as it was. A page with an entry in the point log, or a bout timer that has run, keeps its release until a new bout is confirmed or undo takes the bout back to not begun.
+To check a new release, start the server again, change a file of the browser version and build the site again. Switch to another tab and back: a page on a bout that has not begun reloads onto the new release, with any open pool as it was. A page with an entry in the point log, or a bout timer that has run or been corrected, keeps its release until a new bout is confirmed, or undo or a correction back to the bout length takes the bout back to not begun.
 
 The version code and the version name of a release are written in `defaultConfig` in [`app/build.gradle.kts`](app/build.gradle.kts), as `versionCode` and `versionName`: plain literals, one per line, because F-Droid reads them from the file without running Gradle ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). `main`, the default branch, is the latest release, and on it they are those of that release. A release is made from `development` with [`scripts/release.sh`](scripts/release.sh), run from a clone or by the Make release workflow below, never by editing them by hand, and only after the maintainer has used the test build of that commit. `development` may be broken between releases, and a fault there is fixed forward with a further commit. A fault found in a release is fixed on `development` too, and its fix waits until `development` is fit to release. For version name 1.7, with `development` checked out:
 

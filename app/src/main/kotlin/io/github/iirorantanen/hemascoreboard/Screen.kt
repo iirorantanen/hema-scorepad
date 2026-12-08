@@ -124,7 +124,6 @@ import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -284,7 +283,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, onAction: (RefereeActi
             }
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
-        if (bout.settings.timerOn) Timer(bout.timeRemaining, bout.timerRunning, bout.inLastExchange, onAction)
+        if (bout.settings.timerOn) Timer(bout, onAction)
         // The judges' hits stay hidden until Confirm: the referee's call breaks a tie, and is the referee's own.
         if (judging == null && bout.judges.isNotEmpty() && bout.judgesCall) {
             val connected = bout.judges.size
@@ -1270,13 +1269,13 @@ private fun ConfirmNewBout(begun: Boolean, volumeButtonsScore: Boolean, onConfir
 
 /** A text control. In a dialog it has a grey outline, so it does not look like a label or a value; in the control bar it has none. */
 @Composable
-private fun Control(label: String, onClickLabel: String, enabled: Boolean = true, outlined: Boolean = true, onClick: () -> Unit) {
+private fun Control(label: String, onClickLabel: String, enabled: Boolean = true, outlined: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     BasicText(
         text = label,
         // 18sp text plus the vertical padding keeps the tap target about 48dp high, and the minimum
         // width keeps a short label 48dp wide. Narrow horizontal padding so five controls fit one row
         // across a 320dp phone at font scale 1.0, measured on 2026-11-30. The padding outside an outline keeps two outlines apart.
-        modifier = Modifier
+        modifier = modifier
             .then(if (outlined) Modifier.padding(4.dp) else Modifier)
             .clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
             .then(if (outlined) Modifier.border(1.dp, palette.disabled) else Modifier)
@@ -1344,8 +1343,11 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onDismiss: ()
 }
 
 @Composable
-private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean, onAction: (RefereeAction) -> Unit) {
-    val reading = remaining.reading()
+private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
+    val reading = bout.timeRemaining.reading()
+    val running = bout.timerRunning
+    // A judge's device takes no tap on the bout timer, so it gets no correction either.
+    val corrects = bout.timerCorrectionOffered && !LocalJudging.current
     Column(
         // clickable comes before the padding so the whole bar is the tap target.
         Modifier
@@ -1358,24 +1360,41 @@ private fun Timer(remaining: Duration, running: Boolean, inLastExchange: Boolean
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Inside the timer's tap target, so it adds no dead strip between the halves and the timer.
-        if (inLastExchange) {
+        if (bout.inLastExchange) {
             BasicText(
                 text = "Last exchange",
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = TextStyle(color = palette.lastExchange, fontSize = 24.sp, fontWeight = FontWeight.Bold),
             )
         }
-        BasicText(
-            text = reading,
-            modifier = Modifier.semantics { contentDescription = "Bout timer $reading" },
-            // Dimmed while paused: the reading alone takes up to a second to show a start.
-            style = TextStyle(
-                color = if (running) palette.text else palette.disabled,
-                fontSize = 56.sp,
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum",
-            ),
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (corrects) {
+                Control("−5", "Take 5 seconds off", enabled = bout.timerCanBeCorrected(add = false), modifier = Modifier.semantics { contentDescription = "Take 5 seconds off the bout timer" }) {
+                    onAction(RefereeAction.CorrectTimer(add = false))
+                }
+            }
+            BasicText(
+                text = reading,
+                // Live only while paused, where the reading changes by a correction alone, so a running one is not read out every second.
+                modifier = Modifier.weight(1f).semantics {
+                    contentDescription = "Bout timer $reading"
+                    if (corrects) liveRegion = LiveRegionMode.Polite
+                },
+                // Dimmed while paused: the reading alone takes up to a second to show a start.
+                style = TextStyle(
+                    color = if (running) palette.text else palette.disabled,
+                    fontSize = 56.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                    textAlign = TextAlign.Center,
+                ),
+            )
+            if (corrects) {
+                Control("+5", "Add 5 seconds", enabled = bout.timerCanBeCorrected(add = true), modifier = Modifier.semantics { contentDescription = "Add 5 seconds to the bout timer" }) {
+                    onAction(RefereeAction.CorrectTimer(add = true))
+                }
+            }
+        }
     }
 }
 
