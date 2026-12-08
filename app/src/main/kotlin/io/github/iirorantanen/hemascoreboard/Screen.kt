@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -88,6 +89,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -1298,20 +1300,33 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onDismiss: ()
             )
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 log.forEach { point ->
-                    // Two short texts rather than one line, which would wrap on a narrow phone.
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        BasicText(
-                            // With the bout timer off there is no reading to show. An exchange adds its hits on a
-                            // second line, so each line stays short, and each of its calls on a line of its own.
-                            // A label too long for one line, as "Red +3, Blue +2", or "Blue −3, Red −2", breaks after the comma, never before a "+" or "−".
-                            text = (if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else "") + point.label().replace(" +", " +").replace(" −", " −") +
-                                (if (point.hits.isEmpty() && point.calls.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}") +
-                                point.callLines().joinToString("") { "\n$it" },
-                            // On a narrow phone the label wraps rather than pushing the score out.
-                            modifier = Modifier.weight(1f).padding(end = 4.dp),
-                            style = dialogText.copy(color = point.fencer?.let { palette.colour(it) } ?: palette.text),
-                        )
-                        BasicText(text = "Red ${point.red} – Blue ${point.blue}", style = dialogText)
+                    // Two short texts rather than one line, which would wrap on a narrow phone. The score sits beside the
+                    // entry while no word of the entry has to break, and otherwise on a line of its own under it, at the end.
+                    Layout(
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        content = {
+                            BasicText(
+                                // With the bout timer off there is no reading to show. An exchange adds its hits on a
+                                // second line, so each line stays short, and each of its calls on a line of its own.
+                                // A label too long for one line, as "Red +3, Blue +2", or "Blue −3, Red −2", breaks after the comma, never before a "+" or "−".
+                                text = (if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else "") + point.label().replace(" +", " +").replace(" −", " −") +
+                                    (if (point.hits.isEmpty() && point.calls.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}") +
+                                    point.callLines().joinToString("") { "\n$it" },
+                                style = dialogText.copy(color = point.fencer?.let { palette.colour(it) } ?: palette.text),
+                            )
+                            // The no-break spaces leave the space after the dash as the only place the score may break.
+                            BasicText(text = "Red ${point.red} – Blue ${point.blue}", style = dialogText.copy(textAlign = TextAlign.End))
+                        },
+                    ) { (entry, score), constraints ->
+                        val width = constraints.maxWidth
+                        val gap = 4.dp.roundToPx()
+                        val beside = entry.minIntrinsicWidth(Constraints.Infinity) + gap + score.maxIntrinsicWidth(Constraints.Infinity) <= width
+                        val scored = score.measure(Constraints(maxWidth = width))
+                        val entered = entry.measure(Constraints.fixedWidth(if (beside) width - scored.width - gap else width))
+                        layout(width, if (beside) maxOf(entered.height, scored.height) else entered.height + scored.height) {
+                            entered.placeRelative(0, 0)
+                            scored.placeRelative(width - scored.width, if (beside) 0 else entered.height)
+                        }
                     }
                 }
             }
