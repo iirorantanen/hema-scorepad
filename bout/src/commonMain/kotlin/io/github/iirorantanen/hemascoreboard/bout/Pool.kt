@@ -34,6 +34,13 @@ fun poolNamesProblem(names: List<String>, pools: Int = 1): String? {
 }
 
 /**
+ * Why the [index]th of the open [pools] cannot take [names] in place of its own, by place, or null when it can: as
+ * [poolNamesProblem] finds across every name of the pools, so a fencer's own name can change its case.
+ */
+fun renameProblem(pools: List<Pool>, index: Int, names: List<String>): String? =
+    poolNamesProblem(pools.mapIndexed { at, pool -> if (at == index) names else pool.names }.flatten(), pools.size)
+
+/**
  * A fencer's line in the pool table: bouts won, tied and lost, and points scored and received; whether the fencer is
  * [withdrawn], and whether their bouts are [counted], which they are not for a withdrawn fencer with a bout not recorded.
  */

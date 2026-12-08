@@ -85,8 +85,9 @@ class Scoreboard(
     // [pools] with this scoreboard's bout on the scoreboard, while the bout still has that pair's names and has counted
     // since it opened, and none once the elimination has started.
     private fun own(pools: List<Pool>, eliminating: Boolean): List<Pool> {
-        // A bout another tab's withdrawal left not counted stays a plain bout from then on, also after a return.
-        onScoreboard = onScoreboard?.takeIf { (index, place) -> pools.getOrNull(index)?.let { it.order.getOrNull(place) != bout.names || it.counts(place) } ?: true }
+        // A bout another tab's withdrawal left not counted, or whose pair another tab renamed, stays a plain bout from then
+        // on, also after a return or a rename back.
+        onScoreboard = onScoreboard?.takeIf { (index, place) -> pools.getOrNull(index)?.let { it.order.getOrNull(place) == bout.names && it.counts(place) } ?: true }
         return pools.mapIndexed { index, pool ->
             val own = onScoreboard?.takeIf { (at, place) -> !eliminating && at == index && pool.order.getOrNull(place) == bout.names }?.second
             // A copy works out the bout order again: most reads find the pool as this tab left it.
@@ -291,6 +292,29 @@ class Scoreboard(
         val index = pools.indexOfFirst { name in it.withdrawn }
         val pool = pools.getOrNull(index) ?: return
         keepPools(pools, index, pool.copy(withdrawn = pool.withdrawn - name))
+    }
+
+    /**
+     * Gives the fencers of the pool whose names are [from] the [names] by place, while [renameProblem] finds none: the
+     * bout order, the recorded scores and the withdrawals follow them. The pool bout on the scoreboard takes the new names
+     * and stays the pool bout, with no signal. Nothing changes when no pool has [from] any more, as after another tab
+     * ended it or renamed one of them, nor once the elimination has started.
+     */
+    fun rename(from: List<String>, names: List<String>) {
+        if (elimination != null) return
+        val pools = pools
+        val pool = pools.indexOfFirst { it.names == from }
+        val renaming = pools.getOrNull(pool) ?: return
+        if (names.size != from.size || renameProblem(pools, pool, names) != null) return
+        val newName = from.zip(names.map { cleanedName(it)!! }).toMap()
+        val renamed = renaming.copy(names = renaming.names.map(newName::getValue), withdrawn = renaming.withdrawn.map(newName::getValue).toSet())
+        val tournament = tournament
+        if (tournament == null) {
+            keepPool(renamed)
+        } else {
+            keepTournament(tournament.copy(pools = pools.toMutableList().also { it[pool] = renamed }, names = tournament.names.map { newName[it] ?: it }))
+        }
+        renamed.onScoreboard?.let { keep(BoutUpdate(bout.copy(names = renamed.order[it]), emptyList())) }
     }
 
     /** Clears the tournament or the pool from the device. The bout on the scoreboard stays. */
