@@ -323,12 +323,15 @@ dialog button:disabled { color: var(--disabled); }
 /* A name field of the pool takes the room its number and Remove leave. */
 #pool-names label { min-width: 2em; }
 #pool-names input { flex: 1; width: auto; min-width: 0; }
-#pool-bouts { margin: 0; padding: 0; list-style: none; }
-/* A bout of the pool: its names, each in its fencer's colour, wrapping clear of the recorded score. */
+#pool-bouts, #elimination-rounds ol { margin: 0; padding: 0; list-style: none; }
+/* A bout of the pool or the elimination: its names, each in its fencer's colour, wrapping clear of the recorded score. */
 .pool-bout { display: flex; justify-content: space-between; gap: 4px; width: calc(100% - 8px); color: var(--text); text-align: start; overflow-wrap: anywhere; }
-#pool-bouts p { align-items: center; padding-top: 0; }
-/* A bout that does not count: dimmed, its names too. */
-.pool-bout:disabled, .pool-bout:disabled span { color: var(--disabled); }
+#pool-bouts p, #elimination-rounds p { align-items: center; padding-top: 0; }
+/* A bout that does not count: dimmed, its names too. One that does not open for another reason keeps its colours. */
+.pool-bout:disabled:not(.fixed), .pool-bout:disabled:not(.fixed) span { color: var(--disabled); }
+.pool-bout.fixed:disabled { color: var(--text); }
+#placings { margin-top: 8px; border-collapse: collapse; }
+#placings th { padding: 4px 0; font-weight: normal; text-align: start; overflow-wrap: anywhere; }
 /* Under the name of a withdrawn fencer in the pool table, and of each fencer in the ranking. */
 .withdrawn { display: block; }
 /* End pool, Withdraw a fencer and Close wrap on a narrow phone, Close at the end. */

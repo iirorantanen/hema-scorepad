@@ -1,6 +1,6 @@
 # HEMA Scorepad
 
-HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a referee on the sideline. It can also run a small tournament on one phone, with no internet connection: pools of three to eight fencers.
+HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a referee on the sideline. It can also run a small tournament on one phone, with no internet connection: pools of three to eight fencers, then an elimination to the final.
 
 ## Language
 
@@ -249,7 +249,7 @@ The order of a pool's bouts, fixed when the pool starts, the fencer named first 
 _Avoid_: Schedule, fixture list
 
 **Record score**:
-Storing the score of the pool bout on the scoreboard as that bout's score in the pool, in place of any recorded before. Unlike a result, it is kept only in the pool.
+Storing the score of the pool or elimination bout on the scoreboard as that bout's score in the pool or the elimination, in place of any recorded before. Unlike a result, it is kept only there. An elimination bout is recorded only with a winner.
 _Avoid_: Save result, submit
 
 **Next bout**:
@@ -265,8 +265,28 @@ A fencer leaving an open pool before it ends, by the referee's choice. The withd
 _Avoid_: Retire, drop out, forfeit, abandon, scratch
 
 **Tournament**:
-Two to four pools run together on one device: the fencers are dealt into the pools at the start and ranked across them in the ranking.
+Two to four pools run together on one device, followed by an elimination: the fencers are dealt into the pools at the start and ranked across them in the ranking, and the top of the ranking go on to the elimination.
 _Avoid_: Competition, event
+
+**Elimination**:
+The bouts after a tournament's pools, in which the top 4, 8 or 16 of the ranking fence in rounds and the winner of each bout goes on, up to the final.
+_Avoid_: Bracket, knockout, direct elimination, DE
+
+**Seed**:
+A fencer's place among those going on to the elimination, from 1 for the top of the ranking. It fixes the first-round pairs and who is on Red.
+_Avoid_: Rank as a name for a seed
+
+**Final**:
+The elimination's last bout, between the semifinals' winners.
+_Avoid_: Gold match, final bout
+
+**Bronze match**:
+The bout between the semifinals' losers, for third place.
+_Avoid_: Third-place match, small final, repechage
+
+**Placings**:
+The order of a tournament's fencers once the final and the bronze match are recorded: the final's winner and loser, the bronze match's winner and loser, then the others in the order of the ranking.
+_Avoid_: Results, final standings
 
 **Ranking**:
 A row per fencer of a tournament, from the recorded bouts of all its pools, each with the letter of the fencer's pool and their counts from its pool table, ordered by bouts won per bout fenced, then points scored minus received per bout fenced, then points scored per bout fenced, then the order the names were entered. A fencer with no bout fenced counts 0 on each.
