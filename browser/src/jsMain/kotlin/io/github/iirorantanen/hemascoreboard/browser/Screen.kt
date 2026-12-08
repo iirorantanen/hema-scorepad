@@ -540,7 +540,7 @@ private fun showResults(scoreboard: Scoreboard) {
 
 /**
  * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in the bout order,
- * and [onChange] follows each start, record and end. The names entered stay while the page is open.
+ * and [onChange] follows each start, record, withdrawal, return and end. The names entered stay while the page is open.
  */
 private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: () -> Unit) {
     val pool = dialog("pool-dialog")
@@ -594,7 +594,10 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: ()
     }
     fun ask(title: String, text: String, cancel: String, confirm: String, confirmLabel: String, action: () -> Unit) {
         element("pool-question-title").textContent = title
-        element("pool-question-text").textContent = text
+        element("pool-question-text").apply {
+            textContent = text
+            hidden = text.isEmpty()
+        }
         element("pool-question-cancel").setAttribute("aria-label", cancel)
         element("pool-question-confirm").apply {
             textContent = confirm
@@ -606,19 +609,26 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: ()
     fun draw() {
         val open = scoreboard.pool
         listOf("pool-entry", "start-pool").forEach { element(it).hidden = open != null }
-        listOf("pool-open", "end-pool").forEach { element(it).hidden = open == null }
+        listOf("pool-open", "end-pool", "withdraw-fencer").forEach { element(it).hidden = open == null }
         if (open == null) return drawNames()
         val bouts = element("pool-bouts")
         bouts.clear()
         open.order.forEachIndexed { place, names ->
             val against = "${names[Fencer.RED]} against ${names[Fencer.BLUE]}"
-            val recorded = open.scores[place]?.let { score ->
-                Fencer.entries.joinToString("–") { "${score[it]}" } + if (place in open.lostByBoth) LOST_BY_BOTH else ""
+            val counts = open.counts(place)
+            val recorded = if (!counts) {
+                "Not counted"
+            } else {
+                open.scores[place]?.let { score ->
+                    Fencer.entries.joinToString("–") { "${score[it]}" } + if (place in open.lostByBoth) LOST_BY_BOTH else ""
+                }
             }
             bouts.appendElement("li") {
                 val button = appendElement("button") {
                     className = "pool-bout"
-                    setAttribute("aria-label", "Open the bout $against" + recorded?.let { ", recorded $it" }.orEmpty())
+                    // A bout that does not count is dimmed and does not open.
+                    if (!counts) setAttribute("disabled", "")
+                    setAttribute("aria-label", if (counts) "Open the bout $against" + recorded?.let { ", recorded $it" }.orEmpty() else "$against, not counted")
                     appendElement("span") {
                         // Each name in its fencer's colour, Red first.
                         Fencer.entries.forEachIndexed { index, fencer ->
@@ -660,9 +670,52 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (Int) -> Unit, onChange: ()
                 appendElement("th") {
                     setAttribute("scope", "row")
                     textContent = row.name
+                    if (row.withdrawn) {
+                        setAttribute("aria-label", "${row.name}, withdrawn" + if (row.counted) "" else ", bouts not counted")
+                        appendElement("span") {
+                            className = "note withdrawn"
+                            textContent = "Withdrawn"
+                        }
+                    }
                 }
-                listOf(row.won, row.tied, row.lost, row.scored, row.received).forEach { appendElement("td") { textContent = "$it" } }
+                listOf(row.won, row.tied, row.lost, row.scored, row.received).forEach {
+                    appendElement("td") {
+                        textContent = if (row.counted) "$it" else "–"
+                        // Said once, in the name, in place of the counts.
+                        if (!row.counted) setAttribute("aria-hidden", "true")
+                    }
+                }
             }
+        }
+    }
+    val withdrawList = dialog("withdraw-dialog")
+    // The fencers in the order entered: each still in by name, while one can be withdrawn, and each withdrawn one as Return <name>.
+    element("withdraw-fencer").onclick = {
+        scoreboard.pool?.let { open ->
+            val list = element("withdraw-list")
+            list.clear()
+            open.names.filter { it in open.withdrawn || open.canWithdraw }.forEach { name ->
+                val withdrawn = name in open.withdrawn
+                list.appendElement("div") {
+                    (appendElement("button") { textContent = if (withdrawn) "Return $name" else name } as HTMLElement).apply {
+                        setAttribute("aria-label", if (withdrawn) "Return $name to the pool" else "Withdraw $name")
+                        onclick = {
+                            withdrawList.close()
+                            if (withdrawn) {
+                                ask("Return $name to the pool?", "", "Keep $name withdrawn", "Return", "Return $name to the pool") { scoreboard.returnToPool(name) }
+                            } else {
+                                // Read again, as another tab may have recorded a bout of theirs since the list opened.
+                                val all = scoreboard.pool?.allRecorded(name) == true
+                                val count = if (all) "Their recorded bouts still count." else "None of their bouts will count."
+                                ask("Withdraw $name?", "Their bouts not yet fenced will not be fenced.\n$count", "Keep $name in the pool", "Withdraw", "Withdraw $name") {
+                                    scoreboard.withdraw(name)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            withdrawList.showModal()
         }
     }
     element("pool").onclick = {

@@ -241,7 +241,7 @@ The list of the results kept on the device, newest first, opened from the settin
 _Avoid_: History, records, bout list
 
 **Pool**:
-A group of three to eight fencers in which each fences each of the others once, one bout at a time on one device. The pool keeps each bout's recorded score and totals them in the pool table. Opened from the settings below Results.
+A group of three to eight fencers in which each fences each of the others once, one bout at a time on one device. The pool keeps each bout's recorded score and totals them in the pool table. A fencer can be withdrawn while more than two are still in. Opened from the settings below Results.
 _Avoid_: Tournament as a name for a pool, round robin, group, poule
 
 **Bout order**:
@@ -257,8 +257,12 @@ Recording the score of the pool bout on the scoreboard and opening the first bou
 _Avoid_: Next match, continue
 
 **Pool table**:
-A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received, from the recorded scores only, ordered by wins, then points scored minus received, then points scored, then the order the names were entered. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received.
+A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received, from the recorded scores that count only (see Withdrawal), ordered by wins, then points scored minus received, then points scored, then the order the names were entered. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
 _Avoid_: Standings, ranking, leaderboard
+
+**Withdrawal**:
+A fencer leaving an open pool before it ends, by the referee's choice. The withdrawn fencer's bouts not yet fenced are not fenced. While every bout of theirs has a recorded score, all of them count in the pool table; while any has none, none of them counts, for anyone. The referee can return the fencer to the pool while it is open.
+_Avoid_: Retire, drop out, forfeit, abandon, scratch
 
 **Privacy**:
 The privacy text: what the scoreboard does with data, which is to collect none, and where to ask about it. Opened from the settings beside the Licences, and published as the page `privacy.html` of the site. Its one source is `privacy.txt`.

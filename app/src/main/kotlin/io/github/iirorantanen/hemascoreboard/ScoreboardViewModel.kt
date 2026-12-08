@@ -99,6 +99,16 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         pool = scoreboard.pool
     }
 
+    fun withdraw(name: String) {
+        scoreboard.withdraw(name)
+        pool = scoreboard.pool
+    }
+
+    fun returnToPool(name: String) {
+        scoreboard.returnToPool(name)
+        pool = scoreboard.pool
+    }
+
     fun deleteResult(result: Result) {
         scoreboard.deleteResult(result)
         results = scoreboard.results
