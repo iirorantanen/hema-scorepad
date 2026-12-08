@@ -189,6 +189,40 @@ button {
 /* The display set above would show a hidden element. */
 [hidden] { display: none !important; }
 
+/* A short screen: landscape under 320px tall, as at 150% page zoom and above on a phone, and portrait at every height.
+   Each part keeps its least size there, and where they do not all fit the screen's height, the page grows taller and
+   scrolls vertically. Where they fit, as at 100% on a phone, these rules change nothing. A taller landscape screen squeezes
+   the parts to fit, as before. */
+@media (orientation: portrait), (height < 320px) {
+  body { overflow: hidden auto; }
+  main { height: auto; min-height: 100%; }
+  /* Screen.kt adds "scrolls" while the page is taller than the screen. A vertical drag then scrolls, which the browser
+     ends with a pointercancel and no click, so it scores nothing. Elsewhere every touch on the scoreboard stays a tap. */
+  main.scrolls { touch-action: pan-y; }
+  /* Over the screen, wherever the page is scrolled. */
+  main.flash::after { position: fixed; }
+  #halves, #score-row, #zone-row { min-height: auto; }
+  /* main's height is no longer fixed, so a basis of 0% would take the zones' least height: the rows share as above. */
+  #zone-row { flex-basis: 0px; }
+  /* A score's least height, its 16px padding at each end included: the height at which its font size above is 1.5rem,
+     the digit clear of the name and of the double and warning controls. */
+  .score { min-height: var(--least); }
+  #halves { --least: calc(1.875rem + 32px); }
+  #halves.named { --least: calc(5.5rem + 32px); }
+  @media (orientation: portrait) {
+    #halves.doubles, #halves.warnings { --least: calc(1.5rem + 2 * max(48px, 2.75rem)); }
+    #halves.doubles.named, #halves.warnings.named { --least: calc(5.5rem + 2 * max(48px, 2.75rem)); }
+  }
+  /* Each zone at least 48px with a 24px digit, the zones as tall as two at the least, as below that one zone's digit
+     vanishes. Screen.kt sets --zones. With two zones or one, the digit's size is the one above; with three it is smaller
+     only where the one above would not fit its zone. */
+  #zone-row { --rows: max(2, var(--zones)); }
+  .zones { min-height: calc(var(--rows) * 50px - 2px); }
+  .zones button { font-size: min(3rem, (100cqh + 2px) / var(--rows) - 26px); }
+  /* A dialog's own scroll does not move the display behind it. */
+  dialog { overscroll-behavior: contain; }
+}
+
 /* The top padding is a dead strip, so a tap slightly high on a control, or slightly low on the bout timer, lands on nothing.
    Controls that do not fit one row at their full size wrap onto a second row of the control bar, and the halves give up its height. */
 #controls { display: flex; flex-wrap: wrap; justify-content: space-between; padding-top: 12px; }
