@@ -114,6 +114,11 @@ class CallTest {
                 "No points (Red no hit, Blue no hit; Referee: Red 3, Blue no hit; Judge 1: Red no hit, Blue no hit; Judge 2: Red no hit, Blue no hit)  ·  Red 0 – Blue 0",
             ),
         )
+        // The point log gives the hits line too, for the calls under it.
+        assertEquals(
+            "3:00  No points\nHits: Red no hit, Blue no hit\nReferee: Red 3, Blue no hit\nJudge 1: Red no hit, Blue no hit\nJudge 2: Red no hit, Blue no hit",
+            bout.bout.entryText(entry),
+        )
     }
 
     @Test
