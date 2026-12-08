@@ -95,7 +95,9 @@
         <output id="bout-length-value"></output>
         <button id="bout-length-up" aria-label="Raise the bout length by 30 s">+30 s</button>
       </div>
-      <label class="switch">Point cap<input type="checkbox" role="switch" id="point-cap-switch"></label>
+      <label class="switch" id="point-cap-row">Point cap<input type="checkbox" role="switch" id="point-cap-switch"></label>
+      <!-- In the point cap's place under a ruleset with hit points, which are always on, so with no switch. -->
+      <p id="point-cap-hit-points" hidden>Hit points</p>
       <div id="point-cap-steps" class="row steps">
         <button id="point-cap-down" aria-label="Lower the point cap by 1">−1</button>
         <output id="point-cap-value"></output>
@@ -138,6 +140,7 @@
     <div id="ways" class="row wrap" role="radiogroup" aria-label="Way">
       <label class="choice"><input type="radio" name="way" id="higher-minus-lower">Higher hit minus lower</label>
       <label class="choice"><input type="radio" name="way" id="each-hit-counts">Each fencer's hit counts</label>
+      <label class="choice"><input type="radio" name="way" id="hit-points">Each hit takes hit points</label>
     </div>
     <p id="double-points-label">A double gives</p>
     <div class="row steps" role="group" aria-labelledby="double-points-label">
@@ -158,7 +161,8 @@
       <output id="ruleset-bout-length-value"></output>
       <button id="ruleset-bout-length-up" aria-label="Raise the bout length by 30 s">+30 s</button>
     </div>
-    <label class="switch">Point cap<input type="checkbox" role="switch" id="ruleset-point-cap-switch"></label>
+    <label class="switch" id="ruleset-point-cap-row">Point cap<input type="checkbox" role="switch" id="ruleset-point-cap-switch"></label>
+    <p id="ruleset-point-cap-hit-points" hidden>Hit points</p>
     <div id="ruleset-point-cap-steps" class="row steps">
       <button id="ruleset-point-cap-down" aria-label="Lower the point cap by 1">−1</button>
       <output id="ruleset-point-cap-value"></output>

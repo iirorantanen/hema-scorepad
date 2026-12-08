@@ -10,7 +10,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 
 - The display is split into a Red half and a Blue half, each showing that fencer's score, and their name when the referee enters one.
 - Two rulesets are built in: Points only, where the referee awards each point, and Nordic 3–2, where the referee enters each fencer's hit and the scoreboard works out the points.
-- Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, what a double gives, after how many doubles the bout ends, bout length and point cap, and share one with another device as text.
+- Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, hit points that each hit takes away in place of points, what a double gives, after how many doubles the bout ends, bout length and point cap, and share one with another device as text.
 - A signal follows each point, or each exchange that gives points: one vibration for Red, two for Blue, so the referee keeps watching the fencers.
 - A bout timer counts down from the bout length, with a signal for the last exchange.
 - A point cap ends the bout with a signal and stops the bout timer.

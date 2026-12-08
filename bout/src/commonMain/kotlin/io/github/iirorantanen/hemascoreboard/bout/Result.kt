@@ -16,6 +16,8 @@ data class Result(
     val ruleset: String,
     /** When the new bout was confirmed, to the millisecond. */
     val kept: Instant,
+    /** Whether [scores] are the hit points each fencer had left, under a ruleset with hit points. */
+    val hitPoints: Boolean = false,
 )
 
 /** The result of this bout, kept at [now]. */
@@ -25,17 +27,20 @@ internal fun BoutState.result(now: Instant) = Result(
     doubles = doubles.takeIf { settings.doublesOn },
     ruleset = settings.ruleset.label,
     kept = Instant.fromEpochMilliseconds(now.toEpochMilliseconds()),
+    hitPoints = settings.ruleset.hitPoints,
 )
 
 // One result a line, newest first. A tab parts the words: a name never holds one (cleanedName), and either name may be empty.
-// The words: the time kept in milliseconds, Red's score, Blue's score, the count of doubles or "-", the ruleset, Red's name, Blue's name.
+// The words: the time kept in milliseconds, Red's score, Blue's score, the count of doubles or "-", the ruleset, Red's name, Blue's name,
+// then for hit points HIT_POINTS_WORD, which v1.8 leaves unread, showing the hit points left as scores (ADR 0015).
 
 internal fun List<Result>.toText(): String = joinToString("\n") { result ->
     (
         listOf(result.kept.toEpochMilliseconds().toString()) +
             Fencer.entries.map { result.scores.getValue(it).toString() } +
             listOf(if (result.doubles == null) "-" else "${result.doubles}", result.ruleset) +
-            Fencer.entries.map { result.names[it].orEmpty() }
+            Fencer.entries.map { result.names[it].orEmpty() } +
+            listOfNotNull(HIT_POINTS_WORD.takeIf { result.hitPoints })
         ).joinToString("\t")
 }
 
@@ -55,6 +60,7 @@ internal fun resultsFromText(text: String?): List<Result> = if (text.isNullOrEmp
                 doubles = if (doubles == "-") null else doubles.toInt(),
                 ruleset = ruleset,
                 kept = Instant.fromEpochMilliseconds(kept.toLong()),
+                hitPoints = words.getOrNull(7) == HIT_POINTS_WORD,
             )
         }
     } ?: emptyList()
