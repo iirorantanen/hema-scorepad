@@ -41,6 +41,7 @@ import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLTextAreaElement
+import org.w3c.dom.asList
 import org.w3c.dom.pointerevents.PointerEvent
 import kotlin.js.Date
 import kotlin.js.json
@@ -238,6 +239,7 @@ fun showScreen(scoreboard: Scoreboard) {
     element("no-vibration-note").hidden = canVibrate
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
     change("warnings-switch") { copy(warningsOn = !warningsOn) }
+    change("simple-mode-switch") { copy(simpleModeOn = !simpleModeOn) }
     Fencer.entries.forEach { fencer ->
         val field = nameField(fencer)
         field.maxLength = LONGEST_NAME
@@ -347,8 +349,10 @@ private fun draw(bout: BoutState, pool: Pool?) {
     element("bout-note").hidden = !bout.begun || fixed
     element("pool-note").hidden = !fixed
     element("result-note").hidden = !bout.begun
-    val fixedControls = listOf("new-ruleset", "edit-ruleset", "bout-length-switch", "bout-length-down", "bout-length-up", "point-cap-switch", "point-cap-down", "point-cap-up", "doubles-switch")
+    val fixedControls = listOf("simple-mode-switch", "new-ruleset", "edit-ruleset", "bout-length-switch", "bout-length-down", "bout-length-up", "point-cap-switch", "point-cap-down", "point-cap-up", "doubles-switch")
     fixedControls.forEach { element(it).asDynamic().disabled = fixed }
+    drawSetting("simple-mode", bout.nextSettings.simpleModeOn)
+    document.querySelectorAll("#settings-dialog .full").asList().forEach { (it as HTMLElement).hidden = bout.nextSettings.simpleModeOn }
     // Rebuilt only when the rulesets change, so a choice keeps the focus.
     val rulesets = element("rulesets")
     val labels = bout.rulesets.map { it.label }
@@ -370,7 +374,8 @@ private fun draw(bout: BoutState, pool: Pool?) {
     element("ruleset-copied").textContent = ""
     drawSetting("bout-length", bout.nextSettings.timerOn, bout.nextSettings.boutLength.reading())
     drawSteps("bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
-    drawPointCap("point-cap", bout.nextSettings.ruleset.hitPoints, bout.nextSettings.pointCapOn, bout.nextSettings.pointCap)
+    // In simple mode the bout is under Points only, whatever the referee's own ruleset.
+    drawPointCap("point-cap", bout.nextSettings.inEffect.ruleset.hitPoints, bout.nextSettings.pointCapOn, bout.nextSettings.pointCap)
     // Dimmed with the steps, as the point cap's name is by its disabled switch.
     element("point-cap-hit-points").style.color = if (fixed) "var(--disabled)" else ""
     drawSetting("flash", bout.nextSettings.flashOn)

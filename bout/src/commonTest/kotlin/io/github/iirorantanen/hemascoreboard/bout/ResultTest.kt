@@ -70,7 +70,7 @@ class ResultTest {
 
     @Test
     fun `a result keeps the name of a custom ruleset after it is renamed and deleted`() {
-        val scoreboard = scoreboard()
+        val scoreboard = scoreboard(storeOutOfSimpleMode())
         val club = Ruleset("Club", listOf(3, 1), false, 2.minutes, true, 7, true)
         scoreboard.handle(RefereeAction.SaveRuleset(club))
         scoreboard.handle(RefereeAction.EnterHit(Fencer.RED, 3))

@@ -89,9 +89,10 @@ sealed interface RefereeAction {
     data class NameFencer(val fencer: Fencer, val name: String) : RefereeAction
 
     /**
-     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme and the warnings switch. Choosing a different ruleset sets the bout length and
+     * Changes the ruleset, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme, the warnings switch and simple mode. Choosing a different ruleset sets the bout length and
      * the point cap, and whether each is on, to that ruleset's defaults, as [SaveRuleset] and [DeleteRuleset] do. The change applies from the next new bout,
      * or to this bout when it has not begun: no entry stands and the bout timer has not run. The flash switch, the sound switch, the volume buttons switch and the theme apply at once.
+     * Simple mode changes what each of those is in effect, [Settings.inEffect], by the same rules.
      * A change stored for the next new bout applies to this bout once undo or [CorrectTimer] leaves it not begun.
      * The hits entered and not confirmed stay, except when a ruleset with other hit values or another way of scoring them applies to a bout not begun: that clears them.
      * A bout length below 30 seconds or a point cap below 1 is raised to that lowest value.
@@ -126,7 +127,7 @@ enum class Theme(val label: String) {
     FENCER_COLOURS("Fencer colours"),
 }
 
-/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme and the warnings switch. The bout length and the point cap can be switched off and keep their value while off. */
+/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme, the warnings switch and simple mode. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
@@ -145,16 +146,31 @@ data class Settings(
     val theme: Theme = Theme.STANDARD,
     /** Whether the referee can record warnings. Held back during a bout like the doubles switch. */
     val warningsOn: Boolean = false,
+    /** Whether simple mode is on, keeping the referee's own choices behind it: see [inEffect]. On for a scoreboard with no saved settings. */
+    val simpleModeOn: Boolean = false,
 ) {
+    /**
+     * The settings a bout is fenced under, as [BoutState.settings] holds them: these, or with simple mode on Points only,
+     * with doubles, warnings, the flash, the sound and the volume buttons off and the Standard theme. The bout length and
+     * the point cap stay. Simple mode itself is the referee's choice, so only [BoutState.nextSettings] holds it.
+     */
+    val inEffect: Settings
+        get() = if (!simpleModeOn) {
+            this
+        } else {
+            copy(ruleset = Ruleset.POINTS_ONLY, doublesOn = false, warningsOn = false, flashOn = false, soundOn = false, volumeButtonsOn = false, theme = Theme.STANDARD, simpleModeOn = false)
+        }
+
     /** The settings written out as one line of a written-out bout. */
     internal fun toText(): String {
         // A custom ruleset is named CUSTOM where a built-in one is named, and its words follow the sound switch. The theme
         // comes next, then the warnings switch, which v1.8 leaves unread. A custom ruleset's double rules come last, as
-        // the releases before them leave the words after the warnings switch unread.
+        // the releases before them leave the words after the warnings switch unread. The simple mode switch is last, after
+        // every word the builds before it read.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
             (if (builtIn == null) " ${ruleset.toWordsBeforeDoubles()}" else "") + " ${theme.name} $warningsOn" +
-            (if (builtIn == null) " ${ruleset.doubleWords()}" else "")
+            (if (builtIn == null) " ${ruleset.doubleWords()}" else "") + " $simpleModeOn"
     }
 }
 
@@ -183,7 +199,10 @@ internal fun readSettings(text: String): Settings {
     val theme = Theme.entries.firstOrNull { words.size > themeAt && it.name == words[themeAt] } ?: Theme.STANDARD
     // v1.8 and earlier wrote no warnings switch: those settings have it off.
     val warningsOn = words.getOrNull(themeAt + 1)?.toBooleanStrict() ?: false
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme, warningsOn)
+    // v1.8 and earlier, and the builds before simple mode, wrote no simple mode switch: those settings have it off.
+    val simpleModeAt = themeAt + 2 + if (words.getOrNull(4) == "CUSTOM") DOUBLE_RULE_WORDS else 0
+    val simpleModeOn = words.getOrNull(simpleModeAt)?.toBooleanStrict() ?: false
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme, warningsOn, simpleModeOn)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
@@ -646,15 +665,16 @@ data class BoutState(
         )
         // The flash switch, the sound switch, the volume buttons switch and the theme are not held back: they change how
         // signals are given, how points are entered and how the display looks, not the bout.
-        val current = this.settings.copy(flashOn = chosen.flashOn, soundOn = chosen.soundOn, volumeButtonsOn = chosen.volumeButtonsOn, theme = chosen.theme)
+        val effect = chosen.inEffect
+        val current = this.settings.copy(flashOn = effect.flashOn, soundOn = effect.soundOn, volumeButtonsOn = effect.volumeButtonsOn, theme = effect.theme)
         val update = if (begun) {
             copy(settings = current, nextSettings = chosen)
         } else {
             // A hit belongs to the scoring it was entered under, so only a ruleset that scores differently clears the hits
             // entered: an edit of only a custom ruleset's name or defaults keeps them.
-            val sameScoring = chosen.ruleset.hits == this.settings.ruleset.hits &&
-                chosen.ruleset.eachHitCounts == this.settings.ruleset.eachHitCounts &&
-                chosen.ruleset.hitPoints == this.settings.ruleset.hitPoints
+            val sameScoring = effect.ruleset.hits == this.settings.ruleset.hits &&
+                effect.ruleset.eachHitCounts == this.settings.ruleset.eachHitCounts &&
+                effect.ruleset.hitPoints == this.settings.ruleset.hitPoints
             fresh(chosen).copy(hits = if (sameScoring) hits else emptyMap(), calls = if (sameScoring) calls else emptyMap())
         }
         return BoutUpdate(update, emptyList())
@@ -681,10 +701,10 @@ data class BoutState(
         return if (add) timeRemaining < settings.boutLength else timeRemaining > Duration.ZERO
     }
 
-    // A fresh state, so nothing else can carry over; only the side arrangement, the names, the custom rulesets, the judges
-    // connected and the count of exchanges are kept.
-    private fun fresh(settings: Settings, names: Map<Fencer, String> = this.names) =
-        BoutState(settings, sidesSwapped = sidesSwapped, names = names, customRulesets = customRulesets, judges = judges, exchange = exchange)
+    // A fresh state under the [chosen] settings in effect, so nothing else can carry over; only the side arrangement, the
+    // names, the custom rulesets, the judges connected and the count of exchanges are kept.
+    private fun fresh(chosen: Settings, names: Map<Fencer, String> = this.names) =
+        BoutState(chosen.inEffect, chosen, sidesSwapped = sidesSwapped, names = names, customRulesets = customRulesets, judges = judges, exchange = exchange)
 
     /** Time has passed. The bout never reads a clock; the caller says how much. */
     fun elapse(elapsed: Duration): BoutUpdate {

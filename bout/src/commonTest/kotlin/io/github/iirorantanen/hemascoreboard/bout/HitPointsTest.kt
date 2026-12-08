@@ -227,7 +227,7 @@ class HitPointsTest {
 
     @Test
     fun `the result of a bout with hit points keeps the hit points left with a word that marks them, and others are kept as before`() {
-        val store = InMemoryBoutStore()
+        val store = storeOutOfSimpleMode()
         val scoreboard = Scoreboard(store, FixedClock()) {}
         scoreboard.handle(RefereeAction.SaveRuleset(health))
         scoreboard.handle(RefereeAction.EnterHit(Fencer.RED, 3))

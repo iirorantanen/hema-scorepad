@@ -25,6 +25,9 @@ internal class InMemoryBoutStore(var text: String? = null, var results: String? 
     }
 }
 
+/** The store of a scoreboard whose settings were saved with simple mode off, so every setting the referee changes applies. */
+internal fun storeOutOfSimpleMode() = InMemoryBoutStore(BoutState().toText())
+
 private val defaultSettings = Settings(boutLength = 3.minutes, timerOn = true, pointCap = 10, pointCapOn = true)
 
 class ScoreboardTest {
@@ -455,8 +458,8 @@ class ScoreboardTest {
 
     @Test
     fun `a settings line with words a newer release added after the ones this release knows, or a theme it added, still reads its settings`() {
-        val stored = "120000000000 true 5 true NORDIC_3_2 true true true true LIGHT true later words\n" +
-            "180000000000 false 10 true CUSTOM false false false false - false 180000000000 false 15 true Counter LATER_THEME false 0 3 false later\n" +
+        val stored = "120000000000 true 5 true NORDIC_3_2 true true true true LIGHT true false later words\n" +
+            "180000000000 false 10 true CUSTOM false false false false - false 180000000000 false 15 true Counter LATER_THEME false 0 3 false true later\n" +
             "120000000000 false false"
 
         val bout = Scoreboard(InMemoryBoutStore(stored)) {}.bout
@@ -465,7 +468,7 @@ class ScoreboardTest {
             Settings(boutLength = 2.minutes, pointCap = 5, ruleset = Ruleset.NORDIC_3_2, flashOn = true, volumeButtonsOn = true, doublesOn = true, soundOn = true, theme = Theme.LIGHT, warningsOn = true),
             bout.settings,
         )
-        assertEquals(Settings(timerOn = false, ruleset = Ruleset("Counter", timerOn = false, pointCap = 15)), bout.nextSettings)
+        assertEquals(Settings(timerOn = false, ruleset = Ruleset("Counter", timerOn = false, pointCap = 15), simpleModeOn = true), bout.nextSettings)
     }
 
     @Test

@@ -202,7 +202,7 @@ class CustomRulesetTest {
 
     @Test
     fun `custom rulesets and the chosen one are remembered after a relaunch, and the next new bout keeps them`() {
-        val store = InMemoryBoutStore()
+        val store = storeOutOfSimpleMode()
         val scoreboard = Scoreboard(store) {}
         scoreboard.handle(RefereeAction.SaveRuleset(fourOne.copy(label = "Two  spaces 100%")))
         scoreboard.handle(RefereeAction.SaveRuleset(counter))
@@ -264,7 +264,7 @@ class CustomRulesetTest {
 
     @Test
     fun `a stored bout under a deleted and a renamed ruleset reads back with its name and point log whole`() {
-        val store = InMemoryBoutStore()
+        val store = storeOutOfSimpleMode()
         val scoreboard = Scoreboard(store) {}
         scoreboard.handle(RefereeAction.SaveRuleset(eachCounts))
         scoreboard.handle(RefereeAction.EnterHit(Fencer.RED, 3))
