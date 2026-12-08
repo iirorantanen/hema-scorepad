@@ -107,7 +107,6 @@ import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FIRST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
-import io.github.iirorantanen.hemascoreboard.bout.LOST_BY_BOTH
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
@@ -125,18 +124,25 @@ import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
+import io.github.iirorantanen.hemascoreboard.bout.doublesText
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.nameText
+import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
+import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
+import io.github.iirorantanen.hemascoreboard.bout.recordText
+import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
+import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -781,15 +787,12 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
                         Fencer.entries.forEach { fencer ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 val style = dialogText.copy(color = palette.colour(fencer))
-                                BasicText(text = result.names[fencer] ?: fencer.label, modifier = Modifier.weight(1f).padding(end = 4.dp), style = style)
-                                BasicText(text = result.scores.getValue(fencer).toString() + if (result.hitPoints) " hit points left" else "", style = style)
+                                BasicText(text = result.nameText(fencer), modifier = Modifier.weight(1f).padding(end = 4.dp), style = style)
+                                BasicText(text = result.scoreText(fencer), style = style)
                             }
                         }
-                        result.doubles?.let { BasicText(text = "Doubles: $it", style = dialogText) }
-                        // Labelled by colour, Red first, as in the shared text.
-                        result.warnings?.let { counts ->
-                            BasicText(text = "Warnings: " + Fencer.entries.joinToString(", ") { "${it.label} ${counts.getValue(it)}" }, style = dialogText)
-                        }
+                        result.doublesText()?.let { BasicText(text = it, style = dialogText) }
+                        result.warningsText()?.let { BasicText(text = it, style = dialogText) }
                     }
                 }
             }
@@ -818,13 +821,14 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
 }
 
 /**
- * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; starting a pool or a
- * tournament, opening a bout at a place in a pool's order, recording a score and ending it; Next bout, which records the
- * score and opens the next bout; and withdrawing a fencer and returning one to the pool.
+ * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; whether Record score
+ * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, recording a score and ending
+ * it; Next bout, which records the score and opens the next bout; and withdrawing a fencer and returning one to the pool.
  */
 class PoolControl(
     val pools: List<Pool>,
     val tournament: Tournament?,
+    val canRecord: Boolean,
     val onStart: (names: List<String>, pools: Int) -> Unit,
     val onOpen: (place: Int, pool: Int) -> Unit,
     val onRecord: () -> Unit,
@@ -907,7 +911,7 @@ private fun PoolDialog(
             )
             asked == ASK_RECORD && onScoreboard != null -> Question(
                 "Record the score?",
-                Fencer.entries.joinToString(" – ") { "${onScoreboard.getValue(it)} ${bout.score(it)}" } + if (bout.reachedDoubleLimit) DOUBLE_LIMIT_NOTE else "",
+                bout.recordText(),
                 cancel = "Leave the score unrecorded",
                 confirm = "Record",
                 confirmLabel = "Record the score",
@@ -1008,8 +1012,8 @@ private fun PoolDialog(
                     Heading("Bouts")
                     pool.order.forEachIndexed { place, names ->
                         val current = place == pool.onScoreboard
-                        val recorded = pool.scores[place]
-                        val against = "${names.getValue(Fencer.RED)} against ${names.getValue(Fencer.BLUE)}"
+                        val recorded = pool.recordedText(place)
+                        val against = pool.pairText(place)
                         val counts = pool.counts(place)
                         Row(
                             Modifier
@@ -1040,20 +1044,17 @@ private fun PoolDialog(
                             if (!counts) {
                                 BasicText(text = "Not counted", style = dialogText.copy(color = palette.disabled))
                             } else if (recorded != null) {
-                                BasicText(
-                                    text = Fencer.entries.joinToString("–") { "${recorded.getValue(it)}" } + if (place in pool.lostByBoth) LOST_BY_BOTH else "",
-                                    style = dialogText,
-                                )
+                                BasicText(text = recorded, style = dialogText)
                             }
                         }
                         if (current) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 BasicText(
-                                    text = "On the scoreboard: " + Fencer.entries.joinToString("–") { "${bout.score(it)}" },
+                                    text = bout.onScoreboardText(),
                                     modifier = Modifier.weight(1f),
                                     style = dialogNote,
                                 )
-                                if (bout.begun) Control("Record score", "Record the score of $against") { asking = ASK_RECORD }
+                                if (control.canRecord) Control("Record score", "Record the score of $against") { asking = ASK_RECORD }
                             }
                         }
                     }
