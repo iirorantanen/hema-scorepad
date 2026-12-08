@@ -13,7 +13,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Two rulesets are built in: Points only, where the referee awards each point, and Nordic 3–2, where the referee enters each fencer's hit and the scoreboard works out the points.
 - Custom rulesets: the referee can create, edit and delete rulesets of their own, with their own hit values, hit points that each hit takes away in place of points, what a double gives, after how many doubles the bout ends, bout length and point cap, and share one with another device as text.
 - A signal follows each point, or each exchange that gives points: one vibration for Red, two for Blue, so the referee keeps watching the fencers.
-- A bout timer counts down from the bout length, with a signal for the last exchange. Its reading can be corrected while it is paused.
+- A bout timer counts down from the bout length, with a signal for the last exchange. Its reading can be corrected while it is paused, and "Pause the bout timer", switched on in the settings, pauses it at each point, hit, deduction, double and warning.
 - A point cap ends the bout with a signal and stops the bout timer, which cannot be started again while a score is at the point cap.
 - The sound, switched on in the settings, lets the fencers hear the last exchange and the end of the bout.
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
@@ -30,7 +30,7 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 
 1. Tap ⚙ to open the settings and choose the bout length and the point cap. A new scoreboard opens them in Simple mode, under Points only: switch Simple mode off to enter the fencers' names if you like, choose the ruleset, and reach every setting the steps below name.
 2. Tap Swap if the Red half is not on the Red fencer's side.
-3. Tap the bout timer to start it, and tap it again to pause or resume it. While it is paused, −5 and +5 beside it correct its reading by 5 seconds.
+3. Tap the bout timer to start it, and tap it again to pause or resume it. With "Pause the bout timer" switched on in the settings, each point, hit, deduction, double and warning pauses it. While it is paused, −5 and +5 beside it correct its reading by 5 seconds.
 4. Under Points only, tap a fencer's half to award a point: one vibration for Red, two for Blue.
 5. Under Nordic 3–2, tap the 3 or 2 zone of each fencer who landed a hit in the exchange, then tap Confirm. The fencer with the higher hit gets the difference: 3 against 2 gives one point.
 6. With Doubles switched on in the settings, tap Double at the top of the display to record a double: two medium vibrations, and the points the ruleset gives a double, none under the built-in rulesets.
