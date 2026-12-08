@@ -378,19 +378,6 @@ class BoutTest {
     }
 
     @Test
-    fun `a bout timer resumed after the point cap stops again when the other fencer reaches it`() {
-        val bout = BoutState().award(Fencer.BLUE, 9).award(Fencer.RED, 10)
-            .handle(RefereeAction.ToggleTimer).state
-            .elapse(10.seconds).state
-            .handle(RefereeAction.AwardPoint(Fencer.BLUE)).state
-            .elapse(10.seconds).state
-
-        assertEquals(10, bout.score(Fencer.BLUE))
-        assertFalse(bout.timerRunning)
-        assertEquals(2.minutes + 50.seconds, bout.timeRemaining)
-    }
-
-    @Test
     fun `a tap for a fencer at the point cap changes nothing and gives no signal`() {
         val capped = BoutState().award(Fencer.RED, 10)
 

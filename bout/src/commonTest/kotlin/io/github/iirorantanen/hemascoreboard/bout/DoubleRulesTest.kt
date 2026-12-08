@@ -65,12 +65,11 @@ class DoubleRulesTest {
 
     @Test
     fun `a double that gives no points and reaches the double limit after one fencer reached the point cap still ends the bout`() {
-        val bout = under(threeDoubles).award(10, 0).then(RefereeAction.ToggleTimer).doubles(2)
+        val bout = under(threeDoubles).award(10, 0).doubles(2)
 
         val update = bout.handle(RefereeAction.RecordDouble)
 
         assertEquals(listOf(Signal.DOUBLE, Signal.END_OF_BOUT), update.signals)
-        assertFalse(update.state.timerRunning)
         assertEquals(update.state, update.state.handle(RefereeAction.AwardPoint(Fencer.BLUE)).state)
     }
 

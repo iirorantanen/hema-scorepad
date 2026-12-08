@@ -595,7 +595,7 @@ data class BoutState(
             BoutUpdate(if (taken) copy(calls = calls + (action.judge to call.second)) else this, emptyList())
         }
         RefereeAction.ToggleTimer ->
-            BoutUpdate(copy(timerRunning = !timerRunning && settings.timerOn && timeRemaining > Duration.ZERO), emptyList())
+            BoutUpdate(copy(timerRunning = !timerRunning && timerCanBeStarted), emptyList())
         is RefereeAction.CorrectTimer -> if (!timerCanBeCorrected(action.add)) {
             BoutUpdate(this, emptyList())
         } else {
@@ -662,6 +662,12 @@ data class BoutState(
 
     /** False while the point log is empty and the bout timer has not run, or has been corrected back to the bout length. */
     val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
+
+    /**
+     * A tap would start the bout timer: it is switched on, has time left, and no score has reached the point cap, which
+     * ends the bout. A deduction or an undo that takes every score back below the point cap lets it be started again.
+     */
+    val timerCanBeStarted: Boolean get() = settings.timerOn && timeRemaining > Duration.ZERO && !reachedPointCap
 
     /** A correction of the bout timer is offered, its steps shown: the bout timer is switched on and paused. */
     val timerCorrectionOffered: Boolean get() = settings.timerOn && !timerRunning
