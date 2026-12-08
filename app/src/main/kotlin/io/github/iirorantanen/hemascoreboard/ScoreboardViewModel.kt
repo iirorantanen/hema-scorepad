@@ -57,10 +57,20 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var canRecordScore by mutableStateOf(scoreboard.canRecordScore)
         private set
 
+    /** Whether the elimination bout on the scoreboard needs a winner before Record score, as Compose state. */
+    var needsWinner by mutableStateOf(scoreboard.needsWinner)
+        private set
+
+    /** Whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard, as Compose state. */
+    var namesFixed by mutableStateOf(scoreboard.namesFixed)
+        private set
+
     private fun drawPools() {
         pools = scoreboard.pools
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore
+        needsWinner = scoreboard.needsWinner
+        namesFixed = scoreboard.namesFixed
     }
 
     /** The signal whose flash shows on the display at the moment, or null. */
@@ -93,6 +103,17 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     fun openPoolBout(place: Int, pool: Int) {
         bout = scoreboard.openPoolBout(place, pool)
+        results = scoreboard.results
+        drawPools()
+    }
+
+    fun startElimination(count: Int) {
+        scoreboard.startElimination(count)
+        drawPools()
+    }
+
+    fun openEliminationBout(place: Int) {
+        bout = scoreboard.openEliminationBout(place)
         results = scoreboard.results
         drawPools()
     }

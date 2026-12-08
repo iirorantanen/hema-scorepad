@@ -2,7 +2,7 @@
 
 # HEMA Scorepad
 
-HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (HEMA) sparring, operated by a referee on the sideline. It comes as an Android app and as a browser version, which opens at a web address on an iPhone or an Android phone. It can also run a small tournament on one phone, with no internet connection: pools of three to eight fencers.
+HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (HEMA) sparring, operated by a referee on the sideline. It comes as an Android app and as a browser version, which opens at a web address on an iPhone or an Android phone. It can also run a small tournament on one phone, with no internet connection: pools of three to eight fencers, then an elimination to the final.
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="270" alt="The display during a bout: Red 5 and Blue 3 on their halves, the bout timer at 2:47 and the control bar below">
 
@@ -21,7 +21,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Judges: under Nordic 3–2, up to four judges follow the bout on their own phones, connected over Bluetooth, without the fencers' names, and enter the hits they saw; each fencer's hit is the one most of the referee and the judges call, and the referee's otherwise.
 - Undo takes back the most recent entry, and the point log lists every point, deduction, exchange, double and warning that stands, and can be shared as text.
 - Results keeps the final score of each bout, with the fencers' names, to look up after the session. One result or all of them can be deleted.
-- A pool of three to eight fencers: the scoreboard sets the bout order, opens each bout with the two names, and totals the recorded scores in the pool table. A tournament runs up to four pools, up to 32 fencers, and ranks every fencer across them.
+- A pool of three to eight fencers: the scoreboard sets the bout order, opens each bout with the two names, and totals the recorded scores in the pool table. A tournament runs up to four pools, up to 32 fencers, ranks every fencer across them, and ends in an elimination of the top 4, 8 or 16 with a final and a bronze match.
 - The bout, the results and the pool are saved on the device only, and the bout survives an interruption such as a phone call.
 
 The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard does.
@@ -38,7 +38,7 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 8. Tap Undo to take back the most recent entry, and Log to see the point log.
 9. When ten seconds remain, or with "Count up" ten seconds before the bout length, one long vibration signals the last exchange. When a fencer reaches the point cap, the bout timer stops, and a tap no longer starts it, and three medium vibrations signal the end of the bout. With Sound switched on in the settings, the fencers hear both as tones in the same rhythm.
 10. Tap New bout and confirm it to start the next bout with the same settings and side arrangement, and no names. The finished bout's result is kept: open Results in the settings to look it up.
-11. To run a pool, open Pool in the settings, enter three to eight names and tap Start pool. Tap a bout of the bout order to open it on the scoreboard, and when it ends, tap Next bout below the bout timer to record its score and open the next bout. For the last bout, open Pool again and tap Record score. The pool table totals the recorded scores. If a fencer drops out, Withdraw a fencer takes them out of the pool. End pool clears it. To run a tournament of up to four pools, choose 2, 3 or 4 under Pools before entering the names and tap Start tournament: the scoreboard deals the fencers into Pool A, Pool B and so on, each pool runs as above, and Ranking ranks every fencer across the pools. End tournament clears it.
+11. To run a pool, open Pool in the settings, enter three to eight names and tap Start pool. Tap a bout of the bout order to open it on the scoreboard, and when it ends, tap Next bout below the bout timer to record its score and open the next bout. For the last bout, open Pool again and tap Record score. The pool table totals the recorded scores. If a fencer drops out, Withdraw a fencer takes them out of the pool. End pool clears it. To run a tournament of up to four pools, choose 2, 3 or 4 under Pools before entering the names and tap Start tournament: the scoreboard deals the fencers into Pool A, Pool B and so on, each pool runs as above, and Ranking ranks every fencer across the pools. Once every pool bout is recorded, choose under Elimination how many go on and tap Start elimination: the top of the ranking fence in rounds, each bout opened and recorded as a pool bout is, up to the final and a bronze match, and the placings show under the final. End tournament clears it.
 
 ## Install
 
