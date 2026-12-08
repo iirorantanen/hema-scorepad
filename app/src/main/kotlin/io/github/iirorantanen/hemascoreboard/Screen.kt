@@ -386,15 +386,19 @@ private fun SettingsDialog(
                 step = "30 s",
                 onStep = { onChange(settings.copy(boutLength = settings.boutLength + 30.seconds * it)) },
             )
-            Setting(
-                name = "Point cap",
-                on = settings.pointCapOn,
-                enabled = open,
-                onSwitch = { onChange(settings.copy(pointCapOn = it)) },
-                value = settings.pointCap.toString(),
-                step = "1",
-                onStep = { onChange(settings.copy(pointCap = settings.pointCap + it)) },
-            )
+            if (settings.ruleset.hitPoints) {
+                HitPoints(settings.pointCap, enabled = open) { onChange(settings.copy(pointCap = settings.pointCap + it)) }
+            } else {
+                Setting(
+                    name = "Point cap",
+                    on = settings.pointCapOn,
+                    enabled = open,
+                    onSwitch = { onChange(settings.copy(pointCapOn = it)) },
+                    value = settings.pointCap.toString(),
+                    step = "1",
+                    onStep = { onChange(settings.copy(pointCap = settings.pointCap + it)) },
+                )
+            }
             Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
             Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
             // Each opens in place of the settings, as Licences does.
@@ -539,7 +543,7 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 val style = dialogText.copy(color = palette.colour(fencer))
                                 BasicText(text = result.names[fencer] ?: fencer.label, modifier = Modifier.weight(1f).padding(end = 4.dp), style = style)
-                                BasicText(text = result.scores.getValue(fencer).toString(), style = style)
+                                BasicText(text = result.scores.getValue(fencer).toString() + if (result.hitPoints) " hit points left" else "", style = style)
                             }
                         }
                         result.doubles?.let { BasicText(text = "Doubles: $it", style = dialogText) }
@@ -780,7 +784,7 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 10
+private const val RULESET_VALUES = 11
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
@@ -788,7 +792,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
         listOfNotNull(editing?.draft, editing?.replacing).flatMap {
             listOf(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
-                it.doublePoints, it.doubleLimit, it.doubleLimitOn,
+                it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints,
             )
         }
     },
@@ -797,7 +801,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
         val rulesets = values.chunked(RULESET_VALUES) {
             Ruleset(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
-                it[7] as Int, it[8] as Int, it[9] as Boolean,
+                it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -856,7 +860,8 @@ private fun RulesetEditor(
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(text = "Enter", modifier = Modifier.weight(1f), style = dialogText)
-                Choice("Points", selected = draft.hits.isEmpty()) { edit(draft.copy(hits = emptyList())) }
+                // Hit points are a way of scoring hits, so entering points leaves them.
+                Choice("Points", selected = draft.hits.isEmpty()) { edit(draft.copy(hits = emptyList(), hitPoints = false)) }
                 Choice("Hits", selected = draft.hits.isNotEmpty()) {
                     if (draft.hits.isEmpty()) edit(draft.copy(hits = FIRST_HITS))
                 }
@@ -872,12 +877,14 @@ private fun RulesetEditor(
                 }
                 if (draft.hits.size < MOST_HITS) Control("Add a hit value", "Add a hit value") { edit(draft.copy(hits = draft.hits.addHit())) }
                 FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
-                    Choice("Higher hit minus lower", selected = !draft.eachHitCounts) { edit(draft.copy(eachHitCounts = false)) }
-                    Choice("Each fencer's hit counts", selected = draft.eachHitCounts) { edit(draft.copy(eachHitCounts = true)) }
+                    Choice("Higher hit minus lower", selected = !draft.eachHitCounts && !draft.hitPoints) { edit(draft.copy(eachHitCounts = false, hitPoints = false)) }
+                    Choice("Each fencer's hit counts", selected = draft.eachHitCounts) { edit(draft.copy(eachHitCounts = true, hitPoints = false)) }
+                    Choice("Each hit takes hit points", selected = draft.hitPoints) { edit(draft.copy(eachHitCounts = false, hitPoints = true)) }
                 }
             }
-            BasicText(text = "A double gives", modifier = Modifier.padding(top = 16.dp), style = dialogText)
-            Steps(draft.doublePointsText, "−", "Give one point fewer for a double", "+", "Give one point more for a double") {
+            val (doubleDoes, stepName) = if (draft.hitPoints) "takes" to "Take one hit point" else "gives" to "Give one point"
+            BasicText(text = "A double $doubleDoes", modifier = Modifier.padding(top = 16.dp), style = dialogText)
+            Steps(draft.doublePointsText, "−", "$stepName fewer for a double", "+", "$stepName more for a double") {
                 edit(draft.stepped(doublePointsSteps = it))
             }
             Setting(
@@ -898,14 +905,18 @@ private fun RulesetEditor(
                 step = "30 s",
                 onStep = { edit(draft.stepped(boutLengthSteps = it)) },
             )
-            Setting(
-                name = "Point cap",
-                on = draft.pointCapOn,
-                onSwitch = { edit(draft.copy(pointCapOn = it)) },
-                value = draft.pointCap.toString(),
-                step = "1",
-                onStep = { edit(draft.stepped(pointCapSteps = it)) },
-            )
+            if (draft.hitPoints) {
+                HitPoints(draft.pointCap) { edit(draft.stepped(pointCapSteps = it)) }
+            } else {
+                Setting(
+                    name = "Point cap",
+                    on = draft.pointCapOn,
+                    onSwitch = { edit(draft.copy(pointCapOn = it)) },
+                    value = draft.pointCap.toString(),
+                    step = "1",
+                    onStep = { edit(draft.stepped(pointCapSteps = it)) },
+                )
+            }
             val problem = bout.rulesetNameProblem(draft.label, replacing)
             if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1021,6 +1032,16 @@ private fun Setting(
     if (on && step != null) Steps(value, "−$step", "Lower the $stepName by $step", "+$step", "Raise the $stepName by $step", enabled, onStep)
 }
 
+/**
+ * The hit points each fencer starts with, in the point cap's place under a ruleset with hit points: its name, then its
+ * steps, with no switch, as hit points are always on. Unless [enabled], dimmed as a [Setting] is.
+ */
+@Composable
+private fun HitPoints(hitPoints: Int, enabled: Boolean = true, onStep: (Int) -> Unit) {
+    BasicText(text = "Hit points", modifier = Modifier.padding(top = 16.dp), style = if (enabled) dialogText else dialogText.copy(color = palette.disabled))
+    Steps(hitPoints.toString(), "−1", "Lower the hit points by 1", "+1", "Raise the hit points by 1", enabled, onStep)
+}
+
 /** A row of a step down, the [value] and a step up, at its end. The value is at least as wide as a bout length, and apart from the steps. */
 @Composable
 private fun Steps(value: String, down: String, downName: String, up: String, upName: String, enabled: Boolean = true, onStep: (Int) -> Unit) {
@@ -1125,8 +1146,8 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onDismiss: ()
                         BasicText(
                             // With the bout timer off there is no reading to show. An exchange adds its hits on a
                             // second line, so each line stays short.
-                            // A label too long for one line, as "Red +3, Blue +2", breaks after the comma, never before a "+".
-                            text = (if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else "") + point.label().replace(" +", " +") +
+                            // A label too long for one line, as "Red +3, Blue +2", or "Blue −3, Red −2", breaks after the comma, never before a "+" or "−".
+                            text = (if (bout.settings.timerOn) "${point.timeRemaining.reading()}  " else "") + point.label().replace(" +", " +").replace(" −", " −") +
                                 if (point.hits.isEmpty()) "" else "\nHits: ${point.hits.hitsText()}",
                             // On a narrow phone the label wraps rather than pushing the score out.
                             modifier = Modifier.weight(1f).padding(end = 4.dp),
@@ -1207,6 +1228,8 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
     val outerRoom = if (warningsOn) warningControlWidth else dividerRoom
     val (startRoom, endRoom) = if (outside == WindowInsetsSides.Start) outerRoom to dividerRoom else dividerRoom to outerRoom
     val palette = palette
+    // Under hit points a deduction takes a hit point.
+    val deduct = "Deduct ${if (bout.settings.ruleset.hitPoints) "a hit point" else "a point"} from ${fencer.label}"
     Column(Modifier.weight(1f).fillMaxHeight().background(palette.half(fencer)).flash(palette.lit(fencer).takeIf { flash?.fencer == fencer })) {
         BoxWithConstraints(
             // combinedClickable comes before the padding so the whole score area is the tap and hold target.
@@ -1216,7 +1239,7 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                 .combinedClickable(
                     // Under a ruleset with hits the bout rules award nothing for this tap: the zones enter hits.
                     onClickLabel = if (hits.isEmpty()) "Award a point to ${fencer.label}" else null,
-                    onLongClickLabel = "Deduct a point from ${fencer.label}",
+                    onLongClickLabel = deduct,
                     onLongClick = { onAction(RefereeAction.DeductPoint(fencer)) },
                     // The deduction signal is the referee's feedback; a long-press buzz before it would blur its pulses.
                     hapticFeedbackEnabled = false,
@@ -1276,15 +1299,15 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(outside)),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                hits.forEach { Zone(fencer, it, lit = bout.hits[fencer] == it, onAction) }
+                hits.forEach { Zone(fencer, it, lit = bout.hits[fencer] == it, deduct, onAction) }
             }
         }
     }
 }
 
-/** One zone of a half: a tap enters that hit for the fencer, or clears it when it is lit. A hold deducts a point. */
+/** One zone of a half: a tap enters that hit for the fencer, or clears it when it is lit. A hold deducts a point, named by [deduct]. */
 @Composable
-private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, onAction: (RefereeAction) -> Unit) {
+private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, deduct: String, onAction: (RefereeAction) -> Unit) {
     Box(
         Modifier
             .weight(1f)
@@ -1292,7 +1315,7 @@ private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, onAction: (
             .background(if (lit) palette.lit(fencer) else palette.surface)
             .combinedClickable(
                 onClickLabel = if (lit) "Clear ${fencer.label}'s hit of $hit" else "Enter a hit of $hit for ${fencer.label}",
-                onLongClickLabel = "Deduct a point from ${fencer.label}",
+                onLongClickLabel = deduct,
                 onLongClick = { onAction(RefereeAction.DeductPoint(fencer)) },
                 hapticFeedbackEnabled = false,
             ) { onAction(RefereeAction.EnterHit(fencer, hit)) }
