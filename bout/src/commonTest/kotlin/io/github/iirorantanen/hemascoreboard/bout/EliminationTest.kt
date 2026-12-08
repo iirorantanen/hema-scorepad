@@ -18,7 +18,12 @@ class EliminationTest {
     }
 
     /** A scoreboard with a tournament of [count] fencers in two pools, every pool bout won 1–0 on Red, except those [left] by pool and place. */
-    private fun tournament(count: Int, left: Set<Pair<Int, Int>> = emptySet(), before: Scoreboard.() -> Unit = {}) = Scoreboard(InMemoryBoutStore()) {}.apply {
+    private fun tournament(
+        count: Int,
+        left: Set<Pair<Int, Int>> = emptySet(),
+        store: BoutStore = InMemoryBoutStore(),
+        before: Scoreboard.() -> Unit = {},
+    ) = Scoreboard(store) {}.apply {
         before()
         startPool((1..count).map { "Fencer $it" }, pools = 2)
         tournament!!.pools.forEachIndexed { pool, it -> it.order.indices.filter { place -> pool to place !in left }.forEach { place -> fencePool(pool, place) } }
@@ -388,5 +393,146 @@ class EliminationTest {
         scoreboard.handle(RefereeAction.NameFencer(Fencer.RED, "Someone"))
 
         assertEquals(names, scoreboard.bout.names)
+    }
+
+    @Test
+    fun `an elimination with recorded bouts comes back unchanged at the next launch, and with the final and the bronze match the same placings`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = tournament(8, store = store)
+        scoreboard.startElimination(4)
+        scoreboard.fence(0, 3, 1)
+        scoreboard.fence(1, 0, 2)
+        scoreboard.handle(RefereeAction.NewBout)
+        val elimination = scoreboard.elimination
+
+        val nextLaunch = Scoreboard(store) {}
+
+        assertEquals(elimination, nextLaunch.elimination)
+        nextLaunch.fence(2, 1, 0)
+        nextLaunch.fence(3, 0, 1)
+        val placings = nextLaunch.tournament!!.placings!!
+        assertEquals(8, placings.size)
+        assertEquals(placings, Scoreboard(store) {}.tournament!!.placings)
+    }
+
+    @Test
+    fun `an elimination bout on the scoreboard is still that bout at the next launch`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = tournament(6, store = store)
+        scoreboard.startElimination(4)
+        scoreboard.openEliminationBout(1)
+        scoreboard.award(Fencer.BLUE, 2)
+        val names = scoreboard.bout.names
+
+        val nextLaunch = Scoreboard(store) {}
+        nextLaunch.handle(RefereeAction.NameFencer(Fencer.RED, "Zed"))
+        nextLaunch.recordScore()
+
+        assertEquals(names, nextLaunch.bout.names)
+        assertEquals(1, nextLaunch.elimination.onScoreboard)
+        assertEquals(mapOf(1 to mapOf(Fencer.RED to 0, Fencer.BLUE to 2)), nextLaunch.elimination.scores)
+    }
+
+    @Test
+    fun `a stored elimination that cannot be read makes no tournament`() {
+        val store = InMemoryBoutStore()
+        val scoreboard = tournament(6, store = store)
+        scoreboard.startElimination(4)
+        scoreboard.fence(0, 3, 1)
+        val (first, second) = scoreboard.elimination.seeds
+        val stored = store.pool!!
+        assertTrue(stored.endsWith("\nelimination\n0\nseed $first\nseed $second\nseed ${scoreboard.seed(3)}\nseed ${scoreboard.seed(4)}\nscore 0 3 1"))
+
+        listOf(
+            stored.replace("\nseed $second", ""),
+            stored.replace("seed $second", "seed $first"),
+            stored.replace("seed $second", "seed Nobody"),
+            stored.replace("\nscore 0 3 1", "\nscore 0 3 1 lost"),
+            stored.replace("\nscore 0 3 1", "\nscores 0 3 1"),
+            stored.replace("\nscore 0 3 1", "\nscore 9 3 1"),
+            stored.replace("\nscore 0 3 1", "\nscore -1 3 1"),
+            stored.replace("\nelimination\n0\n", "\nelimination\n9\n"),
+            stored.replace("\nscore 0 3 1", "\nscore 0 3 3"),
+            "$stored\nscore 3 1 0",
+        ).forEach { unreadable ->
+            assertNull(Scoreboard(InMemoryBoutStore(store.text, store.results, unreadable)) {}.tournament, unreadable)
+        }
+    }
+
+    @Test
+    fun `an elimination bout whose pair another tab changed by recording the bout before it again is a plain bout`() {
+        val store = InMemoryBoutStore()
+        val one = tournament(6, store = store)
+        one.startElimination(4)
+        one.fence(0, 1, 0)
+        one.fence(1, 1, 0)
+        one.openEliminationBout(3)
+        one.award(Fencer.RED, 1)
+
+        Scoreboard(store) {}.fence(0, 0, 1)
+
+        assertNull(one.elimination.onScoreboard)
+        assertFalse(one.canRecordScore)
+        assertFalse(one.namesFixed)
+    }
+
+    @Test
+    fun `an elimination bout whose next round another tab recorded is a plain bout and records nothing`() {
+        val store = InMemoryBoutStore()
+        val one = tournament(6, store = store)
+        one.startElimination(4)
+        one.fence(0, 1, 0)
+        val other = Scoreboard(store) {}
+        other.fence(1, 1, 0)
+        other.fence(3, 1, 0)
+
+        one.award(Fencer.BLUE, 2)
+        one.recordScore()
+
+        assertNull(one.elimination.onScoreboard)
+        assertFalse(one.canRecordScore)
+        assertEquals(mapOf(Fencer.RED to 1, Fencer.BLUE to 0), one.elimination.scores[0])
+    }
+
+    @Test
+    fun `New bout in one tab leaves another tab's elimination bout marked for its next launch`() {
+        val store = InMemoryBoutStore()
+        val one = tournament(6, store = store)
+        one.startElimination(4)
+        one.openEliminationBout(1)
+        val names = one.bout.names
+
+        // Another tab, on a plain bout of its own, shares only the stored tournament.
+        val other = Scoreboard(object : BoutStore by store {
+            override fun read(): String? = null
+            override fun write(text: String) {}
+        }) {}
+        other.award(Fencer.RED, 1)
+        other.handle(RefereeAction.NewBout)
+
+        val nextLaunch = Scoreboard(store) {}
+        assertEquals(names, nextLaunch.bout.names)
+        assertEquals(1, nextLaunch.elimination.onScoreboard)
+    }
+
+    @Test
+    fun `two tabs share the elimination, each records its own bout, and Start elimination shows the one another tab started`() {
+        val store = InMemoryBoutStore()
+        val one = tournament(8, store = store)
+        val other = Scoreboard(store) {}
+        one.startElimination(4)
+        other.startElimination(8)
+        assertEquals(4, other.elimination.seeds.size)
+
+        one.openEliminationBout(0)
+        other.openEliminationBout(1)
+        one.award(Fencer.RED, 1)
+        other.award(Fencer.BLUE, 2)
+        one.recordScore()
+        other.recordScore()
+
+        val scores = mapOf(0 to mapOf(Fencer.RED to 1, Fencer.BLUE to 0), 1 to mapOf(Fencer.RED to 0, Fencer.BLUE to 2))
+        assertEquals(scores, one.elimination.scores)
+        assertEquals(scores, other.elimination.scores)
     }
 }
