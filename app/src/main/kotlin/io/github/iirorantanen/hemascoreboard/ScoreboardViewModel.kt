@@ -45,9 +45,18 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var results by mutableStateOf(scoreboard.results)
         private set
 
-    /** The pool the Scoreboard holds, or null, as Compose state so the pool redraws when it changes. */
-    var pool by mutableStateOf(scoreboard.pool)
+    /** The pools the Scoreboard holds, as Compose state so the pool redraws when it changes. */
+    var pools by mutableStateOf(scoreboard.pools)
         private set
+
+    /** The tournament the Scoreboard holds, or null, as Compose state so its ranking redraws when it changes. */
+    var tournament by mutableStateOf(scoreboard.tournament)
+        private set
+
+    private fun drawPools() {
+        pools = scoreboard.pools
+        tournament = scoreboard.tournament
+    }
 
     /** The signal whose flash shows on the display at the moment, or null. */
     var flash by mutableStateOf<Signal?>(null)
@@ -69,44 +78,44 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         bout = scoreboard.handle(action)
         if (!bout.timerRunning) stopFrames()
         if (action == RefereeAction.NewBout) results = scoreboard.results
-        pool = scoreboard.pool
+        drawPools()
     }
 
-    fun startPool(names: List<String>) {
-        scoreboard.startPool(names)
-        pool = scoreboard.pool
+    fun startPool(names: List<String>, pools: Int) {
+        scoreboard.startPool(names, pools)
+        drawPools()
     }
 
-    fun openPoolBout(place: Int) {
-        bout = scoreboard.openPoolBout(place)
+    fun openPoolBout(place: Int, pool: Int) {
+        bout = scoreboard.openPoolBout(place, pool)
         results = scoreboard.results
-        pool = scoreboard.pool
+        drawPools()
     }
 
     fun recordScore() {
         scoreboard.recordScore()
-        pool = scoreboard.pool
+        drawPools()
     }
 
     fun nextBout() {
         bout = scoreboard.nextBout()
         results = scoreboard.results
-        pool = scoreboard.pool
+        drawPools()
     }
 
     fun endPool() {
         scoreboard.endPool()
-        pool = scoreboard.pool
+        drawPools()
     }
 
     fun withdraw(name: String) {
         scoreboard.withdraw(name)
-        pool = scoreboard.pool
+        drawPools()
     }
 
     fun returnToPool(name: String) {
         scoreboard.returnToPool(name)
-        pool = scoreboard.pool
+        drawPools()
     }
 
     fun deleteResult(result: Result) {

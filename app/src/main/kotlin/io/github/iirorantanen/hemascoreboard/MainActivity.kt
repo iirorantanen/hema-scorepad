@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
                 viewModel.announcement,
                 viewModel::handle,
                 KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
-                PoolControl(viewModel.pool, viewModel::startPool, viewModel::openPoolBout, viewModel::recordScore, viewModel::endPool, viewModel::nextBout, viewModel::withdraw, viewModel::returnToPool),
+                PoolControl(viewModel.pools, viewModel.tournament, viewModel::startPool, viewModel::openPoolBout, viewModel::recordScore, viewModel::endPool, viewModel::nextBout, viewModel::withdraw, viewModel::returnToPool),
                 viewModel.judges,
             )
         }

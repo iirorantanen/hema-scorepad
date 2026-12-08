@@ -14,5 +14,6 @@ The pool reuses the bout unchanged. Every bout of a pool is fenced under the set
 ## Consequences
 
 - What stays out, so the scoreboard stays apart from HEMA Scorecard and Hemagon: elimination, seeding, more than one pool, registration, clubs, rankings across pools, export, and publishing results online. A pool runs on one device; #46 is a separate matter.
+  - ADR 0016 supersedes this line in elimination, seeding, more than one pool and rankings across pools.
 - The pool lasts while the app runs. #107 keeps it on the device between launches and across the browser version's reload, with the privacy text and the store listing. Until then, the browser version does not reload onto a new release while a pool is open.
 - The pool is free, not Deluxe (`GLOSSARY.md`).

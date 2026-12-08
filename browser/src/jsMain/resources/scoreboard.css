@@ -329,17 +329,17 @@ dialog button:disabled { color: var(--disabled); }
 #pool-bouts p { align-items: center; padding-top: 0; }
 /* A bout that does not count: dimmed, its names too. */
 .pool-bout:disabled, .pool-bout:disabled span { color: var(--disabled); }
-/* Under the name of a withdrawn fencer in the pool table. */
+/* Under the name of a withdrawn fencer in the pool table, and of each fencer in the ranking. */
 .withdrawn { display: block; }
 /* End pool, Withdraw a fencer and Close wrap on a narrow phone, Close at the end. */
 #pool-dialog form { flex-wrap: wrap; }
 /* A fencer in Withdraw a fencer, the full width. */
 #withdraw-list button { width: calc(100% - 8px); }
 /* Narrow columns, so 8 names keep room beside them on a phone in portrait. A long name wraps. */
-#pool-table { width: 100%; margin-top: 8px; border-collapse: collapse; }
-#pool-table th, #pool-table td { padding: 4px 0; font-weight: normal; }
-#pool-table th[scope="row"], #pool-table thead th:first-child { text-align: start; overflow-wrap: anywhere; }
-#pool-table td, #pool-table thead th + th { width: 2.25em; text-align: center; }
+#pool-table, #ranking-table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+#pool-table th, #pool-table td, #ranking-table th, #ranking-table td { padding: 4px 0; font-weight: normal; }
+#pool-table th[scope="row"], #pool-table thead th:first-child, #ranking-table th[scope="row"], #ranking-table thead th:first-child { text-align: start; overflow-wrap: anywhere; }
+#pool-table td, #pool-table thead th + th, #ranking-table td, #ranking-table thead th + th { width: 2.25em; text-align: center; }
 /* Next bout's question puts the next bout's names on a line of their own. */
 #pool-question-text { white-space: pre-line; }
 .scroll { min-height: 0; overflow-y: auto; }

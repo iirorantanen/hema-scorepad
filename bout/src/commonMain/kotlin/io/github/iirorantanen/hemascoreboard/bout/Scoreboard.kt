@@ -80,19 +80,40 @@ class Scoreboard(
         store.writePool(text)
     }
 
+    /**
+     * The tournament open, or null. It lasts while the scoreboard runs and is not stored, so in a browser each tab has
+     * its own: keeping it on the device is #167's.
+     */
+    var tournament: Tournament? = null
+        private set
+
+    /** The pools open: the tournament's, the pool alone, or none. */
+    val pools: List<Pool>
+        get() = when (val open = tournament) {
+            null -> listOfNotNull(pool)
+            else -> open.pools
+        }
+
+    private fun keepPools(pools: List<Pool>) {
+        val tournament = tournament
+        if (tournament != null) this.tournament = tournament.copy(pools = pools) else keepPool(pools.singleOrNull())
+    }
+
+    private fun keepPools(pools: List<Pool>, index: Int, changed: Pool) = keepPools(pools.toMutableList().also { it[index] = changed })
+
     fun handle(action: RefereeAction): BoutState {
-        val pool = pool
+        val pools = pools
         // While a pool is open its bouts keep the settings of its start, and a pool bout's names come from the pool.
         val allowed = when {
-            pool == null -> action
-            action is RefereeAction.ChangeSettings -> RefereeAction.ChangeSettings(pool.fixed(action.settings))
+            pools.isEmpty() -> action
+            action is RefereeAction.ChangeSettings -> RefereeAction.ChangeSettings(pools.first().fixed(action.settings))
             action is RefereeAction.SaveRuleset || action is RefereeAction.DeleteRuleset -> return bout
-            action is RefereeAction.NameFencer && pool.onScoreboard != null -> return bout
+            action is RefereeAction.NameFencer && pools.any { it.onScoreboard != null } -> return bout
             else -> action
         }
         if (action == RefereeAction.NewBout) {
             if (bout.begun) store.writeResults((listOf(bout.result(clock.now())) + results).take(MOST_RESULTS).toText())
-            if (pool?.onScoreboard != null) keepPool(pool.copy(onScoreboard = null))
+            if (pools.any { it.onScoreboard != null }) keepPools(pools.map { it.copy(onScoreboard = null) })
         }
         val before = bout
         val update = before.handle(allowed)
@@ -101,34 +122,44 @@ class Scoreboard(
         return bout
     }
 
-    /** Starts a pool of [names] as entered, when no pool is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout. */
-    fun startPool(names: List<String>) {
-        if (pool == null && poolNamesProblem(names) == null) keepPool(Pool(names.map { cleanedName(it)!! }, bout.nextSettings))
+    /**
+     * Starts a pool of [names] as entered, or with more than one [pools] a tournament of them dealt into the pools, when
+     * none is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout.
+     */
+    fun startPool(names: List<String>, pools: Int = 1) {
+        if (this.pools.isNotEmpty() || pools !in 1..MOST_POOLS || poolNamesProblem(names, pools) != null) return
+        val kept = names.map { cleanedName(it)!! }
+        if (pools == 1) keepPool(Pool(kept, bout.nextSettings)) else tournament = Tournament.dealt(kept, pools, bout.nextSettings)
     }
 
     /**
-     * Replaces the bout on the scoreboard with the bout at [place] in the pool's order, as a confirmed New bout does, with
-     * its fencers' names, while that bout [Pool.counts].
+     * Replaces the bout on the scoreboard with the bout at [place] in the order of the [pool]th pool, as a confirmed New
+     * bout does, with its fencers' names, while that bout [Pool.counts].
      */
-    fun openPoolBout(place: Int): BoutState {
-        val pool = pool ?: return bout
+    fun openPoolBout(place: Int, pool: Int = 0): BoutState {
+        val pools = pools
+        val opening = pools.getOrNull(pool) ?: return bout
         // Checked before the bout on the scoreboard is replaced.
-        val opened = pool.order.getOrNull(place)?.takeIf { pool.counts(place) } ?: return bout
+        val opened = opening.order.getOrNull(place)?.takeIf { opening.counts(place) } ?: return bout
         handle(RefereeAction.NewBout)
         opened.forEach { (fencer, name) -> handle(RefereeAction.NameFencer(fencer, name)) }
-        keepPool(pool.copy(onScoreboard = place))
+        keepPools(pools.mapIndexed { index, it -> it.copy(onScoreboard = place.takeIf { index == pool }) })
         return bout
     }
 
     /**
-     * Stores the score of the pool bout on the scoreboard, once it has begun, and whether it ended at the double limit,
-     * in place of any recorded before.
+     * Stores the score of the pool bout on the scoreboard in its pool, once it has begun, and whether it ended at the
+     * double limit, in place of any recorded before.
      */
     fun recordScore() {
-        val pool = pool ?: return
-        val place = pool.onScoreboard ?: return
+        val pools = pools
+        val index = pools.indexOfFirst { it.onScoreboard != null }
+        val pool = pools.getOrNull(index) ?: return
+        val place = pool.onScoreboard!!
         if (bout.begun) {
-            keepPool(
+            keepPools(
+                pools,
+                index,
                 pool.copy(
                     scores = pool.scores + (place to Fencer.entries.associateWith(bout::score)),
                     lostByBoth = if (bout.reachedDoubleLimit) pool.lostByBoth + place else pool.lostByBoth - place,
@@ -137,32 +168,39 @@ class Scoreboard(
         }
     }
 
-    /** Next bout: records the score of the pool bout on the scoreboard, then opens the pool's [Pool.nextBout], or does nothing when there is none. */
+    /** Next bout: records the score of the pool bout on the scoreboard, then opens its pool's [Pool.nextBout], or does nothing when there is none. */
     fun nextBout(): BoutState {
-        val next = pool?.nextBout(bout.begun) ?: return bout
+        val index = pools.indexOfFirst { it.onScoreboard != null }
+        val next = pools.getOrNull(index)?.nextBout(bout.begun) ?: return bout
         recordScore()
-        return openPoolBout(next)
+        return openPoolBout(next, index)
     }
 
     /**
-     * Withdraws [name] from the pool, while [Pool.canWithdraw]. A pool bout of theirs on the scoreboard stays as a plain
+     * Withdraws [name] from their pool, while [Pool.canWithdraw]. A pool bout of theirs on the scoreboard stays as a plain
      * bout, with its names and score, as New bout leaves one.
      */
     fun withdraw(name: String) {
-        val pool = pool ?: return
-        if (name in pool.names && name !in pool.withdrawn && pool.canWithdraw) {
-            keepPool(pool.copy(withdrawn = pool.withdrawn + name, onScoreboard = pool.onScoreboard?.takeIf { name !in pool.order[it].values }))
+        val pools = pools
+        val index = pools.indexOfFirst { name in it.names }
+        val pool = pools.getOrNull(index) ?: return
+        if (name !in pool.withdrawn && pool.canWithdraw) {
+            keepPools(pools, index, pool.copy(withdrawn = pool.withdrawn + name, onScoreboard = pool.onScoreboard?.takeIf { name !in pool.order[it].values }))
         }
     }
 
-    /** Returns the withdrawn [name] to the pool: their bouts count and open as before the withdrawal. */
+    /** Returns the withdrawn [name] to their pool: their bouts count and open as before the withdrawal. */
     fun returnToPool(name: String) {
-        val pool = pool ?: return
-        if (name in pool.withdrawn) keepPool(pool.copy(withdrawn = pool.withdrawn - name))
+        val pools = pools
+        val index = pools.indexOfFirst { name in it.withdrawn }
+        val pool = pools.getOrNull(index) ?: return
+        keepPools(pools, index, pool.copy(withdrawn = pool.withdrawn - name))
     }
 
-    /** Clears the pool from the device. The bout on the scoreboard stays. */
-    fun endPool() = keepPool(null)
+    /** Clears the tournament, or the pool from the device. The bout on the scoreboard stays. */
+    fun endPool() {
+        if (tournament != null) tournament = null else keepPool(null)
+    }
 
     /** Deletes [result], once. */
     fun deleteResult(result: Result) {
