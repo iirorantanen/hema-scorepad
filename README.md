@@ -38,7 +38,7 @@ The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard 
 8. Tap Undo to take back the most recent entry, and Log to see the point log.
 9. When ten seconds remain, one long vibration signals the last exchange. When a fencer reaches the point cap, the bout timer stops, and a tap no longer starts it, and three medium vibrations signal the end of the bout. With Sound switched on in the settings, the fencers hear both as tones in the same rhythm.
 10. Tap New bout and confirm it to start the next bout with the same settings and side arrangement, and no names. The finished bout's result is kept: open Results in the settings to look it up.
-11. To run a pool, open Pool in the settings, enter three to eight names and tap Start pool. Tap a bout of the bout order to open it on the scoreboard, and when it ends, open Pool again and tap Record score. The pool table totals the recorded scores. End pool clears it.
+11. To run a pool, open Pool in the settings, enter three to eight names and tap Start pool. Tap a bout of the bout order to open it on the scoreboard, and when it ends, tap Next bout below the bout timer to record its score and open the next bout. For the last bout, open Pool again and tap Record score. The pool table totals the recorded scores. End pool clears it.
 
 ## Install
 

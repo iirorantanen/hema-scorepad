@@ -122,6 +122,13 @@ class Scoreboard(
         if (bout.begun) keepPool(pool.copy(scores = pool.scores + (place to Fencer.entries.associateWith(bout::score))))
     }
 
+    /** Next bout: records the score of the pool bout on the scoreboard, then opens the pool's [Pool.nextBout], or does nothing when there is none. */
+    fun nextBout(): BoutState {
+        val next = pool?.nextBout(bout.begun) ?: return bout
+        recordScore()
+        return openPoolBout(next)
+    }
+
     /** Clears the pool from the device. The bout on the scoreboard stays. */
     fun endPool() = keepPool(null)
 
