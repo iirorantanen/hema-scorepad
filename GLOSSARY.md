@@ -277,7 +277,7 @@ Recording the score of the pool bout on the scoreboard and opening the first bou
 _Avoid_: Next match, continue
 
 **Pool table**:
-A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received, from the recorded scores that count only (see Withdrawal), ordered by wins, then points scored minus received, then points scored, then the order the names were entered. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A bout recorded after one fencer reached the warning limit is lost by that fencer and won by the other; where both did, it is lost by both. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
+A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received and their difference, from the recorded scores that count only (see Withdrawal), ordered by wins, then points scored minus received, then points scored, then the order the names were entered. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A bout recorded after one fencer reached the warning limit is lost by that fencer and won by the other; where both did, it is lost by both. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
 _Avoid_: Standings, ranking (the ranking is across a tournament's pools), leaderboard
 
 **Withdrawal**:
@@ -309,7 +309,7 @@ The order of a tournament's fencers once the final and the bronze match are reco
 _Avoid_: Results, final standings
 
 **Ranking**:
-A row per fencer of a tournament, from the recorded bouts of all its pools, each with the letter of the fencer's pool and their counts from its pool table, ordered by bouts won per bout fenced, then points scored minus received per bout fenced, then points scored per bout fenced, then the order the names were entered. A fencer with no bout fenced counts 0 on each.
+A row per fencer of a tournament, from the recorded bouts of all its pools, each with the letter of the fencer's pool, the bouts fenced, and their counts from its pool table with the difference, ordered by bouts won per bout fenced, then points scored minus received per bout fenced, then points scored per bout fenced, then the order the names were entered. A fencer with no bout fenced counts 0 on each.
 _Avoid_: Standings, leaderboard, seeding
 
 **Privacy**:

@@ -28,6 +28,7 @@ import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.countTexts
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
@@ -781,13 +782,14 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
     }
-    // The counts of a row of the pool table or the ranking, said once, in the name, when not counted.
-    fun Element.appendCounts(row: PoolRow) = listOf(row.won, row.tied, row.lost, row.scored, row.received).forEach {
-        appendElement("td") {
-            textContent = if (row.counted) "$it" else "–"
-            if (!row.counted) setAttribute("aria-hidden", "true")
+    // The counts of a row of the pool table, with the bouts fenced first in the ranking, said once, in the name, when not counted.
+    fun Element.appendCounts(row: PoolRow, ranked: Boolean = false) =
+        row.countTexts(ranked).forEach {
+            appendElement("td") {
+                textContent = it
+                if (!row.counted) setAttribute("aria-hidden", "true")
+            }
         }
-    }
     fun ask(title: String, text: String, cancel: String, confirm: String, confirmLabel: String, action: () -> Unit) {
         element("pool-question-title").textContent = title
         element("pool-question-text").apply {
@@ -954,7 +956,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                             textContent = note
                         }
                     }
-                    appendCounts(row)
+                    appendCounts(row, ranked = true)
                 }
             }
             return
