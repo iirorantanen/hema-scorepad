@@ -89,7 +89,14 @@ data class Pool internal constructor(
     val warnings: Map<Int, Map<Fencer, Int>> = emptyMap(),
     /** The warnings standing in the point log of the bout [onScoreboard], by name, which the Scoreboard sets. Not written out. */
     internal val scoreboardWarnings: Map<String, Int> = emptyMap(),
+    /** Whether the pool, one of a tournament's, is with another scoreboard: handed over and not taken back. */
+    val handedOver: Boolean = false,
+    /** For a shared pool added on this scoreboard: its letter, the tournament's mark and the referee's own settings from before. */
+    internal val shared: SharedFrom? = null,
 ) {
+    /** The letter of a shared pool added on this scoreboard, B for Pool B, or null for any other pool. */
+    val letter: Char? get() = shared?.letter
+
     /** Each bout of the pool, the fencers' names on Red and Blue. */
     val order: List<Map<Fencer, String>> = boutOrders.getValue(names.size).split(' ').map { pair ->
         val (red, blue) = pair.split('-').map { names[it.toInt() - 1] }
@@ -190,10 +197,17 @@ data class Pool internal constructor(
 // " lost" at its end for a bout lost by both, or " red" or " blue" for a bout lost by that fencer at the warning limit, so
 // a pool with none reads in a release that does not know the words (ADR 0022), and last, for a bout with [Pool.warnings],
 // "warnings:<red>,<blue>", in a result's form (ADR 0017, ADR 0023); then a line "withdrawn <name>" per fencer withdrawn, in
-// the order entered, so a pool with none is stored as before.
+// the order entered, so a pool with none is stored as before. Last, a line "handed over" for a pool of a tournament with
+// another scoreboard, and for a shared pool added here a line "shared <letter> <mark> <the referee's own settings>", so a
+// pool with neither is stored as before (ADR 0025).
 
 private const val LOST_WORD = "lost"
 private const val WITHDRAWN_WORD = "withdrawn"
+private const val HANDED_OVER_LINE = "handed over"
+private const val SHARED_WORD = "shared"
+
+/** Where a shared pool added on this scoreboard came from: Pool [letter] of the tournament with the [mark]; and the referee's [own] settings from before Add, which End pool brings back. */
+internal data class SharedFrom(val letter: Char, val mark: String, val own: Settings)
 
 /** The word of a score line for a bout lost by [this] fencer at the warning limit: "red" or "blue". */
 internal val Fencer.lostWord: String get() = name.lowercase()
@@ -227,7 +241,8 @@ internal fun Pool.toText(): String = (
         scores.map { (place, score) ->
             scoreLine(place, score, if (place in lostByBoth) LOST_WORD else lostBy[place]?.lostWord, warnings[place])
         } +
-        names.filter { it in withdrawn }.map { "$WITHDRAWN_WORD $it" }
+        names.filter { it in withdrawn }.map { "$WITHDRAWN_WORD $it" } +
+        listOfNotNull(HANDED_OVER_LINE.takeIf { handedOver }, shared?.let { "$SHARED_WORD ${it.letter} ${it.mark} ${it.own.toText()}" })
     ).joinToString("\n")
 
 /** The pool [toText] wrote, or null for no pool: for no text, an ended pool's empty text, or text that is not such a pool, as one a later release saved may not be. */
@@ -237,7 +252,13 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
     readOrNull {
         val lines = text.lines()
         val (nameLines, otherLines) = lines.drop(2).partition { it.startsWith("name ") }
-        val (withdrawnLines, scoreLines) = otherLines.partition { it.startsWith("$WITHDRAWN_WORD ") }
+        val (withdrawnLines, afterWithdrawn) = otherLines.partition { it.startsWith("$WITHDRAWN_WORD ") }
+        val (sharedLines, afterShared) = afterWithdrawn.partition { it.startsWith("$SHARED_WORD ") }
+        val scoreLines = afterShared.filter { it != HANDED_OVER_LINE }
+        val shared = sharedLines.lastOrNull()?.let { line ->
+            val (_, letter, mark, own) = line.split(' ', limit = 4)
+            SharedFrom(letter.single(), mark, readSettings(own))
+        }
         val names = nameLines.map { it.removePrefix("name ") }
         require(poolNamesProblem(names) == null && names.all { cleanedName(it) == it })
         // By place, the last line of a place standing for its score, who lost it and its warnings alike.
@@ -251,6 +272,8 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
             onScoreboard = lines[1].takeIf { it != "-" }?.toInt(),
             withdrawn = withdrawnLines.map { it.removePrefix("$WITHDRAWN_WORD ") }.toSet(),
             warnings = recorded.mapNotNull { (place, line) -> line.warnings?.let { place to it } }.toMap(),
+            handedOver = HANDED_OVER_LINE in afterShared,
+            shared = shared,
         ).also { pool ->
             require((pool.scores.keys + listOfNotNull(pool.onScoreboard)).all { it in pool.order.indices })
             // Withdrawn while more than two were in, so at least two stay.
@@ -260,12 +283,15 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
 }
 
 /** [changed] with the ruleset, the bout length, the point cap, the doubles switch and simple mode of the pool's start. */
-internal fun Pool.fixed(changed: Settings) = changed.copy(
-    ruleset = settings.ruleset,
-    boutLength = settings.boutLength,
-    timerOn = settings.timerOn,
-    pointCap = settings.pointCap,
-    pointCapOn = settings.pointCapOn,
-    doublesOn = settings.doublesOn,
-    simpleModeOn = settings.simpleModeOn,
+internal fun Pool.fixed(changed: Settings) = settings.fixed(changed)
+
+/** [changed] with these settings' ruleset, bout length, point cap, doubles switch and simple mode. */
+internal fun Settings.fixed(changed: Settings) = changed.copy(
+    ruleset = ruleset,
+    boutLength = boutLength,
+    timerOn = timerOn,
+    pointCap = pointCap,
+    pointCapOn = pointCapOn,
+    doublesOn = doublesOn,
+    simpleModeOn = simpleModeOn,
 )

@@ -20,6 +20,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
+import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
@@ -48,6 +49,7 @@ import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
+import io.github.iirorantanen.hemascoreboard.bout.readSharedPool
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordText
@@ -811,8 +813,12 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     // started its rounds, each bout as a pool bout shows, and the placings under the final.
     fun drawElimination(tournament: Tournament, draw: () -> Unit) {
         val elimination = tournament.elimination
-        element("elimination-wait").hidden = elimination != null || tournament.poolsRecorded
-        element("elimination-start").hidden = elimination != null || !tournament.poolsRecorded
+        val waiting = tournament.handedOverText ?: "The elimination starts once every pool bout is recorded.".takeIf { !tournament.poolsRecorded }
+        element("elimination-wait").apply {
+            hidden = elimination != null || waiting == null
+            textContent = waiting.orEmpty()
+        }
+        element("elimination-start").hidden = elimination != null || waiting != null
         val choices = tournament.goingOnChoices
         val going = goingOn.takeIf { it in choices } ?: choices.firstOrNull() ?: 0
         val group = element("going-on")
@@ -916,15 +922,28 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         val shown = shown()
         val open = pools.getOrNull(shown)
         val showsElimination = tournament != null && shown == pools.size + 1
-        listOf("pool-entry", "start-pool").forEach { element(it).hidden = pools.isNotEmpty() }
+        listOf("pool-entry", "start-pool", "add-shared-pool").forEach { element(it).hidden = pools.isNotEmpty() }
+        element("pool-title").textContent = open?.letter?.let { "Pool $it" } ?: "Pool"
+        val handedOver = open?.handedOver == true
+        element("pool-handed-over").hidden = !handedOver
+        // A pool of the tournament is handed over beside Withdraw a fencer, and taken back in its place.
+        val letter = 'A' + shown
+        element("hand-over").apply {
+            hidden = open == null || tournament == null || elimination != null || handedOver
+            setAttribute("aria-label", "Hand Pool $letter to another scoreboard")
+        }
+        element("take-back").apply {
+            hidden = !handedOver || elimination != null
+            setAttribute("aria-label", "Take back Pool $letter from the other scoreboard")
+        }
         element("end-pool").apply {
             hidden = pools.isEmpty()
             textContent = "End $what"
             setAttribute("aria-label", "End the $what")
         }
         element("pool-open").hidden = open == null
-        // A fencer is renamed or withdrawn in the pool shown, until the elimination starts.
-        listOf("edit-names", "withdraw-fencer").forEach { element(it).hidden = open == null || elimination != null }
+        // A fencer is renamed or withdrawn in the pool shown, until the elimination starts, unless it is with another scoreboard.
+        listOf("edit-names", "withdraw-fencer").forEach { element(it).hidden = open == null || elimination != null || handedOver }
         element("ranking").hidden = tournament == null || shown != pools.size
         element("elimination").hidden = !showsElimination
         val choices = element("pool-choice")
@@ -970,8 +989,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             val notCounted = open.notCountedText(place)
             val counts = notCounted == null
             val recorded = notCounted ?: open.recordedText(place)
-            // Once the elimination has started, no pool bout opens.
-            val opens = counts && elimination == null
+            // Once the elimination has started, or while the pool is with another scoreboard, no pool bout opens.
+            val opens = counts && elimination == null && !handedOver
             // A recorded bout that opens has its score deleted after a question, on a hold or the Delete key, as a result does.
             val deletes = opens && place in open.scores
             bouts.appendElement("li") {
@@ -1159,6 +1178,53 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
     }
+    // Hand over goes to the browser's share sheet or, where it has none, is copied, as Share does for a ruleset. The
+    // Scoreboard reads the stored tournament first, so a pool another tab handed over is not handed over again.
+    val copied = element("pool-copied")
+    element("hand-over").onclick = {
+        val text = scoreboard.handOver(shown())
+        if (text != null) {
+            val navigator = window.navigator.asDynamic()
+            // The promise rejects when the referee closes the share sheet without sharing, or the browser refuses the copy: nothing to do then.
+            if (navigator.share != undefined) {
+                navigator.share(json("text" to text)).catch { }
+            } else {
+                navigator.clipboard.writeText(text).then { copied.textContent = "The shared pool is copied." }.catch { }
+            }
+        }
+        draw()
+        onChange()
+        element("pool-title").focus()
+    }
+    element("take-back").onclick = {
+        scoreboard.takeBack(shown())
+        copied.textContent = ""
+        draw()
+        onChange()
+        element("pool-title").focus()
+    }
+    pool.addEventListener("close", { copied.textContent = "" })
+    val sharedPool = dialog("shared-pool-dialog")
+    val sharedField = element("shared-pool-text") as HTMLTextAreaElement
+    fun drawReading() {
+        val reading = readSharedPool(sharedField.value)
+        element("shared-pool-line").textContent = if (sharedField.value.isBlank()) "Paste the text of a shared pool" else reading.line
+        (element("confirm-shared-pool") as HTMLButtonElement).disabled = reading !is SharedPoolReading.Adds
+    }
+    sharedField.oninput = { drawReading() }
+    element("add-shared-pool").onclick = {
+        sharedField.value = ""
+        drawReading()
+        sharedPool.showModal()
+    }
+    // Add, in the dialog's form, closes the dialog after this. The Scoreboard adds nothing over a pool another tab started.
+    element("confirm-shared-pool").onclick = {
+        scoreboard.addSharedPool(sharedField.value)
+        chosen = 0
+        draw()
+        onChange()
+    }
+    sharedPool.addEventListener("close", { if (pool.open) element("pool-title").focus() })
     // Next bout in the control bar asks here too, with the pool closed.
     element("next-bout").onclick = {
         val open = scoreboard.pools.firstOrNull { it.onScoreboard != null }

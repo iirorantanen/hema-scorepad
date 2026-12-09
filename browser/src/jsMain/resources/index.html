@@ -330,6 +330,7 @@
         <p id="pool-problem" class="note"></p>
       </div>
       <div id="pool-open">
+        <p id="pool-handed-over" hidden>With another scoreboard</p>
         <h2>Bouts</h2>
         <ol id="pool-bouts"></ol>
         <h2>Pool table</h2>
@@ -347,7 +348,8 @@
       </div>
       <!-- Screen.kt fills the rounds and the placings once the elimination has started. -->
       <div id="elimination" hidden>
-        <p id="elimination-wait">The elimination starts once every pool bout is recorded.</p>
+        <!-- Why the elimination cannot start yet. Screen.kt words it. -->
+        <p id="elimination-wait"></p>
         <div id="elimination-start">
           <p id="going-on-label">Fencers going on</p>
           <div id="going-on" class="row wrap" role="radiogroup" aria-labelledby="going-on-label"></div>
@@ -356,12 +358,28 @@
         <div id="elimination-rounds"></div>
       </div>
     </div>
+    <p id="pool-copied" class="note" role="status"></p>
     <form method="dialog">
       <button type="button" id="start-pool" aria-label="Start the pool">Start pool</button>
+      <button type="button" id="add-shared-pool" aria-label="Add a pool shared from another scoreboard">Add shared pool</button>
       <button type="button" id="edit-names" aria-label="Edit the fencers' names">Edit names</button>
       <button type="button" id="withdraw-fencer" aria-label="Withdraw a fencer or return one to the pool">Withdraw a fencer</button>
+      <button type="button" id="hand-over">Hand over</button>
+      <button type="button" id="take-back">Take back</button>
       <button type="button" id="end-pool" aria-label="End the pool">End pool</button>
       <button aria-label="Close the pool">Close</button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the pool with no pool open. Screen.kt shows what the pasted text reads as, and makes Add available while it is a pool to add. -->
+<dialog id="shared-pool-dialog" aria-labelledby="shared-pool-title">
+  <div>
+    <h1 id="shared-pool-title" tabindex="-1" autofocus>Add shared pool</h1>
+    <textarea id="shared-pool-text" rows="4" aria-label="The shared pool" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p id="shared-pool-line" class="note" role="status"></p>
+    <form method="dialog">
+      <button aria-label="Close without adding a pool">Cancel</button>
+      <button id="confirm-shared-pool" aria-label="Add the pool">Add</button>
     </form>
   </div>
 </dialog>

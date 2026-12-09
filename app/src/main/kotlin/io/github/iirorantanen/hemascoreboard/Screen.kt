@@ -127,6 +127,7 @@ import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
@@ -140,6 +141,7 @@ import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
+import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
@@ -170,6 +172,7 @@ import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
+import io.github.iirorantanen.hemascoreboard.bout.readSharedPool
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordText
@@ -443,7 +446,12 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 showSettings = false
             }) { showPool = false }
             editing != null -> RulesetEditor(bout, editing, volumeButtonsScore, { rulesetEditing = it }, onAction) { rulesetEditing = null }
-            addingSharedRuleset -> AddSharedRuleset(bout, volumeButtonsScore, onAction) { addingSharedRuleset = false }
+            addingSharedRuleset -> AddShared(
+                "ruleset",
+                read = { bout.readSharedRuleset(it).let { reading -> reading.line to (reading is SharedRulesetReading.Adds) } },
+                volumeButtonsScore,
+                onAdd = { onAction(RefereeAction.AddSharedRuleset(it)) },
+            ) { addingSharedRuleset = false }
             // Joining shows the scoreboard joined, in place of this device's bout.
             judgeABout -> JudgeABout(judges, volumeButtonsScore, onJoined = {
                 judgeABout = false
@@ -937,7 +945,8 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
  * renaming a pool's fencers;
  * whether the elimination bout on the scoreboard needs a winner; starting the elimination and opening a bout of it;
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
- * bout asks whether to withdraw after the warning limit disqualified them, and its answer.
+ * bout asks whether to withdraw after the warning limit disqualified them, and its answer; handing a pool of the tournament
+ * to another scoreboard, which gives its shared pool text, taking it back, and adding a shared pool from its text.
  */
 class PoolControl(
     val pools: List<Pool>,
@@ -960,6 +969,9 @@ class PoolControl(
     val settingsNote: String?,
     val withdrawalAsked: String?,
     val onAnswerWithdrawal: (withdraw: Boolean) -> Unit,
+    val onHandOver: (pool: Int) -> String?,
+    val onTakeBack: (pool: Int) -> Unit,
+    val onAddShared: (text: String) -> Unit,
 )
 
 // What the pool asks about, besides the bout at a place in the order: ASK_FENCER minus a fencer's place among the names
@@ -1030,6 +1042,24 @@ private fun PoolDialog(
     fun open(place: Int) {
         if (showsElimination) control.onOpenElimination(place) else control.onOpen(place, shown)
         onOpened()
+    }
+    val context = LocalContext.current
+    // A pool with another scoreboard shows its bouts and pool table as the elimination leaves a pool: none opens.
+    val handedOver = pool?.handedOver == true
+    // Add shared pool opens in place of the pool, with no pool open.
+    var addingShared by rememberSaveable { mutableStateOf(false) }
+    if (addingShared && pools.isEmpty()) {
+        AddShared(
+            "pool",
+            read = { readSharedPool(it).let { reading -> reading.line to (reading is SharedPoolReading.Adds) } },
+            volumeButtonsScore,
+            onAdd = {
+                asking = null
+                chosen = 0
+                control.onAddShared(it)
+            },
+        ) { addingShared = false }
+        return
     }
     val asked = asking
     if (pools.isNotEmpty() && asked != null) {
@@ -1142,7 +1172,7 @@ private fun PoolDialog(
     }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
-            BasicText(text = "Pool", style = dialogTitle)
+            BasicText(text = pool?.letter?.let { "Pool $it" } ?: "Pool", style = dialogTitle)
             val problem = poolNamesProblem(entered, count)
             if (tournament != null) {
                 FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup()) {
@@ -1167,8 +1197,9 @@ private fun PoolDialog(
                     if (entered.size < MOST_IN_POOL * count) Control("Add a fencer", "Add a fencer") { onEnter(entered + "") }
                     if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
                 } else if (showsElimination && elimination == null) {
-                    if (tournament?.poolsRecorded != true) {
-                        BasicText(text = "The elimination starts once every pool bout is recorded.", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                    val waiting = tournament?.handedOverText ?: "The elimination starts once every pool bout is recorded.".takeIf { tournament?.poolsRecorded != true }
+                    if (waiting != null) {
+                        BasicText(text = waiting, modifier = Modifier.padding(top = 12.dp), style = dialogText)
                     } else {
                         BasicText(text = "Fencers going on", modifier = Modifier.padding(top = 12.dp), style = dialogText)
                         FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
@@ -1246,6 +1277,7 @@ private fun PoolDialog(
                         PoolTableRow("${index + 1}. ${row.name}", row.countTexts(ranked = true), widths, Modifier.clearAndSetSemantics { contentDescription = description }, note)
                     }
                 } else {
+                    if (handedOver) BasicText(text = HANDED_OVER_NOTE, modifier = Modifier.padding(top = 8.dp), style = dialogText)
                     Heading("Bouts")
                     pool.order.forEachIndexed { place, names ->
                         val current = place == pool.onScoreboard
@@ -1257,10 +1289,12 @@ private fun PoolDialog(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
-                                // A bout that does not count is dimmed and does not open; once the elimination has started none opens.
+                                // A bout that does not count is dimmed and does not open; once the elimination has started, or
+                                // while the pool is with another scoreboard, none opens.
                                 .then(
                                     when {
                                         !counts -> Modifier.clearAndSetSemantics { contentDescription = "$against, not counted" }
+                                        handedOver -> Modifier.clearAndSetSemantics { contentDescription = against + recorded?.let { ", recorded $it" }.orEmpty() }
                                         // A recorded bout's score is deleted after a question, on a hold or the accessibility action, as a result is.
                                         elimination == null && recorded != null -> Modifier.combinedClickable(
                                             onClickLabel = "Open the bout $against",
@@ -1327,11 +1361,23 @@ private fun PoolDialog(
                         chosen = 0
                         control.onStart(entered, count)
                     }
+                    Control("Add shared pool", "Add a pool shared from another scoreboard") { addingShared = true }
                 } else {
-                    // A fencer is renamed or withdrawn in the pool shown. End pool, which loses the pool, goes last.
-                    if (pool != null && elimination == null) {
+                    // A fencer is renamed or withdrawn in the pool shown, and a pool of a tournament handed over or taken
+                    // back. End pool, which loses the pool, goes last.
+                    if (pool != null && elimination == null && handedOver) {
+                        Control("Take back", "Take back Pool ${'A' + shown} from the other scoreboard") { control.onTakeBack(shown) }
+                    } else if (pool != null && elimination == null) {
                         Control("Edit names", "Edit the fencers' names") { asking = ASK_EDIT_NAMES }
                         Control("Withdraw a fencer", "Withdraw a fencer or return one to the pool") { asking = ASK_WITHDRAW }
+                        if (tournament != null) {
+                            Control("Hand over", "Hand Pool ${'A' + shown} to another scoreboard") {
+                                control.onHandOver(shown)?.let { text ->
+                                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                                    context.startActivity(Intent.createChooser(send, null))
+                                }
+                            }
+                        }
                     }
                     Control("End $what", "End the $what") { asking = ASK_END }
                 }
@@ -1725,16 +1771,17 @@ private fun RulesetEditor(
 }
 
 /**
- * Add shared ruleset, in place of the settings: a field for the pasted text, the line the bout reads from it, and Add,
- * available while the text holds a ruleset to add. Cancel, a tap outside and back return to the settings without adding.
+ * Add shared ruleset, in place of the settings, or Add shared pool, in place of the pool, as [what] names: a field for the
+ * pasted text, the line [read] makes of it, and Add, available while [read] says the text holds one to add. Cancel, a tap
+ * outside and back return without adding.
  */
 @Composable
-private fun AddSharedRuleset(bout: BoutState, volumeButtonsScore: Boolean, onAction: (RefereeAction) -> Unit, onClose: () -> Unit) {
+private fun AddShared(what: String, read: (String) -> Pair<String, Boolean>, volumeButtonsScore: Boolean, onAdd: (String) -> Unit, onClose: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    val reading = bout.readSharedRuleset(text)
+    val (line, adds) = read(text)
     ScoreboardDialog(volumeButtonsScore, onClose) {
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            BasicText(text = "Add shared ruleset", style = dialogTitle)
+            BasicText(text = "Add shared $what", style = dialogTitle)
             BasicTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -1744,20 +1791,20 @@ private fun AddSharedRuleset(bout: BoutState, volumeButtonsScore: Boolean, onAct
                     .background(palette.background)
                     .border(1.dp, palette.disabled)
                     .padding(horizontal = 8.dp, vertical = 12.dp)
-                    .semantics { contentDescription = "The shared ruleset" },
+                    .semantics { contentDescription = "The shared $what" },
                 textStyle = dialogText.copy(fontSize = 14.sp),
                 minLines = 3,
                 cursorBrush = SolidColor(palette.text),
             )
             BasicText(
-                text = if (text.isBlank()) "Paste the text of a shared ruleset" else reading.line,
+                text = if (text.isBlank()) "Paste the text of a shared $what" else line,
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogNote,
             )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Control("Cancel", "Close without adding a ruleset", onClick = onClose)
-                Control("Add", "Add the ruleset", enabled = reading is SharedRulesetReading.Adds) {
-                    onAction(RefereeAction.AddSharedRuleset(text))
+                Control("Cancel", "Close without adding a $what", onClick = onClose)
+                Control("Add", "Add the $what", enabled = adds) {
+                    onAdd(text)
                     onClose()
                 }
             }
