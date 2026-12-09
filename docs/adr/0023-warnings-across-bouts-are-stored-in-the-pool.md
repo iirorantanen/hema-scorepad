@@ -17,4 +17,5 @@ A custom ruleset can set a warning limit across bouts: a count of a fencer's war
 
 - A device that goes back to a release before the limit across bouts keeps its rulesets and bouts, without the limit; a ruleset it saves again has none. A pool holding a bout with warnings stored is no pool there.
 - The pool does not store whether a bout lost by one fencer was lost at the warning limit or at the limit across bouts. Where the warning limit within the bout ended it, the bout order reads "disqualified" once the fencer's count across bouts reaches the limit across bouts.
+- An elimination bout's warnings and its loss at a warning limit are stored in the same words on its `score` line in the stored tournament, as in `score 0 4 2 red warnings:1,0`, and the elimination's count is worked out from the pools' and the elimination's recorded bouts as the pool's is (#219). A tournament stored without them reads back as before.
 - A later rule can add its words after the two, as these follow ADR 0022's.

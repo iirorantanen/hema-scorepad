@@ -193,7 +193,27 @@ private const val LOST_WORD = "lost"
 private const val WITHDRAWN_WORD = "withdrawn"
 
 /** The word of a score line for a bout lost by [this] fencer at the warning limit: "red" or "blue". */
-private val Fencer.lostWord: String get() = name.lowercase()
+internal val Fencer.lostWord: String get() = name.lowercase()
+
+/** The fencer each [lostWord] stands for. */
+internal val lostWords = Fencer.entries.associateBy { it.lostWord }
+
+/** A score line: "score <place> <red> <blue>", then the word [end] where given, then the warnings word of [warnings] where given. */
+internal fun scoreLine(place: Int, score: Map<Fencer, Int>, end: String?, warnings: Map<Fencer, Int>?): String =
+    "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" + end?.let { " $it" }.orEmpty() + warnings?.let { " ${warningsWord(it)}" }.orEmpty()
+
+/** A recorded bout as [scoreLine] wrote it. */
+internal class ScoreLine(val place: Int, val score: Map<Fencer, Int>, val end: String?, val warnings: Map<Fencer, Int>?)
+
+/** The score line [line], whose word after the score, if any, is one of [ends]; throws for any other line. */
+internal fun readScoreLine(line: String, ends: Set<String>): ScoreLine {
+    val all = line.split(' ')
+    val warnings = all.last().takeIf { it.startsWith(WARNINGS_WORD) }?.let(::warningCounts)
+    require(warnings?.values.orEmpty().all { it >= 0 })
+    val words = if (warnings == null) all else all.dropLast(1)
+    require(words[0] == "score" && (words.size == 4 || words.size == 5 && words[4] in ends))
+    return ScoreLine(words[1].toInt(), mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt()), words.getOrNull(4), warnings)
+}
 
 /** The line the questions that record a pool bout's score add under its names and scores when it has ended at the double limit. */
 const val DOUBLE_LIMIT_NOTE = "\nLost by both: the double limit was reached."
@@ -202,11 +222,7 @@ internal fun Pool.toText(): String = (
     listOf(settings.toText(), "${onScoreboard ?: "-"}") +
         names.map { "name $it" } +
         scores.map { (place, score) ->
-            "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" + when (place) {
-                in lostByBoth -> " $LOST_WORD"
-                in lostBy -> " ${lostBy.getValue(place).lostWord}"
-                else -> ""
-            } + warnings[place]?.let { " ${warningsWord(it)}" }.orEmpty()
+            scoreLine(place, score, if (place in lostByBoth) LOST_WORD else lostBy[place]?.lostWord, warnings[place])
         } +
         names.filter { it in withdrawn }.map { "$WITHDRAWN_WORD $it" }
     ).joinToString("\n")
@@ -221,27 +237,17 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
         val (withdrawnLines, scoreLines) = otherLines.partition { it.startsWith("$WITHDRAWN_WORD ") }
         val names = nameLines.map { it.removePrefix("name ") }
         require(poolNamesProblem(names) == null && names.all { cleanedName(it) == it })
-        // By place, the last line of a place standing for its score, who lost it and its warnings alike: its words without
-        // the warnings, and the warnings, where its last word holds them.
-        val lostBy = Fencer.entries.associateBy { it.lostWord }
-        val recorded = scoreLines.map { line ->
-            val all = line.split(' ')
-            val counts = all.last().takeIf { it.startsWith(WARNINGS_WORD) }?.let(::warningCounts)
-            require(counts?.values.orEmpty().all { it >= 0 })
-            val words = if (counts == null) all else all.dropLast(1)
-            require(words[0] == "score" && (words.size == 4 || words.size == 5 && (words[4] == LOST_WORD || words[4] in lostBy)))
-            words to counts
-        }.associateBy { it.first[1].toInt() }
-        val words = recorded.mapValues { it.value.first }
+        // By place, the last line of a place standing for its score, who lost it and its warnings alike.
+        val recorded = scoreLines.map { readScoreLine(it, lostWords.keys + LOST_WORD) }.associateBy { it.place }
         Pool(
             names,
             readSettings(lines[0]),
-            scores = words.mapValues { (_, words) -> mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt()) },
-            lostByBoth = words.filterValues { it.getOrNull(4) == LOST_WORD }.keys,
-            lostBy = words.mapNotNull { (place, words) -> words.getOrNull(4)?.let(lostBy::get)?.let { place to it } }.toMap(),
+            scores = recorded.mapValues { it.value.score },
+            lostByBoth = recorded.filterValues { it.end == LOST_WORD }.keys,
+            lostBy = recorded.mapNotNull { (place, line) -> lostWords[line.end]?.let { place to it } }.toMap(),
             onScoreboard = lines[1].takeIf { it != "-" }?.toInt(),
             withdrawn = withdrawnLines.map { it.removePrefix("$WITHDRAWN_WORD ") }.toSet(),
-            warnings = recorded.mapNotNull { (place, line) -> line.second?.let { place to it } }.toMap(),
+            warnings = recorded.mapNotNull { (place, line) -> line.warnings?.let { place to it } }.toMap(),
         ).also { pool ->
             require((pool.scores.keys + listOfNotNull(pool.onScoreboard)).all { it in pool.order.indices })
             // Withdrawn while more than two were in, so at least two stay.
