@@ -2,6 +2,7 @@ package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
@@ -35,6 +36,7 @@ import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
+import io.github.iirorantanen.hemascoreboard.bout.fencerFor
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
@@ -69,6 +71,7 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLTextAreaElement
 import org.w3c.dom.asList
+import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.pointerevents.PointerEvent
 import kotlin.js.Date
 import kotlin.js.json
@@ -133,6 +136,55 @@ private fun onTapAndHold(element: HTMLElement, onTap: () -> Unit, onHold: () -> 
         if (held && it.detail != 0) held = false else onTap()
         held = false
     }
+}
+
+/**
+ * Has the clicker keys score as the bout rules say: a key mirrors its half, a press awarding on release and a hold
+ * deducting at [HOLD_MS]. While they score the scoreboard takes them, so the page does not scroll and the focus does not
+ * move. With a dialog open, or a key pressed with Ctrl, Alt, Meta or Shift, a key keeps its usual meaning.
+ */
+private fun onClickerKeys(scoreboard: Scoreboard, handle: (RefereeAction) -> Unit) {
+    fun fencer(event: KeyboardEvent): Fencer? {
+        val key = when (event.key) {
+            "PageUp", "ArrowLeft" -> ClickerKey.LEFT
+            "PageDown", "ArrowRight" -> ClickerKey.RIGHT
+            else -> return null
+        }
+        if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || document.querySelector("dialog[open]") != null) return null
+        return scoreboard.bout.fencerFor(key)
+    }
+    // The hold of each key that is down, by its key, waiting to deduct, or null once it has.
+    val holds = mutableMapOf<String, Int?>()
+    document.addEventListener("keydown", { event ->
+        event as KeyboardEvent
+        // A key that scored when it went down keeps its usual meaning only once it is released.
+        if (fencer(event) == null && event.key !in holds) return@addEventListener
+        event.preventDefault()
+        // A key held down repeats its keydown. Only the first starts the hold, so one hold is one deduction.
+        if (!event.repeat) {
+            holds[event.key]?.let(window::clearTimeout)
+            holds[event.key] = window.setTimeout({
+                holds[event.key] = null
+                fencer(event)?.let { handle(RefereeAction.DeductPoint(it)) }
+            }, HOLD_MS)
+        }
+    })
+    document.addEventListener("keyup", { event ->
+        event as KeyboardEvent
+        val fencer = fencer(event)
+        if (event.key !in holds && fencer == null) return@addEventListener
+        event.preventDefault()
+        // A hold still waiting was a press. One that has deducted awards nothing on release.
+        holds.remove(event.key)?.let { hold ->
+            window.clearTimeout(hold)
+            fencer?.let { handle(RefereeAction.AwardPoint(it)) }
+        }
+    })
+    // Another window in front gets the release: a key down now does nothing.
+    window.addEventListener("blur", {
+        holds.values.filterNotNull().forEach(window::clearTimeout)
+        holds.clear()
+    })
 }
 
 /** A dialog in index.html. A tap outside closes it. */
@@ -286,6 +338,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
     element("no-vibration-note").hidden = canVibrate
+    change("clicker-switch") { copy(clickerOn = !clickerOn) }
     change("pause-switch") { copy(pauseOn = !pauseOn) }
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
     change("warnings-switch") { copy(warningsOn = !warningsOn) }
@@ -300,6 +353,7 @@ fun showScreen(scoreboard: Scoreboard) {
     document.addEventListener("contextmenu", {
         if ((it.target as? HTMLInputElement)?.type != "text" && it.target !is HTMLTextAreaElement) it.preventDefault()
     })
+    onClickerKeys(scoreboard, ::handle)
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     document.addEventListener("visibilitychange", {
@@ -447,6 +501,7 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
     element("point-cap-hit-points").style.color = if (fixed) "var(--disabled)" else ""
     drawSetting("flash", bout.nextSettings.flashOn)
     drawSetting("sound", bout.nextSettings.soundOn)
+    drawSetting("clicker", bout.nextSettings.clickerOn)
     drawSetting("pause", bout.nextSettings.pauseOn)
     drawSetting("doubles", bout.nextSettings.doublesOn)
     drawSetting("warnings", bout.nextSettings.warningsOn)

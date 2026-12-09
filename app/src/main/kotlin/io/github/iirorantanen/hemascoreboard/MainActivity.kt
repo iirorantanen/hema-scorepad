@@ -1,5 +1,6 @@
 package io.github.iirorantanen.hemascoreboard
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.os.Vibrator
 import android.view.KeyEvent
@@ -13,6 +14,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.VolumeButton
@@ -63,45 +65,72 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // The hold of each volume button that is down, waiting to deduct. A button mirrors its half: a press awards on
-    // release, and a hold deducts when Android's long-press time is reached, the hold time of the half.
-    private val holds = mutableMapOf<VolumeButton, Job>()
+    // The hold of each volume button or clicker key that is down, by its key code, waiting to deduct. A key mirrors its
+    // half: a press awards on release, and a hold deducts when Android's long-press time is reached, the hold time of the half.
+    private val holds = mutableMapOf<Int, Job>()
 
-    private fun volumeButton(keyCode: Int) = when (keyCode) {
-        KeyEvent.KEYCODE_VOLUME_UP -> VolumeButton.UP
-        KeyEvent.KEYCODE_VOLUME_DOWN -> VolumeButton.DOWN
+    private fun clickerKey(keyCode: Int) = when (keyCode) {
+        KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_DPAD_LEFT -> ClickerKey.LEFT
+        KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT -> ClickerKey.RIGHT
         else -> null
     }
 
-    /** The fencer the bout rules give the volume button at the moment, or null while the volume buttons do not score, as while judging. */
+    /**
+     * The fencer the bout rules give the volume button or clicker key at the moment, or null while it does not score, as
+     * while judging. A clicker key pressed with Ctrl, Alt, Meta or Shift keeps its usual meaning.
+     */
     @Suppress("DEPRECATION") // Activity.getDisplay needs API 30.
-    private fun fencer(button: VolumeButton): Fencer? =
-        viewModel.bout.fencerFor(button, windowManager.defaultDisplay.rotation).takeIf { viewModel.judges.judging == null }
-
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        val button = volumeButton(keyCode)
-        // Unhandled, a volume button changes the volume. A button that scored when it went down changes none until it is released.
-        if (button == null || (fencer(button) == null && button !in holds)) return super.onKeyDown(keyCode, event)
-        // Android repeats the event of a button held down. Only the first event starts the hold, so one hold is one deduction.
-        if (event.repeatCount == 0) {
-            holds[button]?.cancel()
-            holds[button] = lifecycleScope.launch {
-                delay(ViewConfiguration.getLongPressTimeout().toLong())
-                fencer(button)?.let { viewModel.handle(RefereeAction.DeductPoint(it)) }
-            }
+    private fun fencer(event: KeyEvent): Fencer? {
+        val bout = viewModel.bout
+        val fencer = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> bout.fencerFor(VolumeButton.UP, windowManager.defaultDisplay.rotation)
+            KeyEvent.KEYCODE_VOLUME_DOWN -> bout.fencerFor(VolumeButton.DOWN, windowManager.defaultDisplay.rotation)
+            else -> clickerKey(event.keyCode)?.takeIf { event.hasNoModifiers() }?.let(bout::fencerFor)
         }
-        return true
+        return fencer.takeIf { viewModel.judges.judging == null }
     }
 
-    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        val button = volumeButton(keyCode)
-        val fencer = button?.let(::fencer)
-        val hold = holds.remove(button)
-        if (hold == null && fencer == null) return super.onKeyUp(keyCode, event)
-        // A hold that is still waiting was a press. One that has deducted awards nothing on release, and nor does
-        // the release Android makes up when a dialog or another app comes in front with the button still down.
-        if (hold?.isActive == true) {
-            hold.cancel()
+    // The keys down that went on unhandled, by their key code, so that their release goes on unhandled too.
+    private val passed = mutableSetOf<Int>()
+
+    // The keys reach the bout before the views, so that while the clicker keys score Compose does not also move the focus.
+    // Activity.dispatchKeyEvent is public; lint flags it only because androidx.core's ComponentActivity restricts its override.
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = score(event) || super.dispatchKeyEvent(event)
+
+    /**
+     * Scores with a volume button or clicker key as with its half, and says whether it took the key. Unhandled, a volume
+     * button changes the volume and a clicker key keeps its usual meaning. A key that scored when it went down goes on
+     * scoring until it is released.
+     */
+    private fun score(event: KeyEvent): Boolean {
+        val keyCode = event.keyCode
+        val fencer = fencer(event)
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (fencer == null && keyCode !in holds) {
+                passed += keyCode
+                return false
+            }
+            // Android repeats the event of a key held down. Only the first event starts the hold, so one hold is one
+            // deduction. Leaving touch mode, Android keeps the first event of a clicker key from the app: its first
+            // repeat then starts the hold, timed from when the key went down.
+            if (event.repeatCount == 0 || keyCode !in holds) {
+                holds[keyCode]?.cancel()
+                holds[keyCode] = lifecycleScope.launch {
+                    delay(ViewConfiguration.getLongPressTimeout() - (event.eventTime - event.downTime))
+                    fencer(event)?.let { viewModel.handle(RefereeAction.DeductPoint(it)) }
+                }
+            }
+            return true
+        }
+        if (event.action != KeyEvent.ACTION_UP) return false
+        val hold = holds.remove(keyCode)
+        if (passed.remove(keyCode) || hold == null && fencer == null) return false
+        // A hold that is still waiting was a press, as was a clicker key whose events Android kept until its release. One
+        // that has deducted awards nothing on release, and nor does the release Android makes up, cancelled, when a dialog
+        // or another app comes in front with the key still down.
+        if (hold?.isActive == true || hold == null && clickerKey(keyCode) != null) {
+            hold?.cancel()
             if (!event.isCanceled) fencer?.let { viewModel.handle(RefereeAction.AwardPoint(it)) }
         }
         return true
@@ -109,10 +138,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        // A dialog or another app in front gets the key events from here on, the release included: a button down now does nothing.
+        // A dialog or another app in front gets the key events from here on, the release included: a key down now does nothing.
         if (!hasFocus) {
             holds.values.forEach(Job::cancel)
             holds.clear()
+            passed.clear()
         }
     }
 

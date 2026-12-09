@@ -496,7 +496,7 @@ private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 
 /**
  * The Simple mode switch, the fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch, the warnings switch, Results
- * and Pool; Device, with the flash, sound and volume buttons switches; About. In simple mode, only the switch, the bout
+ * and Pool; Device, with the flash, sound, volume buttons, Clicker and pause switches; About. In simple mode, only the switch, the bout
  * length, the point cap and About. Closes on a tap outside or back. While [pools]
  * are open, the controls the bout rules then ignore are unavailable: simple mode, those of the ruleset, the bout length, the point cap and
  * doubles, and the names while [namesFixed], as for a pool or elimination bout on the scoreboard.
@@ -605,6 +605,8 @@ private fun SettingsDialog(
                 Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
                 Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
                 BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
+                Setting(name = "Clicker", on = settings.clickerOn, onSwitch = { onChange(settings.copy(clickerOn = it)) })
+                BasicText(text = "Page Up and Page Down, or the arrow keys, score under a ruleset without hits.", style = dialogNote)
                 Setting(name = "Pause the bout timer", on = settings.pauseOn, onSwitch = { onChange(settings.copy(pauseOn = it)) })
                 BasicText(text = "Each point, hit, deduction, double and warning pauses the bout timer.", style = dialogNote)
             }

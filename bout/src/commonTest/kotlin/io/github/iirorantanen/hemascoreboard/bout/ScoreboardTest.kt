@@ -458,7 +458,7 @@ class ScoreboardTest {
 
     @Test
     fun `a settings line with words a newer release added after the ones this release knows, or a theme it added, still reads its settings`() {
-        val stored = "120000000000 true 5 true NORDIC_3_2 true true true true LIGHT true false false false later words\n" +
+        val stored = "120000000000 true 5 true NORDIC_3_2 true true true true LIGHT true false false false false later words\n" +
             "180000000000 false 10 true CUSTOM false false false false - false 180000000000 false 15 true Counter LATER_THEME false 0 3 false true true true later\n" +
             "120000000000 false false"
 
