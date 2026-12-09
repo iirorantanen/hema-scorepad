@@ -8,7 +8,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The rules a bout is scored by, named by its [label]. [hits] are the values a hit can have, highest first: none where
  * the referee awards each point directly. With hits, an exchange gives the higher hit minus the lower to the fencer with
- * the higher, or, with [eachHitCounts], each fencer their own hit. With [hitPoints], each fencer starts with the point
+ * the higher, or, with [eachHitCounts], each fencer their own hit, or, with [lowerLoses], takes it from the fencer with
+ * the lower where both hit, a hit alone still giving its fencer the hit. With [hitPoints], each fencer starts with the point
  * cap's value as hit points and each fencer's hit takes its value from the other's. The bout length and the point cap,
  * each with its switch, are the defaults choosing the ruleset sets; hit points are on whatever the point cap's switch.
  * A double gives both fencers [doublePoints], or under hit points takes them from both, and with [doubleLimitOn] the bout
@@ -23,7 +24,8 @@ import kotlin.time.Duration.Companion.seconds
  * is disqualified, once [warningLimitAcrossBouts] of the fencer's warnings stand in the bouts of their pool that count,
  * the bout on the scoreboard among them, and a pool asks whether to withdraw them; in a tournament's elimination the
  * count carries on, over the fencer's recorded elimination bouts. The count keeps its value while off.
- * With [belowZero], a deduction, and a warning's cost, can take a score below 0; never under [hitPoints]. With it and
+ * With [belowZero], a deduction, a warning's cost, and under [lowerLoses] an exchange, can take a score below 0; never
+ * under [hitPoints]. With it and
  * [losingScoreOn], the bout ends once an entry takes a fencer's score to [losingScore] or below. The losing score keeps
  * its value while off.
  */
@@ -53,6 +55,7 @@ data class Ruleset(
     val belowZero: Boolean = false,
     val losingScore: Int = -3,
     val losingScoreOn: Boolean = false,
+    val lowerLoses: Boolean = false,
 ) {
     companion object {
         val POINTS_ONLY = Ruleset("Points only")
@@ -166,7 +169,8 @@ internal val Ruleset.valid: Boolean get() =
         losingScore in LOSING_SCORES &&
         !(losingScoreOn && !belowZero) &&
         !(exchangeLimitOn && hits.isEmpty()) &&
-        !(hitPoints && (eachHitCounts || hits.isEmpty() || belowZero))
+        !(hitPoints && (eachHitCounts || hits.isEmpty() || belowZero)) &&
+        !(lowerLoses && (eachHitCounts || hitPoints || hits.isEmpty()))
 
 /** Whether the ruleset's double rules are those of a ruleset written before they were: no points and no double limit. */
 internal val Ruleset.plainDoubles: Boolean get() = doubleWords() == Ruleset(label).doubleWords()
@@ -207,11 +211,19 @@ internal fun Ruleset.toWords(): String =
 /**
  * The first [RULESET_WORDS] of [toWords], as releases before the double rules wrote a custom ruleset. The second word is
  * the way of scoring hits: true or false for [Ruleset.eachHitCounts], or [HIT_POINTS_WORD], which v1.8 and earlier
- * cannot read, so they fall back as for any stored text they cannot read (ADR 0015).
+ * cannot read, so they fall back as for any stored text they cannot read (ADR 0015), or [LOWER_LOSES_WORD], which the
+ * releases before it cannot read in turn (ADR 0028).
  */
 internal fun Ruleset.toWordsBeforeDoubles(): String =
-    "${hits.joinToString(",").ifEmpty { "-" }} ${if (hitPoints) HIT_POINTS_WORD else eachHitCounts} ${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn " +
+    "${hits.joinToString(",").ifEmpty { "-" }} ${wayWord()} ${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn " +
         label.replace("%", "%25").replace(" ", "%20")
+
+/** The way of scoring hits, the second word of [toWordsBeforeDoubles]. */
+private fun Ruleset.wayWord(): String = when {
+    hitPoints -> HIT_POINTS_WORD
+    lowerLoses -> LOWER_LOSES_WORD
+    else -> "$eachHitCounts"
+}
 
 /** The last [DOUBLE_RULE_WORDS] of [toWords]. */
 internal fun Ruleset.doubleWords(): String = "$doublePoints $doubleLimit $doubleLimitOn"
@@ -248,6 +260,7 @@ internal const val WARNING_LIMIT_ACROSS_BOUTS_WORDS = 2
 internal const val BELOW_ZERO_WORDS = 1
 internal const val LOSING_SCORE_WORDS = 2
 internal const val HIT_POINTS_WORD = "hitpoints"
+internal const val LOWER_LOSES_WORD = "lowerloses"
 
 /**
  * The custom ruleset [toWords] wrote, from [words]: the first [RULESET_WORDS], then the double rules, the exchange limit
@@ -259,12 +272,13 @@ internal fun readRuleset(words: List<String>): Ruleset {
     val ruleset = Ruleset(
         label = words[6].replace("%20", " ").replace("%25", "%"),
         hits = if (hits == "-") emptyList() else hits.split(',').map { it.toInt() },
-        eachHitCounts = way != HIT_POINTS_WORD && way.toBooleanStrict(),
+        eachHitCounts = way != HIT_POINTS_WORD && way != LOWER_LOSES_WORD && way.toBooleanStrict(),
         boutLength = boutLength.toLong().nanoseconds,
         timerOn = timerOn.toBooleanStrict(),
         pointCap = pointCap.toInt(),
         pointCapOn = words[5].toBooleanStrict(),
         hitPoints = way == HIT_POINTS_WORD,
+        lowerLoses = way == LOWER_LOSES_WORD,
     )
     // Releases before the double rules wrote none: those rulesets give no points for a double and have no double limit.
     // A tail too short to be the double rules is read the same, so it does not cost the ruleset.
@@ -326,27 +340,31 @@ fun List<Int>.addHit(): List<Int> =
     (this + ((min() - 1 downTo HIT_VALUES.first).firstOrNull { it !in this } ?: HIT_VALUES.first { it !in this })).sortedDescending()
 
 /** How a custom ruleset with hits turns an exchange's hits into points, as the ruleset editor offers it. */
-enum class Way { HIGHER_MINUS_LOWER, EACH_HIT_COUNTS, HIT_POINTS }
+enum class Way { HIGHER_MINUS_LOWER, EACH_HIT_COUNTS, HIT_POINTS, LOWER_LOSES }
 
-/** The ruleset's way, from [Ruleset.eachHitCounts] and [Ruleset.hitPoints]. */
+/** The name of the way [Way.LOWER_LOSES] in the ruleset editor's way choice. */
+const val LOWER_LOSES_NAME = "Lower hit loses the difference"
+
+/** The ruleset's way, from [Ruleset.eachHitCounts], [Ruleset.hitPoints] and [Ruleset.lowerLoses]. */
 val Ruleset.way: Way get() = when {
     hitPoints -> Way.HIT_POINTS
+    lowerLoses -> Way.LOWER_LOSES
     eachHitCounts -> Way.EACH_HIT_COUNTS
     else -> Way.HIGHER_MINUS_LOWER
 }
 
 /** The ruleset with [way], and under hit points stopping at 0, as hit points always do. */
 fun Ruleset.withWay(way: Way): Ruleset =
-    copy(eachHitCounts = way == Way.EACH_HIT_COUNTS, hitPoints = way == Way.HIT_POINTS).withBelowZero(belowZero && way != Way.HIT_POINTS)
+    copy(eachHitCounts = way == Way.EACH_HIT_COUNTS, hitPoints = way == Way.HIT_POINTS, lowerLoses = way == Way.LOWER_LOSES).withBelowZero(belowZero && way != Way.HIT_POINTS)
 
 /** The ruleset with scores going below 0 or not; with them off, the losing score is off too, keeping its value. */
 fun Ruleset.withBelowZero(on: Boolean): Ruleset = copy(belowZero = on, losingScoreOn = losingScoreOn && on)
 
 /**
- * The ruleset editor switched to Points: no hits, so no hit points and no exchange limit, though the limit keeps its value.
- * [Ruleset.eachHitCounts] stays, so Hits after it brings that way back.
+ * The ruleset editor switched to Points: no hits, so no hit points, no lower hit losing the difference and no exchange
+ * limit, though the limit keeps its value. [Ruleset.eachHitCounts] stays, so Hits after it brings that way back.
  */
-fun Ruleset.enteringPoints(): Ruleset = copy(hits = emptyList(), hitPoints = false, exchangeLimitOn = false)
+fun Ruleset.enteringPoints(): Ruleset = copy(hits = emptyList(), hitPoints = false, lowerLoses = false, exchangeLimitOn = false)
 
 /** The ruleset editor switched to Hits: [FIRST_HITS] for a ruleset without hits, a ruleset with hits as it is. */
 fun Ruleset.enteringHits(): Ruleset = if (hits.isEmpty()) copy(hits = FIRST_HITS) else this

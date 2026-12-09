@@ -360,7 +360,7 @@ class WarningLimitAcrossBoutsTest {
             Ruleset("Three", warningLimitOn = true).sharedText().lines().last(),
         )
         listOf(across, keptOff).forEach { assertEquals(SharedRulesetReading.Adds(it), BoutState().readSharedRuleset(it.sharedText()), it.toString()) }
-        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(across.sharedText().replace("HSR7", "HSR10")))
+        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(across.sharedText().replace("HSR7", "HSR11")))
     }
 
     @Test

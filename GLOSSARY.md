@@ -61,11 +61,11 @@ The ruleset where a hit is worth 3 or 2, and an exchange gives the higher hit mi
 _Avoid_: Nordic alone, NHFL, deductive afterblow as a name for the ruleset
 
 **Custom ruleset**:
-A ruleset the referee created and named, its name unique on the device among all rulesets, the built-in ones included. The referee enters points directly under it, as under Points only, or hits of one to three values from 1 to 9. With hits, an exchange gives the higher hit minus the lower, as under Nordic 3–2, or each fencer's hit counts: each fencer gains their own hit, or each hit takes hit points: each fencer's hit takes its value from the other fencer's hit points, and the ruleset can have an exchange limit. Every custom ruleset says what a double gives and can have a double limit. A bout keeps a copy of its custom ruleset, so editing or deleting the ruleset changes no bout in progress.
+A ruleset the referee created and named, its name unique on the device among all rulesets, the built-in ones included. The referee enters points directly under it, as under Points only, or hits of one to three values from 1 to 9. With hits, an exchange gives the higher hit minus the lower, as under Nordic 3–2, or each fencer's hit counts: each fencer gains their own hit, or each hit takes hit points: each fencer's hit takes its value from the other fencer's hit points, or the lower hit loses the difference: when both fencers hit, the fencer with the lower hit loses the higher hit minus the lower and the other gains nothing, and the ruleset can have an exchange limit. Every custom ruleset says what a double gives and can have a double limit. A bout keeps a copy of its custom ruleset, so editing or deleting the ruleset changes no bout in progress.
 _Avoid_: Own ruleset, user ruleset
 
 **Way**:
-How a custom ruleset with hits turns an exchange's hits into points: one of "Higher hit minus lower", "Each fencer's hit counts" and "Each hit takes hit points". A ruleset with points entered directly keeps its way unused, other than "Each hit takes hit points", which needs hits and becomes "Higher hit minus lower", so Hits after Points brings back "Each fencer's hit counts" where the ruleset had it.
+How a custom ruleset with hits turns an exchange's hits into points: one of "Higher hit minus lower", "Each fencer's hit counts", "Each hit takes hit points" and "Lower hit loses the difference". A ruleset with points entered directly keeps its way unused, other than "Each hit takes hit points" and "Lower hit loses the difference", which need hits and become "Higher hit minus lower", so Hits after Points brings back "Each fencer's hit counts" where the ruleset had it.
 _Avoid_: Mode, scoring type, method
 
 **Shared ruleset**:

@@ -25,7 +25,8 @@ fun LoggedPoint.label(): String = when {
     eachHitCounts -> Fencer.entries.filter { it in hits }.joinToString(", ") { "${it.label} +${hits[it]}" }
     fencer == null -> "No points"
     warning -> if (points > 0) "${fencer.label} warning −$points" else "${fencer.label} warning"
-    deduction -> "${fencer.label} −1"
+    // An exchange where the lower hit loses the difference reads as a deduction of what it took.
+    deduction -> "${fencer.label} −$points"
     hits.isNotEmpty() -> "${fencer.label} +$points"
     else -> fencer.label
 }

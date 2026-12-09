@@ -136,6 +136,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
@@ -1500,7 +1501,7 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 24
+private const val RULESET_VALUES = 25
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
@@ -1510,7 +1511,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
                 it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints, it.exchangeLimit, it.exchangeLimitOn,
                 it.lastExchange.inWholeSeconds, it.warningCostOn, ArrayList(it.warningCosts), it.warningLimit, it.warningLimitOn, it.warningLimitDisqualifies,
-                it.warningLimitAcrossBouts, it.warningLimitAcrossBoutsOn, it.belowZero, it.losingScore, it.losingScoreOn,
+                it.warningLimitAcrossBouts, it.warningLimitAcrossBoutsOn, it.belowZero, it.losingScore, it.losingScoreOn, it.lowerLoses,
             )
         }
     },
@@ -1521,7 +1522,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
                 it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean, it[11] as Int, it[12] as Boolean,
                 (it[13] as Long).seconds, it[14] as Boolean, it[15] as List<Int>, it[16] as Int, it[17] as Boolean, it[18] as Boolean,
-                it[19] as Int, it[20] as Boolean, it[21] as Boolean, it[22] as Int, it[23] as Boolean,
+                it[19] as Int, it[20] as Boolean, it[21] as Boolean, it[22] as Int, it[23] as Boolean, it[24] as Boolean,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -1597,6 +1598,7 @@ private fun RulesetEditor(
                     Choice("Higher hit minus lower", selected = draft.way == Way.HIGHER_MINUS_LOWER) { edit(draft.withWay(Way.HIGHER_MINUS_LOWER)) }
                     Choice("Each fencer's hit counts", selected = draft.way == Way.EACH_HIT_COUNTS) { edit(draft.withWay(Way.EACH_HIT_COUNTS)) }
                     Choice("Each hit takes hit points", selected = draft.way == Way.HIT_POINTS) { edit(draft.withWay(Way.HIT_POINTS)) }
+                    Choice(LOWER_LOSES_NAME, selected = draft.way == Way.LOWER_LOSES) { edit(draft.withWay(Way.LOWER_LOSES)) }
                 }
             }
             val (doubleDoes, stepName) = if (draft.hitPoints) "takes" to "Take one hit point" else "gives" to "Give one point"

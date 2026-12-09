@@ -20,3 +20,4 @@ A custom ruleset with hits can count hit points down, "Each hit takes hit points
 
 - A device that goes back to release 1.8 loses its rulesets with hit points, as ADR 0012's fallback gives. Where the bout in progress is under one, release 1.8 cannot read its settings either, and starts with the default settings and no custom rulesets at all.
 - A later release that adds another way of scoring hits can write its own word in the same place, with the same effect on releases before it.
+- "Lower hit loses the difference" does so with `lowerloses`, shared as `HSR10` (ADR 0028).
