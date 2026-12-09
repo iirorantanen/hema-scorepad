@@ -15,6 +15,8 @@ import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
+import io.github.iirorantanen.hemascoreboard.bout.Question
+import io.github.iirorantanen.hemascoreboard.bout.QuestionText
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
@@ -44,7 +46,6 @@ import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
-import io.github.iirorantanen.hemascoreboard.bout.nextBoutText
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
@@ -52,7 +53,6 @@ import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
-import io.github.iirorantanen.hemascoreboard.bout.recordText
 import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.renameProblem
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
@@ -62,13 +62,14 @@ import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
+import io.github.iirorantanen.hemascoreboard.bout.text
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withWay
-import io.github.iirorantanen.hemascoreboard.bout.withdrawText
+import io.github.iirorantanen.hemascoreboard.bout.withdrawList
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.dom.appendElement
@@ -467,7 +468,7 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         }
     }
     drawTimer(bout)
-    val next = pool?.nextBout(bout.begun)?.let(pool::pairText)
+    val next = scoreboard.nextBoutPlace?.let { pool?.pairText(it) }
     element("next-bout").apply {
         hidden = next == null
         if (next != null) setAttribute("aria-label", "Record the score and open the next bout, $next")
@@ -725,6 +726,15 @@ private fun Element.appendNameField(idPrefix: String, index: Int, name: String, 
     field.oninput = { onInput(field.value) }
 }
 
+/** What the pool's question dialog asks: a [Question] of the pool, to start the elimination, or to delete the recorded score [DeleteScore.named] at [DeleteScore.place]. */
+private sealed interface PoolAsked {
+    data class Of(val question: Question) : PoolAsked
+
+    data class StartElimination(val going: Int) : PoolAsked
+
+    data class DeleteScore(val place: Int, val pool: Int, val named: Map<Fencer, Int>?) : PoolAsked
+}
+
 /**
  * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in a pool's bout order,
  * or with no pool the elimination's bout at that place, and [onChange] follows each start, record, rename, withdrawal,
@@ -741,7 +751,9 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     // The pool shown, the count of pools for the ranking, or one more for the elimination.
     var chosen = 0
     fun shown() = if (scoreboard.tournament == null) 0 else chosen.coerceIn(0, scoreboard.pools.size + 1)
-    var onConfirm = {}
+    // What the question open asks, which its confirm does; and the pool drawn again, once draw is declared below.
+    var asked: PoolAsked? = null
+    var redraw = {}
     fun drawProblem() {
         val problem = poolNamesProblem(entered, count)
         element("pool-problem").apply {
@@ -796,19 +808,29 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                 if (!row.counted) setAttribute("aria-hidden", "true")
             }
         }
-    fun ask(title: String, text: String, cancel: String, confirm: String, confirmLabel: String, action: () -> Unit) {
-        element("pool-question-title").textContent = title
+    fun ask(words: QuestionText, asking: PoolAsked) {
+        element("pool-question-title").textContent = words.title
         element("pool-question-text").apply {
-            textContent = text
-            hidden = text.isEmpty()
+            textContent = words.body.orEmpty()
+            hidden = words.body == null
         }
-        element("pool-question-cancel").setAttribute("aria-label", cancel)
+        element("pool-question-cancel").setAttribute("aria-label", words.cancel)
         element("pool-question-confirm").apply {
-            textContent = confirm
-            setAttribute("aria-label", confirmLabel)
+            textContent = words.confirm
+            setAttribute("aria-label", words.confirmName)
         }
-        onConfirm = action
+        asked = asking
         question.showModal()
+    }
+
+    // A question of the pool, in the bout module's words. One about a change another tab has already made does not open:
+    // drawn again, the control that asked may hide, and the pool's title, or New bout with the pool closed, takes the focus.
+    fun ask(asking: Question) {
+        val words = scoreboard.text(asking)
+        if (words != null) return ask(words, PoolAsked.Of(asking))
+        redraw()
+        onChange()
+        element(if (pool.open) "pool-title" else "new-bout").focus()
     }
 
     // The elimination of the [tournament]: why it cannot start yet, or Fencers going on and Start elimination, or once
@@ -836,9 +858,10 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         }
         choices.forEachIndexed { index, count -> (group.children.item(index)!!.firstElementChild as HTMLInputElement).checked = count == going }
         element("start-elimination").onclick = {
-            ask("Start the elimination?", "The top $going of the ranking go on.\nPool scores can no longer be recorded.", "Do not start the elimination", "Start", "Start the elimination") {
-                scoreboard.startElimination(going)
-            }
+            ask(
+                QuestionText("Start the elimination?", "The top $going of the ranking go on.\nPool scores can no longer be recorded.", "Do not start the elimination", "Start", "Start the elimination"),
+                PoolAsked.StartElimination(going),
+            )
         }
         val rounds = element("elimination-rounds")
         rounds.clear()
@@ -881,9 +904,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                                     (appendElement("button") { textContent = "Record score" } as HTMLButtonElement).apply {
                                         setAttribute("aria-label", "Record the score of $against")
                                         disabled = !scoreboard.canRecordScore
-                                        onclick = {
-                                            ask("Record the score?", bout.recordText(), "Leave the score unrecorded", "Record", "Record the score") { scoreboard.recordScore() }
-                                        }
+                                        onclick = { ask(Question.RecordScore) }
                                     }
                                 }
                             }
@@ -1037,10 +1058,10 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                 val askDelete = {
                     val stored = scoreboard.pools.getOrNull(shown)?.takeIf { deletes && place in it.scores && it.counts(place) }
                     if (stored != null) {
-                        val named = stored.scores[place]
-                        ask("Delete the recorded score?", stored.deleteText(place), "Keep the score", "Delete", "Delete the recorded score") {
-                            if (scoreboard.pools.getOrNull(shown)?.scores?.get(place) == named) scoreboard.deleteRecordedScore(place, shown)
-                        }
+                        ask(
+                            QuestionText("Delete the recorded score?", stored.deleteText(place), "Keep the score", "Delete", "Delete the recorded score"),
+                            PoolAsked.DeleteScore(place, shown, stored.scores[place]),
+                        )
                     }
                 }
                 // A hold never also opens the bout.
@@ -1056,9 +1077,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                         if (scoreboard.canRecordScore) {
                             (appendElement("button") { textContent = "Record score" } as HTMLElement).apply {
                                 setAttribute("aria-label", "Record the score of $against")
-                                onclick = {
-                                    ask("Record the score?", bout.recordText(), "Leave the score unrecorded", "Record", "Record the score") { scoreboard.recordScore() }
-                                }
+                                onclick = { ask(Question.RecordScore) }
                             }
                         }
                     }
@@ -1084,6 +1103,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
     }
+    redraw = { draw() }
     val editNames = dialog("edit-names-dialog")
     // The pool's names as the referee changes them, and the pool shown when Edit names opened, with its names then.
     val editing = mutableListOf<String>()
@@ -1127,27 +1147,19 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         element("pool-title").focus()
     }
     val withdrawList = dialog("withdraw-dialog")
-    // The fencers of the pool shown in the order entered: each still in by name, while one can be withdrawn, and each withdrawn one as Return <name>.
+    // The withdraw list of the pool shown, as the bout module gives it. Its question reads the stored pool again, as
+    // another tab may have recorded a bout of the fencer's since the list opened.
     element("withdraw-fencer").onclick = {
         scoreboard.pools.getOrNull(shown())?.let { open ->
             val list = element("withdraw-list")
             list.clear()
-            open.names.filter { it in open.withdrawn || open.canWithdraw }.forEach { name ->
-                val withdrawn = name in open.withdrawn
+            withdrawList(open).forEach { entry ->
                 list.appendElement("div") {
-                    (appendElement("button") { textContent = if (withdrawn) "Return $name" else name } as HTMLElement).apply {
-                        setAttribute("aria-label", if (withdrawn) "Return $name to the pool" else "Withdraw $name")
+                    (appendElement("button") { textContent = entry.text } as HTMLElement).apply {
+                        setAttribute("aria-label", entry.name)
                         onclick = {
                             withdrawList.close()
-                            if (withdrawn) {
-                                ask("Return $name to the pool?", "", "Keep $name withdrawn", "Return", "Return $name to the pool") { scoreboard.returnToPool(name) }
-                            } else {
-                                // Read again, as another tab may have recorded a bout of theirs since the list opened.
-                                val stored = scoreboard.pools.firstOrNull { name in it.names } ?: open
-                                ask("Withdraw $name?", stored.withdrawText(name), "Keep $name in the pool", "Withdraw", "Withdraw $name") {
-                                    scoreboard.withdraw(name)
-                                }
-                            }
+                            ask(entry.question)
                         }
                     }
                 }
@@ -1175,21 +1187,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         onChange()
         element("pool-title").focus()
     }
-    element("end-pool").onclick = {
-        if (scoreboard.tournament != null) {
-            ask(
-                "End the tournament?",
-                "This clears the pools, their scores and pool tables, the ranking and the elimination. The bout on the scoreboard stays.",
-                "Keep the tournament",
-                "End tournament",
-                "End the tournament",
-            ) { scoreboard.endPool() }
-        } else {
-            ask("End the pool?", "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays.", "Keep the pool", "End pool", "End the pool") {
-                scoreboard.endPool()
-            }
-        }
-    }
+    element("end-pool").onclick = { ask(Question.End) }
     // Hand over and Hand back go to the browser's share sheet or, where it has none, are copied, as Share does for a
     // ruleset. The Scoreboard reads the stored tournament first, so a pool another tab handed over is not handed over again.
     val copied = element("pool-copied")
@@ -1240,24 +1238,16 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         onChange()
     }
     sharedPool.addEventListener("close", { if (pool.open) element("pool-title").focus() })
-    // Next bout in the control bar asks here too, with the pool closed.
-    element("next-bout").onclick = {
-        val open = scoreboard.pools.firstOrNull { it.onScoreboard != null }
-        val bout = scoreboard.bout
-        val text = open?.nextBoutText(bout)
-        if (text != null) {
-            ask("Record the score and open the next bout?", text, "Leave the score unrecorded", "Next bout", "Record the score and open the next bout") {
-                scoreboard.nextBout()
-            }
-        } else {
-            // Another tab recorded the bouts left: drawn again, Next bout hides, and New bout takes the focus.
-            onChange()
-            element("new-bout").focus()
-        }
-    }
-    // Confirm, in the question's form, closes the question after this.
+    // Next bout in the control bar asks here too, with the pool closed. Once another tab recorded the bouts left, Next bout hides.
+    element("next-bout").onclick = { ask(Question.NextBout) }
+    // Confirm, in the question's form, closes the question after this. Delete deletes only the score the question named.
     element("pool-question-confirm").onclick = {
-        onConfirm()
+        when (val open = asked) {
+            is PoolAsked.Of -> scoreboard.confirm(open.question)
+            is PoolAsked.StartElimination -> scoreboard.startElimination(open.going)
+            is PoolAsked.DeleteScore -> if (scoreboard.pools.getOrNull(open.pool)?.scores?.get(open.place) == open.named) scoreboard.deleteRecordedScore(open.place, open.pool)
+            null -> {}
+        }
         draw()
         onChange()
     }
@@ -1275,11 +1265,12 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             onChange()
         }
         // After Record or Next bout stored a bout the warning limit disqualified a fencer in, and after each answer.
-        val asked = scoreboard.withdrawalAsked
-        val from = scoreboard.pools.firstOrNull { asked in it.names }
-        if (asked != null && from != null) {
-            withdrawalShown = asked
-            ask("Withdraw $asked?", from.withdrawText(asked), "Keep $asked in the pool", "Withdraw", "Withdraw $asked") { scoreboard.answerWithdrawal(withdraw = true) }
+        // Its confirm answers it, as the Scoreboard confirms the withdrawal it asked.
+        val withdrawing = scoreboard.withdrawalAsked
+        val words = withdrawing?.let { scoreboard.text(Question.Withdraw(it)) }
+        if (withdrawing != null && words != null) {
+            withdrawalShown = withdrawing
+            ask(words, PoolAsked.Of(Question.Withdraw(withdrawing)))
             return@addEventListener
         }
         if (pool.open && !pool.contains(document.activeElement)) element("pool-title").focus()

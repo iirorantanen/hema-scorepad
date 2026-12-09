@@ -103,7 +103,7 @@ class WarningLimitInEliminationTest {
         val scoreboard = elimination().scoreboard
         scoreboard.fence(0, points = mapOf("Anna" to 4, "David" to 2), warnings = mapOf("Anna" to 1), record = false)
 
-        assertEquals("Anna 4 – David 2\nAnna disqualified: the warning limit across bouts was reached.", scoreboard.bout.recordText())
+        assertEquals("Anna 4 – David 2\nAnna disqualified: the warning limit across bouts was reached.", scoreboard.text(Question.RecordScore)?.body)
         assertTrue(scoreboard.canRecordScore)
         assertFalse(scoreboard.needsWinner)
         scoreboard.recordScore()
@@ -183,7 +183,7 @@ class WarningLimitInEliminationTest {
     fun `under the warning limit Disqualified a bout lost by Anna with the higher score sends David on, and reads Anna disqualified`() {
         val scoreboard = elimination(Ruleset("Two", warningLimit = 2, warningLimitOn = true, warningLimitDisqualifies = true), annaWarnings = 0).scoreboard
         scoreboard.fence(0, points = mapOf("Anna" to 4, "David" to 2), warnings = mapOf("Anna" to 2), record = false)
-        assertEquals("Anna 4 – David 2\nAnna disqualified: the warning limit was reached.", scoreboard.bout.recordText())
+        assertEquals("Anna 4 – David 2\nAnna disqualified: the warning limit was reached.", scoreboard.text(Question.RecordScore)?.body)
         scoreboard.recordScore()
 
         assertEquals("David", scoreboard.elimination.winner(0))

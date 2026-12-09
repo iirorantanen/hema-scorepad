@@ -288,6 +288,10 @@ _Avoid_: Standings, ranking (the ranking is across a tournament's pools), leader
 A fencer leaving an open pool before it ends, by the referee's choice. The withdrawn fencer's bouts not yet fenced are not fenced. While every bout of theirs has a recorded score, all of them count in the pool table; while any has none, none of them counts, for anyone. The referee can return the fencer to the pool while it is open.
 _Avoid_: Retire, drop out, forfeit, abandon, scratch
 
+**Question**:
+What the scoreboard asks the referee before a change it makes only once they confirm: a title that asks, where needed a text under it saying what the change does, a control that leaves things as they are and a control that confirms. New bout, Record score, Next bout, End pool, a withdrawal and a deletion each ask one.
+_Avoid_: Prompt, alert, dialog as a name for a question
+
 **Tournament**:
 Two to four pools run together, followed by an elimination: the fencers are dealt into the pools at the start and ranked across them in the ranking, and the top of the ranking go on to the elimination.
 _Avoid_: Competition, event
