@@ -434,7 +434,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     val volumeButtonsScore = bout.volumeButtonsScore
     if (showLog) PointLog(bout, volumeButtonsScore, onAction) { showLog = false }
     if (showSettings) {
-        // The licences, the privacy text, Results, the pool, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
+        // The licences, the privacy text, the manual, Results, the pool, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
         val text = settingsText
         val editing = rulesetEditing
         when {
@@ -563,7 +563,7 @@ private fun SettingsDialog(
     val names = bout.names
     val onChange = { changed: Settings -> onAction(RefereeAction.ChangeSettings(changed)) }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        // Scrolls in landscape on a phone, where the release number, Licences and Privacy fall below the display.
+        // Scrolls in landscape on a phone, where the release number, Licences, Privacy and Manual fall below the display.
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
             val open = !settingsFixed
@@ -660,7 +660,8 @@ private fun SettingsDialog(
                 modifier = Modifier.padding(top = 4.dp),
                 style = dialogNote,
             )
-            Row {
+            // Wraps at a large font size, as the ruleset controls do.
+            FlowRow {
                 SettingsText.entries.forEach { text -> Control(text.title, "Show the ${text.what}") { onShowText(text) } }
             }
         }
@@ -827,9 +828,10 @@ private fun typedName(typed: String, shown: String) = if (typed.length <= LONGES
 private enum class SettingsText(val title: String, val what: String, val asset: String) {
     LICENCES("Licences", "licences", "licences.txt"),
     PRIVACY("Privacy", "privacy text", "privacy.txt"),
+    MANUAL("Manual", "manual", "manual.txt"),
 }
 
-/** The licence texts or the privacy text. Only the text scrolls. */
+/** The licence texts, the privacy text or the manual. Only the text scrolls. */
 @Composable
 private fun SettingsTextDialog(settingsText: SettingsText, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current

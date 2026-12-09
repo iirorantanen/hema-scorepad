@@ -319,6 +319,8 @@ fun showScreen(scoreboard: Scoreboard) {
     element("licences").onclick = { licences.showModal() }
     val privacy = dialog("privacy-dialog")
     element("privacy").onclick = { privacy.showModal() }
+    val manual = dialog("manual-dialog")
+    element("manual").onclick = { manual.showModal() }
     showResults(scoreboard)
     // The pool's question also asks Next bout from the control bar, with the settings closed.
     listOf(pointLog, confirmation, settings, element("pool-question")).forEach { it.addEventListener("close", { switchRelease() }) }
