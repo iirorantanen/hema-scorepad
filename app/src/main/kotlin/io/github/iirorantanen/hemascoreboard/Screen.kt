@@ -1181,7 +1181,7 @@ private fun PoolDialog(
                                             elimination.opens(place) -> Modifier.clickable(onClickLabel = "Open the bout $against", role = Role.Button) {
                                                 if (bout.begun) asking = place else open(place)
                                             }
-                                            else -> Modifier.clearAndSetSemantics { contentDescription = against + recorded?.let { ", recorded $it" }.orEmpty() }
+                                            else -> Modifier.clearAndSetSemantics { contentDescription = against + elimination.warningsText(place) + recorded?.let { ", recorded $it" }.orEmpty() }
                                         },
                                     )
                                     .border(1.dp, palette.disabled)
@@ -1193,7 +1193,7 @@ private fun PoolDialog(
                                         Fencer.entries.forEachIndexed { index, fencer ->
                                             if (index > 0) append(" – ")
                                             val name = entrants[fencer]
-                                            withStyle(SpanStyle(color = if (name != null) palette.colour(fencer) else palette.text)) { append(elimination.seededText(name)) }
+                                            withStyle(SpanStyle(color = if (name != null) palette.colour(fencer) else palette.text)) { append(elimination.seededText(name, place)) }
                                         }
                                     },
                                     modifier = Modifier.weight(1f).padding(end = 4.dp),

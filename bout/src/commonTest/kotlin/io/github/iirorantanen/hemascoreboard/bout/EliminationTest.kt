@@ -374,8 +374,8 @@ class EliminationTest {
         scoreboard.fence(0, 5, 3)
         val elimination = scoreboard.elimination
 
-        assertEquals("${scoreboard.seed(1)} (1)", elimination.seededText(scoreboard.seed(1)))
-        assertEquals("–", elimination.seededText(null))
+        assertEquals("${scoreboard.seed(1)} (1)", elimination.seededText(scoreboard.seed(1), 0))
+        assertEquals("–", elimination.seededText(null, 3))
         assertEquals("${scoreboard.seed(1)} against ${scoreboard.seed(4)}", elimination.pairText(0))
         assertEquals("Final, not yet decided", elimination.pairText(3))
         assertEquals("Bronze match, not yet decided", elimination.pairText(2))

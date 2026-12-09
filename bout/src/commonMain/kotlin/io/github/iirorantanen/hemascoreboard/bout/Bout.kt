@@ -394,8 +394,9 @@ data class BoutState(
      */
     val exchange: Int = 0,
     /**
-     * For a pool bout, each fencer's warnings stored with the other recorded bouts of their pool that count, which the
-     * Scoreboard sets; empty for a plain bout. Not written out.
+     * For a pool bout, each fencer's warnings stored with the other recorded bouts of their pool that count, and for an
+     * elimination bout their pool's count and their other recorded elimination bouts' warnings, which the Scoreboard
+     * sets; empty for a plain bout. Not written out.
      */
     val otherBoutsWarnings: Map<Fencer, Int> = emptyMap(),
 ) {
@@ -561,13 +562,13 @@ data class BoutState(
 
     /**
      * With the warnings switch on, the fencer's warnings in the point log have reached the ruleset's warning limit, or in a
-     * pool bout, with their [otherBoutsWarnings], its warning limit across bouts: the bout has ended, lost by them.
+     * pool or elimination bout, with their [otherBoutsWarnings], its warning limit across bouts: the bout has ended, lost by them.
      */
     fun reachedWarningLimit(fencer: Fencer): Boolean =
         settings.warningsOn && (settings.ruleset.warningLimitOn && warnings(fencer) >= settings.ruleset.warningLimit || reachedWarningLimitAcrossBouts(fencer))
 
     /**
-     * With the warnings switch on, a warning of the pool bout's has brought the fencer's warnings to the warning limit across bouts.
+     * With the warnings switch on, a warning of the pool or elimination bout's has brought the fencer's warnings to the warning limit across bouts.
      * A fencer kept in at the limit fences their next bout until its first warning.
      */
     internal fun reachedWarningLimitAcrossBouts(fencer: Fencer): Boolean = settings.warningsOn &&

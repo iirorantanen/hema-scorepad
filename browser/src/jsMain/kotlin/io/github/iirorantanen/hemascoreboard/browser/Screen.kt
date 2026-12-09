@@ -844,14 +844,14 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                             // A bout that does not open keeps its colours: it is not yet decided, or the next bout is recorded.
                             className = if (opens) "pool-bout" else "pool-bout fixed"
                             if (!opens) setAttribute("disabled", "")
-                            setAttribute("aria-label", (if (opens) "Open the bout " else "") + against + recorded?.let { ", recorded $it" }.orEmpty())
+                            setAttribute("aria-label", (if (opens) "Open the bout " else "") + against + elimination.warningsText(place) + recorded?.let { ", recorded $it" }.orEmpty())
                             appendElement("span") {
                                 Fencer.entries.forEachIndexed { index, fencer ->
                                     if (index > 0) append(" – ")
                                     val name = entrants[fencer]
                                     appendElement("span") {
                                         if (name != null) className = fencer.id
-                                        textContent = elimination.seededText(name)
+                                        textContent = elimination.seededText(name, place)
                                     }
                                 }
                             }
