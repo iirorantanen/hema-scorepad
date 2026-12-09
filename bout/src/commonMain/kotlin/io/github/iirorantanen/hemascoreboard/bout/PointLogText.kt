@@ -38,8 +38,11 @@ fun LoggedPoint.callLines(): List<String> = calls.entries.sortedBy { it.key }.ma
     "${if (who == REFEREE) "Referee" else "Judge $who"}: ${hits.hitsText()}"
 }
 
+/** A score as every display shows it: "3", or below 0 with the minus sign U+2212 the point log's "−1" has: "−2". */
+fun scoreText(score: Int): String = if (score < 0) "−${-score}" else "$score"
+
 /** "Red 1 – Blue 0", with [space] everywhere but after the dash. */
-private fun scoreLine(red: Int, blue: Int, space: Char = ' ') = "Red$space$red$space– Blue$space$blue"
+private fun scoreLine(red: Int, blue: Int, space: Char = ' ') = "Red$space${scoreText(red)}$space– Blue$space${scoreText(blue)}"
 
 /** The bout timer reading an entry starts with, and two spaces, or nothing with the bout timer off. */
 private fun BoutState.entryReading(entry: LoggedPoint) = if (settings.timerOn) "${reading(entry.timeRemaining)}  " else ""
@@ -80,7 +83,7 @@ fun BoutState.shareText(): String {
         listOfNotNull(
             header,
             // A named fencer keeps the colour in brackets, as the entries below name fencers by colour: "Anna (Red) 1 – Blue 0".
-            Fencer.entries.joinToString(" – ") { fencer -> "${if (fencer in names) "${names[fencer]} (${fencer.label})" else fencer.label} ${score(fencer)}" },
+            Fencer.entries.joinToString(" – ") { fencer -> "${if (fencer in names) "${names[fencer]} (${fencer.label})" else fencer.label} ${scoreText(score(fencer))}" },
             doublesLine(doubles).takeIf { settings.doublesOn },
             warningsLine(::warnings).takeIf { settings.warningsOn },
         ) +
