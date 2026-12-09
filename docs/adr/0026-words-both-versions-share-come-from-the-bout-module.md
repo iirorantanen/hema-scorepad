@@ -10,7 +10,7 @@ The screen is written twice (ADR 0002), and each feature landed with its words w
 
 **Tests.** A text built from an argument or a condition has a bout-module test, which the measure of the bout tests already demands. A fixed label has none: its test would be the same words written a second time.
 
-**The check.** `scripts/ui-words.py`, run by `./gradlew check`, fails when more than one of the Android UI, the browser UI and the bout module writes the same text of two or more words. `scripts/ui-words-baseline.txt` lists the 125 texts of 2026-12-09, and only shrinks. The check decides the rule, so `CODING_STANDARDS.md`, which holds judgement calls, does not state it.
+**The check.** `scripts/ui-words.py`, run by `./gradlew check`, fails when more than one of the Android UI, the browser UI and the bout module writes the same text of two or more words. `scripts/ui-words-baseline.txt` lists the 125 texts of 2026-12-09, and only shrinks. The check decides the rule for a text written as one string literal. `CODING_STANDARDS.md`, which holds judgement calls, states the part the check cannot see: a text a UI joins from pieces.
 
 ## Considered Options
 

@@ -6,6 +6,8 @@ Read at review. Every rule here is a judgement call; a rule a script can decide 
 
 Rules for scoring, timing, saving the bout and giving signals live in the `bout` module, behind its Scoreboard. Reading stored text, the defaults and the lowest values are rules too. Code outside the module decides nothing about the bout: the Screen draws the bout the Scoreboard holds and turns taps into referee actions, the activity forwards them with elapsed time and leaving the foreground and turns a press and a hold of a volume button into referee actions, and an adapter only moves text to storage or a signal to vibration.
 
+A text of two or more words that both the Android app and the browser version show or speak comes from the bout module (ADR 0026). The check `scripts/ui-words.py` decides that for a text written as one string literal. It does not see a text a UI joins from pieces, as in `"Open the bout " + pair`: review holds such a text to the same rule.
+
 ## Tests state referee-visible behaviour
 
 A test gives referee actions and elapsed time, plus leaving the foreground or a next launch where the rule is about one, then asserts on what a referee could observe: the score, the point log, the bout timer reading, whether the bout timer is running, and the signals given. Assertions go through the public bout state. Each rule that reads the score, the point log or the bout timer has a test where undo follows the action that triggers it.
