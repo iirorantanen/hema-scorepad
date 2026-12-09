@@ -39,7 +39,7 @@ private fun acrossBoutsNote(name: String) = "\n$name disqualified: the warning l
  * The body of the "Record the score?" question for a pool bout, which has both names: "Anna 1 – Bertil 0", and a line
  * more when the bout ended at the double limit, the warning limit or the warning limit across bouts.
  */
-fun BoutState.recordText(): String =
+internal fun BoutState.recordText(): String =
     Fencer.entries.joinToString(" – ") { "${names.getValue(it)} ${scoreText(score(it))}" } + when {
         reachedDoubleLimit -> DOUBLE_LIMIT_NOTE
         lostByBoth -> WARNING_LIMIT_BOTH_NOTE
@@ -66,16 +66,8 @@ fun Pool.deleteText(place: Int): String = scores.getValue(place).let { score ->
 }
 
 /** The body of the "Withdraw <name>?" question for [name], a fencer of this pool: whether their recorded bouts still count. */
-fun Pool.withdrawText(name: String): String =
+internal fun Pool.withdrawText(name: String): String =
     "Their bouts not yet fenced will not be fenced.\n" + if (allRecorded(name)) "Their recorded bouts still count." else "None of their bouts will count."
-
-/**
- * The body of Next bout's question: the [recordText] of [bout], the bout on the scoreboard, then "Next: Bertil – Cecilia",
- * the bout Next bout opens; null while Next bout does not show.
- */
-fun Pool.nextBoutText(bout: BoutState): String? = nextBout(bout.begun)?.let { place ->
-    bout.recordText() + "\nNext: " + Fencer.entries.joinToString(" – ") { order[place].getValue(it) }
-}
 
 /** "Not counted", in place of a recorded score in the bout order, for the bout at [place] when it does not [Pool.counts]. */
 fun Pool.notCountedText(place: Int): String? = "Not counted".takeUnless { counts(place) }

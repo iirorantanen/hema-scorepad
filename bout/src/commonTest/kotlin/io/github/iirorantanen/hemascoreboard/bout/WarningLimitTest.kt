@@ -216,7 +216,7 @@ class WarningLimitPoolTest {
     fun `a bout recorded after Anna reached the limit is lost by Anna whatever the score, its points still in + and −`() {
         val scoreboard = pool()
         scoreboard.fence(4, 2, redWarnings = 3)
-        assertEquals("Anna 4 – David 2\nLost by Anna: the warning limit was reached.", scoreboard.bout.recordText())
+        assertEquals("Anna 4 – David 2\nLost by Anna: the warning limit was reached.", scoreboard.text(Question.RecordScore)?.body)
 
         scoreboard.recordScore()
 
@@ -243,7 +243,7 @@ class WarningLimitPoolTest {
     fun `both at the limit, or the double limit too, the pool bout is lost by both`() {
         val scoreboard = pool()
         scoreboard.fence(1, 0, redWarnings = 3, blueWarnings = 3)
-        assertEquals("Anna 1 – David 0\nLost by both: the warning limit was reached.", scoreboard.bout.recordText())
+        assertEquals("Anna 1 – David 0\nLost by both: the warning limit was reached.", scoreboard.text(Question.RecordScore)?.body)
         scoreboard.recordScore()
         val doubles = pool(three.copy(doubleLimitOn = true, doubleLimit = 1))
         doubles.fence(1, 0, redWarnings = 3)
@@ -265,7 +265,7 @@ class WarningLimitPoolTest {
     fun `under Disqualified the bout order says so, and Record asks to withdraw Anna once the score is stored`() {
         val scoreboard = pool(disqualifying)
         scoreboard.fence(4, 2, redWarnings = 3)
-        assertEquals("Anna 4 – David 2\nAnna disqualified: the warning limit was reached.", scoreboard.bout.recordText())
+        assertEquals("Anna 4 – David 2\nAnna disqualified: the warning limit was reached.", scoreboard.text(Question.RecordScore)?.body)
 
         scoreboard.recordScore()
 
@@ -341,7 +341,7 @@ class WarningLimitPoolTest {
         four.fence(0, 0, redWarnings = 3, blueWarnings = 3)
         val three = pool(disqualifying, names = names.take(3))
         three.fence(0, 0, redWarnings = 3, blueWarnings = 3)
-        assertEquals("Anna 0 – Bertil 0\nLost by both: the warning limit was reached.", three.bout.recordText())
+        assertEquals("Anna 0 – Bertil 0\nLost by both: the warning limit was reached.", three.text(Question.RecordScore)?.body)
 
         four.recordScore()
         three.recordScore()

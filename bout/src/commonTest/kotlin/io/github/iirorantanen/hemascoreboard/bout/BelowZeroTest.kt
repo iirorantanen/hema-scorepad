@@ -118,7 +118,7 @@ class BelowZeroTest {
         }
         val names = scoreboard.bout.names
 
-        assertEquals("${names[Fencer.RED]} −1 – ${names[Fencer.BLUE]} 2", scoreboard.bout.recordText())
+        assertEquals("${names[Fencer.RED]} −1 – ${names[Fencer.BLUE]} 2", scoreboard.text(Question.RecordScore)?.body)
         scoreboard.recordScore()
 
         val pool = scoreboard.pool!!

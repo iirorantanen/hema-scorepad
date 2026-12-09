@@ -103,19 +103,11 @@ data class Pool internal constructor(
         mapOf(Fencer.RED to red, Fencer.BLUE to blue)
     }
 
-    /**
-     * The place in the [order] of the bout Next bout opens, or null when Next bout does not show: the first bout, other
-     * than the one [onScoreboard], with no recorded score and that [counts], once the bout on the scoreboard has [begun].
-     */
-    fun nextBout(begun: Boolean): Int? = onScoreboard?.takeIf { begun }?.let { place ->
-        order.indices.firstOrNull { it != place && it !in scores && counts(it) }
-    }
-
     /** Whether a fencer can be withdrawn: while more than two are still in, so the pool keeps a bout to fence. */
-    val canWithdraw: Boolean get() = names.size - withdrawn.size > 2
+    internal val canWithdraw: Boolean get() = names.size - withdrawn.size > 2
 
     /** Whether every bout of [name]'s has a recorded score. */
-    fun allRecorded(name: String): Boolean = order.indices.all { name !in order[it].values || it in scores }
+    internal fun allRecorded(name: String): Boolean = order.indices.all { name !in order[it].values || it in scores }
 
     /**
      * Whether the bout at [place] counts in the pool table and opens: unless a fencer of it is withdrawn with a bout not
@@ -233,7 +225,7 @@ internal fun readScoreLine(line: String, ends: Set<String>): ScoreLine {
 }
 
 /** The line the questions that record a pool bout's score add under its names and scores when it has ended at the double limit. */
-const val DOUBLE_LIMIT_NOTE = "\nLost by both: the double limit was reached."
+internal const val DOUBLE_LIMIT_NOTE = "\nLost by both: the double limit was reached."
 
 internal fun Pool.toText(): String = (
     listOf(settings.toText(), "${onScoreboard ?: "-"}") +

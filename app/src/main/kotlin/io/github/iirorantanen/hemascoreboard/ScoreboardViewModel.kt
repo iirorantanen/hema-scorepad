@@ -8,12 +8,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.iirorantanen.hemascoreboard.bout.BoutStore
+import io.github.iirorantanen.hemascoreboard.bout.Question
+import io.github.iirorantanen.hemascoreboard.bout.QuestionText
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.SignalQueue
+import io.github.iirorantanen.hemascoreboard.bout.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.nanoseconds
@@ -77,7 +80,12 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var withdrawalAsked by mutableStateOf(scoreboard.withdrawalAsked)
         private set
 
+    /** The place of the bout Next bout opens in its pool's order, or null while Next bout does not show, as Compose state. */
+    var nextBoutPlace by mutableStateOf(scoreboard.nextBoutPlace)
+        private set
+
     private fun drawPools() {
+        nextBoutPlace = scoreboard.nextBoutPlace
         pools = scoreboard.pools
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore
@@ -133,8 +141,13 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         drawPools()
     }
 
-    fun recordScore() {
-        scoreboard.recordScore()
+    /** The words of [question], or null while it no longer applies. */
+    fun questionText(question: Question): QuestionText? = scoreboard.text(question)
+
+    fun confirm(question: Question) {
+        // Next bout opens a bout and keeps a result, and End of a shared pool brings back the referee's own settings.
+        bout = scoreboard.confirm(question)
+        results = scoreboard.results
         drawPools()
     }
 
@@ -143,22 +156,9 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         drawPools()
     }
 
-    fun nextBout() {
-        bout = scoreboard.nextBout()
-        results = scoreboard.results
-        drawPools()
-    }
-
     fun answerWithdrawal(withdraw: Boolean) {
         bout = scoreboard.answerWithdrawal(withdraw)
         results = scoreboard.results
-        drawPools()
-    }
-
-    fun endPool() {
-        scoreboard.endPool()
-        // A shared pool brings back the referee's own settings.
-        bout = scoreboard.bout
         drawPools()
     }
 
@@ -180,16 +180,6 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         drawPools()
     }
 
-    fun withdraw(name: String) {
-        scoreboard.withdraw(name)
-        drawPools()
-    }
-
-    fun returnToPool(name: String) {
-        scoreboard.returnToPool(name)
-        drawPools()
-    }
-
     fun rename(from: List<String>, names: List<String>) {
         scoreboard.rename(from, names)
         bout = scoreboard.bout
@@ -208,8 +198,8 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     fun leaveForeground() {
         bout = scoreboard.leaveForeground()
-        // A timer stopped before it counted leaves the bout not begun, which changes the note under Bout.
-        settingsNote = scoreboard.settingsNote
+        // A timer stopped before it counted leaves the bout not begun, which changes the note under Bout and hides Next bout.
+        drawPools()
         judges.leaveForeground()
         stopFrames()
     }

@@ -150,7 +150,7 @@ class WarningLimitAcrossBoutsTest {
         both.scoreboard.fence(redWarnings = 1)
 
         assertEquals(listOf(Signal.END_OF_BOUT), both.signals)
-        assertEquals("Anna 0 – Bertil 0\nAnna disqualified: the warning limit across bouts was reached.", both.scoreboard.bout.recordText())
+        assertEquals("Anna 0 – Bertil 0\nAnna disqualified: the warning limit across bouts was reached.", both.scoreboard.text(Question.RecordScore)?.body)
         both.scoreboard.recordScore()
         assertEquals("Anna", both.scoreboard.withdrawalAsked)
         assertEquals("0–0, Anna disqualified", both.scoreboard.pool!!.recordedText(5))
@@ -170,7 +170,7 @@ class WarningLimitAcrossBoutsTest {
     fun `the bout recorded is lost by Anna, the bout order and questions say so, and Withdraw Anna is asked, Cancel keeping her in`() {
         val scoreboard = twoWarned().scoreboard
         scoreboard.fence(red = 4, blue = 2, redWarnings = 1)
-        assertEquals("Anna 4 – Bertil 2\nAnna disqualified: the warning limit across bouts was reached.", scoreboard.bout.recordText())
+        assertEquals("Anna 4 – Bertil 2\nAnna disqualified: the warning limit across bouts was reached.", scoreboard.text(Question.RecordScore)?.body)
 
         scoreboard.recordScore()
 

@@ -9,9 +9,6 @@ class NextBoutTest {
     private fun scoreboard() = Scoreboard(InMemoryBoutStore()) {}
     private fun Scoreboard.award(fencer: Fencer, points: Int) = repeat(points) { handle(RefereeAction.AwardPoint(fencer)) }
 
-    /** The place of the bout Next bout opens, as both screens read it. */
-    private val Scoreboard.next get() = pool?.nextBout(bout.begun)
-
     @Test
     fun `the next bout is the first in the bout order, other than the one on the scoreboard, with no recorded score`() {
         val scoreboard = scoreboard()
@@ -19,16 +16,16 @@ class NextBoutTest {
         // The order of 3: Anna–Bertil, Bertil–Cecilia, Anna–Cecilia.
         scoreboard.openPoolBout(1)
         scoreboard.award(Fencer.RED, 1)
-        assertEquals(0, scoreboard.next)
+        assertEquals(0, scoreboard.nextBoutPlace)
 
         scoreboard.openPoolBout(0)
         scoreboard.award(Fencer.BLUE, 1)
-        assertEquals(1, scoreboard.next)
+        assertEquals(1, scoreboard.nextBoutPlace)
 
         scoreboard.recordScore()
         scoreboard.openPoolBout(1)
         scoreboard.award(Fencer.BLUE, 1)
-        assertEquals(2, scoreboard.next)
+        assertEquals(2, scoreboard.nextBoutPlace)
     }
 
     @Test
@@ -85,20 +82,20 @@ class NextBoutTest {
 
         assertEquals(emptyMap(), scoreboard.pool!!.scores)
         assertEquals(0, scoreboard.pool!!.onScoreboard)
-        assertEquals(1, scoreboard.next)
+        assertEquals(1, scoreboard.nextBoutPlace)
     }
 
     @Test
     fun `there is no next bout with no pool, a plain bout, a pool bout not begun, or every other bout recorded`() {
         val scoreboard = scoreboard()
         scoreboard.award(Fencer.RED, 1)
-        assertNull(scoreboard.next)
+        assertNull(scoreboard.nextBoutPlace)
 
         scoreboard.startPool(names)
-        assertNull(scoreboard.next, "a plain bout")
+        assertNull(scoreboard.nextBoutPlace, "a plain bout")
 
         scoreboard.openPoolBout(0)
-        assertNull(scoreboard.next, "not begun")
+        assertNull(scoreboard.nextBoutPlace, "not begun")
 
         scoreboard.award(Fencer.RED, 1)
         scoreboard.recordScore()
@@ -107,6 +104,6 @@ class NextBoutTest {
         scoreboard.recordScore()
         scoreboard.openPoolBout(2)
         scoreboard.award(Fencer.RED, 1)
-        assertNull(scoreboard.next, "every other bout recorded")
+        assertNull(scoreboard.nextBoutPlace, "every other bout recorded")
     }
 }
