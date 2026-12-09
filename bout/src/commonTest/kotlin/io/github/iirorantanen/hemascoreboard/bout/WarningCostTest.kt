@@ -173,7 +173,7 @@ class WarningCostTest {
         assertEquals(listOf(counter), bout?.customRulesets)
         // The two words follow every word a release before them writes, and the four costs follow them.
         assertEquals("3,2 false 180000000000 true 10 true Counter 0 3 false 10 false 10 3 true 0 0 1 1", counter.copy(warningCostOn = true, warningCosts = listOf(0, 0, 1, 1)).toWords())
-        assertTrue(Settings(ruleset = counter.copy(warningCostOn = true)).toText().endsWith("false false false 10 false 10 2 true 0 1 1 1"))
+        assertTrue(Settings(ruleset = counter.copy(warningCostOn = true)).toText().endsWith("false false false 10 false 10 2 true 0 1 1 1 false"))
     }
 
     @Test
