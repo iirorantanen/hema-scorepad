@@ -25,6 +25,15 @@ interface BoutStore {
     fun writePool(text: String)
 }
 
+/** The bout Next bout opens ([Scoreboard.nextBoutAt]): a bout of a pool, or of the elimination. */
+sealed interface NextBoutAt {
+    /** The bout at [place] in the order of the [pool]th pool, Pool A first. */
+    data class InPool(val pool: Int, val place: Int) : NextBoutAt
+
+    /** The elimination's bout at [place]. */
+    data class InElimination(val place: Int) : NextBoutAt
+}
+
 /**
  * What the referee operates: keeps the current bout, brings it back paused at the next launch, remembers the settings,
  * keeps the results and the pool, and passes each signal on as the bout gives it. [clock] gives the date and time a result is kept.
@@ -395,16 +404,6 @@ class Scoreboard(
         }
 
     /**
-     * The place in the elimination of the bout Next bout opens, or null when it opens none: once this scoreboard's
-     * elimination bout on the scoreboard has begun, the first bout in place order, round by round, then the bronze match,
-     * then the final, whose two fencers are known once that bout is recorded and that has no recorded score. Who wins does
-     * not change which bout it is, so it is known also while [needsWinner], when Next bout shows unavailable.
-     */
-    // The first bout with no recorded score has both fencers known: the bouts that feed it come before it and are recorded.
-    val nextEliminationBoutAt: Int?
-        get() = eliminationRecorded?.let { after -> after.seeds.indices.firstOrNull { it !in after.scores } }
-
-    /**
      * Stores the score of the pool or elimination bout on the scoreboard, while [canRecordScore], whether it was lost by
      * one fencer at a warning limit, and for a pool bout whether it was lost by both, and its warnings where the ruleset
      * counts them across bouts, in place of any recorded before. Then, for a pool bout, asks whether to withdraw each
@@ -487,24 +486,29 @@ class Scoreboard(
     }
 
     /**
-     * The index in [pools] of the pool and the place in its order of the bout Next bout opens, or null when Next bout does
-     * not show: once this scoreboard's pool bout on the scoreboard has begun, the first bout of that pool, other than it,
-     * with no recorded score and that [Pool.counts]; with none, in a tournament, the first such bout of the first other
-     * pool, from Pool A, that has one and is not with another scoreboard.
+     * The bout Next bout opens, or null when Next bout does not show. Once this scoreboard's pool bout on the scoreboard
+     * has begun: the first bout of that pool, other than it, with no recorded score and that [Pool.counts]; with none, in
+     * a tournament, the first such bout of the first other pool, from Pool A, that has one and is not with another
+     * scoreboard. Once this scoreboard's elimination bout on the scoreboard has begun: the first bout of the elimination,
+     * round by round, then the bronze match, then the final, whose two fencers are known once that bout is recorded and
+     * that has no recorded score. Who wins does not change which bout it is, so it is known also while [needsWinner], when
+     * Next bout shows unavailable.
      */
-    val nextBoutAt: Pair<Int, Int>?
+    val nextBoutAt: NextBoutAt?
         get() {
+            // The first bout with no recorded score has both fencers known: the bouts that feed it come before it and are recorded.
+            eliminationRecorded?.let { after -> return after.seeds.indices.firstOrNull { it !in after.scores }?.let(NextBoutAt::InElimination) }
             val index = pools.indexOfFirst { it.onScoreboard != null }.takeIf { it >= 0 && bout.begun } ?: return null
-            return nextFrom(index, pools[index].onScoreboard)
+            return nextFrom(index, pools[index].onScoreboard)?.let { (pool, place) -> NextBoutAt.InPool(pool, place) }
         }
 
     /**
      * Whether the control bar shows Record score in Next bout's place: a pool or elimination bout on the scoreboard has
-     * begun and Next bout does not show ([nextBoutAt], [nextEliminationBoutAt]), also once that bout's score is recorded.
-     * On a begun pool or elimination bout one of the two shows; for an elimination bout, unavailable while [needsWinner].
+     * begun and Next bout does not show ([nextBoutAt]), also once that bout's score is recorded. On a begun pool or
+     * elimination bout one of the two shows; for an elimination bout, unavailable while [needsWinner].
      */
     val recordScoreInControlBar: Boolean
-        get() = nextBoutAt == null && bout.begun && pools.any { it.onScoreboard != null } || eliminationRecorded != null && nextEliminationBoutAt == null
+        get() = nextBoutAt == null && (bout.begun && pools.any { it.onScoreboard != null } || eliminationRecorded != null)
 
     // The bout [nextBoutAt] describes, from the [from]th pool, passing over its bout at [except].
     private fun nextFrom(from: Int, except: Int?): Pair<Int, Int>? {
@@ -538,16 +542,19 @@ class Scoreboard(
      * Next bout: records the score of the pool bout on the scoreboard, then opens the bout at [nextBoutAt], or does
      * nothing when there is none. Where recording asks whether to withdraw a fencer, it opens the first bout that still
      * counts once each is answered. For an elimination bout, while it has a winner, it records the score and opens the
-     * bout at [nextEliminationBoutAt], as a tap on it in Elimination does.
+     * bout at [nextBoutAt] as a tap on it in Elimination does.
      */
     internal fun nextBout(): BoutState {
-        nextEliminationBoutAt?.let { next ->
-            if (!canRecordScore) return bout
-            recordScore()
-            return openEliminationBout(next)
+        when (val next = nextBoutAt) {
+            null -> return bout
+            is NextBoutAt.InElimination -> {
+                if (!canRecordScore) return bout
+                recordScore()
+                return openEliminationBout(next.place)
+            }
+            is NextBoutAt.InPool -> {}
         }
         val index = pools.indexOfFirst { it.onScoreboard != null }
-        nextBoutAt ?: return bout
         recordScore()
         openingNext = index
         return asked()
