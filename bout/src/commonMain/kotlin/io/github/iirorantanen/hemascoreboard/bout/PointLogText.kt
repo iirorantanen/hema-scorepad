@@ -61,13 +61,14 @@ fun BoutState.entryText(entry: LoggedPoint): String =
 fun LoggedPoint.scoreText(): String = scoreLine(red, blue, ' ')
 
 /**
- * The bout as the text the referee shares from the point log: the settings it started with, the score with each name entered, the count of
+ * The bout as the text the referee shares from the point log: the settings it started with, the bout length with "counted up" after it in a count-up bout, the score with each name entered, the count of
  * doubles with doubles on, each fencer's count of warnings with warnings on, then each entry still standing, oldest first. Hits not yet confirmed are left out.
  */
 fun BoutState.shareText(): String {
     val header = listOfNotNull(
         "HEMA Scorepad — ${settings.ruleset.label}",
-        settings.boutLength.reading().takeIf { settings.timerOn },
+        // A count-up bout's readings are elapsed, so one past the bout length reads as time past it.
+        (settings.boutLength.reading() + if (settings.countUpOn) " counted up" else "").takeIf { settings.timerOn },
         if (settings.ruleset.hitPoints) "hit points ${settings.pointCap}" else "point cap ${settings.pointCap}".takeIf { settings.pointCapOn },
     ).joinToString(", ")
     val entries = log.map { entry ->
