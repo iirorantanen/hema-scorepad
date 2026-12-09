@@ -89,7 +89,7 @@ Fencers' names and Results
 
 Under Fencers in the settings, enter a name for Red and for Blue, each up to 24 characters. A name shows on that fencer's half at once and changes nothing else in the bout. New bout clears the names.
 
-Results, in the settings, lists the kept results, newest first: the date and time, the ruleset, and each fencer with their name and score. Touch and hold a result to delete it, or tap Delete all. At most 200 results are kept.
+Results, in the settings, lists the kept results, newest first: the date and time, the ruleset, for a bout of a pool or of the elimination its pool or round, as "Pool B" or "Semifinals", and each fencer with their name and score. Touch and hold a result to delete it, or tap Delete all. At most 200 results are kept.
 
 The pool and withdrawing a fencer
 

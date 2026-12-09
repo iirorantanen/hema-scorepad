@@ -1317,6 +1317,7 @@ private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
                     textContent = result.ruleset
                     if (result.ruleset !in BUILT_IN_LABELS) typedName()
                 }
+                result.fenced?.let { append(" · $it") }
             }
             // Red first, whatever the side arrangement.
             Fencer.entries.forEach { fencer ->

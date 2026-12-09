@@ -837,7 +837,7 @@ private fun SettingsTextDialog(settingsText: SettingsText, volumeButtonsScore: B
 class KeptResults(val results: List<Result>, val onDelete: (Result) -> Unit, val onDeleteAll: () -> Unit)
 
 /**
- * Results, in place of the settings: each result with its date and time, its ruleset, and the fencers, Red first, each by
+ * Results, in place of the settings: each result with its date and time, its ruleset and where it was fenced, and the fencers, Red first, each by
  * their name in their colour, or by their colour, with their score. Touch and hold, or the accessibility action, asks
  * before deleting one. Only the results scroll.
  */
@@ -885,7 +885,7 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
                             },
                     ) {
                         // Left to right as the app's words are, so a date in a right-to-left locale still comes first, on the left.
-                        BasicText(text = "$keptAt  ${isolatedName(result.ruleset)}", style = dialogNote.copy(textDirection = TextDirection.Ltr))
+                        BasicText(text = "$keptAt  ${isolatedName(result.ruleset)}" + result.fenced?.let { " · $it" }.orEmpty(), style = dialogNote.copy(textDirection = TextDirection.Ltr))
                         Fencer.entries.forEach { fencer ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 val style = dialogText.copy(color = palette.colour(fencer))

@@ -20,10 +20,12 @@ data class Result(
     val hitPoints: Boolean = false,
     /** Each fencer's count of warnings, or null when the warnings switch was off in the bout. */
     val warnings: Map<Fencer, Int>? = null,
+    /** Where the bout was fenced, as Results shows it: "Pool", "Pool B", or its elimination round, "Semifinals"; null for a plain bout. */
+    val fenced: String? = null,
 )
 
-/** The result of this bout, kept at [now]. */
-internal fun BoutState.result(now: Instant) = Result(
+/** The result of this bout, kept at [now], [fenced] where [Result.fenced] says. */
+internal fun BoutState.result(now: Instant, fenced: String? = null) = Result(
     names = names,
     scores = Fencer.entries.associateWith(::score),
     doubles = doubles.takeIf { settings.doublesOn },
@@ -31,14 +33,22 @@ internal fun BoutState.result(now: Instant) = Result(
     kept = Instant.fromEpochMilliseconds(now.toEpochMilliseconds()),
     hitPoints = settings.ruleset.hitPoints,
     warnings = Fencer.entries.associateWith(::warnings).takeIf { settings.warningsOn },
+    fenced = fenced,
 )
 
 // One result a line, newest first. A tab parts the words: a name never holds one (cleanedName), and either name may be empty.
 // The words: the time kept in milliseconds, Red's score, Blue's score, the count of doubles or "-", the ruleset, Red's name, Blue's name,
 // then for hit points HIT_POINTS_WORD, which v1.8 leaves unread, showing the hit points left as scores (ADR 0015),
-// then with warnings on WARNINGS_WORD and Red's and Blue's counts, as in "warnings:1,0", which v1.8 also leaves unread (ADR 0017).
+// then with warnings on WARNINGS_WORD and Red's and Blue's counts, as in "warnings:1,0", which v1.8 also leaves unread (ADR 0017),
+// then for a pool or elimination bout FENCED_WORD and the code of where it was fenced, as in "fenced:pool-B", which v1.8 also leaves unread (ADR 0029).
 
 internal const val WARNINGS_WORD = "warnings:"
+
+private const val FENCED_WORD = "fenced:"
+
+// The code stored for each place a result names, by the words Results shows for it: fixed, whatever those words become.
+private val fencedCodes: Map<String, String> = mapOf("Pool" to "pool") + poolLetters.associate { "Pool $it" to "pool-$it" } +
+    mapOf("Last 16" to "last-16", "Quarterfinals" to "quarterfinals", "Semifinals" to "semifinals", "Bronze match" to "bronze-match", "Final" to "final")
 
 /** The [WARNINGS_WORD] word of Red's and Blue's [counts], as in "warnings:1,0". */
 internal fun warningsWord(counts: Map<Fencer, Int>): String = WARNINGS_WORD + Fencer.entries.joinToString(",") { "${counts.getValue(it)}" }
@@ -59,6 +69,7 @@ internal fun List<Result>.toText(): String = joinToString("\n") { result ->
             listOfNotNull(
                 HIT_POINTS_WORD.takeIf { result.hitPoints },
                 result.warnings?.let(::warningsWord),
+                result.fenced?.let { FENCED_WORD + fencedCodes.getValue(it) },
             )
         ).joinToString("\t")
 }
@@ -83,6 +94,10 @@ internal fun resultsFromText(text: String?): List<Result> = if (text.isNullOrEmp
                 // A warnings word this release cannot read gives no counts, and the rest of the line is still read.
                 warnings = words.drop(7).firstOrNull { it.startsWith(WARNINGS_WORD) }?.let { word ->
                     readOrNull { warningCounts(word) }
+                },
+                // A fenced word with a code this release does not know names nothing.
+                fenced = words.drop(7).firstOrNull { it.startsWith(FENCED_WORD) }?.let { word ->
+                    fencedCodes.entries.firstOrNull { FENCED_WORD + it.value == word }?.key
                 },
             )
         }
