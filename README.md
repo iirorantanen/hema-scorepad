@@ -23,8 +23,9 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Results keeps the final score of each bout, with the fencers' names, to look up after the session. One result or all of them can be deleted.
 - A pool of three to eight fencers: the scoreboard sets the bout order, opens each bout with the two names, and totals the recorded scores in the pool table. A tournament runs up to four pools, up to 32 fencers, ranks every fencer across them, and ends in an elimination of the top 4, 8 or 16 with a final and a bronze match. A pool of a tournament can be handed to another scoreboard as text, run there and handed back with its scores.
 - The bout, the results and the pool or tournament are saved on the device only, and the bout survives an interruption such as a phone call.
+- The Manual, under About in the settings, tells the referee how to use the scoreboard task by task, also with no network connection.
 
-The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard does.
+The [manual](https://iirorantanen.github.io/hema-scorepad/manual.html) is also on the site. The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard does.
 
 ## Refereeing a bout
 

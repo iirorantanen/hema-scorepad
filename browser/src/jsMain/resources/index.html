@@ -162,6 +162,7 @@
       <div class="row">
         <button id="licences" aria-label="Show the licences">Licences</button>
         <button id="privacy" aria-label="Show the privacy text">Privacy</button>
+        <button id="manual" aria-label="Show the manual">Manual</button>
       </div>
     </div>
     <form method="dialog"><button aria-label="Close the settings">Close</button></form>
@@ -438,6 +439,17 @@
 @privacy@
 </pre>
     <form method="dialog"><button aria-label="Close the privacy text">Close</button></form>
+  </div>
+</dialog>
+<!-- Opens over the settings, as the licences do. -->
+<dialog id="manual-dialog" aria-labelledby="manual-title">
+  <div>
+    <h1 id="manual-title">Manual</h1>
+    <!-- The build puts the manual text in place of the line below (browser/build.gradle.kts). -->
+    <pre id="manual-text" tabindex="0">
+@manual@
+</pre>
+    <form method="dialog"><button aria-label="Close the manual">Close</button></form>
   </div>
 </dialog>
 </body>

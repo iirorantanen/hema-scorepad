@@ -34,4 +34,4 @@ Enable it once per clone with `git config core.hooksPath .githooks`. See `README
 
 ## README
 
-A change that adds a feature or alters behaviour a referee can see updates the behaviour reference, `docs/behaviour.md`, in the same change, and updates `README.md` where it alters what the short list, the walkthrough, Install, Browser version or Development says. See `CODING_STANDARDS.md`.
+A change that adds a feature or alters behaviour a referee can see updates the behaviour reference, `docs/behaviour.md`, in the same change, and updates `README.md` where it alters what the short list, the walkthrough, Install, Browser version or Development says, and the manual, `manual.txt`, where it alters what the manual says. See `CODING_STANDARDS.md`.

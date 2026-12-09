@@ -22,4 +22,4 @@ Code, tests, docs and commit messages name a domain concept with its term from `
 
 ## The behaviour reference describes what the scoreboard does now
 
-A change that adds a feature or alters behaviour a referee can see updates `docs/behaviour.md`, the behaviour reference, in the same change: it covers every shipped feature. The change updates `README.md` where it alters what the short list under "What it does", the walkthrough under "Refereeing a bout", Install, Browser version or Development says, and the Install and Development sections match the current steps.
+A change that adds a feature or alters behaviour a referee can see updates `docs/behaviour.md`, the behaviour reference, in the same change: it covers every shipped feature. The change updates `README.md` where it alters what the short list under "What it does", the walkthrough under "Refereeing a bout", Install, Browser version or Development says, and the Install and Development sections match the current steps. In the same way, it updates the manual, `manual.txt`, where it alters what the manual says.

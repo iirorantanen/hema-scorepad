@@ -1,0 +1,137 @@
+How to referee with HEMA Scorepad, task by task. The behaviour reference lists every detail and edge case:
+https://github.com/iirorantanen/hema-scorepad/blob/main/docs/behaviour.md
+
+Starting a bout and reading the display
+
+The display is split into a Red half and a Blue half, each showing that fencer's score. Above each score is the fencer's name, or the word Red or Blue for a fencer with no name. Below the halves are the bout timer and the control bar: Undo, Log, Swap, New bout and ⚙, which opens the settings.
+
+1. Tap ⚙ and set the bout length and the point cap.
+2. If the Red half is not on the Red fencer's side, tap Swap. Swap moves the halves and changes nothing else, so it is safe mid-bout.
+3. Tap the bout timer to start it.
+
+When the bout is over, its final score stays on the display. Tap New bout and confirm: the score, the point log, the bout timer and the fencers' names are cleared, and the settings and the side arrangement stay. The result of a bout that has begun is kept in Results.
+
+If the scoreboard leaves the screen, for a phone call for example, the bout timer pauses, and the bout comes back paused, as it was, apart from hits entered and not yet confirmed.
+
+Scoring under Points only
+
+Tap a fencer's half to award that fencer a point. To deduct a point, touch and hold the half; at 0 a hold does nothing. Log also has "Deduct from Red" and "Deduct from Blue" under its entries, for when a hold is not possible.
+
+Entering hits under Nordic 3–2
+
+Under Nordic 3–2 each half has two zones below its score, 3 above 2. For each exchange, tap the zone of each fencer who landed a hit. Tap the other zone to change the hit, or the lit zone to clear it. Then tap Confirm, between the halves. Nothing counts before Confirm.
+
+The fencer with the higher hit gets the higher minus the lower: 3 against 2 gives one point, 3 alone gives three, and equal hits give none. A touch and hold on a half deducts a point, as under Points only.
+
+The signals
+
+The scoreboard gives a signal for each point, so you can keep watching the fencers: one vibration for Red, two for Blue, three for a deduction and two medium ones for a double. One long vibration signals the last exchange, and three medium ones the end of the bout.
+
+With Flash switched on in the settings, each signal also shows on the display: a point lights that fencer's half, and every other signal lights the whole display.
+
+With Sound switched on, the fencers hear the last exchange and the end of the bout as tones from the phone's speaker. No other signal plays a sound.
+
+The bout timer, Last exchange and the point cap
+
+Tap the bout timer to start, pause and resume it. While it is paused, −5 and +5 beside it correct its reading by 5 seconds. With "Pause the bout timer" switched on in the settings, each point, hit, deduction, double and warning pauses it, and you resume it with a tap.
+
+When ten seconds remain, or the time a custom ruleset sets, the scoreboard gives one long vibration and shows "Last exchange". The bout timer stops at 0:00 with no signal, and points can still be awarded.
+
+With "Count up" switched on in the settings, the bout timer counts up from 0:00 and runs on past the bout length. "Last exchange" shows ten seconds before the bout length, and from then on the bout timer pauses when the next point, exchange or double is entered.
+
+When a fencer reaches the point cap, 10 by default, the end-of-bout signal plays, the bout timer stops and a tap no longer starts it. Under Points only the other fencer can still be awarded points up to the point cap; under Nordic 3–2 no hit can be entered for either fencer after it. The scoreboard never declares a winner. A deduction or Undo that takes the score back below the point cap opens the bout again.
+
+The bout length and the point cap can each be switched off in the settings. With both off, the scoreboard is a plain counter.
+
+Doubles and warnings
+
+Switch Doubles on in the settings to record doubles. Double then shows at the top of the display with the bout's count of doubles: tap it to record a double. Under the built-in rulesets a double gives no points and changes no score.
+
+Switch Warnings on in the settings to record warnings. Each half then shows a Warning control at its top outer corner, with that fencer's count of warnings: tap it to record a warning for that fencer. A warning gives no signal and no points, unless a custom ruleset's warnings cost points or end the bout at a warning limit.
+
+Changed during a bout, either switch applies from the next new bout.
+
+Undo, the point log and sharing it
+
+Undo takes back the most recent entry: a point, a deduction, an exchange, a double or a warning. With hits entered and not confirmed, it clears them instead. Tap it again to go further back.
+
+Log opens the point log: every entry that stands, with the bout timer reading and the score after it. Share, under the entries, sends the bout as plain text to an app you choose.
+
+The settings and Simple mode
+
+⚙ opens the settings. A new scoreboard opens them in Simple mode, which shows only the bout length, the point cap and About, and fences every bout under Points only. Switch Simple mode off to reach every setting:
+
+- Fencers: the Red and Blue fencers' names.
+- Bout: the ruleset, the bout length, "Count up", the point cap, Doubles, Warnings, Judges, Judge a bout, Results and Pool.
+- Device: Flash, Sound, Volume buttons, Clicker and "Pause the bout timer".
+- About: the release, Licences, Privacy and this Manual.
+
+Switching Simple mode on again keeps your own settings behind it, and they come back when it is switched off.
+
+A change under Bout made once the bout has begun applies from the next new bout, and "Applies from the next new bout." shows under Bout. The fencers' names, Judges, Flash, Sound, Volume buttons, Clicker and "Pause the bout timer" change at once.
+
+With Clicker switched on, a presentation clicker, a page turner or a keyboard scores under a ruleset without hits: Page Up or the left arrow key for the half on the left, Page Down or the right arrow key for the half on the right. A press awards a point, and a hold deducts one.
+
+Custom rulesets and sharing them
+
+New ruleset, below the ruleset choice, opens the ruleset editor with a copy of the chosen ruleset. Give it a name, then choose what it scores and how:
+
+- Points, entered as under Points only, or Hits, with up to three hit values of your own and the way they score: "Higher hit minus lower", "Each fencer's hit counts", or "Each hit takes hit points", where each fencer starts with hit points and the other fencer's hits take them away.
+- What a double gives, and after how many doubles, or exchanges, the bout ends.
+- What each warning costs, and a warning limit, in the bout or across a pool's bouts, at which a fencer loses the bout or is disqualified.
+- The bout length, when the last exchange is called, the point cap, and whether scores go below 0.
+
+Save stores the ruleset and chooses it. Edit, beside New ruleset while a custom ruleset is chosen, opens it again, and Delete in the editor deletes it. A change applies from the next new bout.
+
+Share, beside Edit, sends the chosen custom ruleset to another device as text. On that device, Add shared ruleset takes the pasted text and adds the ruleset.
+
+Fencers' names and Results
+
+Under Fencers in the settings, enter a name for Red and for Blue, each up to 24 characters. A name shows on that fencer's half at once and changes nothing else in the bout. New bout clears the names.
+
+Results, in the settings, lists the kept results, newest first: the date and time, the ruleset, and each fencer with their name and score. Touch and hold a result to delete it, or tap Delete all. At most 200 results are kept.
+
+The pool and withdrawing a fencer
+
+Open Pool in the settings, enter three to eight names with Add a fencer, and tap Start pool. The scoreboard sets the bout order: each fencer meets each other fencer once, and the fencer named first in a bout is Red.
+
+Tap a bout of the bout order to open it on the scoreboard with the two names. When it ends, tap Next bout in the control bar: it records the score and opens the next bout. For the last bout, open Pool again and tap Record score. The pool table totals the recorded scores: bouts won, tied and lost, points scored and received, and their difference.
+
+Tap any bout to open it again and record it again. To delete a score recorded on the wrong bout, touch and hold the bout and tap Delete. Edit names corrects a misspelt name. While a pool is open, its ruleset, bout length, point cap and doubles are fixed.
+
+To withdraw a fencer from the pool, tap Withdraw a fencer and then the fencer. Their bouts not yet fenced are not fenced. While each of their bouts has a recorded score, all of them count; otherwise none of them counts. "Return <name>" in the same list brings them back.
+
+The pool is kept on the device until End pool, also when the scoreboard is closed and opened again. End pool clears it.
+
+A tournament of several pools and its elimination
+
+In Pool, before entering the names, choose 2, 3 or 4 under Pools, enter three to eight names for each pool, and tap Start tournament. The scoreboard deals the fencers into Pool A, Pool B and so on. Each pool runs as a single pool does, and Ranking ranks every fencer across the pools.
+
+To have another referee run a pool on their own scoreboard, show the pool and tap Hand over, and send them the text. On their scoreboard, Add shared pool in Pool takes the pasted text and runs the pool there. When it is done, Hand back there sends its scores back, and Add shared pool here brings them into the ranking. Take back runs the pool here again without them.
+
+Once every pool bout is recorded, open Elimination, choose under "Fencers going on" how many go on, 4, 8 or 16, and tap Start elimination. The top of the ranking are seeded in ranking order and fence in rounds, the higher seed on Red, up to the final and a bronze match. Each bout opens and is recorded as a pool bout is. An elimination bout needs a winner: a bout with equal scores and no fencer at a warning limit cannot be recorded, and is fenced again. Once the final and the bronze match are recorded, the placings show under the final.
+
+The tournament, its elimination included, is kept on the device until End tournament, and comes back as it was after the scoreboard is closed and opened again. The names entered and the count of pools before Start tournament last only while the scoreboard is open. End tournament clears the tournament.
+
+Judges and the volume buttons (Android app only)
+
+With Volume buttons switched on in the settings, the phone's volume buttons score under a ruleset without hits, and no longer change the volume. In portrait, volume up stands for the half on the left and volume down for the half on the right; in landscape, the button nearer the left end of the display stands for the half on the left. A press awards a point, and a hold deducts one.
+
+Under Nordic 3–2, up to four judges can follow the bout on their own phones, connected over Bluetooth with no pairing. Switch Judges on in the settings: the settings show a four-digit number for this scoreboard. On each judge's phone, switch Simple mode off, tap Judge a bout and tap the scoreboard with that number. The judge sees the bout without the fencers' names, enters the hits they saw and taps Confirm to send their call.
+
+When you confirm an exchange, each fencer's hit is the one that more than half of the calls give, yours and each connected judge's, and yours where no hit does. Remove, beside a judge in the settings, frees that judge's place. On the judge's phone, Leave returns to its own bout.
+
+Where the browser version differs
+
+The browser version opens at this address on an iPhone or an Android phone:
+https://iirorantanen.github.io/hema-scorepad/
+
+It follows the same bout rules and has the same display and controls. It differs in these ways:
+
+- No vibration on an iPhone. Switch on Flash to see each signal on the display, and Sound to hear the last exchange and the end of the bout. In Chrome on an Android phone, the signals are the same vibrations as in the Android app, though a phone on silent or in Do Not Disturb may not give them.
+- The sound starts with a tap. A signal given before the first tap since the page opened plays no sound.
+- No volume buttons. The buttons change the volume, and the Clicker's keys still score.
+- No judges. The settings show neither Judges nor Judge a bout.
+- Full screen only from the home screen. Opened in a browser tab, the scoreboard shares the screen with the address bar.
+- The screen may lock in a browser that cannot keep it awake.
+- Safari clears a site that is not on the home screen. After seven days of Safari use without a visit to the scoreboard, Safari on an iPhone deletes what it stored: the bout, the settings, the results and the pool or tournament. Add the scoreboard to the home screen to keep them.

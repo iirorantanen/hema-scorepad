@@ -151,21 +151,26 @@ val licences = tasks.register<Licences>("licences") {
 }
 tasks.named("check") { dependsOn(licences) }
 
-// The Privacy in the settings (GLOSSARY.md): privacy.txt, the one source of the privacy text, as an asset of every build.
-// The browser version and the page privacy.html are built from the same file (browser/build.gradle.kts).
-abstract class Privacy : DefaultTask() {
+// The Privacy and the Manual in the settings (GLOSSARY.md): privacy.txt and manual.txt, the one source of each text, as assets of every build.
+// The browser version and the pages privacy.html and manual.html are built from the same files (browser/build.gradle.kts).
+abstract class RootText : DefaultTask() {
     @get:InputFile abstract val source: RegularFileProperty
 
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     @TaskAction fun copy() {
-        source.get().asFile.copyTo(outputDir.file("privacy.txt").get().asFile, overwrite = true)
+        val file = source.get().asFile
+        file.copyTo(outputDir.file(file.name).get().asFile, overwrite = true)
     }
 }
 
-val privacy = tasks.register<Privacy>("privacy") {
+val privacy = tasks.register<RootText>("privacy") {
     source = rootProject.layout.projectDirectory.file("privacy.txt")
     outputDir = layout.buildDirectory.dir("generated/privacy")
+}
+val manual = tasks.register<RootText>("manual") {
+    source = rootProject.layout.projectDirectory.file("manual.txt")
+    outputDir = layout.buildDirectory.dir("generated/manual")
 }
 
 androidComponents {
@@ -179,6 +184,7 @@ androidComponents {
             licences.configure { inputs.files(libraries.artifactFiles) }
         }
         variant.sources.assets?.addGeneratedSourceDirectory(licences, Licences::outputDir)
-        variant.sources.assets?.addGeneratedSourceDirectory(privacy, Privacy::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(privacy, RootText::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(manual, RootText::outputDir)
     }
 }
