@@ -66,10 +66,12 @@ data class Tournament internal constructor(
 
     /**
      * Every fencer of the tournament, once the final and the bronze match have a recorded score: the final's winner and
-     * loser, the bronze match's winner and loser, then the rest in the order of the ranking. Otherwise null.
+     * loser, the bronze match's winner and loser, then the fencers out in each earlier round, the latest round first and
+     * each in seed order, then the fencers who did not go on, withdrawn fencers among them, in the order of the ranking.
+     * Otherwise null.
      */
     val placings: List<String>?
-        get() = elimination?.podium?.let { podium -> podium + ranking.map { it.row.name }.filterNot(podium::contains) }
+        get() = elimination?.byRoundReached?.let { placed -> placed + ranking.map { it.row.name }.filterNot(placed::contains) }
 
     internal companion object {
         /**

@@ -99,9 +99,18 @@ data class Elimination internal constructor(
     /** Whether the bout at [place] opens and records: its two fencers are known and the bouts they go on to have no recorded score. */
     fun opens(place: Int): Boolean = bout(place) != null && next(place).none { it in scores }
 
-    /** The final's winner and loser, then the bronze match's, once both have a recorded score; otherwise null. */
-    internal val podium: List<String>?
-        get() = if (final in scores && bronze in scores) listOfNotNull(winner(final), loser(final), winner(bronze), loser(bronze)) else null
+    /**
+     * The seeds by the round each reached: the final's winner and loser, the bronze match's, then the losers of each round
+     * before the semifinals, the latest round first and each in seed order, once the final and the bronze match have a
+     * recorded score; otherwise null. Every earlier bout then has one too.
+     */
+    internal val byRoundReached: List<String>?
+        get() = if (final in scores && bronze in scores) {
+            listOfNotNull(winner(final), loser(final), winner(bronze), loser(bronze)) +
+                rounds.dropLast(3).reversed().flatMap { round -> round.places.mapNotNull(::loser).sortedBy(seeds::indexOf) }
+        } else {
+            null
+        }
 
     // [name]'s count from their pool and the warnings stored with their recorded bouts up to the one at [through], other
     // than the one at [except]. A fencer's bouts come in the order of their places.
