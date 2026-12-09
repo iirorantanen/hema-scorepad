@@ -438,7 +438,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 judgeABout = false
                 showSettings = false
             }) { judgeABout = false }
-            else -> SettingsDialog(bout, pool.pools, pool.namesFixed, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = true }) {
+            else -> SettingsDialog(bout, pool.settingsFixed, pool.settingsNote, pool.namesFixed, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = true }) {
                 showSettings = false
             }
         }
@@ -518,14 +518,15 @@ private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 /**
  * The Simple mode switch, the fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch, the warnings switch, Results
  * and Pool; Device, with the flash, sound, volume buttons, Clicker and pause switches; About. In simple mode, only the switch, the bout
- * length, the point cap and About. Closes on a tap outside or back. While [pools]
- * are open, the controls the bout rules then ignore are unavailable: simple mode, those of the ruleset, the bout length, the point cap and
- * doubles, and the names while [namesFixed], as for a pool or elimination bout on the scoreboard.
+ * length, the point cap and About. Closes on a tap outside or back. While [settingsFixed], as for an open pool, the
+ * controls the bout rules then ignore are unavailable: simple mode, those of the ruleset, the bout length, the point cap and
+ * doubles, and the names while [namesFixed], as for a pool or elimination bout on the scoreboard. [settingsNote] shows under Bout.
  */
 @Composable
 private fun SettingsDialog(
     bout: BoutState,
-    pools: List<Pool>,
+    settingsFixed: Boolean,
+    settingsNote: String?,
     namesFixed: Boolean,
     volumeButtonsScore: Boolean,
     onAction: (RefereeAction) -> Unit,
@@ -546,7 +547,7 @@ private fun SettingsDialog(
         // Scrolls in landscape on a phone, where the release number, Licences and Privacy fall below the display.
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = "Settings", style = dialogTitle)
-            val open = pools.isEmpty()
+            val open = !settingsFixed
             // Simple mode hides every setting but the bout length, the point cap and About.
             val full = !settings.simpleModeOn
             Setting(name = "Simple mode", on = !full, enabled = open, onSwitch = { onChange(settings.copy(simpleModeOn = it)) })
@@ -556,10 +557,7 @@ private fun SettingsDialog(
                 Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), enabled = !namesFixed, onAction) }
             }
             Heading("Bout")
-            when {
-                !open -> BasicText(text = "Fixed for the ${if (pools.size > 1) "tournament" else "pool"} until it ends.", style = dialogNote)
-                bout.begun -> BasicText(text = "Applies from the next new bout.", style = dialogNote)
-            }
+            settingsNote?.let { BasicText(text = it, style = dialogNote) }
             if (full) {
                 BasicText(text = "Ruleset", modifier = Modifier.padding(top = 12.dp), style = dialogText)
                 // The bout rules set the bout length and the point cap to the defaults of a different ruleset.
@@ -947,6 +945,8 @@ class PoolControl(
     val onStartElimination: (count: Int) -> Unit,
     val onOpenElimination: (place: Int) -> Unit,
     val namesFixed: Boolean,
+    val settingsFixed: Boolean,
+    val settingsNote: String?,
     val withdrawalAsked: String?,
     val onAnswerWithdrawal: (withdraw: Boolean) -> Unit,
 )
