@@ -474,6 +474,12 @@ class Scoreboard(
             return nextFrom(index, pools[index].onScoreboard)
         }
 
+    /**
+     * Whether the control bar shows Record score in Next bout's place: a pool bout on the scoreboard has begun and Next
+     * bout does not show ([nextBoutAt]), also once that bout's score is recorded. On a begun pool bout one of the two shows.
+     */
+    val recordScoreInControlBar: Boolean get() = nextBoutAt == null && bout.begun && pools.any { it.onScoreboard != null }
+
     // The bout [nextBoutAt] describes, from the [from]th pool, passing over its bout at [except].
     private fun nextFrom(from: Int, except: Int?): Pair<Int, Int>? {
         fun Pool.first(skip: Int?) = if (handedOver) null else order.indices.firstOrNull { it != skip && it !in scores && counts(it) }

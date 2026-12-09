@@ -84,8 +84,13 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var nextBoutAt by mutableStateOf(scoreboard.nextBoutAt)
         private set
 
+    /** Whether the control bar shows Record score in Next bout's place, as Compose state. */
+    var recordScoreInControlBar by mutableStateOf(scoreboard.recordScoreInControlBar)
+        private set
+
     private fun drawPools() {
         nextBoutAt = scoreboard.nextBoutAt
+        recordScoreInControlBar = scoreboard.recordScoreInControlBar
         pools = scoreboard.pools
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore
