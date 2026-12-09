@@ -16,6 +16,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.SignalQueue
+import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
 import io.github.iirorantanen.hemascoreboard.bout.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -60,8 +61,8 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var canRecordScore by mutableStateOf(scoreboard.canRecordScore)
         private set
 
-    /** Whether the elimination bout on the scoreboard needs a winner before Record score, as Compose state. */
-    var needsWinner by mutableStateOf(scoreboard.needsWinner)
+    /** The line saying the elimination bout on the scoreboard needs a winner before Record score, or null, as Compose state. */
+    var needsWinnerText by mutableStateOf(scoreboard.needsWinnerText())
         private set
 
     /** Whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard, as Compose state. */
@@ -94,7 +95,7 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         pools = scoreboard.pools
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore
-        needsWinner = scoreboard.needsWinner
+        needsWinnerText = scoreboard.needsWinnerText()
         namesFixed = scoreboard.namesFixed
         settingsFixed = scoreboard.settingsFixed
         settingsNote = scoreboard.settingsNote
@@ -132,11 +133,6 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     fun openPoolBout(place: Int, pool: Int) {
         bout = scoreboard.openPoolBout(place, pool)
         results = scoreboard.results
-        drawPools()
-    }
-
-    fun startElimination(count: Int) {
-        scoreboard.startElimination(count)
         drawPools()
     }
 

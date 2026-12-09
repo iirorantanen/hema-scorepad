@@ -128,6 +128,21 @@ data class Elimination internal constructor(
         ruleset.warningLimitAcrossBoutsOn && storedWarnings(name, except = null, through = place) >= ruleset.warningLimitAcrossBouts
 }
 
+/** The label of the choice of the count going on. */
+const val GOING_ON_LABEL = "Fencers going on"
+
+/** The heading over [Tournament.placings]. */
+const val PLACINGS_HEADING = "Placings"
+
+/** Why the elimination cannot start yet: "The elimination starts once every pool bout is recorded.", or null once [Tournament.poolsRecorded]. */
+fun Tournament.waitText(): String? = "The elimination starts once every pool bout is recorded.".takeUnless { poolsRecorded }
+
+/** The line under Record score while [Scoreboard.needsWinner], or null. */
+fun Scoreboard.needsWinnerText(): String? = "An elimination bout needs a winner".takeIf { needsWinner }
+
+/** The row of [Tournament.placings] at [place], from 1: "1. Anna". */
+fun placingText(place: Int, name: String): String = "$place. $name"
+
 /**
  * [name] with their seed: "Anna (1)", or "–" for a fencer not yet known; in the bout at [place] without a recorded score,
  * with their count across bouts above 0 after it, "Anna (1), 2 warnings".

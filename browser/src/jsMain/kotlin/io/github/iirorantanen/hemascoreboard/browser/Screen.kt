@@ -7,12 +7,14 @@ import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
+import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.Question
@@ -46,10 +48,12 @@ import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
+import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
+import io.github.iirorantanen.hemascoreboard.bout.placingText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
@@ -63,6 +67,7 @@ import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.text
+import io.github.iirorantanen.hemascoreboard.bout.waitText
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
@@ -735,11 +740,9 @@ private fun Element.appendNameField(idPrefix: String, index: Int, name: String, 
     field.oninput = { onInput(field.value) }
 }
 
-/** What the pool's question dialog asks: a [Question] of the pool, to start the elimination, or to delete the recorded score [DeleteScore.named] at [DeleteScore.place]. */
+/** What the pool's question dialog asks: a [Question] of the pool, or to delete the recorded score [DeleteScore.named] at [DeleteScore.place]. */
 private sealed interface PoolAsked {
     data class Of(val question: Question) : PoolAsked
-
-    data class StartElimination(val going: Int) : PoolAsked
 
     data class DeleteScore(val place: Int, val pool: Int, val named: Map<Fencer, Int>?) : PoolAsked
 }
@@ -846,12 +849,13 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     // started its rounds, each bout as a pool bout shows, and the placings under the final.
     fun drawElimination(tournament: Tournament, draw: () -> Unit) {
         val elimination = tournament.elimination
-        val waiting = tournament.handedOverText ?: "The elimination starts once every pool bout is recorded.".takeIf { !tournament.poolsRecorded }
+        val waiting = tournament.handedOverText ?: tournament.waitText()
         element("elimination-wait").apply {
             hidden = elimination != null || waiting == null
             textContent = waiting.orEmpty()
         }
         element("elimination-start").hidden = elimination != null || waiting != null
+        element("going-on-label").textContent = GOING_ON_LABEL
         val choices = tournament.goingOnChoices
         val going = goingOn.takeIf { it in choices } ?: choices.firstOrNull() ?: 0
         val group = element("going-on")
@@ -866,12 +870,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
         choices.forEachIndexed { index, count -> (group.children.item(index)!!.firstElementChild as HTMLInputElement).checked = count == going }
-        element("start-elimination").onclick = {
-            ask(
-                QuestionText("Start the elimination?", "The top $going of the ranking go on.\nPool scores can no longer be recorded.", "Do not start the elimination", "Start", "Start the elimination"),
-                PoolAsked.StartElimination(going),
-            )
-        }
+        element("start-elimination").onclick = { ask(Question.StartElimination(going)) }
         val rounds = element("elimination-rounds")
         rounds.clear()
         if (elimination == null) return
@@ -909,7 +908,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                                     className = "note"
                                     textContent = bout.onScoreboardText()
                                 }
-                                if (scoreboard.canRecordScore || scoreboard.needsWinner) {
+                                if (scoreboard.canRecordScore || scoreboard.needsWinnerText() != null) {
                                     (appendElement("button") { textContent = "Record score" } as HTMLButtonElement).apply {
                                         setAttribute("aria-label", "Record the score of $against")
                                         disabled = !scoreboard.canRecordScore
@@ -917,10 +916,10 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                                     }
                                 }
                             }
-                            if (scoreboard.needsWinner) {
+                            scoreboard.needsWinnerText()?.let { line ->
                                 appendElement("p") {
                                     className = "note"
-                                    textContent = "An elimination bout needs a winner"
+                                    textContent = line
                                 }
                             }
                         }
@@ -929,7 +928,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
         tournament.placings?.let { placings ->
-            rounds.appendElement("h2") { textContent = "Placings" }
+            rounds.appendElement("h2") { textContent = PLACINGS_HEADING }
             rounds.appendElement("table") {
                 id = "placings"
                 appendElement("tbody") {
@@ -938,7 +937,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                             appendElement("th") {
                                 setAttribute("scope", "row")
                                 setAttribute("aria-label", "Place ${index + 1}, $name")
-                                textContent = "${index + 1}. $name"
+                                textContent = placingText(index + 1, name)
                             }
                         }
                     }
@@ -1254,7 +1253,6 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     element("pool-question-confirm").onclick = {
         when (val open = asked) {
             is PoolAsked.Of -> scoreboard.confirm(open.question)
-            is PoolAsked.StartElimination -> scoreboard.startElimination(open.going)
             is PoolAsked.DeleteScore -> if (scoreboard.pools.getOrNull(open.pool)?.scores?.get(open.place) == open.named) scoreboard.deleteRecordedScore(open.place, open.pool)
             null -> {}
         }
