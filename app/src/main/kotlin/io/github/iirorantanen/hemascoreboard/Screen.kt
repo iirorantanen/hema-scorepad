@@ -334,8 +334,10 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var judgeABout by rememberSaveable { mutableStateOf(false) }
     // Next bout's question, while it is open.
     var askingNext by rememberSaveable(stateSaver = questionSaver) { mutableStateOf<Question?>(null) }
-    // The pair of the pool bout Next bout opens, while Next bout shows.
-    val next = pool.nextBoutPlace?.let { place -> pool.pools.first { it.onScoreboard != null }.pairText(place) }
+    // The pool bout Next bout opens, with its pool's letter where it is in another pool, while Next bout shows.
+    val next = pool.nextBoutAt?.let { (index, place) ->
+        pool.pools[index].let { (if (it.onScoreboard == null) "Pool ${'A' + index}, " else "") + it.pairText(place) }
+    }
     val judging = judges.judging
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
@@ -917,7 +919,7 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
 /**
  * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; whether Record score
  * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, and deleting the recorded
- * score at a place in a pool's order; the place of the bout Next bout opens, or null; the words of a question of the pool,
+ * score at a place in a pool's order; the pool and the place of the bout Next bout opens, or null; the words of a question of the pool,
  * or null once it no longer applies, and confirming it; renaming a pool's fencers;
  * whether the elimination bout on the scoreboard needs a winner; starting the elimination and opening a bout of it;
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
@@ -932,7 +934,7 @@ class PoolControl(
     val onStart: (names: List<String>, pools: Int) -> Unit,
     val onOpen: (place: Int, pool: Int) -> Unit,
     val onDeleteScore: (place: Int, pool: Int) -> Unit,
-    val nextBoutPlace: Int?,
+    val nextBoutAt: Pair<Int, Int>?,
     val questionText: (Question) -> QuestionText?,
     val onConfirm: (Question) -> Unit,
     val onRename: (from: List<String>, names: List<String>) -> Unit,

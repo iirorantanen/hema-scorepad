@@ -374,6 +374,33 @@ class WarningLimitPoolTest {
     }
 
     @Test
+    fun `Next bout on a pool's last bout opens the next pool's bout once the question is answered, also with the pool handed over meanwhile`() {
+        val six = names + listOf("Erik", "Frida")
+        val answered = pool(disqualifying, names = six, pools = 2)
+        val handed = pool(disqualifying, names = six, pools = 2)
+        listOf(answered, handed).forEach { tab ->
+            // Pool A's first two bouts recorded, then its last one disqualifies Red.
+            (0..1).forEach { place ->
+                tab.openPoolBout(place)
+                tab.fence(1, 0)
+                tab.recordScore()
+            }
+            tab.openPoolBout(2)
+            tab.fence(0, 0, redWarnings = 3)
+            tab.nextBout()
+        }
+        handed.handOver(0)
+
+        answered.answerWithdrawal(withdraw = false)
+        handed.answerWithdrawal(withdraw = false)
+
+        listOf(answered, handed).forEach { tab ->
+            assertEquals(tab.pools[1].order[0], tab.bout.names)
+            assertEquals(listOf(null, 0), tab.pools.map { it.onScoreboard })
+        }
+    }
+
+    @Test
     fun `with nothing asked an answer changes nothing, and Next bout opens nothing where no bout that counts is left or the pool has ended`() {
         val idle = pool(disqualifying)
         val before = idle.bout

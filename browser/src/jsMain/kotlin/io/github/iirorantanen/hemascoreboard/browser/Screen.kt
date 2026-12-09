@@ -468,7 +468,10 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         }
     }
     drawTimer(bout)
-    val next = scoreboard.nextBoutPlace?.let { pool?.pairText(it) }
+    // The bout Next bout opens, with its pool's letter where it is in another pool.
+    val next = scoreboard.nextBoutAt?.let { (index, place) ->
+        scoreboard.pools[index].let { (if (it.onScoreboard == null) "Pool ${'A' + index}, " else "") + it.pairText(place) }
+    }
     element("next-bout").apply {
         hidden = next == null
         if (next != null) setAttribute("aria-label", "Record the score and open the next bout, $next")
