@@ -151,6 +151,7 @@ import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.canAdd
 import io.github.iirorantanen.hemascoreboard.bout.countTexts
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.differenceText
@@ -172,7 +173,6 @@ import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
-import io.github.iirorantanen.hemascoreboard.bout.readSharedPool
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordText
@@ -946,7 +946,8 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
  * whether the elimination bout on the scoreboard needs a winner; starting the elimination and opening a bout of it;
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
  * bout asks whether to withdraw after the warning limit disqualified them, and its answer; handing a pool of the tournament
- * to another scoreboard, which gives its shared pool text, taking it back, and adding a shared pool from its text.
+ * to another scoreboard, which gives its shared pool text, taking it back, and adding a shared pool from its text, or taking
+ * a pool of the tournament handed back, as the Scoreboard reads the text; and handing a shared pool back, which gives its text.
  */
 class PoolControl(
     val pools: List<Pool>,
@@ -972,6 +973,8 @@ class PoolControl(
     val onHandOver: (pool: Int) -> String?,
     val onTakeBack: (pool: Int) -> Unit,
     val onAddShared: (text: String) -> Unit,
+    val onReadShared: (text: String) -> SharedPoolReading,
+    val onHandBack: () -> String?,
 )
 
 // What the pool asks about, besides the bout at a place in the order: ASK_FENCER minus a fencer's place among the names
@@ -997,7 +1000,8 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * Record score; then the pool table, Edit names, Withdraw a fencer and End pool. A tap on a bout that counts opens it, after the
  * new-bout question when the bout on the scoreboard has begun; a hold on one with a recorded score, or the accessibility
  * action, asks before deleting that score. With a tournament open, a choice of Pool A, Pool B, … and
- * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool.
+ * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool, with
+ * Add shared pool beside it until the elimination starts. A shared pool added here has Hand back beside End pool.
  * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
  * Only the names, the bout order and the tables scroll, so Close stays in reach.
@@ -1044,18 +1048,23 @@ private fun PoolDialog(
         onOpened()
     }
     val context = LocalContext.current
+    fun share(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        context.startActivity(Intent.createChooser(send, null))
+    }
     // A pool with another scoreboard shows its bouts and pool table as the elimination leaves a pool: none opens.
     val handedOver = pool?.handedOver == true
-    // Add shared pool opens in place of the pool, with no pool open.
+    // Add shared pool opens in place of the pool, with no pool open, or in a tournament until the elimination starts.
     var addingShared by rememberSaveable { mutableStateOf(false) }
-    if (addingShared && pools.isEmpty()) {
+    if (addingShared && (pools.isEmpty() || tournament != null && elimination == null)) {
         AddShared(
             "pool",
-            read = { readSharedPool(it).let { reading -> reading.line to (reading is SharedPoolReading.Adds) } },
+            read = { control.onReadShared(it).let { reading -> reading.line to reading.canAdd } },
             volumeButtonsScore,
             onAdd = {
                 asking = null
-                chosen = 0
+                // The pool shown is the one added, or the one handed back.
+                chosen = (control.onReadShared(it) as? SharedPoolReading.HandedBack)?.index ?: 0
                 control.onAddShared(it)
             },
         ) { addingShared = false }
@@ -1371,13 +1380,14 @@ private fun PoolDialog(
                         Control("Edit names", "Edit the fencers' names") { asking = ASK_EDIT_NAMES }
                         Control("Withdraw a fencer", "Withdraw a fencer or return one to the pool") { asking = ASK_WITHDRAW }
                         if (tournament != null) {
-                            Control("Hand over", "Hand Pool ${'A' + shown} to another scoreboard") {
-                                control.onHandOver(shown)?.let { text ->
-                                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                                    context.startActivity(Intent.createChooser(send, null))
-                                }
-                            }
+                            Control("Hand over", "Hand Pool ${'A' + shown} to another scoreboard") { control.onHandOver(shown)?.let(::share) }
                         }
+                        pool.letter?.let { letter ->
+                            Control("Hand back", "Hand Pool $letter back to the scoreboard that started the tournament") { control.onHandBack()?.let(::share) }
+                        }
+                    }
+                    if (tournament != null && elimination == null && !showsElimination) {
+                        Control("Add shared pool", "Add a pool handed back from another scoreboard") { addingShared = true }
                     }
                     Control("End $what", "End the $what") { asking = ASK_END }
                 }
