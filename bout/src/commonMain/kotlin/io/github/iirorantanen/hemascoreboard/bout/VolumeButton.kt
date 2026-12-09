@@ -21,3 +21,21 @@ fun BoutState.fencerFor(button: VolumeButton, rotation: Int): Fencer? {
     val onLeft = (button == VolumeButton.UP) != (rotation == 3)
     return if (onLeft != sidesSwapped) Fencer.RED else Fencer.BLUE
 }
+
+/**
+ * A key of a clicker, page turner or keyboard, named by the side of the display whose half it stands for: Page Up and the
+ * left arrow key are LEFT, Page Down and the right arrow key RIGHT.
+ */
+enum class ClickerKey { LEFT, RIGHT }
+
+/** Whether the clicker keys score at the moment: with the clicker switch on, and not under a ruleset with hits. */
+val BoutState.clickerScores: Boolean get() = settings.clickerOn && settings.ruleset.hits.isEmpty()
+
+/**
+ * The fencer whose half the clicker key stands for at the moment, or null while the clicker keys do not score. A clicker
+ * is not attached to the device, so the key goes by the side of the display, whatever the rotation.
+ */
+fun BoutState.fencerFor(key: ClickerKey): Fencer? {
+    if (!clickerScores) return null
+    return if ((key == ClickerKey.LEFT) != sidesSwapped) Fencer.RED else Fencer.BLUE
+}

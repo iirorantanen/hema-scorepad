@@ -77,11 +77,11 @@ The score at which a bout ends, chosen by the referee before the bout. It is at 
 _Avoid_: Target score, max points, first-to
 
 **Settings**:
-The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
+The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
 _Avoid_: Preferences, options
 
 **Simple mode**:
-A setting, on for a new scoreboard, that hides every setting but the bout length and the point cap and fences the bout under Points only with doubles, warnings, the flash, the sound, the volume buttons, the pause switch and the count-up switch off, keeping the referee's own choices for when it is switched off. It is not a ruleset or a theme.
+A setting, on for a new scoreboard, that hides every setting but the bout length and the point cap and fences the bout under Points only with doubles, warnings, the flash, the sound, the volume buttons, the Clicker, the pause switch and the count-up switch off, keeping the referee's own choices for when it is switched off. It is not a ruleset or a theme.
 _Avoid_: Basic mode, easy mode, beginner mode
 
 **Theme**:
@@ -183,6 +183,10 @@ _Avoid_: Button, target, area
 **Volume buttons**:
 The two buttons on the edge of the phone that raise and lower its volume. In the Android app, with the volume buttons switch on and under a ruleset without hits, each stands for the half on one side of the display: a press awards that fencer a point and a hold deducts one. The switch is off until the referee switches it on.
 _Avoid_: Volume keys, hardware keys, side buttons, rocker
+
+**Clicker**:
+A presentation clicker, page turner or keyboard whose Page Up and Page Down or left and right arrow keys score with the Clicker switch on, under a ruleset without hits. Page Up and left stand for the half on the left side of the display.
+_Avoid_: Remote, presenter, keyboard shortcuts
 
 **Divider**:
 The line on the display between the two halves.

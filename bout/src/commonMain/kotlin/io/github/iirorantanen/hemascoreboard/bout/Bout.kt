@@ -129,7 +129,7 @@ enum class Theme(val label: String) {
     FENCER_COLOURS("Fencer colours"),
 }
 
-/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme, the warnings switch, simple mode, the pause switch and the count-up switch. The bout length and the point cap can be switched off and keep their value while off. */
+/** The ruleset, a copy the bout keeps whatever becomes of a custom one, the bout length, the point cap, the flash switch, the sound switch, the volume buttons switch, the doubles switch, the theme, the warnings switch, simple mode, the pause switch, the count-up switch and the clicker switch. The bout length and the point cap can be switched off and keep their value while off. */
 data class Settings(
     val boutLength: Duration = 3.minutes,
     val timerOn: Boolean = true,
@@ -157,17 +157,19 @@ data class Settings(
      * each point, exchange or double entered during it. Held back during a bout like the bout length.
      */
     val countUpOn: Boolean = false,
+    /** Whether the clicker keys score. Like the flash switch, a change takes effect at once, also during a bout. */
+    val clickerOn: Boolean = false,
 ) {
     /**
      * The settings a bout is fenced under, as [BoutState.settings] holds them: these, or with simple mode on Points only,
-     * with doubles, warnings, the flash, the sound, the volume buttons, the pause switch and the count-up switch off and the Standard theme. The bout length and
+     * with doubles, warnings, the flash, the sound, the volume buttons, the pause switch, the count-up switch and the clicker switch off and the Standard theme. The bout length and
      * the point cap stay. Simple mode itself is the referee's choice, so only [BoutState.nextSettings] holds it.
      */
     val inEffect: Settings
         get() = if (!simpleModeOn) {
             this
         } else {
-            copy(ruleset = Ruleset.POINTS_ONLY, doublesOn = false, warningsOn = false, flashOn = false, soundOn = false, volumeButtonsOn = false, theme = Theme.STANDARD, simpleModeOn = false, pauseOn = false, countUpOn = false)
+            copy(ruleset = Ruleset.POINTS_ONLY, doublesOn = false, warningsOn = false, flashOn = false, soundOn = false, volumeButtonsOn = false, theme = Theme.STANDARD, simpleModeOn = false, pauseOn = false, countUpOn = false, clickerOn = false)
         }
 
     /** The settings written out as one line of a written-out bout. */
@@ -177,19 +179,23 @@ data class Settings(
         // the releases before them leave the words after the warnings switch unread. The simple mode switch is last, after
         // every word the builds before it read, and the pause switch and the count-up switch after it, for the same reason.
         // A custom ruleset's exchange limit follows the count-up switch, the last word the builds before it read, and its
-        // last-exchange time follows the exchange limit, and its warning cost the time, for the same reason.
+        // last-exchange time follows the exchange limit, and its warning cost the time, for the same reason. The clicker
+        // switch is last, after the warning cost, for the same reason.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
             (if (builtIn == null) " ${ruleset.toWordsBeforeDoubles()}" else "") + " ${theme.name} $warningsOn" +
             (if (builtIn == null) " ${ruleset.doubleWords()}" else "") + " $simpleModeOn $pauseOn $countUpOn" +
-            (if (builtIn == null) " ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()} ${ruleset.warningCostWords()}" else "")
+            (if (builtIn == null) " ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()} ${ruleset.warningCostWords()}" else "") + " $clickerOn"
     }
 }
 
 internal fun readSettings(text: String): Settings {
     val words = text.split(' ')
     val (boutLength, timerOn, pointCap, pointCapOn) = words
-    val themeAt = 9 + if (words.size > 4 && words[4] == "CUSTOM") RULESET_WORDS else 0
+    val custom = words.getOrNull(4) == "CUSTOM"
+    // A custom ruleset's words that follow the count-up switch: its exchange limit, last-exchange time and warning cost.
+    val wordsAfterCountUp = EXCHANGE_LIMIT_WORDS + 1 + WARNING_COST_WORDS + EACH_WARNING_COST_WORDS
+    val themeAt = 9 + if (custom) RULESET_WORDS else 0
     // v1.2 and earlier wrote four words, before rulesets: those settings are Points only.
     val ruleset = when {
         words.size <= 4 -> Ruleset.POINTS_ONLY
@@ -197,7 +203,7 @@ internal fun readSettings(text: String): Settings {
         // and its exchange limit, last-exchange time and warning cost, where written, the count-up switch.
         words[4] == "CUSTOM" -> readRuleset(
             words.subList(9, themeAt) + words.drop(themeAt + 2).take(DOUBLE_RULE_WORDS) +
-                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(EXCHANGE_LIMIT_WORDS + 1 + WARNING_COST_WORDS + EACH_WARNING_COST_WORDS),
+                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(wordsAfterCountUp),
         )
         else -> Ruleset.builtIn.getValue(words[4])
     }
@@ -216,13 +222,16 @@ internal fun readSettings(text: String): Settings {
     // v1.8 and earlier wrote no warnings switch: those settings have it off.
     val warningsOn = words.getOrNull(themeAt + 1)?.toBooleanStrict() ?: false
     // v1.8 and earlier, and the builds before simple mode, wrote no simple mode switch: those settings have it off.
-    val simpleModeAt = themeAt + 2 + if (words.getOrNull(4) == "CUSTOM") DOUBLE_RULE_WORDS else 0
+    val simpleModeAt = themeAt + 2 + if (custom) DOUBLE_RULE_WORDS else 0
     val simpleModeOn = words.getOrNull(simpleModeAt)?.toBooleanStrict() ?: false
     // v1.8 and earlier, and the builds before the pause switch, wrote none: those settings have it off.
     val pauseOn = words.getOrNull(simpleModeAt + 1)?.toBooleanStrict() ?: false
     // The builds before the count-up switch wrote none: those settings have it off.
     val countUpOn = words.getOrNull(simpleModeAt + 2)?.toBooleanStrict() ?: false
-    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme, warningsOn, simpleModeOn, pauseOn, countUpOn)
+    // v1.8 and every build before the clicker switch wrote none, each of them no word after its last: those settings have it off.
+    val clickerAt = simpleModeAt + 3 + if (custom) wordsAfterCountUp else 0
+    val clickerOn = words.getOrNull(clickerAt)?.toBooleanStrict() ?: false
+    return Settings(boutLength.toLong().nanoseconds, timerOn.toBooleanStrict(), pointCap.toInt(), pointCapOn.toBooleanStrict(), ruleset, flashOn, volumeButtonsOn, doublesOn, soundOn, theme, warningsOn, simpleModeOn, pauseOn, countUpOn, clickerOn)
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
@@ -772,11 +781,11 @@ data class BoutState(
             boutLength = settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
             pointCap = settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
         )
-        // The flash switch, the sound switch, the volume buttons switch, the theme and the pause switch are not held back:
-        // they change how signals are given, how points are entered, how the display looks and how the bout timer is
-        // handled, not the bout.
+        // The flash switch, the sound switch, the volume buttons switch, the clicker switch, the theme and the pause switch
+        // are not held back: they change how signals are given, how points are entered, how the display looks and how the
+        // bout timer is handled, not the bout.
         val effect = chosen.inEffect
-        val current = this.settings.copy(flashOn = effect.flashOn, soundOn = effect.soundOn, volumeButtonsOn = effect.volumeButtonsOn, theme = effect.theme, pauseOn = effect.pauseOn)
+        val current = this.settings.copy(flashOn = effect.flashOn, soundOn = effect.soundOn, volumeButtonsOn = effect.volumeButtonsOn, clickerOn = effect.clickerOn, theme = effect.theme, pauseOn = effect.pauseOn)
         val update = if (begun) {
             copy(settings = current, nextSettings = chosen)
         } else {
