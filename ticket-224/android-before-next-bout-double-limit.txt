@@ -1,0 +1,4 @@
+[162,928][918,1052] Record the score and open the next bout?|
+[162,1084][918,1308] Anna 2 – David 1&#10;Lost by both: the double limit was reached.&#10;Next: Bertil – Cecilia|
+[173,1348][359,1474] Cancel|
+[662,1348][907,1474] Next bout|

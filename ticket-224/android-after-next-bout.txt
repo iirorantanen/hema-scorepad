@@ -1,0 +1,4 @@
+[162,984][918,1108] Record the score and open the next bout?|
+[162,1140][586,1252] Bertil 2 – Cecilia 1&#10;Next: Anna – Cecilia|
+[173,1292][359,1418] Cancel|
+[662,1292][907,1418] Next bout|

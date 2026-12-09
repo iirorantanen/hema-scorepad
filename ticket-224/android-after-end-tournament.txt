@@ -1,0 +1,4 @@
+[162,959][648,1021] End the tournament?|
+[162,1053][918,1277] This clears the pools, their scores and pool tables, the ranking and the elimination. The bout on the scoreboard stays.|
+[173,1317][359,1443] Cancel|
+[530,1317][907,1443] End tournament|

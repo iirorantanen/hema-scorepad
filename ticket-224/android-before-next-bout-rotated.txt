@@ -1,0 +1,4 @@
+[827,356][1583,480] Record the score and open the next bout?|
+[827,512][1251,624] Anna 2 – David 1&#10;Next: Bertil – Cecilia|
+[838,664][1024,790] Cancel|
+[1327,664][1572,790] Next bout|

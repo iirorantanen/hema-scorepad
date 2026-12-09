@@ -1,0 +1,4 @@
+[162,987][581,1049] Withdraw Cecilia?|
+[162,1081][918,1249] Their bouts not yet fenced will not be fenced.&#10;None of their bouts will count.|
+[173,1289][359,1415] Cancel|
+[667,1289][907,1415] Withdraw|

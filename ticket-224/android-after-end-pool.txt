@@ -1,0 +1,4 @@
+[162,987][477,1049] End the pool?|
+[162,1081][918,1249] This clears the bout order, the scores and the pool table. The bout on the scoreboard stays.|
+[173,1289][359,1415] Cancel|
+[682,1289][907,1415] End pool|

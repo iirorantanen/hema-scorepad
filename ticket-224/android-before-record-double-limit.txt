@@ -1,0 +1,4 @@
+[162,987][584,1049] Record the score?|
+[162,1081][918,1249] Anna 2 – David 1&#10;Lost by both: the double limit was reached.|
+[173,1289][359,1415] Cancel|
+[716,1289][907,1415] Record|
