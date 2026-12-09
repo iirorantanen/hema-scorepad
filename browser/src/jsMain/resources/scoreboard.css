@@ -299,9 +299,9 @@ dialog button:disabled { color: var(--disabled); }
 .choice input { position: absolute; inset: 0; margin: 0; appearance: none; }
 .switch input:focus-visible, .choice:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
 /* The text, the settings, the results or the names scroll between the title and Close or Save, so those stay in reach. */
-#licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div, #settings-dialog[open], #settings-dialog > div,
+#licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div, #manual-dialog[open], #manual-dialog > div, #settings-dialog[open], #settings-dialog > div,
 #results-dialog[open], #results-dialog > div, #pool-dialog[open], #pool-dialog > div, #edit-names-dialog[open], #edit-names-dialog > div { display: flex; flex-direction: column; }
-#licences-dialog > div, #privacy-dialog > div, #settings-dialog > div, #results-dialog > div, #pool-dialog > div, #edit-names-dialog > div { min-height: 0; }
+#licences-dialog > div, #privacy-dialog > div, #manual-dialog > div, #settings-dialog > div, #results-dialog > div, #pool-dialog > div, #edit-names-dialog > div { min-height: 0; }
 /* A result: its date, time and ruleset, then a line per fencer, the name wrapping clear of the score, and the doubles. */
 #result-list { margin: 0; padding: 0; list-style: none; }
 #result-list li { padding-top: 12px; }
@@ -341,5 +341,7 @@ dialog button:disabled { color: var(--disabled); }
 /* Room between the title and the settings scrolled under it. */
 #settings-title { padding-bottom: 8px; }
 /* The browser's default link blue is unreadable on the dark grey; the underline marks the link. */
-#privacy-text a { color: inherit; }
-#licences-text, #privacy-text { min-height: 0; overflow-y: auto; margin: 12px 0 0; font: 0.875rem system-ui, sans-serif; white-space: pre-wrap; }
+#privacy-text a, #manual-text a { color: inherit; }
+/* Licences, Privacy and Manual wrap at a large zoom. */
+.row:has(#manual) { flex-wrap: wrap; }
+#licences-text, #privacy-text, #manual-text { min-height: 0; overflow-y: auto; margin: 12px 0 0; font: 0.875rem system-ui, sans-serif; white-space: pre-wrap; }

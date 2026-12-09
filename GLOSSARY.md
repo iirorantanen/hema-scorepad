@@ -319,3 +319,7 @@ _Avoid_: Standings, leaderboard, seeding
 **Privacy**:
 The privacy text: what the scoreboard does with data, which is to collect none, and where to ask about it. Opened from the settings beside the Licences, and published as the page `privacy.html` of the site. Its one source is `privacy.txt`.
 _Avoid_: Privacy policy, data policy, terms
+
+**Manual**:
+The manual text: how to use the scoreboard, task by task. Opened from About in the settings after the Licences and the Privacy, and published as the page `manual.html` of the site. Its one source is `manual.txt`.
+_Avoid_: User guide, help, handbook
