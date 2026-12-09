@@ -177,6 +177,7 @@ import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitChoiceText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
@@ -1295,8 +1296,7 @@ private fun PoolDialog(
                     Heading("Pool table")
                     PoolTableRow(null, listOf("W", "T", "L", "+", "−"), Modifier.clearAndSetSemantics { })
                     pool.table.forEach { row ->
-                        val name = row.name + if (row.withdrawn) ", withdrawn" else ""
-                        val description = "$name: ${row.said()}"
+                        val description = "${row.nameText()}: ${row.said()}"
                         PoolTableRow(row.name, row.values(), Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
                     }
                 }
@@ -1457,7 +1457,7 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 19
+private const val RULESET_VALUES = 21
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
@@ -1467,6 +1467,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
                 it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints, it.exchangeLimit, it.exchangeLimitOn,
                 it.lastExchange.inWholeSeconds, it.warningCostOn, ArrayList(it.warningCosts), it.warningLimit, it.warningLimitOn, it.warningLimitDisqualifies,
+                it.warningLimitAcrossBouts, it.warningLimitAcrossBoutsOn,
             )
         }
     },
@@ -1477,6 +1478,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
                 it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean, it[11] as Int, it[12] as Boolean,
                 (it[13] as Long).seconds, it[14] as Boolean, it[15] as List<Int>, it[16] as Int, it[17] as Boolean, it[18] as Boolean,
+                it[19] as Int, it[20] as Boolean,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -1624,6 +1626,17 @@ private fun RulesetEditor(
                     }
                 }
             }
+            Setting(
+                name = "Warning limit across bouts",
+                on = draft.warningLimitAcrossBoutsOn,
+                onSwitch = { edit(draft.copy(warningLimitAcrossBoutsOn = it)) },
+                value = draft.warningLimitAcrossBoutsText,
+                step = "1",
+                canLower = draft.warningLimitAcrossBouts > WARNING_LIMITS.first,
+                canRaise = draft.warningLimitAcrossBouts < WARNING_LIMITS.last,
+                description = "Warning limit across bouts, ${draft.warningLimitAcrossBoutsText}",
+                onStep = { edit(draft.stepped(warningLimitAcrossBoutsSteps = it)) },
+            )
             BasicText(text = "Warnings count with warnings switched on in the settings.", style = dialogNote)
             Setting(
                 name = "Bout length",
