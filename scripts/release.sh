@@ -17,7 +17,9 @@ FILE=app/build.gradle.kts
 [ -n "$PLAN" ] && [ -z "$NAME" ] || echo "$NAME" | grep -qE '^[0-9]+(\.[0-9]+)+$' || { echo "usage: scripts/release.sh <version name>, e.g. 1.7, or scripts/release.sh --plan [<version name>]" >&2; exit 1; }
 [ "$(git branch --show-current)" = development ] || { echo "not on development" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "the working tree has changes" >&2; exit 1; }
-git fetch -q --tags origin development main
+# Only the version tags, which the script reads: the Check workflow moves the tag test-build at each push to
+# development, and a fetch of every tag stops on a tag the clone holds at another commit.
+git fetch -q --no-tags origin development main 'refs/tags/v*:refs/tags/v*'
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/development)" ] || { echo "development differs from origin/development" >&2; exit 1; }
 # By version order, so v1.9 gives 1.10.
 [ -n "$NAME" ] || NAME=$(git tag --sort=v:refname | awk -F. -v OFS=. '/^v[0-9]+(\.[0-9]+)+$/ { $NF += 1; n = substr($0, 2) } END { print n }')

@@ -193,5 +193,15 @@ SNAPSHOT=$(state)
 plan
 stopped 14 "no version tag to count from"
 
-[ "$FAILED" = 0 ] && echo "release-test: the fourteen cases pass"
+# 15. The clone holds an older test-build tag than the remote, which the Check workflow moves at each push to
+# development: released.
+setup moved-test-build-tag
+git tag test-build
+git push -q origin test-build
+git tag -f test-build v1.0 >/dev/null
+BEFORE=$(git rev-parse HEAD)
+release ""
+released 15
+
+[ "$FAILED" = 0 ] && echo "release-test: the fifteen cases pass"
 exit "$FAILED"
