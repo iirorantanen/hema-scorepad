@@ -84,6 +84,22 @@ fun Pool.notCountedText(place: Int): String? = "Not counted".takeUnless { counts
 fun PoolRow.noteText(): String? =
     listOfNotNull("Withdrawn".takeIf { withdrawn }, warningCountText(warnings).takeIf { warnings > 0 }).joinToString(", ").ifEmpty { null }
 
+/** The ± of a row of the pool table or the ranking, points scored minus received: "+4", "0", or "−4" with U+2212 as the "−" heading. */
+fun PoolRow.differenceText(): String = (scored - received).let {
+    when {
+        it > 0 -> "+$it"
+        it < 0 -> "−${-it}"
+        else -> "0"
+    }
+}
+
+/**
+ * The counts of a row of the pool table in its columns W, T, L, +, − and ±, with B, the bouts fenced, first in the
+ * [ranked] row of the ranking; "–" in each while the row's bouts do not count.
+ */
+fun PoolRow.countTexts(ranked: Boolean = false): List<String> =
+    (listOfNotNull(fenced.takeIf { ranked }, won, tied, lost, scored, received).map { "$it" } + differenceText()).map { if (counted) it else "–" }
+
 /** The name of a row of the pool table, as a screen reader says it: "Anna", "Anna, withdrawn", "Anna, withdrawn, 2 warnings". */
 fun PoolRow.nameText(): String = listOfNotNull(name, noteText()?.lowercase()).joinToString(", ")
 

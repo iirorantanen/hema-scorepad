@@ -129,4 +129,4 @@ private fun Tournament.eliminationFromText(text: String): Elimination {
 }
 
 // Equal quotients of whole numbers are equal doubles, so a tie on a ratio stays a tie.
-private fun PoolRow.perBout(count: Int): Double = (won + tied + lost).let { fenced -> if (fenced == 0) 0.0 else count.toDouble() / fenced }
+private fun PoolRow.perBout(count: Int): Double = if (fenced == 0) 0.0 else count.toDouble() / fenced

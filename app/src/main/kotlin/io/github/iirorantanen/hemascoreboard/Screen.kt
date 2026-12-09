@@ -106,11 +106,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -144,7 +146,9 @@ import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.countTexts
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
+import io.github.iirorantanen.hemascoreboard.bout.differenceText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
@@ -1224,12 +1228,15 @@ private fun PoolDialog(
                     }
                 } else if (pool == null) {
                     Heading("Ranking")
-                    PoolTableRow(null, listOf("W", "T", "L", "+", "−"), Modifier.clearAndSetSemantics { })
-                    tournament?.ranking?.forEachIndexed { index, ranked ->
+                    val ranking = tournament?.ranking.orEmpty()
+                    val heads = listOf("B", "W", "T", "L", "+", "−", "±")
+                    val widths = columnWidths(listOf(heads) + ranking.map { it.row.countTexts(ranked = true) })
+                    PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
+                    ranking.forEachIndexed { index, ranked ->
                         val row = ranked.row
                         val note = ranked.noteText()
-                        val description = "Place ${index + 1}, ${row.name}, $note: ${row.said()}"
-                        PoolTableRow("${index + 1}. ${row.name}", row.values(), Modifier.clearAndSetSemantics { contentDescription = description }, note)
+                        val description = "Place ${index + 1}, ${row.name}, $note: ${row.said(ranked = true)}"
+                        PoolTableRow("${index + 1}. ${row.name}", row.countTexts(ranked = true), widths, Modifier.clearAndSetSemantics { contentDescription = description }, note)
                     }
                 } else {
                     Heading("Bouts")
@@ -1294,10 +1301,12 @@ private fun PoolDialog(
                         }
                     }
                     Heading("Pool table")
-                    PoolTableRow(null, listOf("W", "T", "L", "+", "−"), Modifier.clearAndSetSemantics { })
+                    val heads = listOf("W", "T", "L", "+", "−", "±")
+                    val widths = columnWidths(listOf(heads) + pool.table.map { it.countTexts() })
+                    PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
                     pool.table.forEach { row ->
                         val description = "${row.nameText()}: ${row.said()}"
-                        PoolTableRow(row.name, row.values(), Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
+                        PoolTableRow(row.name, row.countTexts(), widths, Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
                     }
                 }
             }
@@ -1340,23 +1349,42 @@ private fun Modifier.holdOpensNothing() = pointerInput(Unit) {
     }
 }
 
-// The counts of a row of the pool table or the ranking, and the words a screen reader says for them.
-private fun PoolRow.values() = listOf(won, tied, lost, scored, received).map { if (counted) it.toString() else "–" }
-private fun PoolRow.said() = if (counted) "$won won, $tied tied, $lost lost, $scored points scored, $received received" else "bouts not counted"
+// The words a screen reader says for the counts of a row of the pool table, with the bouts fenced first in the ranking.
+private fun PoolRow.said(ranked: Boolean = false) = when {
+    !counted -> "bouts not counted"
+    else -> (if (ranked) "$fenced ${if (fenced == 1) "bout" else "bouts"} fenced, " else "") +
+        "$won won, $tied tied, $lost lost, $scored points scored, $received received, difference ${differenceText()}"
+}
 
 /**
  * A row of the pool table or the ranking: the fencer's [name], wrapping where it is long, with its [note] under it, as
- * "Withdrawn", then the five [values] in narrow columns.
+ * "Withdrawn", then the [values] in columns of the [widths].
  */
 @Composable
-private fun PoolTableRow(name: String?, values: List<String>, modifier: Modifier, note: String? = null) {
+private fun PoolTableRow(name: String?, values: List<String>, widths: List<Dp>, modifier: Modifier, note: String? = null) {
     Row(modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.weight(1f).padding(end = 4.dp)) {
             BasicText(text = name.orEmpty(), style = dialogText)
             if (note != null) BasicText(text = note, style = dialogNote)
         }
-        // Narrow enough that 8 names keep room beside the columns on a phone in portrait.
-        values.forEach { BasicText(text = it, modifier = Modifier.width(36.dp), style = dialogText.copy(textAlign = TextAlign.Center)) }
+        values.zip(widths).forEach { (value, width) ->
+            BasicText(text = value, modifier = Modifier.width(width), style = dialogText.copy(textAlign = TextAlign.Center))
+        }
+    }
+}
+
+/**
+ * Each column's width in [rows] of a table, its header among them: its widest value with a gap, so that beside seven
+ * columns 8 names keep room on a phone in portrait at the default font size.
+ */
+@Composable
+private fun columnWidths(rows: List<List<String>>): List<Dp> {
+    val measurer = rememberTextMeasurer()
+    val style = dialogText
+    val density = LocalDensity.current
+    // Measured again only when a value, the font size or the theme changes, not on each recomposition of the pool.
+    return remember(rows, style, density) {
+        with(density) { rows[0].indices.map { column -> rows.maxOf { measurer.measure(it[column], style).size.width }.toDp() + 6.dp } }
     }
 }
 
