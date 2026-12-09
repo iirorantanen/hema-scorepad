@@ -268,7 +268,7 @@ The project's vocabulary (bout, fencer, referee, signal and so on) is defined in
 
 ## Credits
 
-The way this project is built, with agents that propose, triage and work its tickets, rests on [Matt Pocock's skills](https://github.com/mattpocock/skills). The skills in `.claude/skills/` and the agent docs in `docs/agents/` began as modified versions of his skills, and the night workflow that works tickets also runs his `mattpocock-skills` plugin. Thank you, Matt: the project could not have been built this way without your work.
+The way this project is built, with agents that propose, triage and work its tickets, rests on [Matt Pocock's skills](https://github.com/mattpocock/skills). The skills in `.claude/skills/` and the agent docs in `docs/agents/` began as modified versions of his skills, and the workflows that work tickets and review pull requests also run his `mattpocock-skills` plugin. Thank you, Matt: the project could not have been built this way without your work.
 
 ## Licence
 
