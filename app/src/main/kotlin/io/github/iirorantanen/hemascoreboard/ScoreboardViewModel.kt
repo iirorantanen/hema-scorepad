@@ -157,6 +157,22 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     fun endPool() {
         scoreboard.endPool()
+        // A shared pool brings back the referee's own settings.
+        bout = scoreboard.bout
+        drawPools()
+    }
+
+    fun handOver(pool: Int): String? = scoreboard.handOver(pool).also { drawPools() }
+
+    fun takeBack(pool: Int) {
+        scoreboard.takeBack(pool)
+        drawPools()
+    }
+
+    fun addSharedPool(text: String) {
+        scoreboard.addSharedPool(text)
+        // The bout takes the shared pool's settings.
+        bout = scoreboard.bout
         drawPools()
     }
 

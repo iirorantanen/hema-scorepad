@@ -64,10 +64,13 @@ class Scoreboard(
         get() {
             val text = stored
             if (text != poolMet) {
+                // The referee's own settings from before a shared pool, which its end brings back, in every tab.
+                val ownBefore = poolFromText(poolMet)?.shared?.own
                 poolMet = text
                 val tournament = readTournament(text)
                 val pools = if (tournament != null) tournament.pools else listOfNotNull(poolFromText(text))
-                val met = pools.firstOrNull()?.let { field.underPool(it.fixed(field.nextSettings)) }
+                val fixedBy = if (pools.isEmpty()) ownBefore else pools[0].settings
+                val met = fixedBy?.let { field.underPool(it.fixed(field.nextSettings)) }
                 // Saved, as every change is, so a reload after the pool ends still has the pool's settings.
                 if (met != null && met != field) {
                     field = met
@@ -126,7 +129,7 @@ class Scoreboard(
     private fun own(pools: List<Pool>, eliminating: Boolean): List<Pool> {
         // A bout another tab's withdrawal left not counted, or whose pair another tab renamed, stays a plain bout from then
         // on, also after a return or a rename back.
-        onScoreboard = onScoreboard?.takeIf { (index, place) -> pools.getOrNull(index)?.let { it.order.getOrNull(place) == bout.names && it.counts(place) } ?: true }
+        onScoreboard = onScoreboard?.takeIf { (index, place) -> pools.getOrNull(index)?.let { it.order.getOrNull(place) == bout.names && it.counts(place) && !it.handedOver } ?: true }
         return pools.mapIndexed { index, pool ->
             val own = onScoreboard?.takeIf { (at, place) -> !eliminating && at == index && pool.order.getOrNull(place) == bout.names }?.second
             val scoreboardWarnings = if (own != null && bout.settings.warningsOn) bout.names.entries.associate { (fencer, name) -> name to bout.warnings(fencer) } else emptyMap()
@@ -242,7 +245,41 @@ class Scoreboard(
     fun startPool(names: List<String>, pools: Int = 1) {
         if (this.pools.isNotEmpty() || pools !in 1..MOST_POOLS || poolNamesProblem(names, pools) != null) return
         val kept = names.map { cleanedName(it)!! }
-        if (pools == 1) keepPool(Pool(kept, bout.nextSettings)) else keepTournament(Tournament.dealt(kept, pools, bout.nextSettings))
+        if (pools == 1) keepPool(Pool(kept, bout.nextSettings)) else keepTournament(Tournament.dealt(kept, pools, bout.nextSettings).copy(mark = newMark()))
+    }
+
+    /**
+     * Hands the [pool]th pool of the open tournament to another scoreboard, while the elimination has not started and it
+     * is not handed over already, and returns its shared pool text; or null. The tournament gets its mark here if it has
+     * none. From then on the pool's bouts neither open nor record and no fencer of it is withdrawn, returned or renamed. A
+     * bout of it on the scoreboard stays as a plain bout with its names, as New bout leaves one.
+     */
+    fun handOver(pool: Int): String? {
+        val open = tournament?.takeIf { it.elimination == null } ?: return null
+        if (open.pools.getOrNull(pool)?.handedOver != false) return null
+        val marked = open.copy(mark = open.mark ?: newMark())
+        keepTournament(marked.copy(pools = marked.pools.mapIndexed { index, it -> if (index == pool) it.copy(handedOver = true, onScoreboard = null) else it }))
+        return marked.sharedPoolText(pool)
+    }
+
+    /** Ends the hand-over of the [pool]th pool of the open tournament: it runs here again as before. */
+    fun takeBack(pool: Int) {
+        val pools = pools
+        val taking = pools.getOrNull(pool)?.takeIf { it.handedOver } ?: return
+        keepPools(pools, pool, taking.copy(handedOver = false))
+    }
+
+    /**
+     * Adds the shared pool in [text], as [readSharedPool] reads it, when no pool or tournament is open. It runs as a single
+     * pool does, under the settings it came with, its ruleset a copy the custom rulesets do not take; End pool brings back
+     * the referee's own ruleset, bout length, point cap and doubles switch.
+     */
+    fun addSharedPool(text: String) {
+        val reading = readSharedPool(text)
+        if (reading !is SharedPoolReading.Adds || pools.isNotEmpty()) return
+        val added = reading.pool
+        val own = bout.nextSettings
+        keepPool(added.copy(settings = added.settings.fixed(own).copy(simpleModeOn = own.simpleModeOn), shared = reading.from.copy(own = own)))
     }
 
     /**
@@ -251,7 +288,7 @@ class Scoreboard(
      */
     fun openPoolBout(place: Int, pool: Int = 0): BoutState {
         val pools = pools
-        val opening = pools.getOrNull(pool)?.takeIf { elimination == null } ?: return bout
+        val opening = pools.getOrNull(pool)?.takeIf { elimination == null && !it.handedOver } ?: return bout
         // Checked before the bout on the scoreboard is replaced.
         val opened = opening.order.getOrNull(place)?.takeIf { opening.counts(place) } ?: return bout
         handle(RefereeAction.NewBout)
@@ -262,12 +299,12 @@ class Scoreboard(
 
     /**
      * Starts the elimination of the top [count] of the tournament's ranking, while the tournament has none, every pool
-     * bout is recorded ([Tournament.poolsRecorded]) and [count] is one of [Tournament.goingOnChoices]. From then on the
-     * pools' bouts neither open nor record, and no fencer is withdrawn or returned.
+     * bout is recorded ([Tournament.poolsRecorded]), no pool is with another scoreboard and [count] is one of
+     * [Tournament.goingOnChoices]. From then on the pools' bouts neither open nor record, and no fencer is withdrawn or returned.
      */
     fun startElimination(count: Int) {
         val open = tournament ?: return
-        if (open.elimination != null || !open.poolsRecorded || count !in open.goingOnChoices) return
+        if (open.elimination != null || !open.poolsRecorded || open.handedOverText != null || count !in open.goingOnChoices) return
         // The pools as stored, so each fencer's pool count is their recorded bouts' alone.
         val pools = open.copy(pools = open.pools.map { it.copy(onScoreboard = null, scoreboardWarnings = emptyMap()) })
         keepTournament(pools.copy(elimination = pools.eliminationOf(count)))
@@ -382,7 +419,7 @@ class Scoreboard(
     fun deleteRecordedScore(place: Int, pool: Int = 0) {
         if (elimination != null) return
         val pools = pools
-        val deleting = pools.getOrNull(pool)?.takeIf { place in it.scores && it.counts(place) } ?: return
+        val deleting = pools.getOrNull(pool)?.takeIf { place in it.scores && it.counts(place) && !it.handedOver } ?: return
         keepPools(
             pools,
             pool,
@@ -411,7 +448,7 @@ class Scoreboard(
         if (elimination != null) return
         val pools = pools
         val index = pools.indexOfFirst { name in it.names }
-        val pool = pools.getOrNull(index) ?: return
+        val pool = pools.getOrNull(index)?.takeIf { !it.handedOver } ?: return
         if (name !in pool.withdrawn && pool.canWithdraw) {
             keepPools(pools, index, pool.copy(withdrawn = pool.withdrawn + name, onScoreboard = pool.onScoreboard?.takeIf { name !in pool.order[it].values }))
         }
@@ -422,7 +459,7 @@ class Scoreboard(
         if (elimination != null) return
         val pools = pools
         val index = pools.indexOfFirst { name in it.withdrawn }
-        val pool = pools.getOrNull(index) ?: return
+        val pool = pools.getOrNull(index)?.takeIf { !it.handedOver } ?: return
         keepPools(pools, index, pool.copy(withdrawn = pool.withdrawn - name))
     }
 
@@ -436,7 +473,7 @@ class Scoreboard(
         if (elimination != null) return
         val pools = pools
         val pool = pools.indexOfFirst { it.names == from }
-        val renaming = pools.getOrNull(pool) ?: return
+        val renaming = pools.getOrNull(pool)?.takeIf { !it.handedOver } ?: return
         if (names.size != from.size || renameProblem(pools, pool, names) != null) return
         val newName = from.zip(names.map { cleanedName(it)!! }).toMap()
         val renamed = renaming.copy(names = renaming.names.map(newName::getValue), withdrawn = renaming.withdrawn.map(newName::getValue).toSet())
@@ -449,8 +486,15 @@ class Scoreboard(
         renamed.onScoreboard?.let { keep(BoutUpdate(bout.copy(names = renamed.order[it]), emptyList())) }
     }
 
-    /** Clears the tournament or the pool from the device. The bout on the scoreboard stays. */
-    fun endPool() = keepPool(null)
+    /**
+     * Clears the tournament or the pool from the device. The bout on the scoreboard stays. A shared pool brings back the
+     * referee's own ruleset, bout length, point cap and doubles switch from before Add, for the next new bout.
+     */
+    fun endPool() {
+        // The bout meets the pool first, so its end brings back the referee's own settings from before a shared pool.
+        bout
+        keepPool(null)
+    }
 
     /** Deletes [result], once. */
     fun deleteResult(result: Result) {
