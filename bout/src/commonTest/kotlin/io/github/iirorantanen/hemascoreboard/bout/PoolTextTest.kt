@@ -106,6 +106,57 @@ class PoolTextTest {
     }
 
     @Test
+    fun `a pool table row's difference is points scored minus received from the bouts that count, written +4, 0 or −4`() {
+        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
+        scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia", "David", "Eva"))
+        fun fence(red: String, blue: String, redScore: Int, blueScore: Int) {
+            val order = scoreboard.pool!!.order
+            val place = order.indices.single { order[it].values.toSet() == setOf(red, blue) }
+            scoreboard.openPoolBout(place)
+            val first = order[place].getValue(Fencer.RED)
+            scoreboard.award(Fencer.RED, if (first == red) redScore else blueScore)
+            scoreboard.award(Fencer.BLUE, if (first == red) blueScore else redScore)
+            scoreboard.recordScore()
+        }
+        fence("Anna", "Bertil", 5, 1)
+        fence("Cecilia", "Eva", 2, 2)
+        fence("Anna", "David", 0, 5)
+        // David's bouts stop counting, so Anna's 0–5 against him with them.
+        scoreboard.withdraw("David")
+
+        val table = scoreboard.pool!!.table.associateBy { it.name }
+        assertEquals("+4", table.getValue("Anna").differenceText())
+        assertEquals("0", table.getValue("Cecilia").differenceText())
+        assertEquals("−4", table.getValue("Bertil").differenceText())
+        assertEquals(listOf("1", "0", "0", "5", "1", "+4"), table.getValue("Anna").countTexts())
+        assertEquals(listOf("1", "1", "0", "0", "5", "1", "+4"), table.getValue("Anna").countTexts(ranked = true))
+        assertEquals(List(7) { "–" }, table.getValue("David").countTexts(ranked = true))
+    }
+
+    @Test
+    fun `a ranking row's bouts fenced counts each bout recorded in its pool, a bout lost by both among them, whatever the pool's size`() {
+        val ruleset = Ruleset("Three doubles", doubleLimit = 3, doubleLimitOn = true)
+        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
+        scoreboard.handle(RefereeAction.SaveRuleset(ruleset))
+        scoreboard.handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(ruleset = ruleset, doublesOn = true, simpleModeOn = false)))
+        // Pool A, of 3: Anna, David, Eva. Pool B, of 4: Bertil, Cecilia, Frida, Gustav.
+        scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia", "David", "Eva", "Frida", "Gustav"), 2)
+        scoreboard.tournament!!.pools.forEachIndexed { index, pool ->
+            pool.order.indices.forEach { place ->
+                scoreboard.openPoolBout(place, index)
+                scoreboard.award(Fencer.RED, 1)
+                // Pool B's first bout, Bertil–Gustav, is lost by both.
+                if (index == 1 && place == 0) repeat(3) { scoreboard.handle(RefereeAction.RecordDouble) }
+                scoreboard.recordScore()
+            }
+        }
+
+        val ranking = scoreboard.tournament!!.ranking.associate { it.row.name to it.row }
+        assertEquals(mapOf("Anna" to 2, "David" to 2, "Eva" to 2, "Bertil" to 3, "Cecilia" to 3, "Frida" to 3, "Gustav" to 3), ranking.mapValues { it.value.fenced })
+        assertEquals(setOf(0), scoreboard.tournament!!.pools[1].lostByBoth)
+    }
+
+    @Test
     fun `Record score is offered only for a pool bout on the scoreboard that has begun, and undo back to not begun withdraws it`() {
         val scoreboard = Scoreboard(InMemoryBoutStore()) {}
         scoreboard.award(Fencer.RED, 1)

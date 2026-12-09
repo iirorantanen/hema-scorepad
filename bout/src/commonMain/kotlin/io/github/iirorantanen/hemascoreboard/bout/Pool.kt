@@ -55,7 +55,10 @@ data class PoolRow(
     val withdrawn: Boolean = false,
     val counted: Boolean = true,
     val warnings: Int = 0,
-)
+) {
+    /** The bouts fenced, a bout lost by both among them, as it counts in [lost]. */
+    val fenced: Int get() = won + tied + lost
+}
 
 /**
  * A group of 3 to 8 fencers in which each fences each of the others once, one bout at a time on this device. Its
