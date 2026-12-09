@@ -15,8 +15,8 @@ import kotlin.time.Duration.Companion.seconds
  * ends, lost by both, once [doubleLimit] doubles stand in the point log. The double limit keeps its value while off.
  * With hits and [exchangeLimitOn], the bout ends once [exchangeLimit] exchanges, doubles among them, stand in the point
  * log. The exchange limit keeps its value while off. The last exchange is called when [lastExchange] remains on the bout timer.
- * With [warningCostOn], each of a fencer's warnings from the [warningCostFrom]th onwards takes one point, or one hit point,
- * as a deduction does. The warning keeps its value while off.
+ * With [warningCostOn], a fencer's 1st, 2nd and 3rd warning each take the points, or hit points, [warningCosts] sets for
+ * it, and each warning after takes the last of them, as a deduction does. The costs keep their values while off.
  */
 data class Ruleset(
     val label: String,
@@ -33,8 +33,9 @@ data class Ruleset(
     val exchangeLimit: Int = 10,
     val exchangeLimitOn: Boolean = false,
     val lastExchange: Duration = 10.seconds,
-    val warningCostFrom: Int = 2,
     val warningCostOn: Boolean = false,
+    // One point from the 2nd warning, as warningCostsFrom(2) gives; a call here would start this file's values before the class's.
+    val warningCosts: List<Int> = listOf(0, 1, 1, 1),
 ) {
     companion object {
         val POINTS_ONLY = Ruleset("Points only")
@@ -104,8 +105,24 @@ val EXCHANGE_LIMITS = 1..30
 /** The times before the end of the bout a custom ruleset can call the last exchange at. */
 val LAST_EXCHANGE_TIMES = listOf(10.seconds, 15.seconds, 20.seconds)
 
-/** The warnings from which a custom ruleset's warnings can cost a point: the 1st, 2nd or 3rd. */
-val WARNING_COSTS_FROM = 1..3
+/** The warnings from which a ruleset stored before each warning had its own cost could cost a point: the 1st, 2nd or 3rd. */
+internal val WARNING_COSTS_FROM = 1..3
+
+/** The warnings a custom ruleset sets a cost for, as the ruleset editor names them. */
+val WARNING_COST_NAMES = listOf("1st warning", "2nd warning", "3rd warning", "Each after")
+
+/** The same warnings, as a screen reader names the steps of their costs. */
+val WARNING_COST_STEP_NAMES = listOf("the 1st warning", "the 2nd warning", "the 3rd warning", "each warning after the 3rd")
+
+/** The costs of a ruleset stored with one point for each warning from the [from]th onwards, and none before. */
+internal fun warningCostsFrom(from: Int): List<Int> = List(EACH_WARNING_COST_WORDS) { if (it + 1 >= from) 1 else 0 }
+
+/**
+ * The warning from which a release that stored one cost for every warning reads the ruleset's warnings as costing a point:
+ * the first that costs anything, at most the 3rd it reads, or the 2nd where none does (ADR 0021).
+ */
+internal val Ruleset.warningCostFrom: Int get() =
+    (warningCosts.indexOfFirst { it > 0 } + 1).takeIf { it > 0 }?.coerceAtMost(WARNING_COSTS_FROM.last) ?: 2
 
 /** Whether a custom ruleset is one the bout keeps: a name as [cleanedName] leaves it, and hits and defaults the editor allows. */
 internal val Ruleset.valid: Boolean get() =
@@ -119,7 +136,8 @@ internal val Ruleset.valid: Boolean get() =
         doubleLimit in DOUBLE_LIMITS &&
         exchangeLimit in EXCHANGE_LIMITS &&
         lastExchange in LAST_EXCHANGE_TIMES &&
-        warningCostFrom in WARNING_COSTS_FROM &&
+        warningCosts.size == EACH_WARNING_COST_WORDS &&
+        warningCosts.all { it in DOUBLE_POINTS } &&
         !(exchangeLimitOn && hits.isEmpty()) &&
         !(hitPoints && (eachHitCounts || hits.isEmpty()))
 
@@ -132,14 +150,17 @@ internal val Ruleset.plainExchangeLimit: Boolean get() = exchangeLimitWords() ==
 /** Whether the ruleset calls the last exchange as a ruleset written before the time was: at ten seconds. */
 internal val Ruleset.plainLastExchange: Boolean get() = lastExchange == Ruleset(label).lastExchange
 
-/** Whether the ruleset's warning cost is that of a ruleset written before it was: off at the 2nd. */
-internal val Ruleset.plainWarningCost: Boolean get() = warningCostWords() == Ruleset(label).warningCostWords()
+/** Whether the ruleset's warning cost is that of a ruleset written before it was: off, from the 2nd. */
+internal val Ruleset.plainWarningCost: Boolean get() = warningCostOn == Ruleset(label).warningCostOn && warningCostFrom == Ruleset(label).warningCostFrom
+
+/** Whether the ruleset's costs are what its [warningCostFrom] alone says: none before it, and one point from it on. */
+internal val Ruleset.plainEachWarningCost: Boolean get() = warningCosts == warningCostsFrom(warningCostFrom)
 
 /**
  * The words a custom ruleset is written out as: its name with "%" and plain spaces escaped, so it is one word, then
  * [DOUBLE_RULE_WORDS] for its double rules, which releases before them leave unread, then [EXCHANGE_LIMIT_WORDS] for its
  * exchange limit, which releases before it leave unread in turn (ADR 0018), then its [lastExchangeWord] (ADR 0019), then
- * [WARNING_COST_WORDS] for its warning cost (ADR 0020).
+ * [warningCostWords] for its warning cost (ADR 0020 and ADR 0021).
  */
 internal fun Ruleset.toWords(): String = "${toWordsBeforeDoubles()} ${doubleWords()} ${exchangeLimitWords()} ${lastExchangeWord()} ${warningCostWords()}"
 
@@ -161,13 +182,18 @@ internal fun Ruleset.exchangeLimitWords(): String = "$exchangeLimit $exchangeLim
 /** The last-exchange time in whole seconds, the word that follows the exchange limit in [toWords]. */
 internal fun Ruleset.lastExchangeWord(): String = "${lastExchange.inWholeSeconds}"
 
-/** The words of the warning cost, which follow the last-exchange time in [toWords]. */
-internal fun Ruleset.warningCostWords(): String = "$warningCostFrom $warningCostOn"
+/**
+ * The words of the warning cost, which follow the last-exchange time in [toWords]: [WARNING_COST_WORDS] as releases with
+ * one cost for every warning wrote them (ADR 0020), then [EACH_WARNING_COST_WORDS], the cost of each warning, which those
+ * releases leave unread (ADR 0021).
+ */
+internal fun Ruleset.warningCostWords(): String = "$warningCostFrom $warningCostOn ${warningCosts.joinToString(" ")}"
 
 internal const val RULESET_WORDS = 7
 internal const val DOUBLE_RULE_WORDS = 3
 internal const val EXCHANGE_LIMIT_WORDS = 2
 internal const val WARNING_COST_WORDS = 2
+internal const val EACH_WARNING_COST_WORDS = 4
 internal const val HIT_POINTS_WORD = "hitpoints"
 
 /**
@@ -198,8 +224,16 @@ internal fun readRuleset(words: List<String>): Ruleset {
     val withTime = if (time == null) withExchanges else withExchanges.copy(lastExchange = time.toInt().seconds)
     // Releases before the warning cost wrote none: those rulesets have it off at the 2nd, and a short tail reads the same.
     val cost = exchanges.drop(EXCHANGE_LIMIT_WORDS + 1)
-    return (if (cost.size < WARNING_COST_WORDS) withTime else withTime.copy(warningCostFrom = cost[0].toInt(), warningCostOn = cost[1].toBooleanStrict()))
-        .also { require(it.valid) }
+    val withCost = if (cost.size < WARNING_COST_WORDS) {
+        withTime
+    } else {
+        val from = cost[0].toInt().also { require(it in WARNING_COSTS_FROM) }
+        // Releases with one cost for every warning wrote no cost of each: one point from their warning on.
+        val each = cost.drop(WARNING_COST_WORDS)
+        val costs = if (each.size < EACH_WARNING_COST_WORDS) warningCostsFrom(from) else each.take(EACH_WARNING_COST_WORDS).map { it.toInt() }
+        withTime.copy(warningCostOn = cost[1].toBooleanStrict(), warningCosts = costs)
+    }
+    return withCost.also { require(it.valid) }
 }
 
 /**
@@ -242,7 +276,7 @@ fun Ruleset.enteringHits(): Ruleset = if (hits.isEmpty()) copy(hits = FIRST_HITS
 
 /**
  * The ruleset editor's bout length and point cap stepped as the settings' are, and what a double gives, the double
- * limit, the exchange limit, the last-exchange time and the warning that costs a point by one, each within its values.
+ * limit, the exchange limit and the last-exchange time by one, each within its values.
  */
 fun Ruleset.stepped(
     boutLengthSteps: Int = 0,
@@ -251,7 +285,6 @@ fun Ruleset.stepped(
     doubleLimitSteps: Int = 0,
     exchangeLimitSteps: Int = 0,
     lastExchangeSteps: Int = 0,
-    warningCostSteps: Int = 0,
 ): Ruleset = copy(
     boutLength = boutLength.steppedBoutLength(boutLengthSteps),
     pointCap = pointCap.steppedPointCap(pointCapSteps),
@@ -259,8 +292,11 @@ fun Ruleset.stepped(
     doubleLimit = (doubleLimit + doubleLimitSteps).coerceIn(DOUBLE_LIMITS),
     exchangeLimit = (exchangeLimit + exchangeLimitSteps).coerceIn(EXCHANGE_LIMITS),
     lastExchange = LAST_EXCHANGE_TIMES[(LAST_EXCHANGE_TIMES.indexOf(lastExchange) + lastExchangeSteps).coerceIn(LAST_EXCHANGE_TIMES.indices)],
-    warningCostFrom = (warningCostFrom + warningCostSteps).coerceIn(WARNING_COSTS_FROM),
 )
+
+/** The ruleset editor's cost of the [warning]th of [WARNING_COST_NAMES], from 0, stepped by one, within a double's points. */
+fun Ruleset.steppedWarningCost(warning: Int, steps: Int): Ruleset =
+    copy(warningCosts = warningCosts.mapIndexed { i, cost -> if (i == warning) (cost + steps).coerceIn(DOUBLE_POINTS) else cost })
 
 /**
  * What a double gives, as the ruleset editor shows it: "No points", "1 point each" or "2 points each", or under hit
@@ -284,5 +320,15 @@ val Ruleset.exchangeLimitText: String get() = if (exchangeLimit == 1) "1 exchang
 /** The last-exchange time, as the ruleset editor shows it: "10 seconds left". */
 val Ruleset.lastExchangeText: String get() = "${lastExchange.inWholeSeconds} seconds left"
 
-/** The warning from which warnings cost a point, as the ruleset editor shows it: "From the 2nd warning". */
-val Ruleset.warningCostText: String get() = "From the $warningCostFrom${listOf("st", "nd", "rd")[warningCostFrom - 1]} warning"
+/**
+ * The cost of the [warning]th of [WARNING_COST_NAMES], from 0, as the ruleset editor shows it: "Free", "1 point" or
+ * "2 points", or under hit points "1 hit point" or "2 hit points".
+ */
+fun Ruleset.warningCostText(warning: Int): String {
+    val point = if (hitPoints) "hit point" else "point"
+    return when (val cost = warningCosts[warning]) {
+        0 -> "Free"
+        1 -> "1 $point"
+        else -> "$cost ${point}s"
+    }
+}
