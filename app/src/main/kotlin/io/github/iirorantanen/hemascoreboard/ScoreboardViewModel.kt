@@ -17,6 +17,8 @@ import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.SignalQueue
 import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
+import io.github.iirorantanen.hemascoreboard.bout.nextBoutName
+import io.github.iirorantanen.hemascoreboard.bout.recordScoreName
 import io.github.iirorantanen.hemascoreboard.bout.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -81,17 +83,17 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var withdrawalAsked by mutableStateOf(scoreboard.withdrawalAsked)
         private set
 
-    /** The pool and the place in its order of the bout Next bout opens, or null while Next bout does not show, as Compose state. */
-    var nextBoutAt by mutableStateOf(scoreboard.nextBoutAt)
+    /** Next bout's screen reader name, or null while Next bout does not show, as Compose state. */
+    var nextBoutName by mutableStateOf(scoreboard.nextBoutName())
         private set
 
-    /** Whether the control bar shows Record score in Next bout's place, as Compose state. */
-    var recordScoreInControlBar by mutableStateOf(scoreboard.recordScoreInControlBar)
+    /** Record score's screen reader name in the control bar, or null while it does not show there, as Compose state. */
+    var recordScoreName by mutableStateOf(scoreboard.recordScoreName())
         private set
 
     private fun drawPools() {
-        nextBoutAt = scoreboard.nextBoutAt
-        recordScoreInControlBar = scoreboard.recordScoreInControlBar
+        nextBoutName = scoreboard.nextBoutName()
+        recordScoreName = scoreboard.recordScoreName()
         pools = scoreboard.pools
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore

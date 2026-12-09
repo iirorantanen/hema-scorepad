@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                 viewModel.announcement,
                 viewModel::handle,
                 KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
-                PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutAt, viewModel.recordScoreInControlBar, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack),
+                PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack),
                 viewModel.judges,
             )
         }

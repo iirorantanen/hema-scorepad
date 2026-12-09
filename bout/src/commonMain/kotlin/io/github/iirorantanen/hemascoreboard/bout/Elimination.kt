@@ -70,6 +70,9 @@ data class Elimination internal constructor(
         return mapOf(Fencer.RED to ordered[0], Fencer.BLUE to ordered[1])
     }
 
+    /** The heading of the round of the bout at [place], as [rounds] gives it. */
+    internal fun heading(place: Int): String = rounds.flatMap { round -> round.places.map { round.heading } }[place]
+
     /** The bout at [place] by its fencers on Red and Blue, or null while either is not yet known. */
     fun bout(place: Int): Map<Fencer, String>? = entrants(place).takeIf { null !in it.values }?.mapValues { it.value!! }
 
@@ -160,9 +163,7 @@ fun Elimination.warningsText(place: Int): String =
 /** The bout at [place], as its accessible names give it: "Anna against Bertil", or "Semifinals, not yet decided" while a fencer is not yet known. */
 fun Elimination.pairText(place: Int): String {
     val bout = bout(place)
-    // The heading of each place's round, by place.
-    val heading = rounds.flatMap { round -> round.places.map { round.heading } }[place]
-    return if (bout == null) "$heading, not yet decided" else "${bout.getValue(Fencer.RED)} against ${bout.getValue(Fencer.BLUE)}"
+    return if (bout == null) "${heading(place)}, not yet decided" else "${bout.getValue(Fencer.RED)} against ${bout.getValue(Fencer.BLUE)}"
 }
 
 /**

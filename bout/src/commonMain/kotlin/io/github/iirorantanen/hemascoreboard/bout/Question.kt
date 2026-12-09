@@ -35,7 +35,7 @@ private fun Scoreboard.changeablePoolOf(name: String): Pool? =
 /**
  * The words of [question] for the scoreboard as it is now, or null while it no longer applies: End with no pool or
  * tournament open, Record score while [Scoreboard.canRecordScore] does not hold, Next bout with no
- * [Scoreboard.nextBoutAt], Withdraw for a fencer in no open pool, already withdrawn or whose pool cannot withdraw one
+ * [Scoreboard.nextBoutAt] and no [Scoreboard.nextEliminationBoutAt], or with the latter while [Scoreboard.needsWinner], Withdraw for a fencer in no open pool, already withdrawn or whose pool cannot withdraw one
  * ([Pool.canWithdraw]), Return for a fencer not withdrawn in an open pool, and Start elimination with no tournament, once
  * its elimination has started, while a pool bout that counts is not recorded ([Tournament.poolsRecorded]) or a pool is
  * with another scoreboard ([Tournament.handedOverText]), and for a count not in [Tournament.goingOnChoices].
@@ -51,17 +51,7 @@ fun Scoreboard.text(question: Question): QuestionText? = when (question) {
         QuestionText("End the $what?", body, "Keep the $what", "End $what", "End the $what")
     }
     Question.RecordScore -> if (canRecordScore) QuestionText("Record the score?", bout.recordText(), "Leave the score unrecorded", "Record", "Record the score") else null
-    Question.NextBout -> nextBoutAt?.let { (pool, place) ->
-        QuestionText(
-            "Record the score and open the next bout?",
-            // With the pool's letter where the bout is in another pool than the bout on the scoreboard.
-            bout.recordText() + "\nNext: " + (if (pools[pool].onScoreboard == null) "Pool ${'A' + pool}, " else "") +
-                Fencer.entries.joinToString(" – ") { pools[pool].order[place].getValue(it) },
-            "Leave the score unrecorded",
-            "Next bout",
-            "Record the score and open the next bout",
-        )
-    }
+    Question.NextBout -> nextBoutText()
     is Question.Withdraw -> question.name.let { name ->
         changeablePoolOf(name)?.takeIf { name !in it.withdrawn && it.canWithdraw }?.let { pool ->
             QuestionText("Withdraw $name?", pool.withdrawText(name), "Keep $name in the pool", "Withdraw", withdrawName(name))
@@ -79,6 +69,57 @@ fun Scoreboard.text(question: Question): QuestionText? = when (question) {
             "Start the elimination",
         )
     }
+}
+
+private const val NEXT_BOUT_NAME = "Record the score and open the next bout"
+
+// "Pool B, " where the [pool]th pool is another than the one of the bout on the scoreboard, else "".
+private fun Scoreboard.otherPoolText(pool: Int) = if (pools[pool].onScoreboard == null) "Pool ${'A' + pool}, " else ""
+
+// Next bout's question: "Next:" names the bout it opens plainly, Red first, after its pool's letter where it is in another
+// pool, or after its elimination round.
+private fun Scoreboard.nextBoutText(): QuestionText? {
+    val inPool = nextBoutAt
+    val inElimination = nextEliminationBoutAt?.takeIf { canRecordScore }
+    val (where, names) = when {
+        inPool != null -> otherPoolText(inPool.first) to pools[inPool.first].order[inPool.second]
+        inElimination != null -> eliminationRecorded!!.let { "${it.heading(inElimination)}, " to it.bout(inElimination)!! }
+        else -> return null
+    }
+    return QuestionText(
+        "$NEXT_BOUT_NAME?",
+        bout.recordText() + "\nNext: " + where + Fencer.entries.joinToString(" – ") { names.getValue(it) },
+        "Leave the score unrecorded",
+        "Next bout",
+        NEXT_BOUT_NAME,
+    )
+}
+
+/**
+ * Next bout's screen reader name in the control bar, with the bout it opens: "Record the score and open the next bout,
+ * Anna against Bertil", with its pool's letter where it is in another pool, "…, Pool B, Anna against Bertil". For an
+ * elimination bout, the bout at [Scoreboard.nextEliminationBoutAt] with its fencers as recording leaves them, with no
+ * round; while [Scoreboard.needsWinner] it shows unavailable, with no pair: "Record the score and open the next bout".
+ * Null while Next bout does not show.
+ */
+fun Scoreboard.nextBoutName(): String? {
+    val inPool = nextBoutAt
+    val inElimination = nextEliminationBoutAt
+    val next = when {
+        inPool != null -> otherPoolText(inPool.first) + pools[inPool.first].pairText(inPool.second)
+        inElimination == null -> return null
+        needsWinner -> return NEXT_BOUT_NAME
+        else -> eliminationRecorded!!.pairText(inElimination)
+    }
+    return "$NEXT_BOUT_NAME, $next"
+}
+
+/** Record score's screen reader name in the control bar, with the bout on the scoreboard: "Record the score of Anna against Bertil"; null while it does not show. */
+fun Scoreboard.recordScoreName(): String? {
+    if (!recordScoreInControlBar) return null
+    val pool = pools.firstOrNull { it.onScoreboard != null }
+    val pair = if (pool != null) pool.pairText(pool.onScoreboard!!) else tournament!!.elimination!!.let { it.pairText(it.onScoreboard!!) }
+    return "Record the score of $pair"
 }
 
 /**

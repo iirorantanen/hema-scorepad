@@ -233,7 +233,7 @@ class QuestionTest {
     }
 
     @Test
-    fun `once the elimination has started, Record score asks for its bout, and no fencer is withdrawn or returned`() {
+    fun `once the elimination has started, Record score and Next bout ask for its bout, and no fencer is withdrawn or returned`() {
         val scoreboard = scoreboard()
         scoreboard.startPool(sixNames, pools = 2)
         scoreboard.confirm(Question.Withdraw(scoreboard.pools[0].names.last()))
@@ -249,7 +249,7 @@ class QuestionTest {
         scoreboard.award(Fencer.RED, 1)
 
         assertEquals("Record the score?", scoreboard.text(Question.RecordScore)?.title)
-        assertNull(scoreboard.text(Question.NextBout))
+        assertEquals("Next: Semifinals, ${scoreboard.tournament!!.elimination!!.pairText(1).replace(" against ", " – ")}", scoreboard.text(Question.NextBout)?.body?.lines()?.last())
         assertNull(scoreboard.text(Question.Withdraw(scoreboard.pools[0].names.first())))
         assertNull(scoreboard.text(Question.Return(scoreboard.pools[0].names.last())))
     }
