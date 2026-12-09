@@ -53,8 +53,8 @@ sealed interface RefereeAction {
 
     /**
      * Records a warning for the fencer, with the warnings switch on, at any time in the bout: no score changes, no signal
-     * is given, and the hits entered stay. Under a ruleset whose warnings cost a point, from the warning it sets onwards the
-     * warning also takes one point from the fencer while they have one, as a deduction does, with its signals.
+     * is given, and the hits entered stay. Under a ruleset whose warnings cost points, the warning also takes the cost the
+     * ruleset sets for it from the fencer, as far as their score allows, as a deduction does, with its signals.
      */
     data class RecordWarning(val fencer: Fencer) : RefereeAction
 
@@ -197,7 +197,7 @@ internal fun readSettings(text: String): Settings {
         // and its exchange limit, last-exchange time and warning cost, where written, the count-up switch.
         words[4] == "CUSTOM" -> readRuleset(
             words.subList(9, themeAt) + words.drop(themeAt + 2).take(DOUBLE_RULE_WORDS) +
-                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(EXCHANGE_LIMIT_WORDS + 1 + WARNING_COST_WORDS),
+                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(EXCHANGE_LIMIT_WORDS + 1 + WARNING_COST_WORDS + EACH_WARNING_COST_WORDS),
         )
         else -> Ruleset.builtIn.getValue(words[4])
     }
@@ -283,7 +283,7 @@ data class LoggedPoint(
     val double: Boolean = false,
     /** An exchange under a ruleset where each fencer's hit counts: each fencer with a hit gained it. */
     val eachHitCounts: Boolean = false,
-    /** A warning for the fencer: no hits, and [points] 0, or 1 where the ruleset's warning cost took a point from the fencer. */
+    /** A warning for the fencer: no hits, and [points] 0, or the points the ruleset's warning cost took from the fencer. */
     val warning: Boolean = false,
     /** An exchange or a double under a ruleset with hit points: the hit points each fencer lost, for each who lost any. */
     val hitPointsLost: Map<Fencer, Int> = emptyMap(),
@@ -480,8 +480,8 @@ data class BoutState(
                         val red = before?.red ?: start
                         val blue = before?.blue ?: start
                         when {
-                            // A warning takes from its own fencer only, so a lower total is its cost.
-                            entry.warning -> entry.copy(points = if (entry.red + entry.blue < red + blue) 1 else 0)
+                            // A warning takes from its own fencer only, so the fall in the total is its cost.
+                            entry.warning -> entry.copy(points = (red + blue - entry.red - entry.blue).coerceAtLeast(0))
                             !settings.ruleset.hitPoints || entry.hits.isEmpty() && !entry.double -> entry
                             else -> entry.copy(hitPointsLost = hitPointsLost(red, blue, entry))
                         }
@@ -665,8 +665,8 @@ data class BoutState(
         }
         is RefereeAction.RecordWarning -> if (!settings.warningsOn) {
             BoutUpdate(this, emptyList())
-        } else if (warningCosts(action.fencer)) {
-            deducting(action.fencer) { it.copy(warning = true) }
+        } else if (warningCost(action.fencer) > 0) {
+            deducting(action.fencer, warningCost(action.fencer)) { it.copy(warning = true) }
         } else {
             val entry = LoggedPoint(action.fencer, timeRemaining, score(Fencer.RED), score(Fencer.BLUE), points = 0, warning = true)
             BoutUpdate(copy(log = log + entry), emptyList())
@@ -736,20 +736,22 @@ data class BoutState(
     }
 
     /**
-     * Whether the next warning for [fencer] takes a point: with the ruleset's warning cost on, where it brings the fencer's
-     * warnings standing in the point log to the ruleset's [Ruleset.warningCostFrom] or more, while they have a point.
+     * The points the next warning for [fencer] takes: with the ruleset's warning cost on, the cost of the warning it brings
+     * the fencer's warnings standing in the point log to, the last cost from the 4th on, as far as the fencer's score allows.
      */
-    private fun warningCosts(fencer: Fencer): Boolean =
-        settings.ruleset.warningCostOn && warnings(fencer) + 1 >= settings.ruleset.warningCostFrom && pointCanBeDeducted(fencer)
+    private fun warningCost(fencer: Fencer): Int {
+        val costs = settings.ruleset.warningCosts
+        return if (settings.ruleset.warningCostOn) costs[minOf(warnings(fencer), costs.lastIndex)].coerceAtMost(score(fencer)) else 0
+    }
 
     /**
-     * The bout after an entry that takes one point, or one hit point, from [fencer], made by [kind] from an entry of one point
-     * with the score after it: the deduction signal, and where it takes the last hit point of a bout not yet ended, the end.
+     * The bout after an entry that takes [points], or as many hit points, from [fencer], made by [kind] from an entry of those
+     * points with the score after it: one deduction signal, and where it takes the last hit point of a bout not yet ended, the end.
      */
-    private fun deducting(fencer: Fencer, kind: (LoggedPoint) -> LoggedPoint): BoutUpdate {
-        val red = score(Fencer.RED) - if (fencer == Fencer.RED) 1 else 0
-        val blue = score(Fencer.BLUE) - if (fencer == Fencer.BLUE) 1 else 0
-        val after = copy(log = log + kind(LoggedPoint(fencer, timeRemaining, red, blue)))
+    private fun deducting(fencer: Fencer, points: Int = 1, kind: (LoggedPoint) -> LoggedPoint): BoutUpdate {
+        val red = score(Fencer.RED) - if (fencer == Fencer.RED) points else 0
+        val blue = score(Fencer.BLUE) - if (fencer == Fencer.BLUE) points else 0
+        val after = copy(log = log + kind(LoggedPoint(fencer, timeRemaining, red, blue, points = points)))
         // Only under hit points can a deduction end the bout: one that takes the last hit point, in a bout not yet ended.
         val ends = !reachedPointCap && !reachedDoubleLimit && !reachedExchangeLimit && after.reachedPointCap
         // Ending the bout clears the hits entered, as no exchange is confirmed after the end; undo does not bring them back.

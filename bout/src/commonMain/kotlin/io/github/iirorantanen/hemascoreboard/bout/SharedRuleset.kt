@@ -4,9 +4,11 @@ package io.github.iirorantanen.hemascoreboard.bout
 // later release reads the form of version 1. A form that cannot stay readable that way gets the next version: version 2
 // adds the double rules, which version 1 would read past, and hit points, which version 1 cannot read (ADR 0015).
 // Version 3 adds the exchange limit after the double rules, which version 2 would read past (ADR 0018). Version 4 adds the
-// warning cost, which version 3 would read past, and holds every word as a custom ruleset is stored (ADR 0020).
+// warning cost, which version 3 would read past, and holds every word as a custom ruleset is stored (ADR 0020). Version 5
+// adds the cost of each warning after it, which version 4 would read past (ADR 0021).
 private const val SHARED_RULESET_MARK = "HSR"
-private const val SHARED_RULESET_VERSION = 4
+private const val SHARED_RULESET_VERSION = 5
+private const val WARNING_COST_VERSION = 4
 private const val EXCHANGE_LIMIT_VERSION = 3
 
 /**
@@ -14,19 +16,22 @@ private const val EXCHANGE_LIMIT_VERSION = 3
  * version mark. It holds the ruleset only, none of the referee's other settings. Each ruleset is written in the earliest
  * version that holds it, so the releases before a rule it does not use add it: version 1 without hit points, double rules
  * or an exchange limit, version 2 without an exchange limit, version 3 with one, on or kept at another value than 10, and
- * version 4 with a warning cost, on or kept at another warning than the 2nd. Up to version 3, a last-exchange time other
- * than ten seconds keeps the version and is the last word, after the double rules, so every release that reads the version
- * adds the ruleset, calling the last exchange at ten seconds (ADR 0019).
+ * version 4 with a warning cost, on or kept at another warning than the 2nd, and version 5 with costs of each warning that
+ * version 4's words do not say. Up to version 3, a last-exchange time other than ten seconds keeps the version and is the
+ * last word, after the double rules, so every release that reads the version adds the ruleset, calling the last exchange
+ * at ten seconds (ADR 0019).
  */
 fun Ruleset.sharedText(): String {
     val version = when {
-        !plainWarningCost -> SHARED_RULESET_VERSION
+        !plainEachWarningCost -> SHARED_RULESET_VERSION
+        !plainWarningCost -> WARNING_COST_VERSION
         !plainExchangeLimit -> EXCHANGE_LIMIT_VERSION
         plainDoubles && !hitPoints -> 1
         else -> 2
     }
-    val rules = if (version == SHARED_RULESET_VERSION) {
-        listOf(toWords())
+    val rules = if (version >= WARNING_COST_VERSION) {
+        // Version 4 is every word but the costs of each warning, which follow its last.
+        listOf(toWords().split(' ').dropLast(if (version == WARNING_COST_VERSION) EACH_WARNING_COST_WORDS else 0).joinToString(" "))
     } else {
         listOfNotNull(
             toWordsBeforeDoubles(),
@@ -87,20 +92,24 @@ fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
     val words = line.split(' ', '\t', Typography.nbsp).filter { it.isNotEmpty() }
     val version = words[0].removePrefix(SHARED_RULESET_MARK).toIntOrNull()
     if (version != null && version > SHARED_RULESET_VERSION) return SharedRulesetReading.NeedsNewerRelease
-    // Version 1 has no double rules, version 2 has them whole after the name, version 3 the exchange limit after them, and
-    // version 4 every word after the name, the last-exchange time and the warning cost too, so its last word is no number.
+    // Version 1 has no double rules, version 2 has them whole after the name, version 3 the exchange limit after them,
+    // version 4 every word after the name, the last-exchange time and the warning cost too, so its last word is no number,
+    // and version 5 the costs of each warning after those, with a fixed count of words.
     val ruleWords = when (version) {
         1 -> 0
         2 -> DOUBLE_RULE_WORDS
         EXCHANGE_LIMIT_VERSION -> DOUBLE_RULE_WORDS + EXCHANGE_LIMIT_WORDS
-        SHARED_RULESET_VERSION -> DOUBLE_RULE_WORDS + EXCHANGE_LIMIT_WORDS + 1 + WARNING_COST_WORDS
+        WARNING_COST_VERSION -> DOUBLE_RULE_WORDS + EXCHANGE_LIMIT_WORDS + 1 + WARNING_COST_WORDS
+        SHARED_RULESET_VERSION -> DOUBLE_RULE_WORDS + EXCHANGE_LIMIT_WORDS + 1 + WARNING_COST_WORDS + EACH_WARNING_COST_WORDS
         else -> return SharedRulesetReading.NotASharedRuleset
     }
     val rules = words.drop(1)
     // A last-exchange time is a number after the true or false that ends versions 2 and 3. In version 1 it follows the double
-    // rules at "0 3 false", the only ones version 1 holds, so a name ending in a number is not taken for them.
+    // rules at "0 3 false", the only ones version 1 holds, so a name ending in a number is not taken for them. From version
+    // 4 on the time is among the words.
     val timeWords = (if (ruleWords == 0) DOUBLE_RULE_WORDS else ruleWords) + 1
-    val timed = rules.size >= RULESET_WORDS + timeWords &&
+    val timed = ruleWords <= DOUBLE_RULE_WORDS + EXCHANGE_LIMIT_WORDS &&
+        rules.size >= RULESET_WORDS + timeWords &&
         rules.last().toIntOrNull() != null &&
         (ruleWords != 0 || rules.takeLast(timeWords).dropLast(1) == Ruleset("").doubleWords().split(' '))
     val tail = rules.takeLast(if (timed) timeWords else ruleWords)

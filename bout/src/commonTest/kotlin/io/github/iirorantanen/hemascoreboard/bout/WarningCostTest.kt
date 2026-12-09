@@ -45,9 +45,9 @@ class WarningCostTest {
 
     @Test
     fun `the cost counts each fencer's own warnings, and from the 1st or 3rd as set`() {
-        val bout = under(fromSecond.copy(warningCostFrom = 3)).then(redPoint, redPoint, redPoint, RefereeAction.AwardPoint(Fencer.BLUE))
+        val bout = under(fromSecond.copy(warningCosts = listOf(0, 0, 1, 1))).then(redPoint, redPoint, redPoint, RefereeAction.AwardPoint(Fencer.BLUE))
             .then(RefereeAction.RecordWarning(Fencer.BLUE), redWarning, redWarning, redWarning)
-        val fromFirst = under(fromSecond.copy(warningCostFrom = 1)).then(redPoint, redWarning)
+        val fromFirst = under(fromSecond.copy(warningCosts = listOf(1, 1, 1, 1))).then(redPoint, redWarning)
 
         assertEquals(2, bout.score(Fencer.RED))
         assertEquals(1, bout.score(Fencer.BLUE))
@@ -138,27 +138,16 @@ class WarningCostTest {
     }
 
     @Test
-    fun `the built-in rulesets have no cost, and a copy of one starts with it off at the 2nd`() {
+    fun `the built-in rulesets have no cost, and a copy of one starts with it off at Free, 1, 1, 1`() {
         Ruleset.builtIn.values.forEach { assertFalse(it.warningCostOn) }
         val copied = Ruleset.NORDIC_3_2.copy(label = "Copy")
         assertFalse(copied.warningCostOn)
-        assertEquals(2, copied.warningCostFrom)
-    }
-
-    @Test
-    fun `the editor steps the warning from the 1st to the 3rd, says it, keeps it while off, and other values save nothing`() {
-        assertEquals(1, fromSecond.stepped(warningCostSteps = -5).warningCostFrom)
-        assertEquals(3, fromSecond.stepped(warningCostSteps = 5).warningCostFrom)
-        assertEquals(listOf("From the 1st warning", "From the 2nd warning", "From the 3rd warning"), (1..3).map { fromSecond.copy(warningCostFrom = it).warningCostText })
-        listOf(fromSecond.copy(warningCostFrom = 0), fromSecond.copy(warningCostFrom = 4))
-            .forEach { assertEquals(BoutState(), BoutState().handle(RefereeAction.SaveRuleset(it)).state, it.toString()) }
-        val kept = fromSecond.copy(warningCostOn = false, warningCostFrom = 3)
-        assertEquals(kept, BoutState().handle(RefereeAction.SaveRuleset(kept)).state.customRulesets.single())
+        assertEquals(listOf(0, 1, 1, 1), copied.warningCosts)
     }
 
     @Test
     fun `a ruleset with the cost reads back from the settings, a bout brought back and the list of custom rulesets`() {
-        val ruleset = fromSecond.copy(warningCostFrom = 1)
+        val ruleset = fromSecond.copy(warningCosts = listOf(1, 1, 1, 1))
         val bout = under(ruleset, Settings(pauseOn = true)).then(redPoint, redPoint, redWarning, RefereeAction.AwardPoint(Fencer.BLUE))
 
         val read = BoutState.fromText(bout.toText())
@@ -182,14 +171,14 @@ class WarningCostTest {
 
         assertEquals(counter, bout?.settings?.ruleset)
         assertEquals(listOf(counter), bout?.customRulesets)
-        // The two words follow every word a release before them writes.
-        assertEquals("3,2 false 180000000000 true 10 true Counter 0 3 false 10 false 10 3 true", counter.copy(warningCostOn = true, warningCostFrom = 3).toWords())
-        assertTrue(Settings(ruleset = counter.copy(warningCostOn = true)).toText().endsWith("false false false 10 false 10 2 true"))
+        // The two words follow every word a release before them writes, and the four costs follow them.
+        assertEquals("3,2 false 180000000000 true 10 true Counter 0 3 false 10 false 10 3 true 0 0 1 1", counter.copy(warningCostOn = true, warningCosts = listOf(0, 0, 1, 1)).toWords())
+        assertTrue(Settings(ruleset = counter.copy(warningCostOn = true)).toText().endsWith("false false false 10 false 10 2 true 0 1 1 1"))
     }
 
     @Test
     fun `a shared ruleset with the cost on, or off at another warning, is marked HSR4 and reads back, and one off at the 2nd is shared as before`() {
-        val off = fromSecond.copy(warningCostOn = false, warningCostFrom = 3)
+        val off = fromSecond.copy(warningCostOn = false, warningCosts = listOf(0, 0, 1, 1))
         val plain = fromSecond.copy(warningCostOn = false)
 
         assertEquals("HSR4 - false 180000000000 true 10 true Costly 0 3 false 10 false 10 2 true", fromSecond.sharedText().lines().last())
