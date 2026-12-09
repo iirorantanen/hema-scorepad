@@ -253,8 +253,8 @@ One published state of the scoreboard, made from a version tag: the Android app 
 _Avoid_: Version (the Android app and the browser version), update, build (a test build is not a release)
 
 **Test build**:
-Any build of the scoreboard that is not a release, for trying a change before it is released. Its settings say "Test build" where a release shows its number. A test build of the Android app is named "Test Scorepad" and installs next to the released app as an app of its own: it does not see the bout or the settings the released app saved. One can be downloaded for every commit on `development`, and it is not listed among the releases.
-_Avoid_: Preview, nightly, beta, pre-release
+Any build of the scoreboard that is not a release, for trying a change before it is released. Its settings say "Test build" where a release shows its number. A test build of the Android app is named "Test Scorepad" and installs next to the released app as an app of its own: it does not see the bout or the settings the released app saved. One is made at every push to `development`. The newest is on GitHub Releases as the only file of the `test-build` pre-release, which each such push replaces.
+_Avoid_: Preview, nightly, beta, pre-release (the `test-build` pre-release is where GitHub lists the newest test build, not a name for a test build)
 
 **Licences**:
 The licence texts of the scoreboard and of the libraries it contains, opened from the settings beside the release number. The scoreboard is under the MIT licence; the libraries in the Android app and the browser version are under the Apache License, Version 2.0.
