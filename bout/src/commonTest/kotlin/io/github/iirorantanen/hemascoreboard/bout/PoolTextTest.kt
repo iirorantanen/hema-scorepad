@@ -48,6 +48,64 @@ class PoolTextTest {
     }
 
     @Test
+    fun `the withdraw question's body says whether a fencer's recorded bouts still count`() {
+        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
+        scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia"))
+        val pool = scoreboard.pool!!
+        listOf(0, 1, 2).filter { "Anna" in pool.order[it].values }.forEach { place ->
+            scoreboard.openPoolBout(place)
+            scoreboard.award(Fencer.RED, 1)
+            scoreboard.recordScore()
+        }
+
+        assertEquals("Their bouts not yet fenced will not be fenced.\nTheir recorded bouts still count.", scoreboard.pool!!.withdrawText("Anna"))
+        assertEquals("Their bouts not yet fenced will not be fenced.\nNone of their bouts will count.", scoreboard.pool!!.withdrawText("Bertil"))
+    }
+
+    @Test
+    fun `Next bout's question body gives the score on the scoreboard, the double limit note when reached, and the next bout's names`() {
+        val ruleset = Ruleset("Three doubles", doubleLimit = 3, doubleLimitOn = true)
+        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
+        scoreboard.handle(RefereeAction.SaveRuleset(ruleset))
+        scoreboard.handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(ruleset = ruleset, doublesOn = true, simpleModeOn = false)))
+        scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia"))
+        scoreboard.openPoolBout(0)
+        assertNull(scoreboard.pool!!.nextBoutText(scoreboard.bout), "not begun, so Next bout does not show")
+
+        scoreboard.award(Fencer.RED, 4)
+        scoreboard.award(Fencer.BLUE, 2)
+        assertEquals("Anna 4 – Bertil 2\nNext: Bertil – Cecilia", scoreboard.pool!!.nextBoutText(scoreboard.bout))
+
+        repeat(3) { scoreboard.handle(RefereeAction.RecordDouble) }
+        assertEquals(
+            "Anna 4 – Bertil 2\nLost by both: the double limit was reached.\nNext: Bertil – Cecilia",
+            scoreboard.pool!!.nextBoutText(scoreboard.bout),
+        )
+    }
+
+    @Test
+    fun `a bout that does not count, a withdrawn fencer's pool table row and the ranking's rows give their notes`() {
+        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
+        scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia"))
+        scoreboard.withdraw("Bertil")
+        val pool = scoreboard.pool!!
+        val counted = pool.order.indices.single { "Bertil" !in pool.order[it].values }
+        assertEquals("Not counted", pool.notCountedText(pool.order.indices.first { it != counted }))
+        assertNull(pool.notCountedText(counted))
+        assertEquals("Withdrawn", pool.table.single { it.name == "Bertil" }.noteText())
+        assertNull(pool.table.single { it.name == "Anna" }.noteText())
+
+        val tournament = Scoreboard(InMemoryBoutStore()) {}
+        tournament.startPool(listOf("Anna", "Bertil", "Cecilia", "David", "Eva", "Frida"), 2)
+        val inA = tournament.pools[0].names.first()
+        val inB = tournament.pools[1].names.first()
+        tournament.withdraw(inB)
+        val ranking = tournament.tournament!!.ranking
+        assertEquals("Pool A", ranking.single { it.row.name == inA }.noteText())
+        assertEquals("Pool B, withdrawn", ranking.single { it.row.name == inB }.noteText())
+    }
+
+    @Test
     fun `Record score is offered only for a pool bout on the scoreboard that has begun, and undo back to not begun withdraws it`() {
         val scoreboard = Scoreboard(InMemoryBoutStore()) {}
         scoreboard.award(Fencer.RED, 1)

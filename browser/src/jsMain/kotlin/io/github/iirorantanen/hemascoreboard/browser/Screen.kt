@@ -3,7 +3,6 @@ package io.github.iirorantanen.hemascoreboard.browser
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
-import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
@@ -41,6 +40,9 @@ import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
+import io.github.iirorantanen.hemascoreboard.bout.nextBoutText
+import io.github.iirorantanen.hemascoreboard.bout.notCountedText
+import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
@@ -60,6 +62,7 @@ import io.github.iirorantanen.hemascoreboard.bout.warningCostText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withWay
+import io.github.iirorantanen.hemascoreboard.bout.withdrawText
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.dom.appendElement
@@ -455,10 +458,10 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         }
     }
     drawTimer(bout)
-    val next = pool?.nextBout(bout.begun)?.let { pool.order[it] }
+    val next = pool?.nextBout(bout.begun)?.let(pool::pairText)
     element("next-bout").apply {
         hidden = next == null
-        if (next != null) setAttribute("aria-label", "Record the score and open the next bout, ${next[Fencer.RED]} against ${next[Fencer.BLUE]}")
+        if (next != null) setAttribute("aria-label", "Record the score and open the next bout, $next")
     }
     val fixed = pools.isNotEmpty()
     element("bout-note").hidden = !bout.begun || fixed
@@ -927,11 +930,12 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         if (open == null) {
             val ranking = element("ranking-table").querySelector("tbody") as HTMLElement
             ranking.clear()
-            tournament?.ranking?.forEachIndexed { index, (letter, row) ->
+            tournament?.ranking?.forEachIndexed { index, ranked ->
+                val row = ranked.row
                 ranking.appendElement("tr") {
                     appendElement("th") {
                         setAttribute("scope", "row")
-                        val note = "Pool $letter" + if (row.withdrawn) ", withdrawn" else ""
+                        val note = ranked.noteText()
                         setAttribute("aria-label", "Place ${index + 1}, ${row.name}, $note" + if (row.counted) "" else ", bouts not counted")
                         textContent = "${index + 1}. ${row.name}"
                         appendElement("span") {
@@ -948,8 +952,9 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         bouts.clear()
         open.order.forEachIndexed { place, names ->
             val against = open.pairText(place)
-            val counts = open.counts(place)
-            val recorded = if (counts) open.recordedText(place) else "Not counted"
+            val notCounted = open.notCountedText(place)
+            val counts = notCounted == null
+            val recorded = notCounted ?: open.recordedText(place)
             // Once the elimination has started, no pool bout opens.
             val opens = counts && elimination == null
             // A recorded bout that opens has its score deleted after a question, on a hold or the Delete key, as a result does.
@@ -1021,11 +1026,11 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                 appendElement("th") {
                     setAttribute("scope", "row")
                     textContent = row.name
-                    if (row.withdrawn) {
+                    row.noteText()?.let { note ->
                         setAttribute("aria-label", "${row.name}, withdrawn" + if (row.counted) "" else ", bouts not counted")
                         appendElement("span") {
                             className = "note withdrawn"
-                            textContent = "Withdrawn"
+                            textContent = note
                         }
                     }
                 }
@@ -1092,9 +1097,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                                 ask("Return $name to the pool?", "", "Keep $name withdrawn", "Return", "Return $name to the pool") { scoreboard.returnToPool(name) }
                             } else {
                                 // Read again, as another tab may have recorded a bout of theirs since the list opened.
-                                val all = scoreboard.pools.firstOrNull { name in it.names }?.allRecorded(name) == true
-                                val count = if (all) "Their recorded bouts still count." else "None of their bouts will count."
-                                ask("Withdraw $name?", "Their bouts not yet fenced will not be fenced.\n$count", "Keep $name in the pool", "Withdraw", "Withdraw $name") {
+                                val stored = scoreboard.pools.firstOrNull { name in it.names } ?: open
+                                ask("Withdraw $name?", stored.withdrawText(name), "Keep $name in the pool", "Withdraw", "Withdraw $name") {
                                     scoreboard.withdraw(name)
                                 }
                             }
@@ -1144,12 +1148,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     element("next-bout").onclick = {
         val open = scoreboard.pools.firstOrNull { it.onScoreboard != null }
         val bout = scoreboard.bout
-        val next = open?.nextBout(bout.begun)?.let { open.order[it] }
-        val current = open?.onScoreboard?.let { open.order[it] }
-        if (next != null && current != null) {
-            val text = Fencer.entries.joinToString(" – ") { "${current[it]} ${bout.score(it)}" } +
-                (if (bout.reachedDoubleLimit) DOUBLE_LIMIT_NOTE else "") +
-                "\nNext: " + Fencer.entries.joinToString(" – ") { next.getValue(it) }
+        val text = open?.nextBoutText(bout)
+        if (text != null) {
             ask("Record the score and open the next bout?", text, "Leave the score unrecorded", "Next bout", "Record the score and open the next bout") {
                 scoreboard.nextBout()
             }
