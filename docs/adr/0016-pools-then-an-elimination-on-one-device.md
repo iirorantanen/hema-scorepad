@@ -15,3 +15,4 @@ What keeps the scoreboard apart from HEMA Scorecard and Hemagon still holds: it 
 
 - The work lands in three pieces: the pools and the ranking (#159), the elimination with the final and the bronze match (#166), and keeping the tournament on the device with the privacy text and the store listing naming it (#167). Until #167, a tournament of more than one pool lasts while the app runs, and the browser version does not reload onto a new release while one is open.
 - What still stays out: registration, clubs, export and publishing results online, more than four pools or 32 fencers, and pools on several devices (#46).
+- ADR 0025 supersedes "pools on several devices" above: a pool of a tournament can be handed to another scoreboard by text and run there (#208).

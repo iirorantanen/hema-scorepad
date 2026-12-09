@@ -5,9 +5,13 @@ const val MOST_POOLS = 4
 /** A fencer's row in the ranking: the letter of their [pool], A for Pool A, and their [row] of its pool table. */
 data class RankingRow(val pool: Char, val row: PoolRow)
 
+/** The letters of the pools of a tournament: A for Pool A, up to that of the last of [MOST_POOLS]. */
+internal val poolLetters = 'A' until 'A' + MOST_POOLS
+
 /**
- * Two to four pools run together on one device: the fencers are dealt into the [pools] at the start and ranked across
- * them in the [ranking]. Every bout of every pool is fenced under the settings of its start.
+ * Two to four pools run together: the fencers are dealt into the [pools] at the start and ranked across them in the
+ * [ranking]. Every bout of every pool is fenced under the settings of its start. A pool can be handed to another
+ * scoreboard as a shared pool ([Pool.handedOver]).
  */
 data class Tournament internal constructor(
     /** Pool A, Pool B, and so on. */
@@ -16,7 +20,19 @@ data class Tournament internal constructor(
     internal val names: List<String>,
     /** The elimination, once started. */
     val elimination: Elimination? = null,
+    /**
+     * Made at Start tournament and handed over with each pool, so a pool handed back finds its tournament. Null for a
+     * tournament kept by a build before the mark, until a pool of it is first handed over.
+     */
+    internal val mark: String? = null,
 ) {
+    /**
+     * "Pool B is with another scoreboard", naming the first pool [Pool.handedOver], or null while none is. The elimination
+     * does not start while one is.
+     */
+    val handedOverText: String?
+        get() = pools.indexOfFirst { it.handedOver }.takeIf { it >= 0 }?.let { "Pool ${'A' + it} is with another scoreboard" }
+
     /**
      * A row per fencer, from the recorded scores each pool table counts, ordered by bouts won per bout fenced, then
      * points scored minus received per bout fenced, then points scored per bout fenced, then the order the names were
@@ -67,7 +83,7 @@ data class Tournament internal constructor(
     }
 }
 
-// "tournament" on the first line, so a release that reads only a pool reads no pool, then a line "name <name>" per
+// "tournament" on the first line, with a space and the tournament's mark after it where it has one (ADR 0025), so a release that reads only a pool reads no pool, then a line "name <name>" per
 // fencer in the order entered, then per pool a line "pool" and its pool text. Once the elimination has started, a line
 // "elimination", the place of its bout on the scoreboard or "-", a line "seed <name>" per seed from seed 1, and a line
 // "score <place> <red> <blue>" per recorded score, with " red" or " blue" for a bout lost by that fencer at a warning
@@ -79,7 +95,7 @@ private const val POOL_WORD = "pool"
 private const val ELIMINATION_WORD = "elimination"
 
 internal fun Tournament.toText(): String = (
-    listOf(TOURNAMENT_WORD) + names.map { "name $it" } +
+    listOf(TOURNAMENT_WORD + mark?.let { " $it" }.orEmpty()) + names.map { "name $it" } +
         pools.flatMap { listOf(POOL_WORD, it.toText()) } +
         elimination?.let { elimination ->
             listOf(ELIMINATION_WORD, "${elimination.onScoreboard ?: "-"}") +
@@ -89,19 +105,22 @@ internal fun Tournament.toText(): String = (
     ).joinToString("\n")
 
 /** The tournament [toText] wrote, or null for no tournament: for no text, a pool's text, or text that is not such a tournament, as one a later release saved may not be. */
-internal fun tournamentFromText(text: String?): Tournament? = if (text?.startsWith("$TOURNAMENT_WORD\n") != true) {
+internal fun tournamentFromText(text: String?): Tournament? = if (text == null || !text.startsWith("$TOURNAMENT_WORD\n") && !text.startsWith("$TOURNAMENT_WORD ")) {
     null
 } else {
     readOrNull {
         val (head, eliminationText) = text.split("\n$ELIMINATION_WORD\n").also { require(it.size <= 2) }.let { it[0] to it.getOrNull(1) }
         val parts = head.split("\n$POOL_WORD\n")
-        val names = parts[0].lines().drop(1).map { line -> line.removePrefix("name ").also { require(line.startsWith("name ")) } }
+        val headLines = parts[0].lines()
+        // The builds before the mark wrote the word alone.
+        val mark = headLines[0].split(' ').also { require(it.size <= 2 && it.last().isNotEmpty()) }.getOrNull(1)
+        val names = headLines.drop(1).map { line -> line.removePrefix("name ").also { require(line.startsWith("name ")) } }
         val pools = parts.drop(1).map { requireNotNull(poolFromText(it)) }
         require(pools.size in 2..MOST_POOLS && poolNamesProblem(names, pools.size) == null && names.all { cleanedName(it) == it })
         // As Start tournament dealt them, under the one copy of the settings.
         val settings = pools[0].settings
         require(pools.map { it.names to it.settings } == Tournament.dealt(names, pools.size, settings).pools.map { it.names to settings })
-        Tournament(pools, names).let { tournament -> tournament.copy(elimination = eliminationText?.let { tournament.eliminationFromText(it) }) }
+        Tournament(pools, names, mark = mark).let { tournament -> tournament.copy(elimination = eliminationText?.let { tournament.eliminationFromText(it) }) }
     }
 }
 

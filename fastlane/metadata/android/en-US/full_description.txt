@@ -1,4 +1,4 @@
-HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (HEMA) sparring, operated by a referee on the sideline. It can also run a small tournament on one phone, with no internet connection: pools of three to eight fencers, then an elimination to the final.
+HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (HEMA) sparring, operated by a referee on the sideline. It can also run a small tournament with no internet connection: one pool of three to eight fencers, or two to four pools on one phone or a pool on each of several, then an elimination to the final.
 
 • The display is split into a Red half and a Blue half, each showing that fencer's score. Under Points only, tapping a half awards one point to that fencer; touching and holding it deducts one.
 • The referee chooses a ruleset: Points only, the default, or Nordic 3–2, where the referee enters each fencer's hit for an exchange and the scoreboard works out the points. The referee can also create rulesets of their own, with their own hit values, bout length and point cap.

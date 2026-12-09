@@ -1,6 +1,6 @@
 # HEMA Scorepad
 
-HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a referee on the sideline. It can also run a small tournament on one phone, with no internet connection: pools of three to eight fencers, then an elimination to the final.
+HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a referee on the sideline. It can also run a small tournament with no internet connection: one pool of three to eight fencers, or two to four pools on one phone or a pool on each of several, then an elimination to the final.
 
 ## Language
 
@@ -71,6 +71,10 @@ _Avoid_: Mode, scoring type, method
 **Shared ruleset**:
 The text a referee sends to share a custom ruleset with another device, and that the other device adds by paste. It holds the ruleset only. A ruleset with hit points, double rules or an exchange limit is shared in a form that releases before them refuse as needing a newer release.
 _Avoid_: Ruleset code, ruleset file
+
+**Shared pool**:
+The text a referee sends to hand one pool of a tournament to another scoreboard, or to hand its scores back.
+_Avoid_: pool code, pool file
 
 **Last exchange**:
 The final exchange of a bout, called by the referee when ten seconds remain on the bout timer, or the time a custom ruleset sets, 15 or 20 seconds, or that long before the bout length when it counts up. It is fought to its finish, whether that comes before or after the timer reaches zero.
@@ -285,7 +289,7 @@ A fencer leaving an open pool before it ends, by the referee's choice. The withd
 _Avoid_: Retire, drop out, forfeit, abandon, scratch
 
 **Tournament**:
-Two to four pools run together on one device, followed by an elimination: the fencers are dealt into the pools at the start and ranked across them in the ranking, and the top of the ranking go on to the elimination.
+Two to four pools run together, followed by an elimination: the fencers are dealt into the pools at the start and ranked across them in the ranking, and the top of the ranking go on to the elimination.
 _Avoid_: Competition, event
 
 **Elimination**:

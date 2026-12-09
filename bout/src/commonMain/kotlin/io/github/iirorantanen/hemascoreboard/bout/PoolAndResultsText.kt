@@ -2,6 +2,9 @@ package io.github.iirorantanen.hemascoreboard.bout
 
 // The words of the pool and of Results, here so both UIs use the same ones.
 
+/** The line under the title of a pool of a tournament that is with another scoreboard ([Pool.handedOver]). */
+const val HANDED_OVER_NOTE = "With another scoreboard"
+
 /** The bout at [place] in the bout order, as its accessible names give it: "Anna against Bertil". */
 fun Pool.pairText(place: Int): String = order[place].let { "${it.getValue(Fencer.RED)} against ${it.getValue(Fencer.BLUE)}" }
 
