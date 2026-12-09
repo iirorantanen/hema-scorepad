@@ -385,12 +385,12 @@ fun showScreen(scoreboard: Scoreboard) {
 }
 
 /**
- * While the [scoreboard]'s pools are open, the controls the bout rules then ignore are unavailable: those of the ruleset,
- * the bout length, the point cap and doubles, and the names of a pool or elimination bout on the scoreboard.
+ * While the [scoreboard]'s settings are fixed, as for an open pool, the controls the bout rules then ignore are unavailable:
+ * simple mode, those of the ruleset, the bout length, the point cap and doubles; and the names while they are fixed, as
+ * for a pool or elimination bout on the scoreboard.
  */
 private fun draw(bout: BoutState, scoreboard: Scoreboard) {
-    val pools = scoreboard.pools
-    val pool = pools.firstOrNull { it.onScoreboard != null }
+    val pool = scoreboard.pools.firstOrNull { it.onScoreboard != null }
     val hits = bout.settings.ruleset.hits
     // Under hit points a deduction takes a hit point.
     val point = if (bout.settings.ruleset.hitPoints) "a hit point" else "a point"
@@ -466,11 +466,11 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         hidden = next == null
         if (next != null) setAttribute("aria-label", "Record the score and open the next bout, $next")
     }
-    val fixed = pools.isNotEmpty()
-    element("bout-note").hidden = !bout.begun || fixed
-    element("pool-note").apply {
-        hidden = !fixed
-        textContent = "Fixed for the ${if (pools.size > 1) "tournament" else "pool"} until it ends."
+    val fixed = scoreboard.settingsFixed
+    val note = scoreboard.settingsNote
+    element("bout-note").apply {
+        hidden = note == null
+        textContent = note.orEmpty()
     }
     element("result-note").hidden = !bout.begun
     val fixedControls = listOf("simple-mode-switch", "new-ruleset", "edit-ruleset", "bout-length-switch", "bout-length-down", "bout-length-up", "point-cap-switch", "point-cap-down", "point-cap-up", "doubles-switch")

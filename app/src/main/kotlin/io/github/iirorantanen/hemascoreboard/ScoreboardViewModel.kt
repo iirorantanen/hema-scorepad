@@ -65,6 +65,14 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var namesFixed by mutableStateOf(scoreboard.namesFixed)
         private set
 
+    /** Whether a pool or tournament fixes the settings of its start, as Compose state. */
+    var settingsFixed by mutableStateOf(scoreboard.settingsFixed)
+        private set
+
+    /** The note under the Bout heading of the settings, or null, as Compose state. */
+    var settingsNote by mutableStateOf(scoreboard.settingsNote)
+        private set
+
     /** The fencer Record or Next bout asks whether to withdraw, or null, as Compose state. */
     var withdrawalAsked by mutableStateOf(scoreboard.withdrawalAsked)
         private set
@@ -75,6 +83,8 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         canRecordScore = scoreboard.canRecordScore
         needsWinner = scoreboard.needsWinner
         namesFixed = scoreboard.namesFixed
+        settingsFixed = scoreboard.settingsFixed
+        settingsNote = scoreboard.settingsNote
         withdrawalAsked = scoreboard.withdrawalAsked
     }
 
@@ -178,6 +188,8 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     fun leaveForeground() {
         bout = scoreboard.leaveForeground()
+        // A timer stopped before it counted leaves the bout not begun, which changes the note under Bout.
+        settingsNote = scoreboard.settingsNote
         judges.leaveForeground()
         stopFrames()
     }
