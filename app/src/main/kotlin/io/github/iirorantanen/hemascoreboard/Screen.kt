@@ -68,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -84,6 +85,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -113,6 +115,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -188,6 +191,7 @@ import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withWay
 import io.github.iirorantanen.hemascoreboard.bout.withdrawText
+import kotlin.math.floor
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -335,10 +339,13 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
         // A screen reader meets the bout in display order, whatever the order of composition: the row of Double, the score
         // areas, Confirm, then each half's zones, left before right (traversalIndex).
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).semantics { isTraversalGroup = true }) {
+            // Each score area's width in pixels. Both scores fit the narrower, so they stay level: the row gives one half a
+            // pixel more where its width is odd, and in portrait that pixel can decide the score's size (#117).
+            val scoreWidths = remember { mutableStateMapOf<Fencer, Int>() }
             Row(Modifier.fillMaxSize()) {
-                Half(left, WindowInsetsSides.Start, bout, flash, onAction)
+                Half(left, WindowInsetsSides.Start, bout, flash, scoreWidths, onAction)
                 Box(Modifier.width(2.dp).fillMaxHeight().background(palette.divider))
-                Half(right, WindowInsetsSides.End, bout, flash, onAction)
+                Half(right, WindowInsetsSides.End, bout, flash, scoreWidths, onAction)
             }
             // Between the halves, on the line between the scores and the zones, so it covers no zone. A judge's shows also
             // with no hit entered, so a judge who saw nothing can say so.
@@ -2092,11 +2099,19 @@ private fun JudgesLine(bout: BoutState, judges: Map<Int, JudgePlace<*>>, onActio
 
 /**
  * The fencer's half: the score and, under a ruleset with hits, a zone per hit value below it, stacked in the ruleset's
- * order. [outside] is its edge of the display.
+ * order. [outside] is its edge of the display. It puts its score area's width in [scoreWidths], and its score fits the narrowest.
  */
 @Composable
-private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
+private fun RowScope.Half(
+    fencer: Fencer,
+    outside: WindowInsetsSides,
+    bout: BoutState,
+    flash: Signal?,
+    scoreWidths: MutableMap<Fencer, Int>,
+    onAction: (RefereeAction) -> Unit,
+) {
     val score = scoreText(bout.score(fencer))
+    val measurer = rememberTextMeasurer()
     val judging = LocalJudging.current
     // A judge's device shows zones only where the judge's call counts.
     val hits = if (judging && !bout.judgesCall) emptyList() else bout.settings.ruleset.hits
@@ -2127,13 +2142,38 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
             modifier = Modifier.weight(1f).fillMaxWidth(),
             properties = { traversalIndex = 1f },
         ) {
-            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
-                val tall = maxHeight > maxWidth
+            BoxWithConstraints(
+                Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).onSizeChanged { scoreWidths[fencer] = it.width },
+                contentAlignment = Alignment.Center,
+            ) {
+                val density = LocalDensity.current
+                val scoreWidth = scoreWidths.values.minOrNull()?.let { with(density) { it.toDp() } } ?: maxWidth
+                // From the narrower area, so both halves agree, also where the height falls between their widths.
+                val tall = maxHeight > scoreWidth
                 // A score taller than wide fills the width, up to the divider, so it shrinks about its centre to clear the
                 // double and warning controls, and comes no nearer Confirm. A wider one is narrower than its half and centred, clear of them.
                 // The score area's own padding already gives 16dp of the room. The warning control is as tall as the double control.
                 val doubleRoom = if ((bout.settings.doublesOn || warningsOn) && tall) doubleControlHeight - 16.dp else 0.dp
-                val nameStyle = TextStyle(color = palette.onHalf(fencer), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                // The score comes first (#117): the names keep the referee's font size while the score can still be 24sp, as
+                // large as them, and otherwise shrink, down to 8sp, until it can. Both halves have the same height and names, so
+                // both names are one size. A tall area holds the name's line twice, above and below the score. Measured on the
+                // names themselves, as a name in another script can take a font with taller lines.
+                val nameSize = remember(constraints.maxHeight, doubleRoom, tall, density, bout.names) {
+                    fun lineHeight(text: String, size: TextUnit) =
+                        measurer.measure(text, TextStyle(fontSize = size, fontWeight = FontWeight.Bold), softWrap = false, maxLines = 1).size.height
+                    val names = bout.names.values.joinToString(" ")
+                    val room = constraints.maxHeight - 2 * with(density) { doubleRoom.roundToPx() } - lineHeight(score, 24.sp)
+                    (24 downTo 8).map { it.sp }.firstOrNull { (if (tall) 2 else 1) * lineHeight(names, it) <= room } ?: 8.sp
+                }
+                // Auto-size steps in pixels from its least size. The steps of before #117, 8sp apart from 24sp under a name and
+                // 48sp with none, go on down to the smallest above 0, so a score with room is as large as before at every font
+                // scale, and one without shrinks as far as the height needs and is never clipped.
+                val scoreLeast = with(density) {
+                    val step = 8.sp.toPx()
+                    val base = (if (bout.names.isEmpty()) 48.sp else 24.sp).toPx()
+                    (base - step * floor((base - 0.5f) / step)).toSp()
+                }
+                val nameStyle = TextStyle(color = palette.onHalf(fencer), fontSize = nameSize, fontWeight = FontWeight.Bold)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     // On one line above the score. It clears the double and warning controls, which it would otherwise meet at
                     // the top: below them in a tall score area, and beside them in a wide one, which has no height to spare.
@@ -2153,20 +2193,23 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                         )
                     }
                     // Seen on the Compose BOM 2026.11.01 (#120): a score whose room changed kept its old size until its digits
-                    // changed. So a new score text for each room it can have: the area, the name line and Double's room.
-                    key(this@BoxWithConstraints.maxWidth, this@BoxWithConstraints.maxHeight, bout.names, doubleRoom) {
+                    // changed. So a new score text for each room it can have: the area, the name line, Double's room and the
+                    // narrower score area.
+                    key(this@BoxWithConstraints.maxWidth, this@BoxWithConstraints.maxHeight, bout.names, nameSize, doubleRoom, scoreWidth) {
                         BasicText(
                             text = score,
                             modifier = Modifier
                                 .weight(1f, fill = false)
+                                .widthIn(max = scoreWidth)
                                 .padding(vertical = if (bout.names.isEmpty()) doubleRoom else 0.dp)
                                 .semantics { contentDescription = "${fencer.label} $score" },
                             style = TextStyle(color = palette.onHalf(fencer), fontWeight = FontWeight.Bold),
                             // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
-                            // Under a name it may go smaller, as in landscape on a phone, where the zones leave little height.
+                            // It shrinks as far as the height left needs, as in landscape on a phone at a large font size, where
+                            // the name and the zones leave little (scoreLeast).
                             softWrap = false,
                             maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(minFontSize = if (bout.names.isEmpty()) 48.sp else 24.sp, maxFontSize = 400.sp, stepSize = 8.sp),
+                            autoSize = TextAutoSize.StepBased(minFontSize = scoreLeast, maxFontSize = 400.sp, stepSize = 8.sp),
                         )
                     }
                     // As much room below the score as the name takes above it, so in a tall score area the score shrinks
