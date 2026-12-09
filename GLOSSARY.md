@@ -317,7 +317,7 @@ The bout between the semifinals' losers, for third place.
 _Avoid_: Third-place match, small final, repechage
 
 **Placings**:
-The order of a tournament's fencers once the final and the bronze match are recorded: the final's winner and loser, the bronze match's winner and loser, then the others in the order of the ranking.
+The order of a tournament's fencers once the final and the bronze match are recorded: the final's winner and loser, the bronze match's winner and loser, then the fencers out in each earlier round, the latest round first and each round in seed order, then the fencers who did not go on in the order of the ranking. A withdrawn fencer is never placed above a fencer of the elimination.
 _Avoid_: Results, final standings
 
 **Ranking**:

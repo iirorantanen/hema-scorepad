@@ -289,6 +289,31 @@ class EliminationTest {
     }
 
     @Test
+    fun `after places 1 to 4 the placings put the fencers out in a later round first, each round in seed order`() {
+        val scoreboard = tournament(16)
+        scoreboard.startElimination(16)
+        // 16 beats 1 in the Last 16; every other bout is won on Red, by the higher seed.
+        scoreboard.fence(0, 0, 1)
+        (1..15).forEach { scoreboard.fence(it, 1, 0) }
+
+        val quarterfinals = listOf(5, 6, 7, 16)
+        val last16 = listOf(1, 9, 10, 11, 12, 13, 14, 15)
+        assertEquals((listOf(2, 4, 3, 8) + quarterfinals + last16).map { scoreboard.seed(it) }, scoreboard.tournament!!.placings)
+    }
+
+    @Test
+    fun `a withdrawn fencer ranked above a seed is placed after every fencer of the elimination`() {
+        val scoreboard = tournament(10)
+        val ranking = scoreboard.tournament!!.ranking.map { it.row.name }
+        scoreboard.withdraw(ranking[0])
+        scoreboard.startElimination(8)
+        // Every bout won on Red, by the higher seed, so the fencers of the elimination are placed in seed order.
+        (0..7).forEach { scoreboard.fence(it, 1, 0) }
+
+        assertEquals(scoreboard.elimination.seeds + ranking[0] + ranking[9], scoreboard.tournament!!.placings)
+    }
+
+    @Test
     fun `a withdrawn fencer is not seeded nor counted for Fencers going on, and their bouts not counted need no score`() {
         // In a pool of four, a fencer withdrawn before their bouts leaves three of the pool's six bouts not counted.
         val scoreboard = Scoreboard(InMemoryBoutStore()) {}.apply {
