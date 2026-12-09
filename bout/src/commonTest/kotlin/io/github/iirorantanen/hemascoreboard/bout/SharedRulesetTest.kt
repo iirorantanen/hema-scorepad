@@ -197,7 +197,7 @@ class SharedRulesetTest {
     @Test
     fun `a shared ruleset of a newer form is refused with a line saying a newer release is needed`() {
         val bout = withRulesets(fourOne)
-        val text = "Seven, a ruleset for HEMA Scorepad\nHSR7 something a newer release writes"
+        val text = "Eight, a ruleset for HEMA Scorepad\nHSR8 something a newer release writes"
 
         assertEquals(SharedRulesetReading.NeedsNewerRelease, bout.readSharedRuleset(text))
         assertEquals("This ruleset needs a newer release of HEMA Scorepad", bout.readSharedRuleset(text).line)

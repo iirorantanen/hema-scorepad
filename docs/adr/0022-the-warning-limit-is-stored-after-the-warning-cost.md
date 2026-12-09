@@ -16,4 +16,4 @@ A custom ruleset can set a warning limit: a count of a fencer's warnings in a bo
 ## Consequences
 
 - A device that goes back to a release before the warning limit keeps its rulesets and bouts, with no limit; a ruleset it saves again has none. A pool holding a bout lost by one fencer at the limit is no pool there.
-- A later rule can add its words after the three, as these follow ADR 0021's.
+- A later rule can add its words after the three, as these follow ADR 0021's. The warning limit across bouts does, and stores each pool bout's warnings (ADR 0023).

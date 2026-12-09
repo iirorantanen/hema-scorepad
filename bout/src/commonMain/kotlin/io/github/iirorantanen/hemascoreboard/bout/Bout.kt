@@ -180,13 +180,14 @@ data class Settings(
         // every word the builds before it read, and the pause switch and the count-up switch after it, for the same reason.
         // A custom ruleset's exchange limit follows the count-up switch, the last word the builds before it read, and its
         // last-exchange time follows the exchange limit, and its warning cost the time, for the same reason. The clicker
-        // switch is last, after the warning cost, for the same reason, and a custom ruleset's warning limit after it.
+        // switch is last, after the warning cost, for the same reason, and a custom ruleset's warning limit after it, then
+        // its warning limit across bouts.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
             (if (builtIn == null) " ${ruleset.toWordsBeforeDoubles()}" else "") + " ${theme.name} $warningsOn" +
             (if (builtIn == null) " ${ruleset.doubleWords()}" else "") + " $simpleModeOn $pauseOn $countUpOn" +
             (if (builtIn == null) " ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()} ${ruleset.warningCostWords()}" else "") + " $clickerOn" +
-            (if (builtIn == null) " ${ruleset.warningLimitWords()}" else "")
+            (if (builtIn == null) " ${ruleset.warningLimitWords()} ${ruleset.warningLimitAcrossBoutsWords()}" else "")
     }
 }
 
@@ -202,11 +203,11 @@ internal fun readSettings(text: String): Settings {
         words.size <= 4 -> Ruleset.POINTS_ONLY
         // Only this release and later write a custom ruleset; its double rules, where written, follow the warnings switch,
         // and its exchange limit, last-exchange time and warning cost, where written, the count-up switch, and its warning
-        // limit, where written, the clicker switch.
+        // limit and warning limit across bouts, where written, the clicker switch.
         words[4] == "CUSTOM" -> readRuleset(
             words.subList(9, themeAt) + words.drop(themeAt + 2).take(DOUBLE_RULE_WORDS) +
                 words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(wordsAfterCountUp) +
-                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3 + wordsAfterCountUp + 1).take(WARNING_LIMIT_WORDS),
+                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3 + wordsAfterCountUp + 1).take(WARNING_LIMIT_WORDS + WARNING_LIMIT_ACROSS_BOUTS_WORDS),
         )
         else -> Ruleset.builtIn.getValue(words[4])
     }
@@ -392,6 +393,11 @@ data class BoutState(
      * judge's device sees the exchange end. Not written out.
      */
     val exchange: Int = 0,
+    /**
+     * For a pool bout, each fencer's warnings stored with the other recorded bouts of their pool that count, which the
+     * Scoreboard sets; empty for a plain bout. Not written out.
+     */
+    val otherBoutsWarnings: Map<Fencer, Int> = emptyMap(),
 ) {
     /**
      * The rulesets the referee can choose: the built-in ones, then the custom ones in the order created, then the chosen
@@ -554,11 +560,24 @@ data class BoutState(
         settings.ruleset.exchangeLimitOn && log.count { it.double || it.hits.isNotEmpty() || it.calls.isNotEmpty() } >= settings.ruleset.exchangeLimit
 
     /**
-     * With the warnings switch on, the fencer's warnings in the point log have reached the ruleset's warning limit: the bout
-     * has ended, lost by them.
+     * With the warnings switch on, the fencer's warnings in the point log have reached the ruleset's warning limit, or in a
+     * pool bout, with their [otherBoutsWarnings], its warning limit across bouts: the bout has ended, lost by them.
      */
     fun reachedWarningLimit(fencer: Fencer): Boolean =
-        settings.warningsOn && settings.ruleset.warningLimitOn && warnings(fencer) >= settings.ruleset.warningLimit
+        settings.warningsOn && (settings.ruleset.warningLimitOn && warnings(fencer) >= settings.ruleset.warningLimit || reachedWarningLimitAcrossBouts(fencer))
+
+    /**
+     * With the warnings switch on, a warning of the pool bout's has brought the fencer's warnings to the warning limit across bouts.
+     * A fencer kept in at the limit fences their next bout until its first warning.
+     */
+    internal fun reachedWarningLimitAcrossBouts(fencer: Fencer): Boolean = settings.warningsOn &&
+        settings.ruleset.warningLimitAcrossBoutsOn &&
+        warnings(fencer) > 0 &&
+        otherBoutsWarnings[fencer]?.let { it + warnings(fencer) >= settings.ruleset.warningLimitAcrossBouts } == true
+
+    /** The fencer reached a warning limit that disqualifies: the limit across bouts, or the warning limit under "Disqualified". */
+    internal fun disqualified(fencer: Fencer): Boolean =
+        reachedWarningLimitAcrossBouts(fencer) || settings.ruleset.warningLimitDisqualifies && reachedWarningLimit(fencer)
 
     /** Either fencer has reached the warning limit. */
     private val anyAtWarningLimit: Boolean get() = Fencer.entries.any(::reachedWarningLimit)
@@ -853,9 +872,18 @@ data class BoutState(
     }
 
     // A fresh state under the [chosen] settings in effect, so nothing else can carry over; only the side arrangement, the
-    // names, the custom rulesets, the judges connected and the count of exchanges are kept.
-    private fun fresh(chosen: Settings, names: Map<Fencer, String> = this.names) =
-        BoutState(chosen.inEffect, chosen, sidesSwapped = sidesSwapped, names = names, customRulesets = customRulesets, judges = judges, exchange = exchange)
+    // names, the custom rulesets, the judges connected and the count of exchanges are kept, and with the names the pool's
+    // earlier warnings.
+    private fun fresh(chosen: Settings, names: Map<Fencer, String> = this.names) = BoutState(
+        chosen.inEffect,
+        chosen,
+        sidesSwapped = sidesSwapped,
+        names = names,
+        customRulesets = customRulesets,
+        judges = judges,
+        exchange = exchange,
+        otherBoutsWarnings = otherBoutsWarnings.takeIf { names == this.names }.orEmpty(),
+    )
 
     /** Time has passed. The bout never reads a clock; the caller says how much. */
     fun elapse(elapsed: Duration): BoutUpdate {

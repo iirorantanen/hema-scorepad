@@ -60,6 +60,7 @@ import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
@@ -632,6 +633,9 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("ruleset-warning-limit-switch").onchange = { edit(draft.copy(warningLimitOn = !draft.warningLimitOn)) }
     element("warning-limit-loses").onchange = { edit(draft.copy(warningLimitDisqualifies = false)) }
     element("warning-limit-disqualified").onchange = { edit(draft.copy(warningLimitDisqualifies = true)) }
+    element("ruleset-warning-limit-across-bouts-down").onclick = { edit(draft.stepped(warningLimitAcrossBoutsSteps = -1)) }
+    element("ruleset-warning-limit-across-bouts-up").onclick = { edit(draft.stepped(warningLimitAcrossBoutsSteps = 1)) }
+    element("ruleset-warning-limit-across-bouts-switch").onchange = { edit(draft.copy(warningLimitAcrossBoutsOn = !draft.warningLimitAcrossBoutsOn)) }
     element("ruleset-bout-length-down").onclick = { edit(draft.stepped(boutLengthSteps = -1)) }
     element("ruleset-bout-length-up").onclick = { edit(draft.stepped(boutLengthSteps = 1)) }
     element("ruleset-bout-length-switch").onchange = { edit(draft.copy(timerOn = !draft.timerOn)) }
@@ -946,7 +950,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                         setAttribute("aria-label", "Place ${index + 1}, ${row.name}, $note" + if (row.counted) "" else ", bouts not counted")
                         textContent = "${index + 1}. ${row.name}"
                         appendElement("span") {
-                            className = "note withdrawn"
+                            className = "note under-name"
                             textContent = note
                         }
                     }
@@ -1034,9 +1038,9 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                     setAttribute("scope", "row")
                     textContent = row.name
                     row.noteText()?.let { note ->
-                        setAttribute("aria-label", "${row.name}, withdrawn" + if (row.counted) "" else ", bouts not counted")
+                        setAttribute("aria-label", row.nameText() + if (row.counted) "" else ", bouts not counted")
                         appendElement("span") {
-                            className = "note withdrawn"
+                            className = "note under-name"
                             textContent = note
                         }
                     }
@@ -1334,6 +1338,10 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     element("ruleset-warning-limit-choice").hidden = !draft.warningLimitOn
     (element("warning-limit-loses") as HTMLInputElement).checked = !draft.warningLimitDisqualifies
     (element("warning-limit-disqualified") as HTMLInputElement).checked = draft.warningLimitDisqualifies
+    drawSetting("ruleset-warning-limit-across-bouts", draft.warningLimitAcrossBoutsOn, draft.warningLimitAcrossBoutsText)
+    element("ruleset-warning-limit-across-bouts-switch").setAttribute("aria-label", "Warning limit across bouts, ${draft.warningLimitAcrossBoutsText}")
+    (element("ruleset-warning-limit-across-bouts-down") as HTMLButtonElement).disabled = draft.warningLimitAcrossBouts == WARNING_LIMITS.first
+    (element("ruleset-warning-limit-across-bouts-up") as HTMLButtonElement).disabled = draft.warningLimitAcrossBouts == WARNING_LIMITS.last
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
     drawSteps("ruleset-bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
     // Shown whatever the bout length's switch, as the ruleset keeps the time either way.

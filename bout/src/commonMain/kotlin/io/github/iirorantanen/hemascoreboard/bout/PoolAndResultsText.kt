@@ -7,13 +7,14 @@ fun Pool.pairText(place: Int): String = order[place].let { "${it.getValue(Fencer
 
 /**
  * The recorded score of the bout at [place]: "4–2", or "4–2, lost by both" for a bout [Pool.lostByBoth], and for a bout
- * [Pool.lostBy] one fencer "4–2, lost by Anna", or "4–2, Anna disqualified" where the pool's warning limit disqualifies;
- * null when none is recorded.
+ * [Pool.lostBy] one fencer "4–2, lost by Anna", or "4–2, Anna disqualified" where the pool's warning limit disqualifies
+ * or the bout was lost at the warning limit across bouts; null when none is recorded.
  */
 fun Pool.recordedText(place: Int): String? = scores[place]?.let { score ->
+    val disqualified = settings.ruleset.warningLimitDisqualifies || lostAcrossBouts(place)
     Fencer.entries.joinToString("–") { "${score.getValue(it)}" } + when (place) {
         in lostByBoth -> ", lost by both"
-        in lostBy -> order[place].getValue(lostBy.getValue(place)).let { if (settings.ruleset.warningLimitDisqualifies) ", $it disqualified" else ", lost by $it" }
+        in lostBy -> order[place].getValue(lostBy.getValue(place)).let { if (disqualified) ", $it disqualified" else ", lost by $it" }
         else -> ""
     }
 }
@@ -28,15 +29,20 @@ private const val WARNING_LIMIT_BOTH_NOTE = "\nLost by both: the warning limit w
 private fun warningLimitNote(name: String, ruleset: Ruleset) =
     if (ruleset.warningLimitDisqualifies) "\n$name disqualified: the warning limit was reached." else "\nLost by $name: the warning limit was reached."
 
+/** The line the questions that record a pool bout's score add when [name] alone reached the warning limit across bouts. */
+private fun acrossBoutsNote(name: String) = "\n$name disqualified: the warning limit across bouts was reached."
+
 /**
  * The body of the "Record the score?" question for a pool bout, which has both names: "Anna 1 – Bertil 0", and a line
- * more when the bout ended at the double limit or the warning limit.
+ * more when the bout ended at the double limit, the warning limit or the warning limit across bouts.
  */
 fun BoutState.recordText(): String =
     Fencer.entries.joinToString(" – ") { "${names.getValue(it)} ${score(it)}" } + when {
         reachedDoubleLimit -> DOUBLE_LIMIT_NOTE
         lostByBoth -> WARNING_LIMIT_BOTH_NOTE
-        else -> lostAtWarningLimit?.let { warningLimitNote(names.getValue(it), settings.ruleset) }.orEmpty()
+        else -> lostAtWarningLimit?.let {
+            if (reachedWarningLimitAcrossBouts(it)) acrossBoutsNote(names.getValue(it)) else warningLimitNote(names.getValue(it), settings.ruleset)
+        }.orEmpty()
     }
 
 /**
@@ -48,7 +54,7 @@ fun Pool.deleteText(place: Int): String = scores.getValue(place).let { score ->
     // the pool does not store which limit it was; store it if a ruleset with both limits makes that matter.
     val lost = when (place) {
         in lostByBoth -> if (settings.ruleset.warningLimitOn && !settings.ruleset.doubleLimitOn) WARNING_LIMIT_BOTH_NOTE else DOUBLE_LIMIT_NOTE
-        in lostBy -> warningLimitNote(order[place].getValue(lostBy.getValue(place)), settings.ruleset)
+        in lostBy -> order[place].getValue(lostBy.getValue(place)).let { if (lostAcrossBouts(place)) acrossBoutsNote(it) else warningLimitNote(it, settings.ruleset) }
         else -> ""
     }
     Fencer.entries.joinToString(" – ") { "${order[place].getValue(it)} ${score.getValue(it)}" } +
@@ -71,8 +77,15 @@ fun Pool.nextBoutText(bout: BoutState): String? = nextBout(bout.begun)?.let { pl
 /** "Not counted", in place of a recorded score in the bout order, for the bout at [place] when it does not [Pool.counts]. */
 fun Pool.notCountedText(place: Int): String? = "Not counted".takeUnless { counts(place) }
 
-/** The note under the name of a withdrawn fencer's row of the pool table, "Withdrawn"; null for a fencer still in. */
-fun PoolRow.noteText(): String? = "Withdrawn".takeIf { withdrawn }
+/**
+ * The note under the name in a row of the pool table: "Withdrawn" for a withdrawn fencer, the count of [PoolRow.warnings]
+ * above 0, "2 warnings", or both, "Withdrawn, 2 warnings"; null for neither.
+ */
+fun PoolRow.noteText(): String? =
+    listOfNotNull("Withdrawn".takeIf { withdrawn }, warningCountText(warnings).takeIf { warnings > 0 }).joinToString(", ").ifEmpty { null }
+
+/** The name of a row of the pool table, as a screen reader says it: "Anna", "Anna, withdrawn", "Anna, withdrawn, 2 warnings". */
+fun PoolRow.nameText(): String = listOfNotNull(name, noteText()?.lowercase()).joinToString(", ")
 
 /** The note under the name in a row of the ranking: "Pool A", or "Pool B, withdrawn" for a withdrawn fencer. */
 fun RankingRow.noteText(): String = "Pool $pool" + if (row.withdrawn) ", withdrawn" else ""
