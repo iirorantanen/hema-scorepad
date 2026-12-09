@@ -10,8 +10,8 @@ on:
   # 23:17 UTC, an hour before Triage ticket, which can then triage the stub the same night when nothing older waits.
   # GitHub disables the schedule of a public repository after 60 days with no activity in the repository.
   schedule:
-  #  - cron: "17 23 * * *"
-   - cron: "7 * * * *"
+    - cron: "17 23 * * *"
+   #- cron: "7 * * * *"
   workflow_dispatch:
 
 # One run at a time, so two runs never propose the same idea. A second run waits.
