@@ -38,7 +38,17 @@ internal fun BoutState.result(now: Instant) = Result(
 // then for hit points HIT_POINTS_WORD, which v1.8 leaves unread, showing the hit points left as scores (ADR 0015),
 // then with warnings on WARNINGS_WORD and Red's and Blue's counts, as in "warnings:1,0", which v1.8 also leaves unread (ADR 0017).
 
-private const val WARNINGS_WORD = "warnings:"
+internal const val WARNINGS_WORD = "warnings:"
+
+/** The [WARNINGS_WORD] word of Red's and Blue's [counts], as in "warnings:1,0". */
+internal fun warningsWord(counts: Map<Fencer, Int>): String = WARNINGS_WORD + Fencer.entries.joinToString(",") { "${counts.getValue(it)}" }
+
+/** Red's and Blue's counts of a [warningsWord]; throws for a word that is not one. */
+internal fun warningCounts(word: String): Map<Fencer, Int> {
+    val counts = word.removePrefix(WARNINGS_WORD).split(',').map(String::toInt)
+    require(counts.size == Fencer.entries.size)
+    return Fencer.entries.zip(counts).toMap()
+}
 
 internal fun List<Result>.toText(): String = joinToString("\n") { result ->
     (
@@ -48,7 +58,7 @@ internal fun List<Result>.toText(): String = joinToString("\n") { result ->
             Fencer.entries.map { result.names[it].orEmpty() } +
             listOfNotNull(
                 HIT_POINTS_WORD.takeIf { result.hitPoints },
-                result.warnings?.let { counts -> WARNINGS_WORD + Fencer.entries.joinToString(",") { "${counts.getValue(it)}" } },
+                result.warnings?.let(::warningsWord),
             )
         ).joinToString("\t")
 }
@@ -72,11 +82,7 @@ internal fun resultsFromText(text: String?): List<Result> = if (text.isNullOrEmp
                 hitPoints = words.getOrNull(7) == HIT_POINTS_WORD,
                 // A warnings word this release cannot read gives no counts, and the rest of the line is still read.
                 warnings = words.drop(7).firstOrNull { it.startsWith(WARNINGS_WORD) }?.let { word ->
-                    readOrNull {
-                        val counts = word.removePrefix(WARNINGS_WORD).split(',').map(String::toInt)
-                        require(counts.size == Fencer.entries.size)
-                        Fencer.entries.zip(counts).toMap()
-                    }
+                    readOrNull { warningCounts(word) }
                 },
             )
         }

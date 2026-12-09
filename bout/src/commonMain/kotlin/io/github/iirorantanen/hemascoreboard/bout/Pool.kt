@@ -42,7 +42,8 @@ fun renameProblem(pools: List<Pool>, index: Int, names: List<String>): String? =
 
 /**
  * A fencer's line in the pool table: bouts won, tied and lost, and points scored and received; whether the fencer is
- * [withdrawn], and whether their bouts are [counted], which they are not for a withdrawn fencer with a bout not recorded.
+ * [withdrawn], and whether their bouts are [counted], which they are not for a withdrawn fencer with a bout not recorded;
+ * and under a ruleset with the warning limit across bouts on, the fencer's count of [warnings] across bouts, else 0.
  */
 data class PoolRow(
     val name: String,
@@ -53,6 +54,7 @@ data class PoolRow(
     val received: Int,
     val withdrawn: Boolean = false,
     val counted: Boolean = true,
+    val warnings: Int = 0,
 )
 
 /**
@@ -77,6 +79,13 @@ data class Pool internal constructor(
     val onScoreboard: Int? = null,
     /** The fencers the referee withdrew from the pool. */
     val withdrawn: Set<String> = emptySet(),
+    /**
+     * Each fencer's warnings in each recorded bout fenced with warnings on, by its place in the [order], where the ruleset
+     * has the warning limit across bouts on.
+     */
+    val warnings: Map<Int, Map<Fencer, Int>> = emptyMap(),
+    /** The warnings standing in the point log of the bout [onScoreboard], by name, which the Scoreboard sets. Not written out. */
+    internal val scoreboardWarnings: Map<String, Int> = emptyMap(),
 ) {
     /** Each bout of the pool, the fencers' names on Red and Blue. */
     val order: List<Map<Fencer, String>> = boutOrders.getValue(names.size).split(' ').map { pair ->
@@ -103,6 +112,41 @@ data class Pool internal constructor(
      * recorded, as the maintainer ruled on #158. Worked out from the recorded scores each time.
      */
     fun counts(place: Int): Boolean = order[place].values.all { it !in withdrawn || allRecorded(it) }
+
+    // [name]'s side in the bout at [place], or null where they do not fence it.
+    private fun sideOf(name: String, place: Int): Fencer? = Fencer.entries.firstOrNull { order[place][it] == name }
+
+    // [name]'s warnings stored with the recorded bouts that count, other than the one at [except].
+    private fun storedWarnings(name: String, except: Int?): Int =
+        warnings.filterKeys { it != except && counts(it) }.entries.sumOf { (place, counts) -> sideOf(name, place)?.let(counts::getValue) ?: 0 }
+
+    /**
+     * Each fencer of the bout at [place]'s warnings stored with the pool's other recorded bouts that count, where the
+     * ruleset has the warning limit across bouts on; else none.
+     */
+    internal fun otherBoutsWarnings(place: Int): Map<Fencer, Int> =
+        if (settings.ruleset.warningLimitAcrossBoutsOn) order[place].mapValues { storedWarnings(it.value, except = place) } else emptyMap()
+
+    /**
+     * [name]'s count across bouts: their warnings stored with the recorded bouts that count, a bout on the scoreboard
+     * leaving its own out, and the [scoreboardWarnings].
+     */
+    private fun countAcrossBouts(name: String): Int = storedWarnings(name, except = onScoreboard) + (scoreboardWarnings[name] ?: 0)
+
+    /**
+     * Whether the bout at [place], lost by one fencer, was lost at the warning limit across bouts: under a ruleset with it
+     * on, where the warning limit within the bout did not end it, or where the fencer's count across bouts has reached it.
+     */
+    internal fun lostAcrossBouts(place: Int): Boolean {
+        val ruleset = settings.ruleset
+        val name = order[place].getValue(lostBy[place] ?: return false)
+        val all = storedWarnings(name, except = null)
+        // The fencer's warnings in this bout, as stored with it.
+        val endedInBout = ruleset.warningLimitOn && all - storedWarnings(name, except = place) >= ruleset.warningLimit
+        // shortcut: the pool stores no order of recording, so a bout the warning limit ended reads as at the limit across bouts
+        // once the fencer's count reaches it in any bout; store the order if both limits on with "Loses the bout" makes that matter.
+        return ruleset.warningLimitAcrossBoutsOn && (!endedInBout || all >= ruleset.warningLimitAcrossBouts)
+    }
 
     /**
      * A row per fencer, from the recorded scores that [counts] only: a bout [lostByBoth] is lost by both fencers, a bout
@@ -133,6 +177,7 @@ data class Pool internal constructor(
                 received = fenced.sumOf { it.second },
                 withdrawn = name in withdrawn,
                 counted = name !in withdrawn || allRecorded(name),
+                warnings = if (settings.ruleset.warningLimitAcrossBoutsOn) countAcrossBouts(name) else 0,
             )
         }.sortedWith(compareBy<PoolRow> { !it.counted }.thenByDescending { it.won }.thenByDescending { it.scored - it.received }.thenByDescending { it.scored })
 }
@@ -140,8 +185,9 @@ data class Pool internal constructor(
 // The settings of the pool's start on the first line, then the place of the bout on the scoreboard or "-", a line
 // "name <name>" per fencer in the order entered, and a line "score <place> <red> <blue>" per recorded score, with
 // " lost" at its end for a bout lost by both, or " red" or " blue" for a bout lost by that fencer at the warning limit, so
-// a pool with none reads in a release that does not know the words (ADR 0022); then a line "withdrawn <name>" per fencer
-// withdrawn, in the order entered, so a pool with none is stored as before.
+// a pool with none reads in a release that does not know the words (ADR 0022), and last, for a bout with [Pool.warnings],
+// "warnings:<red>,<blue>", in a result's form (ADR 0017, ADR 0023); then a line "withdrawn <name>" per fencer withdrawn, in
+// the order entered, so a pool with none is stored as before.
 
 private const val LOST_WORD = "lost"
 private const val WITHDRAWN_WORD = "withdrawn"
@@ -160,7 +206,7 @@ internal fun Pool.toText(): String = (
                 in lostByBoth -> " $LOST_WORD"
                 in lostBy -> " ${lostBy.getValue(place).lostWord}"
                 else -> ""
-            }
+            } + warnings[place]?.let { " ${warningsWord(it)}" }.orEmpty()
         } +
         names.filter { it in withdrawn }.map { "$WITHDRAWN_WORD $it" }
     ).joinToString("\n")
@@ -175,19 +221,27 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
         val (withdrawnLines, scoreLines) = otherLines.partition { it.startsWith("$WITHDRAWN_WORD ") }
         val names = nameLines.map { it.removePrefix("name ") }
         require(poolNamesProblem(names) == null && names.all { cleanedName(it) == it })
-        // By place, the last line of a place standing for its score and who lost it alike.
+        // By place, the last line of a place standing for its score, who lost it and its warnings alike: its words without
+        // the warnings, and the warnings, where its last word holds them.
         val lostBy = Fencer.entries.associateBy { it.lostWord }
         val recorded = scoreLines.map { line ->
-            line.split(' ').also { require(it[0] == "score" && (it.size == 4 || it.size == 5 && (it[4] == LOST_WORD || it[4] in lostBy))) }
-        }.associateBy { it[1].toInt() }
+            val all = line.split(' ')
+            val counts = all.last().takeIf { it.startsWith(WARNINGS_WORD) }?.let(::warningCounts)
+            require(counts?.values.orEmpty().all { it >= 0 })
+            val words = if (counts == null) all else all.dropLast(1)
+            require(words[0] == "score" && (words.size == 4 || words.size == 5 && (words[4] == LOST_WORD || words[4] in lostBy)))
+            words to counts
+        }.associateBy { it.first[1].toInt() }
+        val words = recorded.mapValues { it.value.first }
         Pool(
             names,
             readSettings(lines[0]),
-            scores = recorded.mapValues { (_, words) -> mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt()) },
-            lostByBoth = recorded.filterValues { it.getOrNull(4) == LOST_WORD }.keys,
-            lostBy = recorded.mapNotNull { (place, words) -> words.getOrNull(4)?.let(lostBy::get)?.let { place to it } }.toMap(),
+            scores = words.mapValues { (_, words) -> mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt()) },
+            lostByBoth = words.filterValues { it.getOrNull(4) == LOST_WORD }.keys,
+            lostBy = words.mapNotNull { (place, words) -> words.getOrNull(4)?.let(lostBy::get)?.let { place to it } }.toMap(),
             onScoreboard = lines[1].takeIf { it != "-" }?.toInt(),
             withdrawn = withdrawnLines.map { it.removePrefix("$WITHDRAWN_WORD ") }.toSet(),
+            warnings = recorded.mapNotNull { (place, line) -> line.second?.let { place to it } }.toMap(),
         ).also { pool ->
             require((pool.scores.keys + listOfNotNull(pool.onScoreboard)).all { it in pool.order.indices })
             // Withdrawn while more than two were in, so at least two stay.

@@ -333,8 +333,8 @@ dialog button:disabled { color: var(--disabled); }
 .pool-bout.fixed:disabled { color: var(--text); }
 #placings { margin-top: 8px; border-collapse: collapse; }
 #placings th { padding: 4px 0; font-weight: normal; text-align: start; overflow-wrap: anywhere; }
-/* Under the name of a withdrawn fencer in the pool table, and of each fencer in the ranking. */
-.withdrawn { display: block; }
+/* Under the name of a fencer in the pool table, withdrawn or with warnings counted across bouts, and of each fencer in the ranking. */
+.under-name { display: block; }
 /* Edit names, Withdraw a fencer, End pool and Close wrap on a narrow phone, Close at the end. */
 #pool-dialog form { flex-wrap: wrap; }
 /* A fencer in Withdraw a fencer, the full width. */
