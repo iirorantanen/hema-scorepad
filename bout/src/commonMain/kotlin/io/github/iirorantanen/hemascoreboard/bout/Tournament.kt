@@ -39,7 +39,11 @@ data class Tournament internal constructor(
     val goingOnChoices: List<Int> get() = ranking.count { !it.row.withdrawn }.let { fencers -> ELIMINATION_SIZES.filter { it <= fencers } }
 
     /** The elimination of the top [count] of the ranking, leaving out withdrawn fencers, seeded in its order. */
-    internal fun eliminationOf(count: Int) = Elimination(ranking.filterNot { it.row.withdrawn }.map { it.row.name }.take(count))
+    internal fun eliminationOf(count: Int) = eliminationOf(ranking.filterNot { it.row.withdrawn }.map { it.row.name }.take(count))
+
+    /** The elimination of [seeds], under the pools' ruleset, carrying each fencer's count across the bouts of their pool. */
+    internal fun eliminationOf(seeds: List<String>) =
+        Elimination(seeds, pools[0].settings.ruleset, pools.flatMap { it.table }.associate { it.name to it.warnings })
 
     /**
      * Every fencer of the tournament, once the final and the bronze match have a recorded score: the final's winner and
@@ -66,7 +70,9 @@ data class Tournament internal constructor(
 // "tournament" on the first line, so a release that reads only a pool reads no pool, then a line "name <name>" per
 // fencer in the order entered, then per pool a line "pool" and its pool text. Once the elimination has started, a line
 // "elimination", the place of its bout on the scoreboard or "-", a line "seed <name>" per seed from seed 1, and a line
-// "score <place> <red> <blue>" per recorded score. No line of a pool text is "pool" or "elimination".
+// "score <place> <red> <blue>" per recorded score, with " red" or " blue" for a bout lost by that fencer at a warning
+// limit, and last, for a bout with [Elimination.warnings], "warnings:<red>,<blue>", as a pool bout's (ADR 0022, ADR 0023).
+// No line of a pool text is "pool" or "elimination".
 
 private const val TOURNAMENT_WORD = "tournament"
 private const val POOL_WORD = "pool"
@@ -78,7 +84,7 @@ internal fun Tournament.toText(): String = (
         elimination?.let { elimination ->
             listOf(ELIMINATION_WORD, "${elimination.onScoreboard ?: "-"}") +
                 elimination.seeds.map { "seed $it" } +
-                elimination.scores.map { (place, score) -> "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" }
+                elimination.scores.map { (place, score) -> scoreLine(place, score, elimination.lostBy[place]?.lostWord, elimination.warnings[place]) }
         }.orEmpty()
     ).joinToString("\n")
 
@@ -95,24 +101,30 @@ internal fun tournamentFromText(text: String?): Tournament? = if (text?.startsWi
         // As Start tournament dealt them, under the one copy of the settings.
         val settings = pools[0].settings
         require(pools.map { it.names to it.settings } == Tournament.dealt(names, pools.size, settings).pools.map { it.names to settings })
-        Tournament(pools, names, eliminationText?.let { eliminationFromText(it, names) })
+        Tournament(pools, names).let { tournament -> tournament.copy(elimination = eliminationText?.let { tournament.eliminationFromText(it) }) }
     }
 }
 
-// Throws for text that is not an elimination of [names].
-private fun eliminationFromText(text: String, names: List<String>): Elimination {
+// Throws for text that is not an elimination of the tournament's names.
+private fun Tournament.eliminationFromText(text: String): Elimination {
     val lines = text.lines()
     val (seedLines, scoreLines) = lines.drop(1).partition { it.startsWith("seed ") }
     val seeds = seedLines.map { it.removePrefix("seed ") }
     require(seeds.size in ELIMINATION_SIZES && seeds.distinct() == seeds && names.containsAll(seeds))
-    val scores = scoreLines.associate { line ->
-        val words = line.split(' ').also { require(it.size == 4 && it[0] == "score") }
-        words[1].toInt() to mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt())
-    }
-    return Elimination(seeds, scores, lines[0].takeIf { it != "-" }?.toInt()).also { elimination ->
-        require((scores.keys + listOfNotNull(elimination.onScoreboard)).all { it in seeds.indices })
-        // Recorded only with its two fencers known and a winner.
-        require(scores.all { (place, score) -> elimination.bout(place) != null && score.getValue(Fencer.RED) != score.getValue(Fencer.BLUE) })
+    val recorded = scoreLines.map { readScoreLine(it, lostWords.keys) }.associateBy { it.place }
+    return eliminationOf(seeds).copy(
+        scores = recorded.mapValues { it.value.score },
+        onScoreboard = lines[0].takeIf { it != "-" }?.toInt(),
+        lostBy = recorded.mapNotNull { (place, line) -> lostWords[line.end]?.let { place to it } }.toMap(),
+        warnings = recorded.mapNotNull { (place, line) -> line.warnings?.let { place to it } }.toMap(),
+    ).also { elimination ->
+        require((elimination.scores.keys + listOfNotNull(elimination.onScoreboard)).all { it in seeds.indices })
+        // Recorded only with its two fencers known and a winner: lost by one fencer, or a higher score.
+        require(
+            elimination.scores.all { (place, score) ->
+                elimination.bout(place) != null && (place in elimination.lostBy || score.getValue(Fencer.RED) != score.getValue(Fencer.BLUE))
+            },
+        )
     }
 }
 

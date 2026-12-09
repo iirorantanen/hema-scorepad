@@ -13,7 +13,7 @@ A variant of the Android app that installs as an app of its own. There are two: 
 _Avoid_: Version as a name for an edition, flavour, variant, Play version, free app
 
 **Bout**:
-One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, when the exchanges reach the exchange limit, when a fencer's warnings reach the warning limit or, in a pool, the warning limit across bouts, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap.
+One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, when the exchanges reach the exchange limit, when a fencer's warnings reach the warning limit or, in a pool or an elimination, the warning limit across bouts, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap.
 _Avoid_: Match, fight, round
 
 **Exchange**:
@@ -37,7 +37,7 @@ The number of a fencer's warnings in a bout, set by a custom ruleset, at which t
 _Avoid_: Black card, red card, exclusion
 
 **Warning limit across bouts**:
-The number of a fencer's warnings in their pool's recorded bouts that count, with the pool bout on the scoreboard, set by a custom ruleset, at which the bout ends, lost by that fencer, who is disqualified: the scoreboard asks whether to withdraw them. Only the warnings that stand in each bout's point log count. Those warnings are the fencer's **count across bouts**, which the pool table shows under their name.
+The number of a fencer's warnings in their pool's recorded bouts that count, with the pool bout on the scoreboard, set by a custom ruleset, at which the bout ends, lost by that fencer, who is disqualified: the scoreboard asks whether to withdraw them. Only the warnings that stand in each bout's point log count. Those warnings are the fencer's **count across bouts**, which the pool table shows under their name. In a tournament the count carries into the elimination, where the fencer's elimination bouts, the final and the bronze match add to it.
 _Avoid_: Tournament warning limit, card accumulation, black card
 
 **Exchange limit**:
@@ -137,7 +137,7 @@ One point the referee takes off a fencer's score, recorded in the point log. A s
 _Avoid_: Penalty, minus point, negative point
 
 **Warning**:
-A mark the referee gives one fencer for conduct, outside any exchange, recorded in the point log. It changes no score, except under a custom ruleset whose warnings cost points: each of that fencer's warnings then also takes the points the ruleset sets for that warning, the 1st, the 2nd, the 3rd or each after, or as many hit points, as a deduction does. Under a custom ruleset with a warning limit, the warning that brings a fencer's warnings to it ends the bout (see Warning limit). Under a custom ruleset with a warning limit across bouts, a pool bout's warnings also count towards it (see Warning limit across bouts). The scoreboard records warnings only with the warnings switch on, which is off until the referee switches it on.
+A mark the referee gives one fencer for conduct, outside any exchange, recorded in the point log. It changes no score, except under a custom ruleset whose warnings cost points: each of that fencer's warnings then also takes the points the ruleset sets for that warning, the 1st, the 2nd, the 3rd or each after, or as many hit points, as a deduction does. Under a custom ruleset with a warning limit, the warning that brings a fencer's warnings to it ends the bout (see Warning limit). Under a custom ruleset with a warning limit across bouts, a pool or elimination bout's warnings also count towards it (see Warning limit across bouts). The scoreboard records warnings only with the warnings switch on, which is off until the referee switches it on.
 _Avoid_: Card, caution, penalty
 
 **Point log**:
@@ -289,7 +289,7 @@ Two to four pools run together on one device, followed by an elimination: the fe
 _Avoid_: Competition, event
 
 **Elimination**:
-The bouts after a tournament's pools, in which the top 4, 8 or 16 of the ranking fence in rounds and the winner of each bout goes on, up to the final.
+The bouts after a tournament's pools, in which the top 4, 8 or 16 of the ranking fence in rounds and the winner of each bout goes on, up to the final. A bout lost by one fencer at a warning limit is won by the other, whatever the score.
 _Avoid_: Bracket, knockout, direct elimination, DE
 
 **Seed**:

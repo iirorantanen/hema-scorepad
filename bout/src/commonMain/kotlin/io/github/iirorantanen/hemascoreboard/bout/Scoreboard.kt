@@ -53,8 +53,8 @@ class Scoreboard(
 
     /**
      * The bout on the scoreboard. While a pool or tournament is open, its next settings are those [Pool.fixed] keeps, from
-     * the first read after it starts, also in a browser tab other than the one that started it, and at launch. A pool bout's
-     * [BoutState.otherBoutsWarnings] are worked out again each time the pool or tournament text changes.
+     * the first read after it starts, also in a browser tab other than the one that started it, and at launch. A pool or
+     * elimination bout's [BoutState.otherBoutsWarnings] are worked out again each time the pool or tournament text changes.
      */
     // Only a scoreboard with nothing saved starts in simple mode: settings that do not read were a referee's own.
     var bout: BoutState = when (val text = store.read()) {
@@ -73,15 +73,20 @@ class Scoreboard(
                     field = met
                     store.write(met.toText())
                 }
-                field = field.copy(otherBoutsWarnings = otherBoutsWarnings(pools))
+                field = field.copy(otherBoutsWarnings = otherBoutsWarnings(pools, tournament?.elimination, field.names))
             }
             return field
         }
         private set
 
     // The warnings each fencer of this tab's pool bout on the scoreboard has stored with the other recorded bouts of its
-    // pool that count; none for a plain bout, nor once another tab's change leaves the bout no longer of the pools.
-    private fun otherBoutsWarnings(pools: List<Pool>): Map<Fencer, Int> {
+    // pool that count, or of this tab's elimination bout with their pool and their other elimination bouts; none for a
+    // plain bout, nor once another tab's change leaves the bout, whose [names] these are, no longer of the tournament.
+    private fun otherBoutsWarnings(pools: List<Pool>, elimination: Elimination?, names: Map<Fencer, String>): Map<Fencer, Int> {
+        eliminationOnScoreboard?.let { place ->
+            if (elimination == null) return emptyMap()
+            return elimination.seeds.indices.firstOrNull { it == place && elimination.bout(it) == names }?.let(elimination::otherBoutsWarnings).orEmpty()
+        }
         val (index, place) = onScoreboard ?: return emptyMap()
         val pool = pools.getOrNull(index)?.takeIf { place < it.order.size && it.counts(place) } ?: return emptyMap()
         return pool.otherBoutsWarnings(place)
@@ -112,8 +117,8 @@ class Scoreboard(
         eliminationOnScoreboard = stored?.elimination?.takeIf { it.onScoreboard != null }?.let { elimination ->
             elimination.seeds.indices.firstOrNull { elimination.bout(it) == bout.names }
         }
-        // The first read of the bout came before its pool bout was known.
-        bout = bout.copy(otherBoutsWarnings = otherBoutsWarnings(pools))
+        // The first read of the bout came before its pool or elimination bout was known.
+        bout = bout.copy(otherBoutsWarnings = otherBoutsWarnings(pools, stored?.elimination, bout.names))
     }
 
     // [pools] with this scoreboard's bout on the scoreboard, while the bout still has that pair's names and has counted
@@ -148,8 +153,10 @@ class Scoreboard(
                 pools = own(open.pools, eliminating = open.elimination != null),
                 elimination = open.elimination?.let { elimination ->
                     // A bout whose next round another tab recorded no longer records, as it no longer opens.
+                    val own = elimination.seeds.indices.firstOrNull { it == eliminationOnScoreboard && elimination.bout(it) == bout.names && elimination.opens(it) }
                     elimination.copy(
-                        onScoreboard = elimination.seeds.indices.firstOrNull { it == eliminationOnScoreboard && elimination.bout(it) == bout.names && elimination.opens(it) },
+                        onScoreboard = own,
+                        scoreboardWarnings = if (own != null && bout.settings.warningsOn) bout.names.entries.associate { (fencer, name) -> name to bout.warnings(fencer) } else emptyMap(),
                     )
                 },
             )
@@ -246,7 +253,9 @@ class Scoreboard(
     fun startElimination(count: Int) {
         val open = tournament ?: return
         if (open.elimination != null || !open.poolsRecorded || count !in open.goingOnChoices) return
-        keepTournament(open.copy(pools = open.pools.map { it.copy(onScoreboard = null) }, elimination = open.eliminationOf(count)))
+        // The pools as stored, so each fencer's pool count is their recorded bouts' alone.
+        val pools = open.copy(pools = open.pools.map { it.copy(onScoreboard = null, scoreboardWarnings = emptyMap()) })
+        keepTournament(pools.copy(elimination = pools.eliminationOf(count)))
     }
 
     /**
@@ -261,9 +270,12 @@ class Scoreboard(
         return bout
     }
 
-    // An elimination bout on the scoreboard that has begun, whose score has no winner: equal, or lost by both at the double limit.
+    // An elimination bout on the scoreboard that has begun, whose score has no winner: lost by both, at the double limit or
+    // with both fencers at a warning limit, or equal where neither fencer alone lost it at a warning limit.
     private val eliminationTied: Boolean?
-        get() = elimination?.onScoreboard?.takeIf { bout.begun }?.let { bout.reachedDoubleLimit || bout.score(Fencer.RED) == bout.score(Fencer.BLUE) }
+        get() = elimination?.onScoreboard?.takeIf { bout.begun }?.let {
+            bout.lostByBoth || bout.lostAtWarningLimit == null && bout.score(Fencer.RED) == bout.score(Fencer.BLUE)
+        }
 
     /**
      * Whether Record score is offered: a bout of a pool or of the elimination is on the scoreboard, and that bout has
@@ -275,34 +287,36 @@ class Scoreboard(
     val needsWinner: Boolean get() = eliminationTied == true
 
     /**
-     * Stores the score of the pool or elimination bout on the scoreboard, while [canRecordScore], and for a pool bout
-     * whether it was lost by both or by one fencer at the warning limit, and its warnings where the pool counts them across
-     * bouts, in place of any recorded before. Then asks whether to withdraw each fencer the pool's warning limit under
-     * "Disqualified", or its warning limit across bouts, disqualified ([withdrawalAsked]).
+     * Stores the score of the pool or elimination bout on the scoreboard, while [canRecordScore], whether it was lost by
+     * one fencer at a warning limit, and for a pool bout whether it was lost by both, and its warnings where the ruleset
+     * counts them across bouts, in place of any recorded before. Then, for a pool bout, asks whether to withdraw each
+     * fencer the pool's warning limit under "Disqualified", or its warning limit across bouts, disqualified ([withdrawalAsked]).
      */
     fun recordScore() {
         if (!canRecordScore) return
-        // Once the elimination has started, only its bout on the scoreboard can be recorded.
+        val lostBy = bout.lostAtWarningLimit
+        // Its warnings where the ruleset counts them across bouts, and the bout was fenced with warnings on; else none.
+        val warnings = Fencer.entries.associateWith(bout::warnings).takeIf { bout.settings.warningsOn && pools.first().settings.ruleset.warningLimitAcrossBoutsOn }
+        fun <K, V> Map<K, V>.with(place: K, value: V?) = if (value != null) this + (place to value) else this - place
+        // Once the elimination has started, only its bout on the scoreboard can be recorded, and nothing more is asked.
         elimination?.let {
-            return keepElimination(it.copy(scores = it.scores + (it.onScoreboard!! to Fencer.entries.associateWith(bout::score))))
+            val place = it.onScoreboard!!
+            return keepElimination(
+                it.copy(scores = it.scores + (place to Fencer.entries.associateWith(bout::score)), lostBy = it.lostBy.with(place, lostBy), warnings = it.warnings.with(place, warnings)),
+            )
         }
         val pools = pools
         val index = pools.indexOfFirst { it.onScoreboard != null }
         val pool = pools[index]
         val place = pool.onScoreboard!!
-        val lostBy = bout.lostAtWarningLimit
         keepPools(
             pools,
             index,
             pool.copy(
                 scores = pool.scores + (place to Fencer.entries.associateWith(bout::score)),
                 lostByBoth = if (bout.lostByBoth) pool.lostByBoth + place else pool.lostByBoth - place,
-                lostBy = if (lostBy != null) pool.lostBy + (place to lostBy) else pool.lostBy - place,
-                warnings = if (bout.settings.warningsOn && pool.settings.ruleset.warningLimitAcrossBoutsOn) {
-                    pool.warnings + (place to Fencer.entries.associateWith(bout::warnings))
-                } else {
-                    pool.warnings - place
-                },
+                lostBy = pool.lostBy.with(place, lostBy),
+                warnings = pool.warnings.with(place, warnings),
             ),
         )
         toAsk = Fencer.entries.filter(bout::disqualified).map(bout.names::getValue)

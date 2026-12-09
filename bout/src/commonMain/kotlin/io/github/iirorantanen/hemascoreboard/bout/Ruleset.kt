@@ -21,7 +21,8 @@ import kotlin.time.Duration.Companion.seconds
  * log; with [warningLimitDisqualifies] the fencer is disqualified too, and a pool asks whether to withdraw them. The count
  * and the choice keep their values while off. With [warningLimitAcrossBoutsOn], a pool bout ends, lost by the fencer, who
  * is disqualified, once [warningLimitAcrossBouts] of the fencer's warnings stand in the bouts of their pool that count,
- * the bout on the scoreboard among them, and a pool asks whether to withdraw them. The count keeps its value while off.
+ * the bout on the scoreboard among them, and a pool asks whether to withdraw them; in a tournament's elimination the
+ * count carries on, over the fencer's recorded elimination bouts. The count keeps its value while off.
  */
 data class Ruleset(
     val label: String,
