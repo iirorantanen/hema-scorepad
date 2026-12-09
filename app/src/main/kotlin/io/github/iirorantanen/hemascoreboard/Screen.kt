@@ -338,12 +338,8 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var judgeABout by rememberSaveable { mutableStateOf(false) }
     // The question of Next bout or of Record score in the control bar, while it is open.
     var askingNext by rememberSaveable(stateSaver = questionSaver) { mutableStateOf<Question?>(null) }
-    // The pool bout Next bout opens, with its pool's letter where it is in another pool, while Next bout shows.
-    val next = pool.nextBoutAt?.let { (index, place) ->
-        pool.pools[index].let { (if (it.onScoreboard == null) "Pool ${'A' + index}, " else "") + it.pairText(place) }
-    }
-    // The pool bout on the scoreboard, "Anna against Bertil", while Record score shows in Next bout's place.
-    val recording = pool.pools.firstOrNull { it.onScoreboard != null }?.takeIf { pool.recordScoreInControlBar }?.let { it.pairText(it.onScoreboard!!) }
+    // Next bout and Record score in the control bar are dimmed while the elimination bout on the scoreboard needs a winner.
+    val winnerKnown = pool.needsWinnerText == null
     val judging = judges.judging
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
@@ -428,14 +424,8 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             Control("Swap", "Swap sides", outlined = false) { onAction(RefereeAction.SwapSides) }
             if (judging == null) {
                 Control("New bout", "Start a new bout", outlined = false) { showNewBoutConfirmation = true }
-                if (next != null) {
-                    Control("Next bout", "Record the score and open the next bout, $next", outlined = false) {
-                        askingNext = Question.NextBout
-                    }
-                }
-                if (recording != null) {
-                    Control("Record score", "Record the score of $recording", outlined = false) { askingNext = Question.RecordScore }
-                }
+                pool.nextBoutName?.let { Control("Next bout", it, enabled = winnerKnown, outlined = false) { askingNext = Question.NextBout } }
+                pool.recordScoreName?.let { Control("Record score", it, enabled = winnerKnown, outlined = false) { askingNext = Question.RecordScore } }
                 // A glyph, not the word, so five controls fit in one row: measured on 2026-11-30 at 320dp up to
                 // font scale 1.0 and at 411dp up to 1.5, portrait.
                 Control("⚙", "Open the settings", outlined = false, modifier = Modifier.semantics { contentDescription = "Settings" }) { showSettings = true }
@@ -928,7 +918,7 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
 /**
  * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; whether Record score
  * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, and deleting the recorded
- * score at a place in a pool's order; the pool and the place of the bout Next bout opens, or null; whether the control bar shows Record score in its place; the words of a question of the pool,
+ * score at a place in a pool's order; Next bout's screen reader name, or null while it does not show; Record score's in the control bar, or null while it does not show there; the words of a question of the pool,
  * or null once it no longer applies, and confirming it; renaming a pool's fencers;
  * the line saying the elimination bout on the scoreboard needs a winner, or null; opening a bout of the elimination;
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
@@ -943,8 +933,8 @@ class PoolControl(
     val onStart: (names: List<String>, pools: Int) -> Unit,
     val onOpen: (place: Int, pool: Int) -> Unit,
     val onDeleteScore: (place: Int, pool: Int) -> Unit,
-    val nextBoutAt: Pair<Int, Int>?,
-    val recordScoreInControlBar: Boolean,
+    val nextBoutName: String?,
+    val recordScoreName: String?,
     val questionText: (Question) -> QuestionText?,
     val onConfirm: (Question) -> Unit,
     val onRename: (from: List<String>, names: List<String>) -> Unit,

@@ -49,6 +49,7 @@ import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
+import io.github.iirorantanen.hemascoreboard.bout.nextBoutName
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
@@ -57,6 +58,7 @@ import io.github.iirorantanen.hemascoreboard.bout.placingText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
+import io.github.iirorantanen.hemascoreboard.bout.recordScoreName
 import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.renameProblem
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
@@ -473,19 +475,14 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         }
     }
     drawTimer(bout)
-    // The bout Next bout opens, with its pool's letter where it is in another pool.
-    val next = scoreboard.nextBoutAt?.let { (index, place) ->
-        scoreboard.pools[index].let { (if (it.onScoreboard == null) "Pool ${'A' + index}, " else "") + it.pairText(place) }
-    }
-    element("next-bout").apply {
-        hidden = next == null
-        if (next != null) setAttribute("aria-label", "Record the score and open the next bout, $next")
-    }
-    // The pool bout on the scoreboard, while Record score shows in Next bout's place.
-    val recording = scoreboard.pools.firstOrNull { it.onScoreboard != null }?.takeIf { scoreboard.recordScoreInControlBar }?.let { it.pairText(it.onScoreboard!!) }
-    element("record-score").apply {
-        hidden = recording == null
-        if (recording != null) setAttribute("aria-label", "Record the score of $recording")
+    // Next bout, and Record score in its place, each with its screen reader name, dimmed while the elimination bout on the
+    // scoreboard needs a winner.
+    mapOf("next-bout" to scoreboard.nextBoutName(), "record-score" to scoreboard.recordScoreName()).forEach { (id, name) ->
+        (element(id) as HTMLButtonElement).apply {
+            hidden = name == null
+            disabled = scoreboard.needsWinner
+            if (name != null) setAttribute("aria-label", name)
+        }
     }
     val fixed = scoreboard.settingsFixed
     val note = scoreboard.settingsNote

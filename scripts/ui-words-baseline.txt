@@ -77,7 +77,6 @@ Raise the $ by $
 Raise the cost of $ by 1
 Raise the hit value $
 Record score
-Record the score and open the next bout, $
 Record the score of $
 Remove fencer $
 Remove the hit value $

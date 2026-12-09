@@ -368,8 +368,41 @@ class Scoreboard(
      */
     val canRecordScore: Boolean get() = bout.begun && pools.any { it.onScoreboard != null } || eliminationTied == false
 
-    /** Whether the elimination bout on the scoreboard has begun and has no winner, so Record score shows unavailable. */
+    /** Whether the elimination bout on the scoreboard has begun and has no winner, so Record score and Next bout show unavailable. */
     val needsWinner: Boolean get() = eliminationTied == true
+
+    // The warnings of the bout on the scoreboard to record with it, where the ruleset counts them across bouts and the bout
+    // was fenced with warnings on; else none.
+    private val warningsToRecord: Map<Fencer, Int>?
+        get() = Fencer.entries.associateWith(bout::warnings).takeIf { bout.settings.warningsOn && pools.first().settings.ruleset.warningLimitAcrossBoutsOn }
+
+    private fun <K, V> Map<K, V>.with(place: K, value: V?) = if (value != null) this + (place to value) else this - place
+
+    /**
+     * The elimination as recording its bout on the scoreboard leaves it, once that bout has begun, or null: its score,
+     * whether it was lost by one fencer at a warning limit, and its warnings, in place of any recorded before. On equal
+     * scores it has a winner all the same, which Record score never stores.
+     */
+    internal val eliminationRecorded: Elimination?
+        get() {
+            val open = elimination ?: return null
+            val place = open.onScoreboard?.takeIf { bout.begun } ?: return null
+            return open.copy(
+                scores = open.scores + (place to Fencer.entries.associateWith(bout::score)),
+                lostBy = open.lostBy.with(place, bout.lostAtWarningLimit),
+                warnings = open.warnings.with(place, warningsToRecord),
+            )
+        }
+
+    /**
+     * The place in the elimination of the bout Next bout opens, or null when it opens none: once this scoreboard's
+     * elimination bout on the scoreboard has begun, the first bout in place order, round by round, then the bronze match,
+     * then the final, whose two fencers are known once that bout is recorded and that has no recorded score. Who wins does
+     * not change which bout it is, so it is known also while [needsWinner], when Next bout shows unavailable.
+     */
+    // The first bout with no recorded score has both fencers known: the bouts that feed it come before it and are recorded.
+    val nextEliminationBoutAt: Int?
+        get() = eliminationRecorded?.let { after -> after.seeds.indices.firstOrNull { it !in after.scores } }
 
     /**
      * Stores the score of the pool or elimination bout on the scoreboard, while [canRecordScore], whether it was lost by
@@ -379,17 +412,10 @@ class Scoreboard(
      */
     internal fun recordScore() {
         if (!canRecordScore) return
-        val lostBy = bout.lostAtWarningLimit
-        // Its warnings where the ruleset counts them across bouts, and the bout was fenced with warnings on; else none.
-        val warnings = Fencer.entries.associateWith(bout::warnings).takeIf { bout.settings.warningsOn && pools.first().settings.ruleset.warningLimitAcrossBoutsOn }
-        fun <K, V> Map<K, V>.with(place: K, value: V?) = if (value != null) this + (place to value) else this - place
         // Once the elimination has started, only its bout on the scoreboard can be recorded, and nothing more is asked.
-        elimination?.let {
-            val place = it.onScoreboard!!
-            return keepElimination(
-                it.copy(scores = it.scores + (place to Fencer.entries.associateWith(bout::score)), lostBy = it.lostBy.with(place, lostBy), warnings = it.warnings.with(place, warnings)),
-            )
-        }
+        eliminationRecorded?.let { return keepElimination(it) }
+        val lostBy = bout.lostAtWarningLimit
+        val warnings = warningsToRecord
         val pools = pools
         val index = pools.indexOfFirst { it.onScoreboard != null }
         val pool = pools[index]
@@ -473,10 +499,12 @@ class Scoreboard(
         }
 
     /**
-     * Whether the control bar shows Record score in Next bout's place: a pool bout on the scoreboard has begun and Next
-     * bout does not show ([nextBoutAt]), also once that bout's score is recorded. On a begun pool bout one of the two shows.
+     * Whether the control bar shows Record score in Next bout's place: a pool or elimination bout on the scoreboard has
+     * begun and Next bout does not show ([nextBoutAt], [nextEliminationBoutAt]), also once that bout's score is recorded.
+     * On a begun pool or elimination bout one of the two shows; for an elimination bout, unavailable while [needsWinner].
      */
-    val recordScoreInControlBar: Boolean get() = nextBoutAt == null && bout.begun && pools.any { it.onScoreboard != null }
+    val recordScoreInControlBar: Boolean
+        get() = nextBoutAt == null && bout.begun && pools.any { it.onScoreboard != null } || eliminationRecorded != null && nextEliminationBoutAt == null
 
     // The bout [nextBoutAt] describes, from the [from]th pool, passing over its bout at [except].
     private fun nextFrom(from: Int, except: Int?): Pair<Int, Int>? {
@@ -509,9 +537,15 @@ class Scoreboard(
     /**
      * Next bout: records the score of the pool bout on the scoreboard, then opens the bout at [nextBoutAt], or does
      * nothing when there is none. Where recording asks whether to withdraw a fencer, it opens the first bout that still
-     * counts once each is answered.
+     * counts once each is answered. For an elimination bout, while it has a winner, it records the score and opens the
+     * bout at [nextEliminationBoutAt], as a tap on it in Elimination does.
      */
     internal fun nextBout(): BoutState {
+        nextEliminationBoutAt?.let { next ->
+            if (!canRecordScore) return bout
+            recordScore()
+            return openEliminationBout(next)
+        }
         val index = pools.indexOfFirst { it.onScoreboard != null }
         nextBoutAt ?: return bout
         recordScore()
