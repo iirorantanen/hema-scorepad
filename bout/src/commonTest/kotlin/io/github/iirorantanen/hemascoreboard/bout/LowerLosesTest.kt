@@ -28,11 +28,11 @@ class LowerLosesTest {
         assertEquals(listOf(Way.HIGHER_MINUS_LOWER, Way.EACH_HIT_COUNTS, Way.HIT_POINTS, Way.LOWER_LOSES), Way.entries)
         val chosen = Ruleset("Editor", hits = listOf(3, 2)).withWay(Way.LOWER_LOSES)
         assertEquals(Way.LOWER_LOSES, chosen.way)
-        assertTrue(chosen.valid)
+        assertEquals(listOf(chosen), BoutState().handle(RefereeAction.SaveRuleset(chosen)).state.customRulesets)
         assertEquals(Way.HIGHER_MINUS_LOWER, chosen.withWay(Way.HIT_POINTS).withWay(Way.HIGHER_MINUS_LOWER).way)
         assertFalse(chosen.withWay(Way.HIT_POINTS).lowerLoses)
         assertEquals(Way.HIGHER_MINUS_LOWER, chosen.enteringPoints().enteringHits().way)
-        assertTrue(chosen.enteringPoints().valid)
+        assertEquals(listOf(chosen.enteringPoints()), BoutState().handle(RefereeAction.SaveRuleset(chosen.enteringPoints())).state.customRulesets)
         // Scores below 0 stay with this way, as with any way but hit points.
         assertTrue(chosen.withBelowZero(true).withWay(Way.LOWER_LOSES).belowZero)
     }
@@ -57,7 +57,7 @@ class LowerLosesTest {
     }
 
     @Test
-    fun `Red 3 against Blue 1 takes two points from Blue, said as 2 points, with Red's signal`() {
+    fun `Red 3 against Blue 1 takes up to two points from Blue, stopping at 0 unless scores go below 0, with Red's signal`() {
         val bout = under().redAt(1).exchange(1, null).state.exchange(null, 1).state
 
         val entered = bout.handle(RefereeAction.EnterHit(Fencer.RED, 3)).state.handle(RefereeAction.EnterHit(Fencer.BLUE, 1)).state
