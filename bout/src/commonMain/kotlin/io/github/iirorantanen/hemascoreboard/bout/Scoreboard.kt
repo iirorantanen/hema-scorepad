@@ -224,6 +224,15 @@ class Scoreboard(
             else -> null
         }
 
+    // Where the bout on the scoreboard is fenced, as [Result.fenced] names it, while the [pools] or the elimination still
+    // count it as theirs, as Record score does; null for a plain bout. A shared pool alone names its letter, as its title does.
+    private fun fenced(pools: List<Pool>): String? {
+        elimination?.let { open -> open.onScoreboard?.let { return open.heading(it) } }
+        val index = pools.indexOfFirst { it.onScoreboard != null }.takeIf { it >= 0 } ?: return null
+        val letter = if (pools.size > 1) 'A' + index else pools[index].letter
+        return if (letter == null) "Pool" else "Pool $letter"
+    }
+
     fun handle(action: RefereeAction): BoutState {
         val pools = pools
         // While a pool is open its bouts keep the settings of its start, and a pool or elimination bout's names come from it.
@@ -235,7 +244,7 @@ class Scoreboard(
             else -> action
         }
         if (action == RefereeAction.NewBout) {
-            if (bout.begun) store.writeResults((listOf(bout.result(clock.now())) + results).take(MOST_RESULTS).toText())
+            if (bout.begun) store.writeResults((listOf(bout.result(clock.now(), fenced(pools))) + results).take(MOST_RESULTS).toText())
             if (pools.any { it.onScoreboard != null }) keepPools(pools.map { it.copy(onScoreboard = null) })
             // Only this tab's own bout is cleared, so another tab's stays marked for its next launch.
             elimination?.takeIf { it.onScoreboard != null }?.let { keepElimination(it.copy(onScoreboard = null)) }
