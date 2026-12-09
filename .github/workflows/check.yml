@@ -1,5 +1,5 @@
 # The same check as .githooks/pre-commit, for clones that have not enabled the hook, and the tests of the triage queue
-# rule and of the author rule of the Propose ticket night.
+# rule and of the author rule of the Propose ticket night. A push to development also publishes its test build.
 # A push to main runs nothing: its changes were checked on development, and the Release workflow checks the commit a tag releases.
 name: Check
 
@@ -57,3 +57,44 @@ jobs:
           archive: false # the APK itself, named by its file, not a zip
           retention-days: 14
           if-no-files-found: error
+
+  # Publishes the test build of a push to development as the only file of the pre-release test-build, at an address
+  # that stays the same and needs no login (README, Development). A job of its own, because GitHub grants a permission
+  # to a job, not a step: it holds the token that writes to the repository, so it checks out and builds nothing, and
+  # takes the APK the check job built. No job of this workflow names a RELEASE_* secret.
+  test-build:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # creating the tag and the pre-release
+    # One publish at a time for the branch. GitHub keeps one waiting run for a group, and a later one takes its place.
+    concurrency: test-build-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: hema-scorepad-test-*.apk # the artifact is named by its file, so by the commit
+          merge-multiple: true # the file itself in the working directory, in no directory named by the artifact
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A run that ends after the run of a newer push leaves that push's test build in place.
+          # shortcut: a run that waited and was replaced by the run of an older push is not published until the next push.
+          if [ "$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...test-build" --jq .status)" = ahead ]; then
+            echo "The pre-release test-build holds a newer commit: nothing published." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          mv hema-scorepad-test-*.apk hema-scorepad-test.apk
+          # Replaced, not edited: the tag, the title and the file change together. Before the first there is neither,
+          # and the tag is deleted by itself, so that one a failed run left without its pre-release goes too: GitHub
+          # creates a release on a tag that exists and ignores --target.
+          gh release delete test-build --yes || true
+          gh api -X DELETE "repos/$GH_REPO/git/refs/tags/test-build" --silent || true
+          # GitHub never marks a pre-release as the latest release, so releases/latest, the Install link of the README,
+          # stays the newest release. The title is what Obtainium tells the test builds by (README, Development).
+          gh release create test-build hema-scorepad-test.apk --target "$GITHUB_SHA" --prerelease \
+            --title "Test build ${GITHUB_SHA::7}" \
+            --notes "A test build of the Android app from commit $GITHUB_SHA, for trying a change before it is released. It is not a release for refereeing: for that, install the [latest release]($GITHUB_SERVER_URL/$GH_REPO/releases/latest). It installs as \"Test Scorepad\", next to the released app."
