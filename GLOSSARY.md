@@ -141,7 +141,7 @@ Under a custom ruleset whose way is "Each hit takes hit points", what a fencer h
 _Avoid_: Health, HP, lives, life points
 
 **Deduction**:
-One point the referee takes off a fencer's score, recorded in the point log. A score never goes below 0, except under a custom ruleset whose scores go below 0. Under a ruleset with hit points it takes one hit point, and one that takes the last ends the bout.
+One point the referee takes off a fencer's score, recorded in the point log. A score never goes below 0, except under a custom ruleset whose scores go below 0. Under a ruleset with hit points it takes one hit point, and one that takes the last ends the bout. An exchange under a custom ruleset where the lower hit loses the difference is recorded as a deduction too, of the points it took, with its hits: "Red −2". It gives the exchange's signal, not the deduction signal.
 _Avoid_: Penalty, minus point, negative point
 
 **Warning**:
@@ -149,7 +149,7 @@ A mark the referee gives one fencer for conduct, outside any exchange, recorded 
 _Avoid_: Card, caution, penalty
 
 **Point log**:
-The list of entries that still stand in a bout: each point awarded, each deduction, each double, each warning and, under a ruleset with hits, each exchange with its hits and the points it gave. Every entry has the bout timer reading at that moment and the score after it. An undone entry is not in it, so it always matches the score.
+The list of entries that still stand in a bout: each point awarded, each deduction, each double, each warning and, under a ruleset with hits, each exchange with its hits and the points it gave, or under a custom ruleset where the lower hit loses the difference the points it took. Every entry has the bout timer reading at that moment and the score after it. An undone entry is not in it, so it always matches the score.
 _Avoid_: History, event log, score history
 
 **Undo**:
