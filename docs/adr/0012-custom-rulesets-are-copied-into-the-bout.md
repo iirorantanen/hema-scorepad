@@ -15,3 +15,4 @@ The built-in rulesets are still named by the word earlier releases wrote, so set
 - A release before this one reads no bout stored on a device that holds any custom ruleset, also a bout under a built-in ruleset: the line of each custom ruleset is not an entry it knows. It starts a new bout, keeping the stored settings where they name a built-in ruleset, and the default settings otherwise.
 - Two copies of the chosen custom ruleset are stored, in the list and in the settings. They differ only once the referee edits or deletes the ruleset during a bout.
 - #45, sharing a custom ruleset with another device, can rely on every device having the built-in rulesets unchanged, and on a ruleset's name being unique on a device.
+- Whether a custom ruleset's scores go below 0 is one more word at the end of its words, which earlier releases read past (ADR 0024).

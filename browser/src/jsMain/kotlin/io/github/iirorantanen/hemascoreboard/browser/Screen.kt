@@ -396,7 +396,7 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
     // Under hit points a deduction takes a hit point.
     val point = if (bout.settings.ruleset.hitPoints) "a hit point" else "a point"
     Fencer.entries.forEach { fencer ->
-        val score = bout.score(fencer).toString()
+        val score = scoreText(bout.score(fencer))
         val name = bout.names[fencer]
         val half = element(fencer.id)
         val scoreButton = half.firstElementChild as HTMLElement
@@ -645,6 +645,7 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("ruleset-point-cap-down").onclick = { edit(draft.stepped(pointCapSteps = -1)) }
     element("ruleset-point-cap-up").onclick = { edit(draft.stepped(pointCapSteps = 1)) }
     element("ruleset-point-cap-switch").onchange = { edit(draft.copy(pointCapOn = !draft.pointCapOn)) }
+    element("ruleset-below-zero-switch").onchange = { edit(draft.copy(belowZero = !draft.belowZero)) }
     // Save, in the editor's form, closes the editor after this.
     element("save-ruleset").onclick = { handle(RefereeAction.SaveRuleset(draft, replacing)) }
     val deleteConfirmation = dialog("delete-ruleset-confirmation")
@@ -1352,6 +1353,8 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     (element("ruleset-last-exchange-down") as HTMLButtonElement).disabled = draft.lastExchange == LAST_EXCHANGE_TIMES.first()
     (element("ruleset-last-exchange-up") as HTMLButtonElement).disabled = draft.lastExchange == LAST_EXCHANGE_TIMES.last()
     drawPointCap("ruleset-point-cap", draft.hitPoints, draft.pointCapOn, draft.pointCap)
+    drawSetting("ruleset-below-zero", draft.belowZero)
+    element("ruleset-below-zero-row").hidden = draft.hitPoints
     val problem = bout.rulesetNameProblem(draft.label, replacing)
     element("ruleset-problem").apply {
         hidden = problem == null

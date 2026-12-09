@@ -23,6 +23,7 @@ import kotlin.time.Duration.Companion.seconds
  * is disqualified, once [warningLimitAcrossBouts] of the fencer's warnings stand in the bouts of their pool that count,
  * the bout on the scoreboard among them, and a pool asks whether to withdraw them; in a tournament's elimination the
  * count carries on, over the fencer's recorded elimination bouts. The count keeps its value while off.
+ * With [belowZero], a deduction, and a warning's cost, can take a score below 0; never under [hitPoints].
  */
 data class Ruleset(
     val label: String,
@@ -47,6 +48,7 @@ data class Ruleset(
     val warningLimitDisqualifies: Boolean = false,
     val warningLimitAcrossBouts: Int = 3,
     val warningLimitAcrossBoutsOn: Boolean = false,
+    val belowZero: Boolean = false,
 ) {
     companion object {
         val POINTS_ONLY = Ruleset("Points only")
@@ -155,7 +157,7 @@ internal val Ruleset.valid: Boolean get() =
         warningLimit in WARNING_LIMITS &&
         warningLimitAcrossBouts in WARNING_LIMITS &&
         !(exchangeLimitOn && hits.isEmpty()) &&
-        !(hitPoints && (eachHitCounts || hits.isEmpty()))
+        !(hitPoints && (eachHitCounts || hits.isEmpty() || belowZero))
 
 /** Whether the ruleset's double rules are those of a ruleset written before they were: no points and no double limit. */
 internal val Ruleset.plainDoubles: Boolean get() = doubleWords() == Ruleset(label).doubleWords()
@@ -183,11 +185,11 @@ internal val Ruleset.plainWarningLimitAcrossBouts: Boolean get() = warningLimitA
  * [DOUBLE_RULE_WORDS] for its double rules, which releases before them leave unread, then [EXCHANGE_LIMIT_WORDS] for its
  * exchange limit, which releases before it leave unread in turn (ADR 0018), then its [lastExchangeWord] (ADR 0019), then
  * [warningCostWords] for its warning cost (ADR 0020 and ADR 0021), then [WARNING_LIMIT_WORDS] for its warning limit (ADR 0022),
- * then [WARNING_LIMIT_ACROSS_BOUTS_WORDS] for its warning limit across bouts (ADR 0023).
+ * then [WARNING_LIMIT_ACROSS_BOUTS_WORDS] for its warning limit across bouts (ADR 0023), then [Ruleset.belowZero] (ADR 0024).
  */
 internal fun Ruleset.toWords(): String =
     "${toWordsBeforeDoubles()} ${doubleWords()} ${exchangeLimitWords()} ${lastExchangeWord()} ${warningCostWords()} ${warningLimitWords()} " +
-        warningLimitAcrossBoutsWords()
+        "${warningLimitAcrossBoutsWords()} $belowZero"
 
 /**
  * The first [RULESET_WORDS] of [toWords], as releases before the double rules wrote a custom ruleset. The second word is
@@ -227,11 +229,13 @@ internal const val WARNING_COST_WORDS = 2
 internal const val EACH_WARNING_COST_WORDS = 4
 internal const val WARNING_LIMIT_WORDS = 3
 internal const val WARNING_LIMIT_ACROSS_BOUTS_WORDS = 2
+internal const val BELOW_ZERO_WORDS = 1
 internal const val HIT_POINTS_WORD = "hitpoints"
 
 /**
  * The custom ruleset [toWords] wrote, from [words]: the first [RULESET_WORDS], then the double rules, the exchange limit
- * the last-exchange time, the warning cost, the warning limit and the warning limit across bouts, each where it follows.
+ * the last-exchange time, the warning cost, the warning limit, the warning limit across bouts and whether scores go
+ * below 0, each where it follows.
  */
 internal fun readRuleset(words: List<String>): Ruleset {
     val (hits, way, boutLength, timerOn, pointCap) = words
@@ -280,7 +284,9 @@ internal fun readRuleset(words: List<String>): Ruleset {
     } else {
         withLimit.copy(warningLimitAcrossBouts = across[0].toInt(), warningLimitAcrossBoutsOn = across[1].toBooleanStrict())
     }
-    return withAcross.also { require(it.valid) }
+    // v1.8 and the builds before scores could go below 0 wrote no such word: those rulesets stop at 0.
+    val belowZero = across.drop(WARNING_LIMIT_ACROSS_BOUTS_WORDS).firstOrNull()?.toBooleanStrict() ?: false
+    return withAcross.copy(belowZero = belowZero).also { require(it.valid) }
 }
 
 /**
@@ -309,8 +315,9 @@ val Ruleset.way: Way get() = when {
     else -> Way.HIGHER_MINUS_LOWER
 }
 
-/** The ruleset with [way] and nothing else changed. */
-fun Ruleset.withWay(way: Way): Ruleset = copy(eachHitCounts = way == Way.EACH_HIT_COUNTS, hitPoints = way == Way.HIT_POINTS)
+/** The ruleset with [way], and under hit points stopping at 0, as hit points always do. */
+fun Ruleset.withWay(way: Way): Ruleset =
+    copy(eachHitCounts = way == Way.EACH_HIT_COUNTS, hitPoints = way == Way.HIT_POINTS, belowZero = belowZero && way != Way.HIT_POINTS)
 
 /**
  * The ruleset editor switched to Points: no hits, so no hit points and no exchange limit, though the limit keeps its value.

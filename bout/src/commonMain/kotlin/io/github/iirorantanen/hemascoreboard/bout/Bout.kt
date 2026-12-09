@@ -181,13 +181,13 @@ data class Settings(
         // A custom ruleset's exchange limit follows the count-up switch, the last word the builds before it read, and its
         // last-exchange time follows the exchange limit, and its warning cost the time, for the same reason. The clicker
         // switch is last, after the warning cost, for the same reason, and a custom ruleset's warning limit after it, then
-        // its warning limit across bouts.
+        // its warning limit across bouts, then whether its scores go below 0.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
             (if (builtIn == null) " ${ruleset.toWordsBeforeDoubles()}" else "") + " ${theme.name} $warningsOn" +
             (if (builtIn == null) " ${ruleset.doubleWords()}" else "") + " $simpleModeOn $pauseOn $countUpOn" +
             (if (builtIn == null) " ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()} ${ruleset.warningCostWords()}" else "") + " $clickerOn" +
-            (if (builtIn == null) " ${ruleset.warningLimitWords()} ${ruleset.warningLimitAcrossBoutsWords()}" else "")
+            (if (builtIn == null) " ${ruleset.warningLimitWords()} ${ruleset.warningLimitAcrossBoutsWords()} ${ruleset.belowZero}" else "")
     }
 }
 
@@ -203,11 +203,11 @@ internal fun readSettings(text: String): Settings {
         words.size <= 4 -> Ruleset.POINTS_ONLY
         // Only this release and later write a custom ruleset; its double rules, where written, follow the warnings switch,
         // and its exchange limit, last-exchange time and warning cost, where written, the count-up switch, and its warning
-        // limit and warning limit across bouts, where written, the clicker switch.
+        // limit, warning limit across bouts and whether its scores go below 0, where written, the clicker switch.
         words[4] == "CUSTOM" -> readRuleset(
             words.subList(9, themeAt) + words.drop(themeAt + 2).take(DOUBLE_RULE_WORDS) +
                 words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(wordsAfterCountUp) +
-                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3 + wordsAfterCountUp + 1).take(WARNING_LIMIT_WORDS + WARNING_LIMIT_ACROSS_BOUTS_WORDS),
+                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3 + wordsAfterCountUp + 1).take(WARNING_LIMIT_WORDS + WARNING_LIMIT_ACROSS_BOUTS_WORDS + BELOW_ZERO_WORDS),
         )
         else -> Ruleset.builtIn.getValue(words[4])
     }
@@ -602,8 +602,8 @@ data class BoutState(
     fun pointCanBeAwarded(fencer: Fencer): Boolean =
         settings.ruleset.hits.isEmpty() && !reachedDoubleLimit && !anyAtWarningLimit && pointCap?.let { score(fencer) < it } != false
 
-    /** A hold deducts a point from the fencer, or under hit points a hit point: while they have one. */
-    fun pointCanBeDeducted(fencer: Fencer): Boolean = score(fencer) > 0
+    /** A hold deducts a point from the fencer, or under hit points a hit point: while they have one, or always under a ruleset whose scores go below 0. */
+    fun pointCanBeDeducted(fencer: Fencer): Boolean = score(fencer) > 0 || settings.ruleset.belowZero
 
     /**
      * The bout is under Nordic 3–2, the one ruleset judges connect under: the judges' calls count. In a bout under another
@@ -703,10 +703,8 @@ data class BoutState(
             BoutUpdate(this, emptyList())
         } else {
             val points = settings.ruleset.doublePoints
-            // Under hit points a double takes its points from both fencers, never below 0.
-            val change = if (settings.ruleset.hitPoints) -points else points
-            val red = (score(Fencer.RED) + change).coerceAtLeast(0)
-            val blue = (score(Fencer.BLUE) + change).coerceAtLeast(0)
+            // Under hit points a double takes its points from both fencers, never below 0; otherwise it adds them, to a score below 0 too.
+            val (red, blue) = Fencer.entries.map { if (settings.ruleset.hitPoints) (score(it) - points).coerceAtLeast(0) else score(it) + points }
             val double = LoggedPoint(null, timeRemaining, red, blue, points = points, double = true)
             // Empty unless under hit points, where scores go down.
             val entry = double.copy(hitPointsLost = hitPointsLost(score(Fencer.RED), score(Fencer.BLUE), double))
@@ -797,11 +795,17 @@ data class BoutState(
 
     /**
      * The points the next warning for [fencer] takes: with the ruleset's warning cost on, the cost of the warning it brings
-     * the fencer's warnings standing in the point log to, the last cost from the 4th on, as far as the fencer's score allows.
+     * the fencer's warnings standing in the point log to, the last cost from the 4th on, as far as the fencer's score allows
+     * where scores stop at 0.
      */
     private fun warningCost(fencer: Fencer): Int {
-        val costs = settings.ruleset.warningCosts
-        return if (settings.ruleset.warningCostOn) costs[minOf(warnings(fencer), costs.lastIndex)].coerceAtMost(score(fencer)) else 0
+        val ruleset = settings.ruleset
+        val cost = ruleset.warningCosts[minOf(warnings(fencer), ruleset.warningCosts.lastIndex)]
+        return when {
+            !ruleset.warningCostOn -> 0
+            ruleset.belowZero -> cost
+            else -> cost.coerceAtMost(score(fencer))
+        }
     }
 
     /**

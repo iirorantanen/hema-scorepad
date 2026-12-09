@@ -30,7 +30,7 @@ private fun BoutState.said(entry: LoggedPoint): String {
 
 /** The score after [entry], or for a double the count of doubles, after the score where it gave points. */
 private fun BoutState.tally(entry: LoggedPoint): String {
-    val score = Fencer.entries.joinToString(", ") { "${it.label} ${score(it)}" }
+    val score = Fencer.entries.joinToString(", ") { "${it.label} ${scoreText(score(it))}" }
     return when {
         !entry.double -> score
         entry.points == 0 -> "Doubles: $doubles"
