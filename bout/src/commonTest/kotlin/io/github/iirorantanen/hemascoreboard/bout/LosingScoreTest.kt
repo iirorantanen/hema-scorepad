@@ -224,7 +224,7 @@ class LosingScoreTest {
         assertEquals(listOf("true", "-5", "true"), words.takeLast(3))
         assertEquals(five.copy(losingScore = -3, losingScoreOn = false), readRuleset(words.dropLast(2)))
         assertEquals(five, readRuleset(words + "later"))
-        // The settings a release before this change wrote: the switch for scores below 0 last.
+        // Settings that stop before the two words, as v1.8 and every build before this change wrote them, read as off at −3.
         val settings = Settings(ruleset = five)
         assertEquals(settings.copy(ruleset = five.copy(losingScore = -3, losingScoreOn = false)), readSettings(settings.toText().split(' ').dropLast(2).joinToString(" ")))
     }

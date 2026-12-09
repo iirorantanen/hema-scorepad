@@ -303,7 +303,7 @@ internal fun readRuleset(words: List<String>): Ruleset {
     }
     // v1.8 and the builds before scores could go below 0 wrote no such word: those rulesets stop at 0.
     val belowZero = across.drop(WARNING_LIMIT_ACROSS_BOUTS_WORDS).firstOrNull()?.toBooleanStrict() ?: false
-    // The builds before the losing score wrote none: those rulesets have it off at −3, and a short tail reads the same.
+    // v1.8 and the builds before the losing score wrote none: those rulesets have it off at −3, and a short tail reads the same.
     val losing = across.drop(WARNING_LIMIT_ACROSS_BOUTS_WORDS + BELOW_ZERO_WORDS)
     val withLosing = if (losing.size < LOSING_SCORE_WORDS) withAcross else withAcross.copy(losingScore = losing[0].toInt(), losingScoreOn = losing[1].toBooleanStrict())
     return withLosing.copy(belowZero = belowZero).also { require(it.valid) }
