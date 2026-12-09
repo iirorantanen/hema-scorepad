@@ -54,6 +54,9 @@ data class Tournament internal constructor(
     /** The counts of [ELIMINATION_SIZES] no larger than the fencers not withdrawn. */
     val goingOnChoices: List<Int> get() = ranking.count { !it.row.withdrawn }.let { fencers -> ELIMINATION_SIZES.filter { it <= fencers } }
 
+    /** Whether the elimination of the top [count] can start: none has, every pool bout is recorded, no pool is with another scoreboard and [count] is offered. */
+    internal fun canStartElimination(count: Int) = elimination == null && poolsRecorded && handedOverText == null && count in goingOnChoices
+
     /** The elimination of the top [count] of the ranking, leaving out withdrawn fencers, seeded in its order. */
     internal fun eliminationOf(count: Int) = eliminationOf(ranking.filterNot { it.row.withdrawn }.map { it.row.name }.take(count))
 

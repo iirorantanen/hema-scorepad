@@ -333,13 +333,11 @@ class Scoreboard(
     }
 
     /**
-     * Starts the elimination of the top [count] of the tournament's ranking, while the tournament has none, every pool
-     * bout is recorded ([Tournament.poolsRecorded]), no pool is with another scoreboard and [count] is one of
-     * [Tournament.goingOnChoices]. From then on the pools' bouts neither open nor record, and no fencer is withdrawn or returned.
+     * Starts the elimination of the top [count] of the tournament's ranking, while [Tournament.canStartElimination]. From
+     * then on the pools' bouts neither open nor record, and no fencer is withdrawn or returned.
      */
-    fun startElimination(count: Int) {
-        val open = tournament ?: return
-        if (open.elimination != null || !open.poolsRecorded || open.handedOverText != null || count !in open.goingOnChoices) return
+    internal fun startElimination(count: Int) {
+        val open = tournament?.takeIf { it.canStartElimination(count) } ?: return
         // The pools as stored, so each fencer's pool count is their recorded bouts' alone.
         val pools = open.copy(pools = open.pools.map { it.copy(onScoreboard = null, scoreboardWarnings = emptyMap()) })
         keepTournament(pools.copy(elimination = pools.eliminationOf(count)))
@@ -492,8 +490,8 @@ class Scoreboard(
 
     /**
      * Confirms [question], while it applies ([text] gives its words): ends the pool or the tournament, records the score,
-     * does Next bout, withdraws a fencer or returns one. A withdrawal the scoreboard asked after Record or Next bout
-     * ([withdrawalAsked]) is answered, so Next bout goes on. Nothing changes for a question that no longer applies.
+     * does Next bout, withdraws a fencer or returns one, or starts the elimination. A withdrawal the scoreboard asked after
+     * Record or Next bout ([withdrawalAsked]) is answered, so Next bout goes on. Nothing changes for a question that no longer applies.
      */
     fun confirm(question: Question): BoutState {
         text(question) ?: return bout
@@ -503,6 +501,7 @@ class Scoreboard(
             Question.NextBout -> nextBout()
             is Question.Withdraw -> if (withdrawalAsked == question.name) answerWithdrawal(true) else withdraw(question.name)
             is Question.Return -> returnToPool(question.name)
+            is Question.StartElimination -> startElimination(question.count)
         }
         return bout
     }

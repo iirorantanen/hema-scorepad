@@ -128,6 +128,7 @@ import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
@@ -135,6 +136,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
+import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Pool
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
@@ -175,6 +177,7 @@ import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
+import io.github.iirorantanen.hemascoreboard.bout.placingText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
@@ -188,6 +191,7 @@ import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
+import io.github.iirorantanen.hemascoreboard.bout.waitText
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitChoiceText
@@ -926,7 +930,7 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
  * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, and deleting the recorded
  * score at a place in a pool's order; the pool and the place of the bout Next bout opens, or null; whether the control bar shows Record score in its place; the words of a question of the pool,
  * or null once it no longer applies, and confirming it; renaming a pool's fencers;
- * whether the elimination bout on the scoreboard needs a winner; starting the elimination and opening a bout of it;
+ * the line saying the elimination bout on the scoreboard needs a winner, or null; opening a bout of the elimination;
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
  * bout asks whether to withdraw after the warning limit disqualified them, and its answer; handing a pool of the tournament
  * to another scoreboard, which gives its shared pool text, taking it back, and adding a shared pool from its text, or taking
@@ -944,8 +948,7 @@ class PoolControl(
     val questionText: (Question) -> QuestionText?,
     val onConfirm: (Question) -> Unit,
     val onRename: (from: List<String>, names: List<String>) -> Unit,
-    val needsWinner: Boolean,
-    val onStartElimination: (count: Int) -> Unit,
+    val needsWinnerText: String?,
     val onOpenElimination: (place: Int) -> Unit,
     val namesFixed: Boolean,
     val settingsFixed: Boolean,
@@ -960,13 +963,13 @@ class PoolControl(
 )
 
 // What the pool asks about besides its questions and the bout at a place in the order.
-private const val ASK_START_ELIMINATION = -4
 private const val ASK_EDIT_NAMES = -5
 
 // ASK_DELETE minus a place in the order asks to delete that bout's recorded score.
 private const val ASK_DELETE = -100
 
-// The question of the pool open stays across a rotation, as its kind and the fencer's name for a withdrawal or a return.
+// The question of the pool open stays across a rotation, as its kind and the fencer's name for a withdrawal or a return,
+// or the count going on for the start of the elimination.
 private val questionSaver = Saver<Question?, String>(
     save = { question ->
         when (question) {
@@ -976,6 +979,7 @@ private val questionSaver = Saver<Question?, String>(
             Question.NextBout -> "NextBout"
             is Question.Withdraw -> "Withdraw ${question.name}"
             is Question.Return -> "Return ${question.name}"
+            is Question.StartElimination -> "StartElimination ${question.count}"
         }
     },
     restore = { saved ->
@@ -984,6 +988,7 @@ private val questionSaver = Saver<Question?, String>(
             saved == "RecordScore" -> Question.RecordScore
             saved == "NextBout" -> Question.NextBout
             saved.startsWith("Withdraw ") -> Question.Withdraw(saved.removePrefix("Withdraw "))
+            saved.startsWith("StartElimination ") -> Question.StartElimination(saved.removePrefix("StartElimination ").toInt())
             else -> Question.Return(saved.removePrefix("Return "))
         }
     },
@@ -1036,7 +1041,7 @@ private fun PoolDialog(
     // The count going on chosen, or 4 where it is not offered.
     val goingOnChoices = tournament?.goingOnChoices.orEmpty()
     val going = goingOn.takeIf { it in goingOnChoices } ?: goingOnChoices.firstOrNull() ?: 0
-    // The place of the bout the new-bout question asks about, or ASK_START_ELIMINATION, ASK_EDIT_NAMES or ASK_DELETE minus
+    // The place of the bout the new-bout question asks about, or ASK_EDIT_NAMES or ASK_DELETE minus
     // a place in the order; the question of the pool open; and whether the withdraw list is open: each stays across a rotation.
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
     var question by rememberSaveable(stateSaver = questionSaver) { mutableStateOf<Question?>(null) }
@@ -1091,19 +1096,6 @@ private fun PoolDialog(
     if (pools.isNotEmpty() && asked != null) {
         val dismiss = { asking = null }
         when {
-            asked == ASK_START_ELIMINATION && tournament != null -> Question(
-                "Start the elimination?",
-                "The top $going of the ranking go on.\nPool scores can no longer be recorded.",
-                cancel = "Do not start the elimination",
-                confirm = "Start",
-                confirmLabel = "Start the elimination",
-                volumeButtonsScore,
-                onConfirm = {
-                    control.onStartElimination(going)
-                    asking = null
-                },
-                onDismiss = dismiss,
-            )
             asked >= 0 && showsElimination -> ConfirmNewBout(begun = true, volumeButtonsScore, onConfirm = { open(asked) }, onDismiss = dismiss)
             pool == null -> asking = null
             asked >= 0 -> ConfirmNewBout(begun = true, volumeButtonsScore, onConfirm = { open(asked) }, onDismiss = dismiss)
@@ -1162,15 +1154,15 @@ private fun PoolDialog(
                     if (entered.size < MOST_IN_POOL * count) Control("Add a fencer", "Add a fencer") { onEnter(entered + "") }
                     if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
                 } else if (showsElimination && elimination == null) {
-                    val waiting = tournament?.handedOverText ?: "The elimination starts once every pool bout is recorded.".takeIf { tournament?.poolsRecorded != true }
+                    val waiting = tournament?.let { it.handedOverText ?: it.waitText() }
                     if (waiting != null) {
                         BasicText(text = waiting, modifier = Modifier.padding(top = 12.dp), style = dialogText)
                     } else {
-                        BasicText(text = "Fencers going on", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                        BasicText(text = GOING_ON_LABEL, modifier = Modifier.padding(top = 12.dp), style = dialogText)
                         FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                             goingOnChoices.forEach { Choice("$it", selected = it == going, description = "$it fencers going on") { onGoingOn(it) } }
                         }
-                        Control("Start elimination", "Start the elimination") { asking = ASK_START_ELIMINATION }
+                        Control("Start elimination", "Start the elimination") { question = Question.StartElimination(going) }
                     }
                 } else if (showsElimination && elimination != null) {
                     elimination.rounds.forEach { round ->
@@ -1211,19 +1203,19 @@ private fun PoolDialog(
                             if (place == elimination.onScoreboard) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     BasicText(text = bout.onScoreboardText(), modifier = Modifier.weight(1f), style = dialogNote)
-                                    if (control.canRecord || control.needsWinner) {
+                                    if (control.canRecord || control.needsWinnerText != null) {
                                         Control("Record score", "Record the score of $against", enabled = control.canRecord) { question = Question.RecordScore }
                                     }
                                 }
-                                if (control.needsWinner) BasicText(text = "An elimination bout needs a winner", style = dialogNote)
+                                control.needsWinnerText?.let { BasicText(text = it, style = dialogNote) }
                             }
                         }
                     }
                     tournament.placings?.let { placings ->
-                        Heading("Placings")
+                        Heading(PLACINGS_HEADING)
                         placings.forEachIndexed { index, name ->
                             BasicText(
-                                text = "${index + 1}. $name",
+                                text = placingText(index + 1, name),
                                 modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { contentDescription = "Place ${index + 1}, $name" },
                                 style = dialogText,
                             )

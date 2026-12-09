@@ -289,7 +289,7 @@ A fencer leaving an open pool before it ends, by the referee's choice. The withd
 _Avoid_: Retire, drop out, forfeit, abandon, scratch
 
 **Question**:
-What the scoreboard asks the referee before a change it makes only once they confirm: a title that asks, where needed a text under it saying what the change does, a control that leaves things as they are and a control that confirms. New bout, Record score, Next bout, End pool, a withdrawal and a deletion each ask one.
+What the scoreboard asks the referee before a change it makes only once they confirm: a title that asks, where needed a text under it saying what the change does, a control that leaves things as they are and a control that confirms. New bout, Record score, Next bout, End pool, Start elimination, a withdrawal and a deletion each ask one.
 _Avoid_: Prompt, alert, dialog as a name for a question
 
 **Tournament**:

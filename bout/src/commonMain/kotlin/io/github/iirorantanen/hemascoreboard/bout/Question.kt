@@ -1,6 +1,9 @@
 package io.github.iirorantanen.hemascoreboard.bout
 
-/** A question of the pool, which [Scoreboard.confirm] confirms: end the pool or the tournament, record the score, Next bout, withdraw a fencer or return one. */
+/**
+ * A question of the pool, which [Scoreboard.confirm] confirms: end the pool or the tournament, record the score, Next bout,
+ * withdraw a fencer or return one, or start the elimination with a count going on.
+ */
 sealed interface Question {
     data object End : Question
 
@@ -11,6 +14,8 @@ sealed interface Question {
     data class Withdraw(val name: String) : Question
 
     data class Return(val name: String) : Question
+
+    data class StartElimination(val count: Int) : Question
 }
 
 /** The words of a [Question]: its [title], the [body] under it or none, Cancel's screen reader name [cancel], and the confirm's [confirm] text and screen reader [confirmName]. */
@@ -31,7 +36,9 @@ private fun Scoreboard.changeablePoolOf(name: String): Pool? =
  * The words of [question] for the scoreboard as it is now, or null while it no longer applies: End with no pool or
  * tournament open, Record score while [Scoreboard.canRecordScore] does not hold, Next bout with no
  * [Scoreboard.nextBoutAt], Withdraw for a fencer in no open pool, already withdrawn or whose pool cannot withdraw one
- * ([Pool.canWithdraw]), and Return for a fencer not withdrawn in an open pool.
+ * ([Pool.canWithdraw]), Return for a fencer not withdrawn in an open pool, and Start elimination with no tournament, once
+ * its elimination has started, while a pool bout that counts is not recorded ([Tournament.poolsRecorded]) or a pool is
+ * with another scoreboard ([Tournament.handedOverText]), and for a count not in [Tournament.goingOnChoices].
  */
 fun Scoreboard.text(question: Question): QuestionText? = when (question) {
     Question.End -> pools.takeIf { it.isNotEmpty() }?.let {
@@ -62,6 +69,15 @@ fun Scoreboard.text(question: Question): QuestionText? = when (question) {
     }
     is Question.Return -> question.name.let { name ->
         changeablePoolOf(name)?.takeIf { name in it.withdrawn }?.let { QuestionText("Return $name to the pool?", null, "Keep $name withdrawn", "Return", returnName(name)) }
+    }
+    is Question.StartElimination -> question.count.takeIf { tournament?.canStartElimination(it) == true }?.let { count ->
+        QuestionText(
+            "Start the elimination?",
+            "The top $count of the ranking go on.\nPool scores can no longer be recorded.",
+            "Do not start the elimination",
+            "Start",
+            "Start the elimination",
+        )
     }
 }
 
