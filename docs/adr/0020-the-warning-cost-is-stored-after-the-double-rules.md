@@ -19,3 +19,4 @@ A custom ruleset can cost one point for each of a fencer's warnings from a set w
 - A device that goes back to a release before the warning cost keeps its rulesets and bouts, with free warnings; a ruleset it saves again has no cost.
 - A later rule that the releases before it can drop as safely can add its words after these, in the same way; one they cannot takes the next version mark.
 - Each warning's own cost follows the two words, with the first of them written from the costs, and is shared as `HSR5` where the two words do not say it, as ADR 0021 records.
+- The warning limit follows the costs, and is shared as `HSR6` where it is not off at 3 and losing the bout, as ADR 0022 records.

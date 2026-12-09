@@ -217,6 +217,20 @@
       <p aria-hidden="true"></p><div id="warning-cost-2" class="row steps" role="group"><button>−1</button><output></output><button>+1</button></div>
       <p aria-hidden="true"></p><div id="warning-cost-3" class="row steps" role="group"><button>−1</button><output></output><button>+1</button></div>
     </div>
+    <label class="switch">Warning limit<input type="checkbox" role="switch" id="ruleset-warning-limit-switch"></label>
+    <div id="ruleset-warning-limit-steps" class="row steps">
+      <button id="ruleset-warning-limit-down" aria-label="Lower the warning limit by 1">−1</button>
+      <output id="ruleset-warning-limit-value"></output>
+      <button id="ruleset-warning-limit-up" aria-label="Raise the warning limit by 1">+1</button>
+    </div>
+    <!-- Hidden while the warning limit is off; the choice is kept. -->
+    <div id="ruleset-warning-limit-choice">
+      <p id="warning-limit-choice-label">At the limit</p>
+      <div class="row wrap" role="radiogroup" aria-labelledby="warning-limit-choice-label">
+        <label class="choice"><input type="radio" name="warning-limit-choice" id="warning-limit-loses">Loses the bout</label>
+        <label class="choice"><input type="radio" name="warning-limit-choice" id="warning-limit-disqualified">Disqualified</label>
+      </div>
+    </div>
     <p class="note">Warnings count with warnings switched on in the settings.</p>
     <label class="switch">Bout length<input type="checkbox" role="switch" id="ruleset-bout-length-switch"></label>
     <div id="ruleset-bout-length-steps" class="row steps">

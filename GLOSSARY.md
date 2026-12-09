@@ -13,7 +13,7 @@ A variant of the Android app that installs as an app of its own. There are two: 
 _Avoid_: Version as a name for an edition, flavour, variant, Play version, free app
 
 **Bout**:
-One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, when the exchanges reach the exchange limit, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap.
+One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, when the exchanges reach the exchange limit, when a fencer's warnings reach the warning limit, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap.
 _Avoid_: Match, fight, round
 
 **Exchange**:
@@ -31,6 +31,10 @@ _Avoid_: Double hit, mutual hit, simultaneous hit, double kill, afterblow as a n
 **Double limit**:
 The number of doubles, set by a custom ruleset, after which the bout ends, lost by both fencers. Only the doubles that stand in the point log count.
 _Avoid_: Doubles cap, max doubles
+
+**Warning limit**:
+The number of a fencer's warnings in a bout, set by a custom ruleset, at which the bout ends, lost by that fencer. Only the warnings that stand in the point log count. The ruleset sets whether the fencer then only loses the bout or is disqualified: in a pool, a disqualified fencer's bout is recorded as lost by them, and the scoreboard asks whether to withdraw them.
+_Avoid_: Black card, red card, exclusion
 
 **Exchange limit**:
 The number of exchanges, set by a custom ruleset with hits, after which the bout ends. Only the exchanges that stand in the point log count: each exchange confirmed with a hit, and each double.
@@ -129,7 +133,7 @@ One point the referee takes off a fencer's score, recorded in the point log. A s
 _Avoid_: Penalty, minus point, negative point
 
 **Warning**:
-A mark the referee gives one fencer for conduct, outside any exchange, recorded in the point log. It changes no score, except under a custom ruleset whose warnings cost points: each of that fencer's warnings then also takes the points the ruleset sets for that warning, the 1st, the 2nd, the 3rd or each after, or as many hit points, as a deduction does. The scoreboard records warnings only with the warnings switch on, which is off until the referee switches it on.
+A mark the referee gives one fencer for conduct, outside any exchange, recorded in the point log. It changes no score, except under a custom ruleset whose warnings cost points: each of that fencer's warnings then also takes the points the ruleset sets for that warning, the 1st, the 2nd, the 3rd or each after, or as many hit points, as a deduction does. Under a custom ruleset with a warning limit, the warning that brings a fencer's warnings to it ends the bout (see Warning limit). The scoreboard records warnings only with the warnings switch on, which is off until the referee switches it on.
 _Avoid_: Card, caution, penalty
 
 **Point log**:
@@ -269,7 +273,7 @@ Recording the score of the pool bout on the scoreboard and opening the first bou
 _Avoid_: Next match, continue
 
 **Pool table**:
-A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received, from the recorded scores that count only (see Withdrawal), ordered by wins, then points scored minus received, then points scored, then the order the names were entered. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
+A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received, from the recorded scores that count only (see Withdrawal), ordered by wins, then points scored minus received, then points scored, then the order the names were entered. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A bout recorded after one fencer reached the warning limit is lost by that fencer and won by the other; where both did, it is lost by both. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
 _Avoid_: Standings, ranking (the ranking is across a tournament's pools), leaderboard
 
 **Withdrawal**:

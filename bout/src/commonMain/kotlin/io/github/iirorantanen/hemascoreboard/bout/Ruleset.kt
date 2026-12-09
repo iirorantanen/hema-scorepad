@@ -17,6 +17,9 @@ import kotlin.time.Duration.Companion.seconds
  * log. The exchange limit keeps its value while off. The last exchange is called when [lastExchange] remains on the bout timer.
  * With [warningCostOn], a fencer's 1st, 2nd and 3rd warning each take the points, or hit points, [warningCosts] sets for
  * it, and each warning after takes the last of them, as a deduction does. The costs keep their values while off.
+ * With [warningLimitOn], the bout ends, lost by the fencer, once [warningLimit] of a fencer's warnings stand in the point
+ * log; with [warningLimitDisqualifies] the fencer is disqualified too, and a pool asks whether to withdraw them. The count
+ * and the choice keep their values while off.
  */
 data class Ruleset(
     val label: String,
@@ -36,6 +39,9 @@ data class Ruleset(
     val warningCostOn: Boolean = false,
     // One point from the 2nd warning, as warningCostsFrom(2) gives; a call here would start this file's values before the class's.
     val warningCosts: List<Int> = listOf(0, 1, 1, 1),
+    val warningLimit: Int = 3,
+    val warningLimitOn: Boolean = false,
+    val warningLimitDisqualifies: Boolean = false,
 ) {
     companion object {
         val POINTS_ONLY = Ruleset("Points only")
@@ -105,6 +111,9 @@ val EXCHANGE_LIMITS = 1..30
 /** The times before the end of the bout a custom ruleset can call the last exchange at. */
 val LAST_EXCHANGE_TIMES = listOf(10.seconds, 15.seconds, 20.seconds)
 
+/** The values a warning limit can have. */
+val WARNING_LIMITS = 1..9
+
 /** The warnings from which a ruleset stored before each warning had its own cost could cost a point: the 1st, 2nd or 3rd. */
 internal val WARNING_COSTS_FROM = 1..3
 
@@ -138,6 +147,7 @@ internal val Ruleset.valid: Boolean get() =
         lastExchange in LAST_EXCHANGE_TIMES &&
         warningCosts.size == EACH_WARNING_COST_WORDS &&
         warningCosts.all { it in DOUBLE_POINTS } &&
+        warningLimit in WARNING_LIMITS &&
         !(exchangeLimitOn && hits.isEmpty()) &&
         !(hitPoints && (eachHitCounts || hits.isEmpty()))
 
@@ -156,13 +166,17 @@ internal val Ruleset.plainWarningCost: Boolean get() = warningCostOn == Ruleset(
 /** Whether the ruleset's costs are what its [warningCostFrom] alone says: none before it, and one point from it on. */
 internal val Ruleset.plainEachWarningCost: Boolean get() = warningCosts == warningCostsFrom(warningCostFrom)
 
+/** Whether the ruleset's warning limit is that of a ruleset written before it was: off at 3, losing the bout. */
+internal val Ruleset.plainWarningLimit: Boolean get() = warningLimitWords() == Ruleset(label).warningLimitWords()
+
 /**
  * The words a custom ruleset is written out as: its name with "%" and plain spaces escaped, so it is one word, then
  * [DOUBLE_RULE_WORDS] for its double rules, which releases before them leave unread, then [EXCHANGE_LIMIT_WORDS] for its
  * exchange limit, which releases before it leave unread in turn (ADR 0018), then its [lastExchangeWord] (ADR 0019), then
- * [warningCostWords] for its warning cost (ADR 0020 and ADR 0021).
+ * [warningCostWords] for its warning cost (ADR 0020 and ADR 0021), then [WARNING_LIMIT_WORDS] for its warning limit (ADR 0022).
  */
-internal fun Ruleset.toWords(): String = "${toWordsBeforeDoubles()} ${doubleWords()} ${exchangeLimitWords()} ${lastExchangeWord()} ${warningCostWords()}"
+internal fun Ruleset.toWords(): String =
+    "${toWordsBeforeDoubles()} ${doubleWords()} ${exchangeLimitWords()} ${lastExchangeWord()} ${warningCostWords()} ${warningLimitWords()}"
 
 /**
  * The first [RULESET_WORDS] of [toWords], as releases before the double rules wrote a custom ruleset. The second word is
@@ -189,16 +203,20 @@ internal fun Ruleset.lastExchangeWord(): String = "${lastExchange.inWholeSeconds
  */
 internal fun Ruleset.warningCostWords(): String = "$warningCostFrom $warningCostOn ${warningCosts.joinToString(" ")}"
 
+/** The words of the warning limit, which follow the warning cost in [toWords]: the count, the switch and whether it disqualifies. */
+internal fun Ruleset.warningLimitWords(): String = "$warningLimit $warningLimitOn $warningLimitDisqualifies"
+
 internal const val RULESET_WORDS = 7
 internal const val DOUBLE_RULE_WORDS = 3
 internal const val EXCHANGE_LIMIT_WORDS = 2
 internal const val WARNING_COST_WORDS = 2
 internal const val EACH_WARNING_COST_WORDS = 4
+internal const val WARNING_LIMIT_WORDS = 3
 internal const val HIT_POINTS_WORD = "hitpoints"
 
 /**
  * The custom ruleset [toWords] wrote, from [words]: the first [RULESET_WORDS], then the double rules, the exchange limit
- * the last-exchange time and the warning cost, each where it follows.
+ * the last-exchange time, the warning cost and the warning limit, each where it follows.
  */
 internal fun readRuleset(words: List<String>): Ruleset {
     val (hits, way, boutLength, timerOn, pointCap) = words
@@ -233,7 +251,14 @@ internal fun readRuleset(words: List<String>): Ruleset {
         val costs = if (each.size < EACH_WARNING_COST_WORDS) warningCostsFrom(from) else each.take(EACH_WARNING_COST_WORDS).map { it.toInt() }
         withTime.copy(warningCostOn = cost[1].toBooleanStrict(), warningCosts = costs)
     }
-    return withCost.also { require(it.valid) }
+    // Releases before the warning limit wrote none: those rulesets have it off at 3, losing the bout.
+    val limit = cost.drop(WARNING_COST_WORDS + EACH_WARNING_COST_WORDS)
+    val withLimit = if (limit.size < WARNING_LIMIT_WORDS) {
+        withCost
+    } else {
+        withCost.copy(warningLimit = limit[0].toInt(), warningLimitOn = limit[1].toBooleanStrict(), warningLimitDisqualifies = limit[2].toBooleanStrict())
+    }
+    return withLimit.also { require(it.valid) }
 }
 
 /**
@@ -276,7 +301,7 @@ fun Ruleset.enteringHits(): Ruleset = if (hits.isEmpty()) copy(hits = FIRST_HITS
 
 /**
  * The ruleset editor's bout length and point cap stepped as the settings' are, and what a double gives, the double
- * limit, the exchange limit and the last-exchange time by one, each within its values.
+ * limit, the exchange limit, the last-exchange time and the warning limit by one, each within its values.
  */
 fun Ruleset.stepped(
     boutLengthSteps: Int = 0,
@@ -285,6 +310,7 @@ fun Ruleset.stepped(
     doubleLimitSteps: Int = 0,
     exchangeLimitSteps: Int = 0,
     lastExchangeSteps: Int = 0,
+    warningLimitSteps: Int = 0,
 ): Ruleset = copy(
     boutLength = boutLength.steppedBoutLength(boutLengthSteps),
     pointCap = pointCap.steppedPointCap(pointCapSteps),
@@ -292,6 +318,7 @@ fun Ruleset.stepped(
     doubleLimit = (doubleLimit + doubleLimitSteps).coerceIn(DOUBLE_LIMITS),
     exchangeLimit = (exchangeLimit + exchangeLimitSteps).coerceIn(EXCHANGE_LIMITS),
     lastExchange = LAST_EXCHANGE_TIMES[(LAST_EXCHANGE_TIMES.indexOf(lastExchange) + lastExchangeSteps).coerceIn(LAST_EXCHANGE_TIMES.indices)],
+    warningLimit = (warningLimit + warningLimitSteps).coerceIn(WARNING_LIMITS),
 )
 
 /** The ruleset editor's cost of the [warning]th of [WARNING_COST_NAMES], from 0, stepped by one, within a double's points. */
@@ -316,6 +343,12 @@ val Ruleset.doubleLimitText: String get() = if (doubleLimit == 1) "1 double" els
 
 /** The exchange limit, as the ruleset editor shows it: "1 exchange" or "10 exchanges". */
 val Ruleset.exchangeLimitText: String get() = if (exchangeLimit == 1) "1 exchange" else "$exchangeLimit exchanges"
+
+/** The warning limit, as the ruleset editor shows it: "1 warning" or "3 warnings". */
+val Ruleset.warningLimitText: String get() = if (warningLimit == 1) "1 warning" else "$warningLimit warnings"
+
+/** What the warning limit gives, as the ruleset editor's choice names it: "Loses the bout", or with [disqualifies] "Disqualified". */
+fun warningLimitChoiceText(disqualifies: Boolean): String = if (disqualifies) "Disqualified" else "Loses the bout"
 
 /** The last-exchange time, as the ruleset editor shows it: "10 seconds left". */
 val Ruleset.lastExchangeText: String get() = "${lastExchange.inWholeSeconds} seconds left"

@@ -65,12 +65,17 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var namesFixed by mutableStateOf(scoreboard.namesFixed)
         private set
 
+    /** The fencer Record or Next bout asks whether to withdraw, or null, as Compose state. */
+    var withdrawalAsked by mutableStateOf(scoreboard.withdrawalAsked)
+        private set
+
     private fun drawPools() {
         pools = scoreboard.pools
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore
         needsWinner = scoreboard.needsWinner
         namesFixed = scoreboard.namesFixed
+        withdrawalAsked = scoreboard.withdrawalAsked
     }
 
     /** The signal whose flash shows on the display at the moment, or null. */
@@ -130,6 +135,12 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     fun nextBout() {
         bout = scoreboard.nextBout()
+        results = scoreboard.results
+        drawPools()
+    }
+
+    fun answerWithdrawal(withdraw: Boolean) {
+        bout = scoreboard.answerWithdrawal(withdraw)
         results = scoreboard.results
         drawPools()
     }

@@ -141,6 +141,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
@@ -176,6 +177,8 @@ import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitChoiceText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withWay
@@ -468,6 +471,22 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
         } else {
             showNextBout = false
         }
+    }
+    // After Record or Next bout stored a bout the warning limit disqualified a fencer in, over the pool where Record was.
+    // Cancel, a tap outside and back leave the fencer in.
+    val withdrawing = pool.withdrawalAsked
+    val withdrawingFrom = pool.pools.firstOrNull { withdrawing in it.names }
+    if (withdrawing != null && withdrawingFrom != null) {
+        Question(
+            "Withdraw $withdrawing?",
+            withdrawingFrom.withdrawText(withdrawing),
+            cancel = "Keep $withdrawing in the pool",
+            confirm = "Withdraw",
+            confirmLabel = "Withdraw $withdrawing",
+            volumeButtonsScore,
+            onConfirm = { pool.onAnswerWithdrawal(true) },
+            onDismiss = { pool.onAnswerWithdrawal(false) },
+        )
     }
 }
 
@@ -906,8 +925,9 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
  * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, recording a score, deleting
  * the recorded score at a place in a pool's order, and ending it; Next bout, which records the score and opens the next bout; withdrawing a fencer and returning one to the pool;
  * renaming a pool's fencers;
- * whether the elimination bout on the scoreboard needs a winner; starting the elimination and opening a bout of it; and
- * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard.
+ * whether the elimination bout on the scoreboard needs a winner; starting the elimination and opening a bout of it;
+ * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
+ * bout asks whether to withdraw after the warning limit disqualified them, and its answer.
  */
 class PoolControl(
     val pools: List<Pool>,
@@ -926,6 +946,8 @@ class PoolControl(
     val onStartElimination: (count: Int) -> Unit,
     val onOpenElimination: (place: Int) -> Unit,
     val namesFixed: Boolean,
+    val withdrawalAsked: String?,
+    val onAnswerWithdrawal: (withdraw: Boolean) -> Unit,
 )
 
 // What the pool asks about, besides the bout at a place in the order: ASK_FENCER minus a fencer's place among the names
@@ -1435,7 +1457,7 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 16
+private const val RULESET_VALUES = 19
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
@@ -1444,7 +1466,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
             listOf(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
                 it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints, it.exchangeLimit, it.exchangeLimitOn,
-                it.lastExchange.inWholeSeconds, it.warningCostOn, ArrayList(it.warningCosts),
+                it.lastExchange.inWholeSeconds, it.warningCostOn, ArrayList(it.warningCosts), it.warningLimit, it.warningLimitOn, it.warningLimitDisqualifies,
             )
         }
     },
@@ -1454,7 +1476,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
             Ruleset(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
                 it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean, it[11] as Int, it[12] as Boolean,
-                (it[13] as Long).seconds, it[14] as Boolean, it[15] as List<Int>,
+                (it[13] as Long).seconds, it[14] as Boolean, it[15] as List<Int>, it[16] as Int, it[17] as Boolean, it[18] as Boolean,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -1577,6 +1599,29 @@ private fun RulesetEditor(
                         downEnabled = draft.warningCosts[warning] > DOUBLE_POINTS.first,
                         upEnabled = draft.warningCosts[warning] < DOUBLE_POINTS.last,
                     ) { edit(draft.steppedWarningCost(warning, it)) }
+                }
+            }
+            Setting(
+                name = "Warning limit",
+                on = draft.warningLimitOn,
+                onSwitch = { edit(draft.copy(warningLimitOn = it)) },
+                value = draft.warningLimitText,
+                step = "1",
+                canLower = draft.warningLimit > WARNING_LIMITS.first,
+                canRaise = draft.warningLimit < WARNING_LIMITS.last,
+                description = "Warning limit, ${draft.warningLimitText}",
+                onStep = { edit(draft.stepped(warningLimitSteps = it)) },
+            )
+            // Hidden while off, as the steps are. The choice is kept while off.
+            if (draft.warningLimitOn) {
+                BasicText(text = "At the limit", modifier = Modifier.padding(top = 8.dp), style = dialogText)
+                FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+                    listOf(false, true).forEach { disqualifies ->
+                        val choice = warningLimitChoiceText(disqualifies)
+                        Choice(choice, selected = draft.warningLimitDisqualifies == disqualifies, description = "At the limit, $choice") {
+                            edit(draft.copy(warningLimitDisqualifies = disqualifies))
+                        }
+                    }
                 }
             }
             BasicText(text = "Warnings count with warnings switched on in the settings.", style = dialogNote)

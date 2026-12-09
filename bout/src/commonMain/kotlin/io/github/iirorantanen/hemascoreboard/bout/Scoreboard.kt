@@ -263,7 +263,8 @@ class Scoreboard(
 
     /**
      * Stores the score of the pool or elimination bout on the scoreboard, while [canRecordScore], and for a pool bout
-     * whether it ended at the double limit, in place of any recorded before.
+     * whether it was lost by both or by one fencer at the warning limit, in place of any recorded before. Then, where the
+     * pool's warning limit disqualifies, asks whether to withdraw each fencer it disqualified ([withdrawalAsked]).
      */
     fun recordScore() {
         if (!canRecordScore) return
@@ -275,14 +276,55 @@ class Scoreboard(
         val index = pools.indexOfFirst { it.onScoreboard != null }
         val pool = pools[index]
         val place = pool.onScoreboard!!
+        val lostBy = bout.lostAtWarningLimit
         keepPools(
             pools,
             index,
             pool.copy(
                 scores = pool.scores + (place to Fencer.entries.associateWith(bout::score)),
-                lostByBoth = if (bout.reachedDoubleLimit) pool.lostByBoth + place else pool.lostByBoth - place,
+                lostByBoth = if (bout.lostByBoth) pool.lostByBoth + place else pool.lostByBoth - place,
+                lostBy = if (lostBy != null) pool.lostBy + (place to lostBy) else pool.lostBy - place,
             ),
         )
+        val ruleset = bout.settings.ruleset
+        toAsk = if (ruleset.warningLimitDisqualifies) Fencer.entries.filter(bout::reachedWarningLimit).map(bout.names::getValue) else emptyList()
+        asked()
+    }
+
+    // The fencers Record or Next bout still asks whether to withdraw, in turn, and the pool whose next bout Next bout opens
+    // once they are answered. Each browser tab asks its own.
+    private var toAsk: List<String> = emptyList()
+    private var openingNext: Int? = null
+
+    /**
+     * The fencer the scoreboard asks whether to withdraw, "Withdraw Anna?", after Record or Next bout stored a pool bout
+     * that the warning limit disqualified them in; or null. [answerWithdrawal] answers.
+     */
+    val withdrawalAsked: String? get() = toAsk.firstOrNull()
+
+    /** Answers [withdrawalAsked]: withdraws the fencer, or leaves them in. Next bout then asks the next or opens its bout. */
+    fun answerWithdrawal(withdraw: Boolean): BoutState {
+        val name = toAsk.firstOrNull() ?: return bout
+        if (withdraw) withdraw(name)
+        toAsk = toAsk.drop(1)
+        return asked()
+    }
+
+    // Drops the fencers no longer to ask, as one already withdrawn or one of the last two in, then opens Next bout's bout
+    // once none is left to ask.
+    private fun asked(): BoutState {
+        toAsk = toAsk.dropWhile { !askable(it) }
+        val pool = openingNext?.takeIf { toAsk.isEmpty() } ?: return bout
+        openingNext = null
+        // The first bout with no recorded score that counts, once a withdrawal has left those of the fencer not counting.
+        val next = pools.getOrNull(pool)?.let { opening -> opening.order.indices.firstOrNull { it !in opening.scores && opening.counts(it) } } ?: return bout
+        return openPoolBout(next, pool)
+    }
+
+    // Whether [name] is still in an open pool that can withdraw a fencer.
+    private fun askable(name: String): Boolean {
+        val pool = pools.firstOrNull { name in it.names } ?: return false
+        return name !in pool.withdrawn && pool.canWithdraw
     }
 
     /**
@@ -294,15 +336,20 @@ class Scoreboard(
         if (elimination != null) return
         val pools = pools
         val deleting = pools.getOrNull(pool)?.takeIf { place in it.scores && it.counts(place) } ?: return
-        keepPools(pools, pool, deleting.copy(scores = deleting.scores - place, lostByBoth = deleting.lostByBoth - place))
+        keepPools(pools, pool, deleting.copy(scores = deleting.scores - place, lostByBoth = deleting.lostByBoth - place, lostBy = deleting.lostBy - place))
     }
 
-    /** Next bout: records the score of the pool bout on the scoreboard, then opens its pool's [Pool.nextBout], or does nothing when there is none. */
+    /**
+     * Next bout: records the score of the pool bout on the scoreboard, then opens its pool's [Pool.nextBout], or does
+     * nothing when there is none. Where recording asks whether to withdraw a fencer, it opens the first bout that still
+     * counts once each is answered.
+     */
     fun nextBout(): BoutState {
         val index = pools.indexOfFirst { it.onScoreboard != null }
-        val next = pools.getOrNull(index)?.nextBout(bout.begun) ?: return bout
+        pools.getOrNull(index)?.nextBout(bout.begun) ?: return bout
         recordScore()
-        return openPoolBout(next, index)
+        openingNext = index
+        return asked()
     }
 
     /**

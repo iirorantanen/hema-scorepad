@@ -68,6 +68,11 @@ data class Pool internal constructor(
     val scores: Map<Int, Map<Fencer, Int>> = emptyMap(),
     /** The places in the [order] of the bouts recorded after they ended at the double limit: each is lost by both fencers. */
     val lostByBoth: Set<Int> = emptySet(),
+    /**
+     * The places in the [order] of the bouts recorded after one fencer reached the warning limit, with that fencer: each is
+     * lost by them and won by the other.
+     */
+    val lostBy: Map<Int, Fencer> = emptyMap(),
     /** The place in the [order] of the bout on the scoreboard, or null when the scoreboard holds none of the pool's. */
     val onScoreboard: Int? = null,
     /** The fencers the referee withdrew from the pool. */
@@ -100,8 +105,9 @@ data class Pool internal constructor(
     fun counts(place: Int): Boolean = order[place].values.all { it !in withdrawn || allRecorded(it) }
 
     /**
-     * A row per fencer, from the recorded scores that [counts] only: a bout [lostByBoth] is lost by both fencers, any
-     * other is won by the higher score, and equal scores are a tie. Each such score counts in points scored and received.
+     * A row per fencer, from the recorded scores that [counts] only: a bout [lostByBoth] is lost by both fencers, a bout
+     * [lostBy] one fencer is lost by them and won by the other, any other is won by the higher score, and equal scores are
+     * a tie. Each such score counts in points scored and received.
      * Ordered by wins, then points scored minus received, then points scored, then the order the names were entered;
      * the rows whose bouts are not counted go last, in the order entered.
      */
@@ -110,14 +116,19 @@ data class Pool internal constructor(
             val fenced = scores.filterKeys(::counts).mapNotNull { (place, score) ->
                 val bout = order[place]
                 val fencer = Fencer.entries.firstOrNull { bout[it] == name } ?: return@mapNotNull null
-                Triple(score.getValue(fencer), score.getValue(Fencer.entries.first { it != fencer }), place in lostByBoth)
+                // The outcome: below 0 lost, 0 tied, above 0 won.
+                val outcome = when {
+                    place in lostByBoth -> -1
+                    place in lostBy -> if (lostBy[place] == fencer) -1 else 1
+                    else -> score.getValue(fencer).compareTo(score.getValue(Fencer.entries.first { it != fencer }))
+                }
+                Triple(score.getValue(fencer), score.getValue(Fencer.entries.first { it != fencer }), outcome.coerceIn(-1, 1))
             }
-            val counted = fenced.filterNot { it.third }
             PoolRow(
                 name,
-                won = counted.count { (own, other) -> own > other },
-                tied = counted.count { (own, other) -> own == other },
-                lost = fenced.count { (own, other, lost) -> lost || own < other },
+                won = fenced.count { it.third > 0 },
+                tied = fenced.count { it.third == 0 },
+                lost = fenced.count { it.third < 0 },
                 scored = fenced.sumOf { it.first },
                 received = fenced.sumOf { it.second },
                 withdrawn = name in withdrawn,
@@ -128,11 +139,15 @@ data class Pool internal constructor(
 
 // The settings of the pool's start on the first line, then the place of the bout on the scoreboard or "-", a line
 // "name <name>" per fencer in the order entered, and a line "score <place> <red> <blue>" per recorded score, with
-// " lost" at its end for a bout lost by both, so a pool with none reads in a release that does not know the word; then
-// a line "withdrawn <name>" per fencer withdrawn, in the order entered, so a pool with none is stored as before.
+// " lost" at its end for a bout lost by both, or " red" or " blue" for a bout lost by that fencer at the warning limit, so
+// a pool with none reads in a release that does not know the words (ADR 0022); then a line "withdrawn <name>" per fencer
+// withdrawn, in the order entered, so a pool with none is stored as before.
 
 private const val LOST_WORD = "lost"
 private const val WITHDRAWN_WORD = "withdrawn"
+
+/** The word of a score line for a bout lost by [this] fencer at the warning limit: "red" or "blue". */
+private val Fencer.lostWord: String get() = name.lowercase()
 
 /** The line the questions that record a pool bout's score add under its names and scores when it has ended at the double limit. */
 const val DOUBLE_LIMIT_NOTE = "\nLost by both: the double limit was reached."
@@ -141,7 +156,11 @@ internal fun Pool.toText(): String = (
     listOf(settings.toText(), "${onScoreboard ?: "-"}") +
         names.map { "name $it" } +
         scores.map { (place, score) ->
-            "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" + if (place in lostByBoth) " $LOST_WORD" else ""
+            "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" + when (place) {
+                in lostByBoth -> " $LOST_WORD"
+                in lostBy -> " ${lostBy.getValue(place).lostWord}"
+                else -> ""
+            }
         } +
         names.filter { it in withdrawn }.map { "$WITHDRAWN_WORD $it" }
     ).joinToString("\n")
@@ -156,15 +175,17 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
         val (withdrawnLines, scoreLines) = otherLines.partition { it.startsWith("$WITHDRAWN_WORD ") }
         val names = nameLines.map { it.removePrefix("name ") }
         require(poolNamesProblem(names) == null && names.all { cleanedName(it) == it })
-        // By place, the last line of a place standing for its score and its lost by both alike.
+        // By place, the last line of a place standing for its score and who lost it alike.
+        val lostBy = Fencer.entries.associateBy { it.lostWord }
         val recorded = scoreLines.map { line ->
-            line.split(' ').also { require(it[0] == "score" && (it.size == 4 || it.size == 5 && it[4] == LOST_WORD)) }
+            line.split(' ').also { require(it[0] == "score" && (it.size == 4 || it.size == 5 && (it[4] == LOST_WORD || it[4] in lostBy))) }
         }.associateBy { it[1].toInt() }
         Pool(
             names,
             readSettings(lines[0]),
             scores = recorded.mapValues { (_, words) -> mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt()) },
-            lostByBoth = recorded.filterValues { it.size == 5 }.keys,
+            lostByBoth = recorded.filterValues { it.getOrNull(4) == LOST_WORD }.keys,
+            lostBy = recorded.mapNotNull { (place, words) -> words.getOrNull(4)?.let(lostBy::get)?.let { place to it } }.toMap(),
             onScoreboard = lines[1].takeIf { it != "-" }?.toInt(),
             withdrawn = withdrawnLines.map { it.removePrefix("$WITHDRAWN_WORD ") }.toSet(),
         ).also { pool ->
