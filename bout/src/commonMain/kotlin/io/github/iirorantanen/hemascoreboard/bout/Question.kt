@@ -30,7 +30,7 @@ private fun Scoreboard.changeablePoolOf(name: String): Pool? =
 /**
  * The words of [question] for the scoreboard as it is now, or null while it no longer applies: End with no pool or
  * tournament open, Record score while [Scoreboard.canRecordScore] does not hold, Next bout with no
- * [Scoreboard.nextBoutPlace], Withdraw for a fencer in no open pool, already withdrawn or whose pool cannot withdraw one
+ * [Scoreboard.nextBoutAt], Withdraw for a fencer in no open pool, already withdrawn or whose pool cannot withdraw one
  * ([Pool.canWithdraw]), and Return for a fencer not withdrawn in an open pool.
  */
 fun Scoreboard.text(question: Question): QuestionText? = when (question) {
@@ -44,11 +44,12 @@ fun Scoreboard.text(question: Question): QuestionText? = when (question) {
         QuestionText("End the $what?", body, "Keep the $what", "End $what", "End the $what")
     }
     Question.RecordScore -> if (canRecordScore) QuestionText("Record the score?", bout.recordText(), "Leave the score unrecorded", "Record", "Record the score") else null
-    Question.NextBout -> nextBoutPlace?.let { place ->
-        val next = pools.first { it.onScoreboard != null }.order[place]
+    Question.NextBout -> nextBoutAt?.let { (pool, place) ->
         QuestionText(
             "Record the score and open the next bout?",
-            bout.recordText() + "\nNext: " + Fencer.entries.joinToString(" – ") { next.getValue(it) },
+            // With the pool's letter where the bout is in another pool than the bout on the scoreboard.
+            bout.recordText() + "\nNext: " + (if (pools[pool].onScoreboard == null) "Pool ${'A' + pool}, " else "") +
+                Fencer.entries.joinToString(" – ") { pools[pool].order[place].getValue(it) },
             "Leave the score unrecorded",
             "Next bout",
             "Record the score and open the next bout",

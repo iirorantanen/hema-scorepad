@@ -105,7 +105,7 @@ The pool is kept on the device until End pool, also when the scoreboard is close
 
 A tournament of several pools and its elimination
 
-In Pool, before entering the names, choose 2, 3 or 4 under Pools, enter three to eight names for each pool, and tap Start tournament. The scoreboard deals the fencers into Pool A, Pool B and so on. Each pool runs as a single pool does, and Ranking ranks every fencer across the pools.
+In Pool, before entering the names, choose 2, 3 or 4 under Pools, enter three to eight names for each pool, and tap Start tournament. The scoreboard deals the fencers into Pool A, Pool B and so on. Each pool runs as a single pool does, except that Next bout on a pool's last bout opens the first bout of the next pool, and Ranking ranks every fencer across the pools.
 
 To have another referee run a pool on their own scoreboard, show the pool and tap Hand over, and send them the text. On their scoreboard, Add shared pool in Pool takes the pasted text and runs the pool there. When it is done, Hand back there sends its scores back, and Add shared pool here brings them into the ranking. Take back runs the pool here again without them.
 

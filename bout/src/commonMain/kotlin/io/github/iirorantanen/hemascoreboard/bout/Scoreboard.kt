@@ -435,9 +435,9 @@ class Scoreboard(
         toAsk = toAsk.dropWhile { !askable(it) }
         val pool = openingNext?.takeIf { toAsk.isEmpty() } ?: return bout
         openingNext = null
-        // The first bout with no recorded score that counts, once a withdrawal has left those of the fencer not counting.
-        val next = pools.getOrNull(pool)?.let { opening -> opening.order.indices.firstOrNull { it !in opening.scores && opening.counts(it) } } ?: return bout
-        return openPoolBout(next, pool)
+        // Found again, once a withdrawal has left the bouts of the fencer not counting.
+        val (index, next) = nextFrom(pool, null) ?: return bout
+        return openPoolBout(next, index)
     }
 
     // Whether [name] is still in an open pool that can withdraw a fencer.
@@ -463,15 +463,26 @@ class Scoreboard(
     }
 
     /**
-     * The place in its pool's order of the bout Next bout opens, or null when Next bout does not show: once this
-     * scoreboard's pool bout on the scoreboard has begun, the first bout of that pool, other than it, with no recorded
-     * score and that [Pool.counts].
+     * The index in [pools] of the pool and the place in its order of the bout Next bout opens, or null when Next bout does
+     * not show: once this scoreboard's pool bout on the scoreboard has begun, the first bout of that pool, other than it,
+     * with no recorded score and that [Pool.counts]; with none, in a tournament, the first such bout of the first other
+     * pool, from Pool A, that has one and is not with another scoreboard.
      */
-    val nextBoutPlace: Int?
+    val nextBoutAt: Pair<Int, Int>?
         get() {
-            val (pool, place) = pools.firstNotNullOfOrNull { pool -> pool.onScoreboard?.let { pool to it } }?.takeIf { bout.begun } ?: return null
-            return pool.order.indices.firstOrNull { it != place && it !in pool.scores && pool.counts(it) }
+            val index = pools.indexOfFirst { it.onScoreboard != null }.takeIf { it >= 0 && bout.begun } ?: return null
+            return nextFrom(index, pools[index].onScoreboard)
         }
+
+    // The bout [nextBoutAt] describes, from the [from]th pool, passing over its bout at [except].
+    private fun nextFrom(from: Int, except: Int?): Pair<Int, Int>? {
+        fun Pool.first(skip: Int?) = if (handedOver) null else order.indices.firstOrNull { it != skip && it !in scores && counts(it) }
+        val pools = pools
+        // Another tab may have ended the pool while a withdrawal was asked: then nothing opens.
+        val own = pools.getOrNull(from) ?: return null
+        own.first(except)?.let { return from to it }
+        return pools.indices.firstNotNullOfOrNull { index -> pools[index].takeIf { index != from }?.first(null)?.let { index to it } }
+    }
 
     /**
      * Confirms [question], while it applies ([text] gives its words): ends the pool or the tournament, records the score,
@@ -491,13 +502,13 @@ class Scoreboard(
     }
 
     /**
-     * Next bout: records the score of the pool bout on the scoreboard, then opens the bout at [nextBoutPlace], or does
+     * Next bout: records the score of the pool bout on the scoreboard, then opens the bout at [nextBoutAt], or does
      * nothing when there is none. Where recording asks whether to withdraw a fencer, it opens the first bout that still
      * counts once each is answered.
      */
     internal fun nextBout(): BoutState {
         val index = pools.indexOfFirst { it.onScoreboard != null }
-        nextBoutPlace ?: return bout
+        nextBoutAt ?: return bout
         recordScore()
         openingNext = index
         return asked()

@@ -277,7 +277,7 @@ Storing the score of the pool or elimination bout on the scoreboard as that bout
 _Avoid_: Save result, submit
 
 **Next bout**:
-Recording the score of the pool bout on the scoreboard and opening the first bout of the bout order with no recorded score, once the referee confirms. In the control bar while that bout has begun and another bout has no recorded score.
+Recording the score of the pool bout on the scoreboard and opening the first bout of the bout order with no recorded score, once the referee confirms. In a tournament, when the bout's pool has none left, it opens the first such bout of the first pool, from Pool A, that has one. In the control bar while that bout has begun and another bout has no recorded score.
 _Avoid_: Next match, continue
 
 **Pool table**:

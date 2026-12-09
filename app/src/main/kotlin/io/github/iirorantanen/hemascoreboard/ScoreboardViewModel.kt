@@ -80,12 +80,12 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var withdrawalAsked by mutableStateOf(scoreboard.withdrawalAsked)
         private set
 
-    /** The place of the bout Next bout opens in its pool's order, or null while Next bout does not show, as Compose state. */
-    var nextBoutPlace by mutableStateOf(scoreboard.nextBoutPlace)
+    /** The pool and the place in its order of the bout Next bout opens, or null while Next bout does not show, as Compose state. */
+    var nextBoutAt by mutableStateOf(scoreboard.nextBoutAt)
         private set
 
     private fun drawPools() {
-        nextBoutPlace = scoreboard.nextBoutPlace
+        nextBoutAt = scoreboard.nextBoutAt
         pools = scoreboard.pools
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore
