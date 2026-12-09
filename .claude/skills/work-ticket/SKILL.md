@@ -5,6 +5,8 @@ description: Work one `ready-for-agent` ticket into one pull request, unattended
 
 Work one ticket into one pull request against `development`, which the run merges itself once its checks pass. The run is unattended: a step that cannot reach its "Done when" ends the run by **Stopping early**, with no question to anyone.
 
+In GitHub Actions (`$GITHUB_ACTIONS` is set) the run is also headless: it ends the moment a turn ends, as a success, with the ticket claimed and nothing said on it. A turn therefore ends only where a step says the run ends. No command and no subagent is started in the background, and nothing is waited for with `ScheduleWakeup` or `Monitor`. A long command runs in the foreground with a timeout that lets it finish: `./gradlew check` takes about three minutes there, and gets ten.
+
 The tracker's commands are in `docs/agents/issue-tracker.md`, the labels in `docs/agents/triage-labels.md`, the rules a review applies in `CODING_STANDARDS.md`.
 
 ## Steps

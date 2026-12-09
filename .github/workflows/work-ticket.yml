@@ -127,6 +127,15 @@ jobs:
           # review can pass such a call.
           # The deny list repeats "The maintainer's part" of the skill for the commands that would do it. The rulesets on main
           # and on v* tags (README, Development) are what enforces it.
+          # A headless run ends when a turn ends, so a session that starts the check in the background and ends its turn
+          # to wait for it never wakes. The first variable takes `run_in_background` from the Bash and subagent tools,
+          # and a command that reaches its timeout then stops, where it would move to the background. The second gives
+          # a command ten minutes where Claude names no timeout: the default of two is shorter than `./gradlew check`.
+          settings: |
+            {"env": {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "BASH_DEFAULT_TIMEOUT_MS": "600000"}}
+          # ScheduleWakeup and Monitor are denied for the same reason: the variable leaves both in place, and a session
+          # that ends its turn to wait for either never wakes. Monitor also runs a shell command that no rule of the
+          # allow list checks.
           # "opus" is the alias of the latest Opus. Without the two, the run takes the defaults of the subscription's plan.
           claude_args: |
             --model opus
@@ -134,7 +143,7 @@ jobs:
             --permission-mode acceptEdits
             --mcp-config ${{ runner.temp }}/mcp.json
             --allowedTools "Bash(./gradlew:*),Bash(scripts/emulator.sh:*),Bash(git:*),Bash(gh:*),Bash(curl:*),Bash(python3 -m http.server:*),mcp__playwright"
-            --disallowedTools "Bash(gh release:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh issue close:*),Bash(git tag:*)"
+            --disallowedTools "Bash(gh release:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh issue close:*),Bash(git tag:*),ScheduleWakeup,Monitor"
 
       # The action hides what Claude wrote, as the log of a run is public. When the run fails, this prints Claude's last
       # message alone, which names the cause: a refused token or a usage limit, for example.
@@ -193,7 +202,25 @@ jobs:
               ;;
           esac
 
-      # A timeout or a crash leaves the ticket claimed with nothing said on it.
+      # A session that ends its turn to wait for background work ends as a success, with the ticket claimed and no branch
+      # pushed. Every end the skill describes either removes the assignee or pushes a factory/<number>- branch.
+      # shortcut: a branch left by an earlier run of the same ticket hides such an end; compare with the run's start time if that happens.
+      - name: Fail a run that claimed the ticket and pushed no branch
+        if: steps.ticket.outputs.number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TICKET: ${{ steps.ticket.outputs.number }}
+        run: |
+          claimed=$(gh issue view "$TICKET" --repo "$GITHUB_REPOSITORY" --json state,assignees \
+            --jq '.state == "OPEN" and (.assignees | length > 0)')
+          branches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/factory/$TICKET-" --jq length)
+          echo "Ticket #$TICKET open and assigned: $claimed. Branches factory/$TICKET-*: $branches."
+          if [ "$claimed" = true ] && [ "$branches" -eq 0 ]; then
+            echo "The run ended with the ticket claimed and no branch pushed." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      # A timeout, a crash or the step above leaves the ticket claimed with nothing said on it.
       - name: Say on the ticket that the run was cut off
         if: (failure() || cancelled()) && steps.ticket.outputs.number
         env:
