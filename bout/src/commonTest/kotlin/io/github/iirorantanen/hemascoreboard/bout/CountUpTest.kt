@@ -193,6 +193,46 @@ class CountUpTest {
     }
 
     @Test
+    fun `the shared text of a count-up bout says counted up after the bout length, with the point cap, without it and under hit points`() {
+        val first = { settings: Settings -> started(settings).bout.shareText().lines().first() }
+
+        assertEquals("HEMA Scorepad — Points only, 3:00 counted up, point cap 10", first(countingUp))
+        assertEquals("HEMA Scorepad — Points only, 3:00 counted up", first(countingUp.copy(pointCapOn = false)))
+        assertEquals("HEMA Scorepad — Health, 3:00 counted up, hit points 10", first(countingUp.copy(ruleset = Ruleset("Health", hits = listOf(3, 2), hitPoints = true))))
+        assertEquals("HEMA Scorepad — Points only, 3:00, point cap 10", first(Settings()))
+    }
+
+    @Test
+    fun `a count-up bout shares its entries' elapsed readings unmarked, also past the bout length, and the point log reads as before`() {
+        val scoreboard = started()
+        scoreboard.elapse(3.minutes + 7.seconds)
+        val bout = scoreboard.handle(RefereeAction.AwardPoint(Fencer.RED))
+
+        assertEquals("3:07  Red", bout.entryText(bout.log.single()))
+        assertEquals("HEMA Scorepad — Points only, 3:00 counted up, point cap 10\nRed 1 – Blue 0\nDoubles: 0\nWarnings: Red 0, Blue 0\n\n3:07  Red  ·  Red 1 – Blue 0", bout.shareText())
+    }
+
+    @Test
+    fun `with the bout timer off a count-up bout shares the same text as a countdown bout`() {
+        val shared = { countUp: Boolean ->
+            started(countingUp.copy(timerOn = false, countUpOn = countUp)).handle(RefereeAction.AwardPoint(Fencer.RED)).shareText()
+        }
+
+        assertEquals(shared(false), shared(true))
+        assertFalse("counted up" in shared(true))
+    }
+
+    @Test
+    fun `the shared text follows the count-up switch the bout started with, and simple mode has no mark`() {
+        val begun = started()
+        begun.elapse(1.seconds)
+        assertTrue(begun.change { copy(countUpOn = false) }.shareText().startsWith("HEMA Scorepad — Points only, 3:00 counted up"))
+
+        val simple = Scoreboard(InMemoryBoutStore(BoutState().toText())) {}.change { Settings(countUpOn = true, simpleModeOn = true) }
+        assertEquals("HEMA Scorepad — Points only, 3:00, point cap 10", simple.shareText().lines().first())
+    }
+
+    @Test
     fun `switched on during a begun bout it applies from the next new bout, and before the bout has begun at once`() {
         val begun = started(Settings())
         begun.elapse(1.seconds)
