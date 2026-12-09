@@ -118,7 +118,6 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.location.LocationManagerCompat
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
-import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
@@ -157,6 +156,9 @@ import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
+import io.github.iirorantanen.hemascoreboard.bout.nextBoutText
+import io.github.iirorantanen.hemascoreboard.bout.notCountedText
+import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
@@ -177,6 +179,7 @@ import io.github.iirorantanen.hemascoreboard.bout.warningCostText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withWay
+import io.github.iirorantanen.hemascoreboard.bout.withdrawText
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -313,10 +316,10 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     var judgeABout by rememberSaveable { mutableStateOf(false) }
     var showNextBout by rememberSaveable { mutableStateOf(false) }
-    // The names of the pool bout Next bout opens, and of the pool bout on the scoreboard, while Next bout shows.
+    // The pair of the pool bout Next bout opens, and the body of its question, while Next bout shows.
     val playing = pool.pools.firstOrNull { it.onScoreboard != null }
-    val next = playing?.nextBout(bout.begun)?.let { playing.order[it] }
-    val onScoreboard = playing?.onScoreboard?.let { playing.order[it] }
+    val next = playing?.nextBout(bout.begun)?.let(playing::pairText)
+    val nextText = playing?.nextBoutText(bout)
     val judging = judges.judging
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
@@ -399,7 +402,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             if (judging == null) {
                 Control("New bout", "Start a new bout", outlined = false) { showNewBoutConfirmation = true }
                 if (next != null) {
-                    Control("Next bout", "Record the score and open the next bout, ${next.getValue(Fencer.RED)} against ${next.getValue(Fencer.BLUE)}", outlined = false) {
+                    Control("Next bout", "Record the score and open the next bout, $next", outlined = false) {
                         showNextBout = true
                     }
                 }
@@ -448,12 +451,10 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
         )
     }
     if (showNextBout) {
-        if (next != null && onScoreboard != null) {
+        if (nextText != null) {
             Question(
                 "Record the score and open the next bout?",
-                Fencer.entries.joinToString(" – ") { "${onScoreboard.getValue(it)} ${bout.score(it)}" } +
-                    (if (bout.reachedDoubleLimit) DOUBLE_LIMIT_NOTE else "") +
-                    "\nNext: " + Fencer.entries.joinToString(" – ") { next.getValue(it) },
+                nextText,
                 cancel = "Leave the score unrecorded",
                 confirm = "Next bout",
                 confirmLabel = "Record the score and open the next bout",
@@ -1089,8 +1090,7 @@ private fun PoolDialog(
             pool.names.getOrNull(ASK_FENCER - asked) != null -> pool.names[ASK_FENCER - asked].let { name ->
                 Question(
                     "Withdraw $name?",
-                    "Their bouts not yet fenced will not be fenced.\n" +
-                        if (pool.allRecorded(name)) "Their recorded bouts still count." else "None of their bouts will count.",
+                    pool.withdrawText(name),
                     cancel = "Keep $name in the pool",
                     confirm = "Withdraw",
                     confirmLabel = "Withdraw $name",
@@ -1202,8 +1202,9 @@ private fun PoolDialog(
                 } else if (pool == null) {
                     Heading("Ranking")
                     PoolTableRow(null, listOf("W", "T", "L", "+", "−"), Modifier.clearAndSetSemantics { })
-                    tournament?.ranking?.forEachIndexed { index, (letter, row) ->
-                        val note = "Pool $letter" + if (row.withdrawn) ", withdrawn" else ""
+                    tournament?.ranking?.forEachIndexed { index, ranked ->
+                        val row = ranked.row
+                        val note = ranked.noteText()
                         val description = "Place ${index + 1}, ${row.name}, $note: ${row.said()}"
                         PoolTableRow("${index + 1}. ${row.name}", row.values(), Modifier.clearAndSetSemantics { contentDescription = description }, note)
                     }
@@ -1213,7 +1214,8 @@ private fun PoolDialog(
                         val current = place == pool.onScoreboard
                         val recorded = pool.recordedText(place)
                         val against = pool.pairText(place)
-                        val counts = pool.counts(place)
+                        val notCounted = pool.notCountedText(place)
+                        val counts = notCounted == null
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -1251,8 +1253,8 @@ private fun PoolDialog(
                                 modifier = Modifier.weight(1f).padding(end = 4.dp),
                                 style = dialogText,
                             )
-                            if (!counts) {
-                                BasicText(text = "Not counted", style = dialogText.copy(color = palette.disabled))
+                            if (notCounted != null) {
+                                BasicText(text = notCounted, style = dialogText.copy(color = palette.disabled))
                             } else if (recorded != null) {
                                 BasicText(text = recorded, style = dialogText)
                             }
@@ -1273,7 +1275,7 @@ private fun PoolDialog(
                     pool.table.forEach { row ->
                         val name = row.name + if (row.withdrawn) ", withdrawn" else ""
                         val description = "$name: ${row.said()}"
-                        PoolTableRow(row.name, row.values(), Modifier.clearAndSetSemantics { contentDescription = description }, "Withdrawn".takeIf { row.withdrawn })
+                        PoolTableRow(row.name, row.values(), Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
                     }
                 }
             }

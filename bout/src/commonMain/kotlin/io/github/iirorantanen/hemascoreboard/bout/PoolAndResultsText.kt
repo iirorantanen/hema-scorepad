@@ -30,6 +30,27 @@ fun Pool.deleteText(place: Int): String = scores.getValue(place).let { score ->
         order[place].values.filter { it in withdrawn }.joinToString("") { "\nNone of $it's bouts will count." }
 }
 
+/** The body of the "Withdraw <name>?" question for [name], a fencer of this pool: whether their recorded bouts still count. */
+fun Pool.withdrawText(name: String): String =
+    "Their bouts not yet fenced will not be fenced.\n" + if (allRecorded(name)) "Their recorded bouts still count." else "None of their bouts will count."
+
+/**
+ * The body of Next bout's question: the [recordText] of [bout], the bout on the scoreboard, then "Next: Bertil – Cecilia",
+ * the bout Next bout opens; null while Next bout does not show.
+ */
+fun Pool.nextBoutText(bout: BoutState): String? = nextBout(bout.begun)?.let { place ->
+    bout.recordText() + "\nNext: " + Fencer.entries.joinToString(" – ") { order[place].getValue(it) }
+}
+
+/** "Not counted", in place of a recorded score in the bout order, for the bout at [place] when it does not [Pool.counts]. */
+fun Pool.notCountedText(place: Int): String? = "Not counted".takeUnless { counts(place) }
+
+/** The note under the name of a withdrawn fencer's row of the pool table, "Withdrawn"; null for a fencer still in. */
+fun PoolRow.noteText(): String? = "Withdrawn".takeIf { withdrawn }
+
+/** The note under the name in a row of the ranking: "Pool A", or "Pool B, withdrawn" for a withdrawn fencer. */
+fun RankingRow.noteText(): String = "Pool $pool" + if (row.withdrawn) ", withdrawn" else ""
+
 /** [fencer]'s name in the result, or their colour when none was entered: "Anna", "Blue". */
 fun Result.nameText(fencer: Fencer): String = names[fencer] ?: fencer.label
 
