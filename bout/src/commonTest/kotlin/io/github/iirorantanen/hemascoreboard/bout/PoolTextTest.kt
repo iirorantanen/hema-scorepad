@@ -11,7 +11,7 @@ class PoolTextTest {
     private fun Scoreboard.award(fencer: Fencer, points: Int) = repeat(points) { handle(RefereeAction.AwardPoint(fencer)) }
 
     @Test
-    fun `the pool gives a bout's pair, its recorded score or none, the line of the bout on the scoreboard and the record question's body`() {
+    fun `the pool gives a bout's pair, its recorded score or none, and the line of the bout on the scoreboard`() {
         val scoreboard = Scoreboard(InMemoryBoutStore()) {}
         scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia"))
         scoreboard.openPoolBout(0)
@@ -27,11 +27,10 @@ class PoolTextTest {
         assertEquals("4–2", pool.recordedText(0))
         assertNull(pool.recordedText(1))
         assertEquals("On the scoreboard: 1–0", scoreboard.bout.onScoreboardText())
-        assertEquals("Bertil 1 – Cecilia 0", scoreboard.bout.recordText())
     }
 
     @Test
-    fun `a bout ended at the double limit says lost by both in its recorded score and in the record question's body`() {
+    fun `a bout ended at the double limit says lost by both in its recorded score`() {
         val ruleset = Ruleset("Three doubles", doubleLimit = 3, doubleLimitOn = true)
         val scoreboard = Scoreboard(InMemoryBoutStore()) {}
         scoreboard.handle(RefereeAction.SaveRuleset(ruleset))
@@ -41,46 +40,8 @@ class PoolTextTest {
         scoreboard.award(Fencer.RED, 4)
         scoreboard.award(Fencer.BLUE, 2)
         repeat(3) { scoreboard.handle(RefereeAction.RecordDouble) }
-
-        assertEquals("Anna 4 – Bertil 2\nLost by both: the double limit was reached.", scoreboard.bout.recordText())
         scoreboard.recordScore()
         assertEquals("4–2, lost by both", scoreboard.pool!!.recordedText(0))
-    }
-
-    @Test
-    fun `the withdraw question's body says whether a fencer's recorded bouts still count`() {
-        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
-        scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia"))
-        val pool = scoreboard.pool!!
-        listOf(0, 1, 2).filter { "Anna" in pool.order[it].values }.forEach { place ->
-            scoreboard.openPoolBout(place)
-            scoreboard.award(Fencer.RED, 1)
-            scoreboard.recordScore()
-        }
-
-        assertEquals("Their bouts not yet fenced will not be fenced.\nTheir recorded bouts still count.", scoreboard.pool!!.withdrawText("Anna"))
-        assertEquals("Their bouts not yet fenced will not be fenced.\nNone of their bouts will count.", scoreboard.pool!!.withdrawText("Bertil"))
-    }
-
-    @Test
-    fun `Next bout's question body gives the score on the scoreboard, the double limit note when reached, and the next bout's names`() {
-        val ruleset = Ruleset("Three doubles", doubleLimit = 3, doubleLimitOn = true)
-        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
-        scoreboard.handle(RefereeAction.SaveRuleset(ruleset))
-        scoreboard.handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(ruleset = ruleset, doublesOn = true, simpleModeOn = false)))
-        scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia"))
-        scoreboard.openPoolBout(0)
-        assertNull(scoreboard.pool!!.nextBoutText(scoreboard.bout), "not begun, so Next bout does not show")
-
-        scoreboard.award(Fencer.RED, 4)
-        scoreboard.award(Fencer.BLUE, 2)
-        assertEquals("Anna 4 – Bertil 2\nNext: Bertil – Cecilia", scoreboard.pool!!.nextBoutText(scoreboard.bout))
-
-        repeat(3) { scoreboard.handle(RefereeAction.RecordDouble) }
-        assertEquals(
-            "Anna 4 – Bertil 2\nLost by both: the double limit was reached.\nNext: Bertil – Cecilia",
-            scoreboard.pool!!.nextBoutText(scoreboard.bout),
-        )
     }
 
     @Test

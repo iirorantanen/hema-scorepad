@@ -379,7 +379,7 @@ class Scoreboard(
      * counts them across bouts, in place of any recorded before. Then, for a pool bout, asks whether to withdraw each
      * fencer the pool's warning limit under "Disqualified", or its warning limit across bouts, disqualified ([withdrawalAsked]).
      */
-    fun recordScore() {
+    internal fun recordScore() {
         if (!canRecordScore) return
         val lostBy = bout.lostAtWarningLimit
         // Its warnings where the ruleset counts them across bouts, and the bout was fenced with warnings on; else none.
@@ -463,13 +463,41 @@ class Scoreboard(
     }
 
     /**
-     * Next bout: records the score of the pool bout on the scoreboard, then opens its pool's [Pool.nextBout], or does
+     * The place in its pool's order of the bout Next bout opens, or null when Next bout does not show: once this
+     * scoreboard's pool bout on the scoreboard has begun, the first bout of that pool, other than it, with no recorded
+     * score and that [Pool.counts].
+     */
+    val nextBoutPlace: Int?
+        get() {
+            val (pool, place) = pools.firstNotNullOfOrNull { pool -> pool.onScoreboard?.let { pool to it } }?.takeIf { bout.begun } ?: return null
+            return pool.order.indices.firstOrNull { it != place && it !in pool.scores && pool.counts(it) }
+        }
+
+    /**
+     * Confirms [question], while it applies ([text] gives its words): ends the pool or the tournament, records the score,
+     * does Next bout, withdraws a fencer or returns one. A withdrawal the scoreboard asked after Record or Next bout
+     * ([withdrawalAsked]) is answered, so Next bout goes on. Nothing changes for a question that no longer applies.
+     */
+    fun confirm(question: Question): BoutState {
+        text(question) ?: return bout
+        when (question) {
+            Question.End -> endPool()
+            Question.RecordScore -> recordScore()
+            Question.NextBout -> nextBout()
+            is Question.Withdraw -> if (withdrawalAsked == question.name) answerWithdrawal(true) else withdraw(question.name)
+            is Question.Return -> returnToPool(question.name)
+        }
+        return bout
+    }
+
+    /**
+     * Next bout: records the score of the pool bout on the scoreboard, then opens the bout at [nextBoutPlace], or does
      * nothing when there is none. Where recording asks whether to withdraw a fencer, it opens the first bout that still
      * counts once each is answered.
      */
-    fun nextBout(): BoutState {
+    internal fun nextBout(): BoutState {
         val index = pools.indexOfFirst { it.onScoreboard != null }
-        pools.getOrNull(index)?.nextBout(bout.begun) ?: return bout
+        nextBoutPlace ?: return bout
         recordScore()
         openingNext = index
         return asked()
@@ -479,7 +507,7 @@ class Scoreboard(
      * Withdraws [name] from their pool, while [Pool.canWithdraw]. A pool bout of theirs on the scoreboard stays as a plain
      * bout, with its names and score, as New bout leaves one. Not once the elimination has started.
      */
-    fun withdraw(name: String) {
+    internal fun withdraw(name: String) {
         if (elimination != null) return
         val pools = pools
         val index = pools.indexOfFirst { name in it.names }
@@ -490,7 +518,7 @@ class Scoreboard(
     }
 
     /** Returns the withdrawn [name] to their pool: their bouts count and open as before the withdrawal. Not once the elimination has started. */
-    fun returnToPool(name: String) {
+    internal fun returnToPool(name: String) {
         if (elimination != null) return
         val pools = pools
         val index = pools.indexOfFirst { name in it.withdrawn }
@@ -525,7 +553,7 @@ class Scoreboard(
      * Clears the tournament or the pool from the device. The bout on the scoreboard stays. A shared pool brings back the
      * referee's own ruleset, bout length, point cap and doubles switch from before Add, for the next new bout.
      */
-    fun endPool() {
+    internal fun endPool() {
         // The bout meets the pool first, so its end brings back the referee's own settings from before a shared pool.
         bout
         keepPool(null)

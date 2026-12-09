@@ -58,10 +58,10 @@ class WithdrawalTest {
         scoreboard.openPoolBout(0)
         scoreboard.handle(RefereeAction.AwardPoint(Fencer.RED))
 
-        assertEquals(2, scoreboard.pool!!.nextBout(begun = true))
+        assertEquals(2, scoreboard.nextBoutPlace)
         scoreboard.nextBout()
         scoreboard.handle(RefereeAction.AwardPoint(Fencer.RED))
-        assertEquals(4, scoreboard.pool!!.nextBout(begun = true))
+        assertEquals(4, scoreboard.nextBoutPlace)
     }
 
     @Test
