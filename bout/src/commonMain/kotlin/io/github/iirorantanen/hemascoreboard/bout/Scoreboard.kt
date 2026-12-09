@@ -197,11 +197,26 @@ class Scoreboard(
     /** Whether a bout of a pool or of the elimination is on the scoreboard: its fencers' names come from there and do not change. */
     val namesFixed: Boolean get() = pools.any { it.onScoreboard != null } || elimination?.onScoreboard != null
 
+    /**
+     * Whether a pool or tournament is open, so its bouts keep the settings of its start ([Pool.fixed]): simple mode, the
+     * ruleset, the bout length and the point cap with their switches, and doubles; and no custom ruleset is saved, edited
+     * or deleted. The rest, Add shared ruleset among it, stays the referee's to change.
+     */
+    val settingsFixed: Boolean get() = pools.isNotEmpty()
+
+    /** The note under the Bout heading of the settings, on when a change to them applies, or null for none. */
+    val settingsNote: String?
+        get() = when {
+            settingsFixed -> "Fixed for the ${if (pools.size > 1) "tournament" else "pool"} until it ends."
+            bout.begun -> "Applies from the next new bout."
+            else -> null
+        }
+
     fun handle(action: RefereeAction): BoutState {
         val pools = pools
         // While a pool is open its bouts keep the settings of its start, and a pool or elimination bout's names come from it.
         val allowed = when {
-            pools.isEmpty() -> action
+            !settingsFixed -> action
             action is RefereeAction.ChangeSettings -> RefereeAction.ChangeSettings(pools.first().fixed(action.settings))
             action is RefereeAction.SaveRuleset || action is RefereeAction.DeleteRuleset -> return bout
             action is RefereeAction.NameFencer && namesFixed -> return bout

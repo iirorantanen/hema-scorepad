@@ -103,9 +103,8 @@
         <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" dir="auto" lang="" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
       </div>
       <h2>Bout</h2>
-      <!-- Shown once the bout has begun, or in its place while a pool is open. -->
-      <p id="bout-note" class="note" hidden>Applies from the next new bout.</p>
-      <p id="pool-note" class="note" hidden>Fixed for the pool until it ends.</p>
+      <!-- Screen.kt sets the note, when there is one, from the bout module. -->
+      <p id="bout-note" class="note" hidden></p>
       <div class="full">
         <p id="ruleset-label">Ruleset</p>
         <!-- Screen.kt puts a choice per ruleset here, the built-in ones first. -->
