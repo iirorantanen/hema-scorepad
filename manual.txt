@@ -95,7 +95,7 @@ The pool and withdrawing a fencer
 
 Open Pool in the settings, enter three to eight names with Add a fencer, and tap Start pool. The scoreboard sets the bout order: each fencer meets each other fencer once, and the fencer named first in a bout is Red.
 
-Tap a bout of the bout order to open it on the scoreboard with the two names. When it ends, tap Next bout in the control bar: it records the score and opens the next bout. For the last bout, open Pool again and tap Record score. The pool table totals the recorded scores: bouts won, tied and lost, points scored and received, and their difference.
+Tap a bout of the bout order to open it on the scoreboard with the two names. When it ends, tap Next bout in the control bar: it records the score and opens the next bout. For the last bout, tap Record score in its place. The pool table totals the recorded scores: bouts won, tied and lost, points scored and received, and their difference.
 
 Tap any bout to open it again and record it again. To delete a score recorded on the wrong bout, touch and hold the bout and tap Delete. Edit names corrects a misspelt name. While a pool is open, its ruleset, bout length, point cap and doubles are fixed.
 

@@ -213,7 +213,7 @@ The control at the top corner of each half, on the outer side, that records a wa
 _Avoid_: Warning button, warning counter, card button
 
 **Control bar**:
-The controls below the bout timer: Undo, Log, Swap, New bout, Next bout while a pool bout is on the scoreboard, and the settings control (⚙). It takes a second row when its controls do not fit one.
+The controls below the bout timer: Undo, Log, Swap, New bout, Next bout while a pool bout is on the scoreboard, Record score in its place on the last bout with no recorded score, and the settings control (⚙). It takes a second row when its controls do not fit one.
 _Avoid_: Toolbar, menu, button row
 
 **Side arrangement**:
@@ -273,7 +273,7 @@ The order of a pool's bouts, fixed when the pool starts, the fencer named first 
 _Avoid_: Schedule, fixture list
 
 **Record score**:
-Storing the score of the pool or elimination bout on the scoreboard as that bout's score in the pool or the elimination, in place of any recorded before. Unlike a result, it is kept only there. An elimination bout is recorded only with a winner. The referee can delete a recorded score while the pool is open, which leaves that bout not fenced.
+Storing the score of the pool or elimination bout on the scoreboard as that bout's score in the pool or the elimination, in place of any recorded before. In the pool, and in the control bar where Next bout does not show. Unlike a result, it is kept only there. An elimination bout is recorded only with a winner. The referee can delete a recorded score while the pool is open, which leaves that bout not fenced.
 _Avoid_: Save result, submit
 
 **Next bout**:

@@ -476,6 +476,12 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         hidden = next == null
         if (next != null) setAttribute("aria-label", "Record the score and open the next bout, $next")
     }
+    // The pool bout on the scoreboard, while Record score shows in Next bout's place.
+    val recording = scoreboard.pools.firstOrNull { it.onScoreboard != null }?.takeIf { scoreboard.recordScoreInControlBar }?.let { it.pairText(it.onScoreboard!!) }
+    element("record-score").apply {
+        hidden = recording == null
+        if (recording != null) setAttribute("aria-label", "Record the score of $recording")
+    }
     val fixed = scoreboard.settingsFixed
     val note = scoreboard.settingsNote
     element("bout-note").apply {
@@ -1243,6 +1249,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     sharedPool.addEventListener("close", { if (pool.open) element("pool-title").focus() })
     // Next bout in the control bar asks here too, with the pool closed. Once another tab recorded the bouts left, Next bout hides.
     element("next-bout").onclick = { ask(Question.NextBout) }
+    element("record-score").onclick = { ask(Question.RecordScore) }
     // Confirm, in the question's form, closes the question after this. Delete deletes only the score the question named.
     element("pool-question-confirm").onclick = {
         when (val open = asked) {
