@@ -11,7 +11,6 @@ Add a pool shared from another scoreboard
 Add a ruleset shared from another device
 Add shared pool
 Add shared ruleset
-An elimination bout needs a winner
 At the limit
 Bout ends after
 Bout ends after $
@@ -33,7 +32,6 @@ Delete the result
 Delete the ruleset
 Delete the ruleset $
 Delete this result?
-Do not start the elimination
 Doubles count with doubles switched on in the settings.
 Each fencer's hit counts
 Each hit takes hit points
@@ -43,7 +41,6 @@ Edit ruleset
 Edit the fencers' names
 End the $
 Fencer $'s name
-Fencers going on
 Give one point
 Hand Pool $ back to the scoreboard that started the tournament
 Hand Pool $ to another scoreboard
@@ -97,7 +94,6 @@ Start a new bout?
 Start elimination
 Start the $
 Start the elimination
-Start the elimination?
 Swap sides
 Take 5 seconds off the bout timer
 Take back
@@ -105,10 +101,8 @@ Take back Pool $ from the other scoreboard
 Take one hit point
 Test build
 The bout timer counts up from 0:00, runs on past the bout length through the last exchange, and pauses when that exchange is entered.
-The elimination starts once every pool bout is recorded.
 The result is kept in Results.
 The ruleset's name
-The top $ of the ranking go on. Pool scores can no longer be recorded.
 This clears the score, the point log, the bout timer and the fencers' names.
 Undo the most recent entry
 Warning limit
