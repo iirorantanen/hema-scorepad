@@ -11,6 +11,9 @@ import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
+import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
@@ -47,6 +50,8 @@ import io.github.iirorantanen.hemascoreboard.bout.fencerFor
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
+import io.github.iirorantanen.hemascoreboard.bout.losingScoreDescription
+import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
 import io.github.iirorantanen.hemascoreboard.bout.nextBoutName
@@ -75,6 +80,7 @@ import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
+import io.github.iirorantanen.hemascoreboard.bout.withBelowZero
 import io.github.iirorantanen.hemascoreboard.bout.withWay
 import io.github.iirorantanen.hemascoreboard.bout.withdrawList
 import kotlinx.browser.document
@@ -662,7 +668,10 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("ruleset-point-cap-down").onclick = { edit(draft.stepped(pointCapSteps = -1)) }
     element("ruleset-point-cap-up").onclick = { edit(draft.stepped(pointCapSteps = 1)) }
     element("ruleset-point-cap-switch").onchange = { edit(draft.copy(pointCapOn = !draft.pointCapOn)) }
-    element("ruleset-below-zero-switch").onchange = { edit(draft.copy(belowZero = !draft.belowZero)) }
+    element("ruleset-below-zero-switch").onchange = { edit(draft.withBelowZero(!draft.belowZero)) }
+    element("ruleset-losing-score-down").onclick = { edit(draft.stepped(losingScoreSteps = -1)) }
+    element("ruleset-losing-score-up").onclick = { edit(draft.stepped(losingScoreSteps = 1)) }
+    element("ruleset-losing-score-switch").onchange = { edit(draft.copy(losingScoreOn = !draft.losingScoreOn)) }
     // Save, in the editor's form, closes the editor after this.
     element("save-ruleset").onclick = { handle(RefereeAction.SaveRuleset(draft, replacing)) }
     val deleteConfirmation = dialog("delete-ruleset-confirmation")
@@ -1433,6 +1442,14 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     drawPointCap("ruleset-point-cap", draft.hitPoints, draft.pointCapOn, draft.pointCap)
     drawSetting("ruleset-below-zero", draft.belowZero)
     element("ruleset-below-zero-row").hidden = draft.hitPoints
+    // Only scores that go below 0 can reach a losing score.
+    element("ruleset-losing-score").hidden = !draft.belowZero
+    element("ruleset-losing-score-name").textContent = LOSING_SCORE_NAME
+    drawSetting("ruleset-losing-score", draft.losingScoreOn, draft.losingScoreText)
+    drawSteps("ruleset-losing-score", LOSING_SCORE_STEP_NAME, "1")
+    element("ruleset-losing-score-switch").setAttribute("aria-label", draft.losingScoreDescription)
+    (element("ruleset-losing-score-down") as HTMLButtonElement).disabled = draft.losingScore == LOSING_SCORES.first
+    (element("ruleset-losing-score-up") as HTMLButtonElement).disabled = draft.losingScore == LOSING_SCORES.last
     val problem = bout.rulesetNameProblem(draft.label, replacing)
     element("ruleset-problem").apply {
         hidden = problem == null

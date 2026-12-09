@@ -56,6 +56,8 @@ internal fun BoutState.announcement(action: RefereeAction, update: BoutUpdate): 
                 !ends -> null
                 // Also where the same warning took the last hit point.
                 entry.warning && after.reachedWarningLimit(entry.fencer!!) -> "Warning limit reached"
+                // A warning that reaches its limit and the losing score at once is said as the warning limit, above; no other end comes with the losing score.
+                after.reachedLosingScore -> "Losing score reached"
                 after.reachedDoubleLimit -> "Double limit reached"
                 // The point cap, or a fencer's last hit point, reached at the exchange limit is said as itself.
                 after.reachedExchangeLimit && !after.reachedPointCap -> "Exchange limit reached"
