@@ -14,6 +14,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
@@ -638,6 +639,7 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("higher-minus-lower").onchange = { edit(draft.withWay(Way.HIGHER_MINUS_LOWER)) }
     element("each-hit-counts").onchange = { edit(draft.withWay(Way.EACH_HIT_COUNTS)) }
     element("hit-points").onchange = { edit(draft.withWay(Way.HIT_POINTS)) }
+    element("lower-loses").onchange = { edit(draft.withWay(Way.LOWER_LOSES)) }
     element("double-points-down").onclick = { edit(draft.stepped(doublePointsSteps = -1)) }
     element("double-points-up").onclick = { edit(draft.stepped(doublePointsSteps = 1)) }
     element("ruleset-double-limit-down").onclick = { edit(draft.stepped(doubleLimitSteps = -1)) }
@@ -1392,6 +1394,8 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     (element("higher-minus-lower") as HTMLInputElement).checked = draft.way == Way.HIGHER_MINUS_LOWER
     (element("each-hit-counts") as HTMLInputElement).checked = draft.way == Way.EACH_HIT_COUNTS
     (element("hit-points") as HTMLInputElement).checked = draft.way == Way.HIT_POINTS
+    (element("lower-loses") as HTMLInputElement).checked = draft.way == Way.LOWER_LOSES
+    element("lower-loses-name").textContent = LOWER_LOSES_NAME
     val (doubleDoes, stepName) = if (draft.hitPoints) "takes" to "Take one hit point" else "gives" to "Give one point"
     element("double-points-label").textContent = "A double $doubleDoes"
     element("double-points-down").setAttribute("aria-label", "$stepName fewer for a double")

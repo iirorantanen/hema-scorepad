@@ -288,9 +288,13 @@ data class LoggedPoint(
     val timeRemaining: Duration,
     val red: Int,
     val blue: Int,
+    /** A deduction, or an exchange under a ruleset where the lower hit loses the difference that took [points] from the fencer. */
     val deduction: Boolean = false,
     val points: Int = 1,
-    /** An exchange's hits, one per fencer who landed one. Empty for an awarded point or a deduction. */
+    /**
+     * An exchange's hits, one per fencer who landed one. Empty for an awarded point or a deduction, but for the exchange
+     * a deduction is where the lower hit loses the difference.
+     */
     val hits: Map<Fencer, Int> = emptyMap(),
     /** A double: no fencer and no hits, and [points] gained by each fencer. */
     val double: Boolean = false,
@@ -339,11 +343,21 @@ private fun hitPointsLost(red: Int, blue: Int, after: LoggedPoint) =
 /**
  * The entry for an exchange, from the score before it: the higher hit minus the lower goes to the fencer with the
  * higher, and equal hits give nothing. Where each fencer's hit counts, each fencer gains their own hit instead. Under
- * hit points, each fencer's hit takes its value from the other fencer's hit points, which never go below 0.
+ * hit points, each fencer's hit takes its value from the other fencer's hit points, which never go below 0. Where the
+ * lower hit loses the difference, both fencers' hits take it from the fencer with the lower, down to 0 where scores
+ * stop there, and that fencer's entry is a deduction of what it took, or with nothing taken an entry of no points.
  */
 private fun exchangeEntry(hits: Map<Fencer, Int>, ruleset: Ruleset, timeRemaining: Duration, red: Int, blue: Int): LoggedPoint {
     val redHit = hits[Fencer.RED] ?: 0
     val blueHit = hits[Fencer.BLUE] ?: 0
+    if (ruleset.lowerLoses && hits.size == Fencer.entries.size && redHit != blueHit) {
+        val loser = if (redHit < blueHit) Fencer.RED else Fencer.BLUE
+        val before = if (loser == Fencer.RED) red else blue
+        val after = (before - abs(redHit - blueHit)).let { if (ruleset.belowZero) it else it.coerceAtLeast(0) }
+        val taken = before - after
+        val (redAfter, blueAfter) = if (loser == Fencer.RED) after to blue else red to after
+        return LoggedPoint(loser.takeIf { taken > 0 }, timeRemaining, redAfter, blueAfter, deduction = taken > 0, points = taken, hits = hits)
+    }
     if (ruleset.hitPoints) {
         // The fencer whose hit alone took hit points, as a Red signal means Red's hit counted.
         val entry = LoggedPoint(hits.keys.singleOrNull(), timeRemaining, (red - blueHit).coerceAtLeast(0), (blue - redHit).coerceAtLeast(0), points = 0, hits = hits)
@@ -491,8 +505,9 @@ data class BoutState(
                         else -> error("Not an entry: $line")
                     }
                 }.let { read ->
-                    // The hit points an exchange or a double took, and whether a warning took a point, are worked out again from
-                    // the score before it, which the entry before holds.
+                    // The hit points an exchange or a double took, whether a warning took a point, and what an exchange took
+                    // where the lower hit loses the difference, are worked out again from the score before it, which the
+                    // entry before holds.
                     val start = if (settings.ruleset.hitPoints) settings.pointCap else 0
                     read.mapIndexed { i, entry ->
                         val before = read.getOrNull(i - 1)
@@ -501,6 +516,8 @@ data class BoutState(
                         when {
                             // A warning takes from its own fencer only, so the fall in the total is its cost.
                             entry.warning -> entry.copy(points = (red + blue - entry.red - entry.blue).coerceAtLeast(0))
+                            settings.ruleset.lowerLoses && entry.hits.isNotEmpty() ->
+                                exchangeEntry(entry.hits, settings.ruleset, entry.timeRemaining, red, blue).copy(red = entry.red, blue = entry.blue, calls = entry.calls)
                             !settings.ruleset.hitPoints || entry.hits.isEmpty() && !entry.double -> entry
                             else -> entry.copy(hitPointsLost = hitPointsLost(red, blue, entry))
                         }
@@ -696,9 +713,17 @@ data class BoutState(
             val after = copy(log = log + entry, hits = emptyMap(), calls = emptyMap(), exchange = exchange + 1)
             // No hit can be entered past the point cap or the exchange limit, so an exchange that ends there is the first to.
             // Each fencer who gained gets their point signal, Red's first. Under hit points, each fencer with a hit does,
-            // as no exchange is confirmed once a fencer has none left, so every hit takes some.
-            val scored = Fencer.entries.filter { if (settings.ruleset.hitPoints) it in combinedHits else after.score(it) > score(it) }
-            val ends = after.reachedPointCap || after.reachedExchangeLimit
+            // as no exchange is confirmed once a fencer has none left, so every hit takes some. Where the lower hit loses the
+            // difference, the fencer with the higher hit does, as under higher hit minus lower, also where nothing was taken.
+            val scored = Fencer.entries.filter {
+                when {
+                    settings.ruleset.hitPoints -> it in combinedHits
+                    settings.ruleset.lowerLoses -> (combinedHits[it] ?: 0) > combinedHits.filterKeys { other -> other != it }.values.sum()
+                    else -> after.score(it) > score(it)
+                }
+            }
+            // Only an exchange where the lower hit loses the difference takes a score down, to the losing score.
+            val ends = after.reachedPointCap || after.reachedExchangeLimit || after.reachedLosingScore
             BoutUpdate(
                 after.copy(timerRunning = timerRunning && !ends),
                 scored.map { it.signal } + listOfNotNull(Signal.END_OF_BOUT.takeIf { ends }),
@@ -854,7 +879,8 @@ data class BoutState(
             // entered: an edit of only a custom ruleset's name or defaults keeps them.
             val sameScoring = effect.ruleset.hits == this.settings.ruleset.hits &&
                 effect.ruleset.eachHitCounts == this.settings.ruleset.eachHitCounts &&
-                effect.ruleset.hitPoints == this.settings.ruleset.hitPoints
+                effect.ruleset.hitPoints == this.settings.ruleset.hitPoints &&
+                effect.ruleset.lowerLoses == this.settings.ruleset.lowerLoses
             fresh(chosen).copy(hits = if (sameScoring) hits else emptyMap(), calls = if (sameScoring) calls else emptyMap())
         }
         return BoutUpdate(update, emptyList())

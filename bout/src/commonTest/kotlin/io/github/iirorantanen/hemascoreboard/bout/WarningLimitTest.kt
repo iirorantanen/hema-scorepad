@@ -158,7 +158,7 @@ class WarningLimitTest {
         )
         listOf(three, keptOff, disqualifying, disqualifyingOff)
             .forEach { assertEquals(SharedRulesetReading.Adds(it), BoutState().readSharedRuleset(it.sharedText()), it.toString()) }
-        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(three.sharedText().replace("HSR6", "HSR10")))
+        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(three.sharedText().replace("HSR6", "HSR11")))
     }
 
     @Test

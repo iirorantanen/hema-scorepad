@@ -169,6 +169,6 @@ class BelowZeroTest {
             "HSR7 - false 180000000000 true 10 true Across 0 3 false 10 false 10 2 false 0 1 1 1 3 false false 3 true",
             Ruleset("Across", warningLimitAcrossBoutsOn = true).sharedText().lines().last(),
         )
-        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(text.replace("HSR8", "HSR10")))
+        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(text.replace("HSR8", "HSR11")))
     }
 }

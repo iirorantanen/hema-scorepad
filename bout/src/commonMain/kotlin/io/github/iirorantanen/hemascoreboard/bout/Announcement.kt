@@ -22,7 +22,8 @@ private fun BoutState.said(entry: LoggedPoint): String {
             1 -> "${fencer.label} warning, loses a $unit"
             else -> "${fencer.label} warning, loses ${points(entry.points)}"
         }
-        entry.deduction -> "${fencer.label} loses a $unit"
+        // An exchange where the lower hit loses the difference says the count, as an exchange does.
+        entry.deduction -> if (entry.hits.isEmpty()) "${fencer.label} loses a $unit" else "${fencer.label} loses ${points(entry.points)}"
         entry.hits.isNotEmpty() -> "${fencer.label} gains ${points(entry.points)}"
         else -> "${fencer.label} gains a point"
     }
@@ -56,7 +57,9 @@ internal fun BoutState.announcement(action: RefereeAction, update: BoutUpdate): 
                 !ends -> null
                 // Also where the same warning took the last hit point.
                 entry.warning && after.reachedWarningLimit(entry.fencer!!) -> "Warning limit reached"
-                // A warning that reaches its limit and the losing score at once is said as the warning limit, above; no other end comes with the losing score.
+                // A warning that reaches its limit and the losing score at once is said as the warning limit, above. An exchange
+                // where the lower hit loses the difference that reaches the exchange limit and the losing score at once is said
+                // as the losing score, as the point cap is said as itself at the exchange limit.
                 after.reachedLosingScore -> "Losing score reached"
                 after.reachedDoubleLimit -> "Double limit reached"
                 // The point cap, or a fencer's last hit point, reached at the exchange limit is said as itself.

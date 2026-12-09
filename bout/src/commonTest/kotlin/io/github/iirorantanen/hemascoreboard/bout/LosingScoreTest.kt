@@ -243,6 +243,6 @@ class LosingScoreTest {
             Ruleset("Below", belowZero = true).sharedText().lines().last(),
         )
         assertEquals("HSR1 - false 180000000000 true 10 true Plain", Ruleset("Plain").sharedText().lines().last())
-        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(text.replace("HSR9", "HSR10")))
+        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(text.replace("HSR9", "HSR11")))
     }
 }
