@@ -83,16 +83,11 @@ button {
   display: grid;
   place-items: center;
 }
-/* As large as the score's part of the half allows: a digit is about 0.6 of the font size wide. */
-.score span { font-size: min(130cqw / var(--digits), 80cqh); font-weight: bold; line-height: 1; }
-/* In portrait a score fills its half's width, up to the divider, so it shrinks about its centre to clear the double
-   control, and comes no nearer Confirm. The 16px padding of the score already gives part of the room.
-   In landscape it is narrower than its half and centred, clear of the double control. */
-@media (orientation: portrait) {
-  .doubles .score span, .warnings .score span { font-size: min(130cqw / var(--digits), 80cqh, 100cqh - 2 * (max(48px, 2.75rem) - 16px)); }
-}
-/* The fencer's name, on one line above the score, cut with an ellipsis at its end where it does not fit the half:
-   dir="auto" in index.html puts the end of a right-to-left name on the left.
+/* As large as the score's part of the half allows: a digit is about 0.6 of the font size wide. It leaves room for the
+   name line above it and shrinks about its centre, so it comes no nearer Confirm, down to 1.5rem. */
+.score span { font-size: max(1.5rem, min(130cqw / var(--digits), 80cqh, 100cqh - 4rem)); font-weight: bold; line-height: 1; }
+/* The fencer's name, or the word Red or Blue when they have none, on one line above the score, cut with an ellipsis at
+   its end where it does not fit the half: dir="auto" in index.html puts the end of a right-to-left name on the left.
    More specific than the rules for the score's digits above. */
 .half .score .name {
   position: absolute;
@@ -105,14 +100,12 @@ button {
   font-size: 1.5rem;
   line-height: 2rem;
 }
-/* Room for the name above the score: the score shrinks about its centre, so it comes no nearer Confirm, down to 1.5rem.
-   Both halves keep the room while either fencer has a name, so the two scores stay level. */
-.named .score span:first-child { font-size: max(1.5rem, min(130cqw / var(--digits), 80cqh, 100cqh - 4rem)); }
 /* With the doubles or warnings switch on, the name clears the double and warning controls, which it would otherwise meet
-   at the top: below them in portrait, and beside them in landscape, where the score has no height to spare. */
+   at the top: below them in portrait, and beside them in landscape, where the score has no height to spare. In portrait
+   the score fills its half's width, up to the divider; in landscape it is narrower than its half and centred. */
 @media (orientation: portrait) {
   .doubles .half .score .name, .warnings .half .score .name { top: max(48px, 2.75rem); }
-  .doubles.named .score span:first-child, .warnings.named .score span:first-child {
+  .doubles .score span:first-child, .warnings .score span:first-child {
     font-size: max(1.5rem, min(130cqw / var(--digits), 80cqh, 100cqh - 2 * (max(48px, 2.75rem) - 16px + 2rem)));
   }
 }
@@ -207,11 +200,9 @@ button {
   /* A score's least height, its 16px padding at each end included: the height at which its font size above is 1.5rem,
      the digit clear of the name and of the double and warning controls. */
   .score { min-height: var(--least); }
-  #halves { --least: calc(1.875rem + 32px); }
-  #halves.named { --least: calc(5.5rem + 32px); }
+  #halves { --least: calc(5.5rem + 32px); }
   @media (orientation: portrait) {
-    #halves.doubles, #halves.warnings { --least: calc(1.5rem + 2 * max(48px, 2.75rem)); }
-    #halves.doubles.named, #halves.warnings.named { --least: calc(5.5rem + 2 * max(48px, 2.75rem)); }
+    #halves.doubles, #halves.warnings { --least: calc(5.5rem + 2 * max(48px, 2.75rem)); }
   }
   /* Each zone at least 48px with a 24px digit, the zones as tall as two at the least, as below that one zone's digit
      vanishes. Screen.kt sets --zones. With two zones or one, the digit's size is the one above; with three it is smaller
