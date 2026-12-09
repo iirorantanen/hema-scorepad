@@ -49,6 +49,8 @@ The Android app is installed from an APK. A phone that cannot install it, an iPh
 2. Download `hema-scorepad-<version>.apk` and open it.
 3. Allow the browser to install apps when Android asks.
 
+To get each new release without that download, install the update app [Obtainium](https://github.com/ImranR98/Obtainium) and add `https://github.com/iirorantanen/hema-scorepad` to it. Obtainium follows the releases at that address and offers each new one. Android asks once to allow Obtainium to install apps.
+
 Android lists the app as "Scorepad". The full name does not fit under a launcher icon. The icon is the head of Fiore the Boar, the mascot, on black.
 
 ## Browser version
