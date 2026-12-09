@@ -49,5 +49,9 @@ val npmLockCheck = tasks.register("npmLockCheck") {
 val releaseScriptCheck by tasks.registering(Exec::class) {
     commandLine("sh", "scripts/release-test.sh")
 }
+// Fails when the Android UI, the browser UI and the bout module write the same text of two or more words in more than one of them (ADR 0026).
+val uiWordsCheck by tasks.registering(Exec::class) {
+    commandLine("python3", "scripts/ui-words.py")
+}
 // The ktlint plugin adds the root check task after this script has run.
-tasks.matching { it.name == "check" }.configureEach { dependsOn(brandCheck, npmLockCheck, releaseScriptCheck) }
+tasks.matching { it.name == "check" }.configureEach { dependsOn(brandCheck, npmLockCheck, releaseScriptCheck, uiWordsCheck) }

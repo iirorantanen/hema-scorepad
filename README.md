@@ -83,7 +83,7 @@ An iPhone gives no vibration, so a signal shows there only with the flash switch
 
 ## Development
 
-Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, the test of the release script, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `development`, on every pull request and before a release build.
+Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, the test of the release script, the comparison of the words the Android app, the browser version and the bout module each write, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `development`, on every pull request and before a release build.
 
 ```bash
 git config core.hooksPath .githooks
@@ -111,6 +111,12 @@ A line named as run in part has code no test reaches, most often one side of a b
 
 ```bash
 ./gradlew :bout:koverHtmlReport
+```
+
+Compare the words the Android app, the browser version and the bout module each write. A text of two or more words that both versions show or speak comes from the bout module ([ADR 0026](docs/adr/0026-words-both-versions-share-come-from-the-bout-module.md)), and the check fails, naming the text and each file and line, when more than one of the three writes it. [`scripts/ui-words-baseline.txt`](scripts/ui-words-baseline.txt) lists the texts that more than one of the three wrote when the check was added: they pass, and a change that moves one into the bout module deletes its line.
+
+```bash
+python3 scripts/ui-words.py
 ```
 
 Build the app and install it on a connected device or emulator:

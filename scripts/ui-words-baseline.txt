@@ -1,0 +1,125 @@
+$ fewer for a double
+$ more for a double
+$, not counted
+A double $
+A ruleset sets its own bout length and point cap.
+Add 5 seconds to the bout timer
+Add a fencer
+Add a hit value
+Add a pool handed back from another scoreboard
+Add a pool shared from another scoreboard
+Add a ruleset shared from another device
+Add shared pool
+Add shared ruleset
+An elimination bout needs a winner
+At the limit
+Bout ends after
+Bout ends after $
+Bout length
+Bout timer $
+Call the last exchange 5 seconds earlier
+Call the last exchange 5 seconds later
+Clear the current bout
+Close the pool
+Close the results
+Close the ruleset editor without saving
+Count up
+Delete all
+Delete all results
+Delete all results?
+Delete the recorded score
+Delete the recorded score?
+Delete the result
+Delete the ruleset
+Delete the ruleset $
+Delete this result?
+Do not start the elimination
+Doubles count with doubles switched on in the settings.
+Each fencer's hit counts
+Each hit takes hit points
+Each point, hit, deduction, double and warning pauses the bout timer.
+Edit names
+Edit ruleset
+Edit the fencers' names
+End the $
+Fencer $'s name
+Fencers going on
+Give one point
+Hand Pool $ back to the scoreboard that started the tournament
+Hand Pool $ to another scoreboard
+Hand back
+Hand over
+Higher hit minus lower
+Hit points
+Keep the current bout
+Keep the names
+Keep the result
+Keep the results
+Keep the ruleset
+Keep the score
+Last exchange
+Last exchange, $
+Loses the bout
+Lower the $ by $
+Lower the cost of $ by 1
+Lower the hit value $
+New bout
+New ruleset
+Next bout
+No points yet
+No results yet.
+Off shows every setting.
+Open the pool
+Open the settings
+Page Up and Page Down, or the arrow keys, score under a ruleset without hits.
+Pause the bout timer
+Point cap
+Point log
+Pool table
+Raise the $ by $
+Raise the cost of $ by 1
+Raise the hit value $
+Record score
+Record the score and open the next bout, $
+Record the score of $
+Remove fencer $
+Remove the hit value $
+Save the names
+Save the ruleset
+Scores go below 0
+Share the point log as text
+Share the ruleset $ as text
+Show the point log
+Show the results
+Simple mode
+Start a new bout
+Start a new bout?
+Start elimination
+Start the $
+Start the elimination
+Start the elimination?
+Swap sides
+Take 5 seconds off the bout timer
+Take back
+Take back Pool $ from the other scoreboard
+Take one hit point
+Test build
+The bout timer counts up from 0:00, runs on past the bout length through the last exchange, and pauses when that exchange is entered.
+The elimination starts once every pool bout is recorded.
+The result is kept in Results.
+The ruleset's name
+The top $ of the ranking go on. Pool scores can no longer be recorded.
+This clears the score, the point log, the bout timer and the fencers' names.
+Undo the most recent entry
+Warning limit
+Warning limit across bouts
+Warning limit across bouts, $
+Warning limit, $
+Warnings cost points
+Warnings count with warnings switched on in the settings.
+With another scoreboard
+Withdraw a fencer
+Withdraw a fencer or return one to the pool
+Withdraw no one
+a hit point
+a point
