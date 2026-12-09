@@ -148,7 +148,8 @@ class BelowZeroTest {
 
     @Test
     fun `the switch is the word after the warning limit across bouts, text without it stops at 0, and an earlier reader reads past it`() {
-        val words = below.toWords().split(' ')
+        // Without the losing score's words, which follow it (ADR 0027).
+        val words = below.toWords().split(' ').dropLast(LOSING_SCORE_WORDS)
 
         assertEquals("true", words.last())
         // The words an earlier release reads, which leaves the last unread: a ruleset that stops at 0.
@@ -168,6 +169,6 @@ class BelowZeroTest {
             "HSR7 - false 180000000000 true 10 true Across 0 3 false 10 false 10 2 false 0 1 1 1 3 false false 3 true",
             Ruleset("Across", warningLimitAcrossBoutsOn = true).sharedText().lines().last(),
         )
-        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(text.replace("HSR8", "HSR9")))
+        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(text.replace("HSR8", "HSR10")))
     }
 }

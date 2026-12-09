@@ -13,7 +13,7 @@ A variant of the Android app that installs as an app of its own. There are two: 
 _Avoid_: Version as a name for an edition, flavour, variant, Play version, free app
 
 **Bout**:
-One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, when the exchanges reach the exchange limit, when a fencer's warnings reach the warning limit or, in a pool or an elimination, the warning limit across bouts, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap.
+One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, when the exchanges reach the exchange limit, when a fencer's warnings reach the warning limit or, in a pool or an elimination, the warning limit across bouts, when a fencer's score reaches the losing score, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap.
 _Avoid_: Match, fight, round
 
 **Exchange**:
@@ -88,6 +88,10 @@ _Avoid_: Duration, time limit
 The score at which a bout ends, chosen by the referee before the bout. It is at least 1. With the point cap switched off, scores are not limited. Under a ruleset without hits no fencer is awarded a point above it; after one fencer reaches it, the other can still be awarded points up to it, and a bout where both reach it is a tie. Under a ruleset with hits the exchange that reaches it can take the score past it, and after that neither fencer is awarded points. Under any ruleset a double that gives points can take a score past it. Under a ruleset with hit points, its value is the hit points each fencer starts with, and it has no switch.
 _Avoid_: Target score, max points, first-to
 
+**Losing score**:
+The score below 0, from −1 to −9, set by a custom ruleset whose scores go below 0, at which the bout ends: when an entry takes a fencer's score to it or below it. The scoreboard names no winner, and a pool counts the bout by its recorded scores.
+_Avoid_: Minus limit, floor, minimum score
+
 **Settings**:
 The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
 _Avoid_: Preferences, options
@@ -153,7 +157,7 @@ Taking back the most recent entry in the point log, whole, as if it had never be
 _Avoid_: Revert, correction, remove point
 
 **Signal**:
-Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap, the doubles reach the double limit or the exchanges reach the exchange limit. Under a ruleset with hit points, a Red point means Red's hit took hit points from Blue, and the end of the bout comes when a fencer has none left. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
+Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap or the losing score, the doubles reach the double limit or the exchanges reach the exchange limit. Under a ruleset with hit points, a Red point means Red's hit took hit points from Blue, and the end of the bout comes when a fencer has none left. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
 _Avoid_: Alert, notification, haptic
 
 **Announcement**:
@@ -177,7 +181,7 @@ The form of a signal the fencers can hear, from the phone's speaker: one tone pe
 _Avoid_: Buzzer, beep, alert
 
 **Bout timer**:
-A countdown from the bout length, or with the count-up switch a count from 0:00 that runs on past the bout length and pauses at each point, exchange or double entered during the last exchange. It keeps running while points are awarded otherwise, until the referee pauses it or the scoreboard leaves the foreground, unless the pause switch is on, which pauses it at each entry in the point log and each hit entered. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length; a count-up reading past the bout length can only be stepped down. Once a score has reached the point cap, or under hit points a fencer has none left, or the doubles have reached the double limit, it cannot be started, until a deduction or an undo opens the bout again: every score back below the point cap, or under hit points every fencer with some left, and the doubles below the double limit. A bout brought back at the next app launch has it paused.
+A countdown from the bout length, or with the count-up switch a count from 0:00 that runs on past the bout length and pauses at each point, exchange or double entered during the last exchange. It keeps running while points are awarded otherwise, until the referee pauses it or the scoreboard leaves the foreground, unless the pause switch is on, which pauses it at each entry in the point log and each hit entered. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length; a count-up reading past the bout length can only be stepped down. Once a score has reached the point cap or the losing score, or under hit points a fencer has none left, or the doubles have reached the double limit, it cannot be started, until a deduction or an undo opens the bout again: every score back below the point cap and above the losing score, or under hit points every fencer with some left, and the doubles below the double limit. A bout brought back at the next app launch has it paused.
 _Avoid_: Clock, stopwatch
 
 **Timer correction**:

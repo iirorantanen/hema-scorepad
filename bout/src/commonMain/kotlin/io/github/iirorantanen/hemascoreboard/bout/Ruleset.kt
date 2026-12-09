@@ -23,7 +23,9 @@ import kotlin.time.Duration.Companion.seconds
  * is disqualified, once [warningLimitAcrossBouts] of the fencer's warnings stand in the bouts of their pool that count,
  * the bout on the scoreboard among them, and a pool asks whether to withdraw them; in a tournament's elimination the
  * count carries on, over the fencer's recorded elimination bouts. The count keeps its value while off.
- * With [belowZero], a deduction, and a warning's cost, can take a score below 0; never under [hitPoints].
+ * With [belowZero], a deduction, and a warning's cost, can take a score below 0; never under [hitPoints]. With it and
+ * [losingScoreOn], the bout ends once an entry takes a fencer's score to [losingScore] or below. The losing score keeps
+ * its value while off.
  */
 data class Ruleset(
     val label: String,
@@ -49,6 +51,8 @@ data class Ruleset(
     val warningLimitAcrossBouts: Int = 3,
     val warningLimitAcrossBoutsOn: Boolean = false,
     val belowZero: Boolean = false,
+    val losingScore: Int = -3,
+    val losingScoreOn: Boolean = false,
 ) {
     companion object {
         val POINTS_ONLY = Ruleset("Points only")
@@ -106,6 +110,9 @@ val HIT_VALUES = 1..9
 /** The hit values a ruleset starts with when the referee switches the ruleset editor to Hits from a ruleset without: Nordic 3–2's. */
 val FIRST_HITS = Ruleset.NORDIC_3_2.hits
 
+/** The values a losing score can have. */
+val LOSING_SCORES = -9..-1
+
 /** The points a double can give both fencers, 0 for none. */
 val DOUBLE_POINTS = 0..9
 
@@ -156,6 +163,8 @@ internal val Ruleset.valid: Boolean get() =
         warningCosts.all { it in DOUBLE_POINTS } &&
         warningLimit in WARNING_LIMITS &&
         warningLimitAcrossBouts in WARNING_LIMITS &&
+        losingScore in LOSING_SCORES &&
+        !(losingScoreOn && !belowZero) &&
         !(exchangeLimitOn && hits.isEmpty()) &&
         !(hitPoints && (eachHitCounts || hits.isEmpty() || belowZero))
 
@@ -180,16 +189,20 @@ internal val Ruleset.plainWarningLimit: Boolean get() = warningLimitWords() == R
 /** Whether the ruleset's warning limit across bouts is that of a ruleset written before it was: off at 3. */
 internal val Ruleset.plainWarningLimitAcrossBouts: Boolean get() = warningLimitAcrossBoutsWords() == Ruleset(label).warningLimitAcrossBoutsWords()
 
+/** Whether the ruleset's losing score is that of a ruleset written before it was: off at −3. */
+internal val Ruleset.plainLosingScore: Boolean get() = losingScoreWords() == Ruleset(label).losingScoreWords()
+
 /**
  * The words a custom ruleset is written out as: its name with "%" and plain spaces escaped, so it is one word, then
  * [DOUBLE_RULE_WORDS] for its double rules, which releases before them leave unread, then [EXCHANGE_LIMIT_WORDS] for its
  * exchange limit, which releases before it leave unread in turn (ADR 0018), then its [lastExchangeWord] (ADR 0019), then
  * [warningCostWords] for its warning cost (ADR 0020 and ADR 0021), then [WARNING_LIMIT_WORDS] for its warning limit (ADR 0022),
- * then [WARNING_LIMIT_ACROSS_BOUTS_WORDS] for its warning limit across bouts (ADR 0023), then [Ruleset.belowZero] (ADR 0024).
+ * then [WARNING_LIMIT_ACROSS_BOUTS_WORDS] for its warning limit across bouts (ADR 0023), then [Ruleset.belowZero] (ADR 0024),
+ * then [LOSING_SCORE_WORDS] for its losing score (ADR 0027).
  */
 internal fun Ruleset.toWords(): String =
     "${toWordsBeforeDoubles()} ${doubleWords()} ${exchangeLimitWords()} ${lastExchangeWord()} ${warningCostWords()} ${warningLimitWords()} " +
-        "${warningLimitAcrossBoutsWords()} $belowZero"
+        "${warningLimitAcrossBoutsWords()} $belowZero ${losingScoreWords()}"
 
 /**
  * The first [RULESET_WORDS] of [toWords], as releases before the double rules wrote a custom ruleset. The second word is
@@ -222,6 +235,9 @@ internal fun Ruleset.warningLimitWords(): String = "$warningLimit $warningLimitO
 /** The words of the warning limit across bouts, which follow the warning limit's in [toWords]: the count and the switch. */
 internal fun Ruleset.warningLimitAcrossBoutsWords(): String = "$warningLimitAcrossBouts $warningLimitAcrossBoutsOn"
 
+/** The words of the losing score, which follow whether scores go below 0 in [toWords]: the value and the switch. */
+internal fun Ruleset.losingScoreWords(): String = "$losingScore $losingScoreOn"
+
 internal const val RULESET_WORDS = 7
 internal const val DOUBLE_RULE_WORDS = 3
 internal const val EXCHANGE_LIMIT_WORDS = 2
@@ -230,12 +246,13 @@ internal const val EACH_WARNING_COST_WORDS = 4
 internal const val WARNING_LIMIT_WORDS = 3
 internal const val WARNING_LIMIT_ACROSS_BOUTS_WORDS = 2
 internal const val BELOW_ZERO_WORDS = 1
+internal const val LOSING_SCORE_WORDS = 2
 internal const val HIT_POINTS_WORD = "hitpoints"
 
 /**
  * The custom ruleset [toWords] wrote, from [words]: the first [RULESET_WORDS], then the double rules, the exchange limit
- * the last-exchange time, the warning cost, the warning limit, the warning limit across bouts and whether scores go
- * below 0, each where it follows.
+ * the last-exchange time, the warning cost, the warning limit, the warning limit across bouts, whether scores go
+ * below 0 and the losing score, each where it follows.
  */
 internal fun readRuleset(words: List<String>): Ruleset {
     val (hits, way, boutLength, timerOn, pointCap) = words
@@ -286,7 +303,10 @@ internal fun readRuleset(words: List<String>): Ruleset {
     }
     // v1.8 and the builds before scores could go below 0 wrote no such word: those rulesets stop at 0.
     val belowZero = across.drop(WARNING_LIMIT_ACROSS_BOUTS_WORDS).firstOrNull()?.toBooleanStrict() ?: false
-    return withAcross.copy(belowZero = belowZero).also { require(it.valid) }
+    // The builds before the losing score wrote none: those rulesets have it off at −3, and a short tail reads the same.
+    val losing = across.drop(WARNING_LIMIT_ACROSS_BOUTS_WORDS + BELOW_ZERO_WORDS)
+    val withLosing = if (losing.size < LOSING_SCORE_WORDS) withAcross else withAcross.copy(losingScore = losing[0].toInt(), losingScoreOn = losing[1].toBooleanStrict())
+    return withLosing.copy(belowZero = belowZero).also { require(it.valid) }
 }
 
 /**
@@ -317,7 +337,10 @@ val Ruleset.way: Way get() = when {
 
 /** The ruleset with [way], and under hit points stopping at 0, as hit points always do. */
 fun Ruleset.withWay(way: Way): Ruleset =
-    copy(eachHitCounts = way == Way.EACH_HIT_COUNTS, hitPoints = way == Way.HIT_POINTS, belowZero = belowZero && way != Way.HIT_POINTS)
+    copy(eachHitCounts = way == Way.EACH_HIT_COUNTS, hitPoints = way == Way.HIT_POINTS).withBelowZero(belowZero && way != Way.HIT_POINTS)
+
+/** The ruleset with scores going below 0 or not; with them off, the losing score is off too, keeping its value. */
+fun Ruleset.withBelowZero(on: Boolean): Ruleset = copy(belowZero = on, losingScoreOn = losingScoreOn && on)
 
 /**
  * The ruleset editor switched to Points: no hits, so no hit points and no exchange limit, though the limit keeps its value.
@@ -330,8 +353,8 @@ fun Ruleset.enteringHits(): Ruleset = if (hits.isEmpty()) copy(hits = FIRST_HITS
 
 /**
  * The ruleset editor's bout length and point cap stepped as the settings' are, and what a double gives, the double
- * limit, the exchange limit, the last-exchange time, the warning limit and the warning limit across bouts by one, each
- * within its values.
+ * limit, the exchange limit, the last-exchange time, the warning limit, the warning limit across bouts and the losing
+ * score by one, each within its values.
  */
 fun Ruleset.stepped(
     boutLengthSteps: Int = 0,
@@ -342,6 +365,7 @@ fun Ruleset.stepped(
     lastExchangeSteps: Int = 0,
     warningLimitSteps: Int = 0,
     warningLimitAcrossBoutsSteps: Int = 0,
+    losingScoreSteps: Int = 0,
 ): Ruleset = copy(
     boutLength = boutLength.steppedBoutLength(boutLengthSteps),
     pointCap = pointCap.steppedPointCap(pointCapSteps),
@@ -351,6 +375,7 @@ fun Ruleset.stepped(
     lastExchange = LAST_EXCHANGE_TIMES[(LAST_EXCHANGE_TIMES.indexOf(lastExchange) + lastExchangeSteps).coerceIn(LAST_EXCHANGE_TIMES.indices)],
     warningLimit = (warningLimit + warningLimitSteps).coerceIn(WARNING_LIMITS),
     warningLimitAcrossBouts = (warningLimitAcrossBouts + warningLimitAcrossBoutsSteps).coerceIn(WARNING_LIMITS),
+    losingScore = (losingScore + losingScoreSteps).coerceIn(LOSING_SCORES),
 )
 
 /** The ruleset editor's cost of the [warning]th of [WARNING_COST_NAMES], from 0, stepped by one, within a double's points. */
@@ -387,6 +412,18 @@ internal fun warningCountText(count: Int): String = if (count == 1) "1 warning" 
 
 /** What the warning limit gives, as the ruleset editor's choice names it: "Loses the bout", or with [disqualifies] "Disqualified". */
 fun warningLimitChoiceText(disqualifies: Boolean): String = if (disqualifies) "Disqualified" else "Loses the bout"
+
+/** The name of the ruleset editor's row for the losing score. */
+const val LOSING_SCORE_NAME = "A fencer loses at"
+
+/** The losing score as its step controls name it: "Lower the losing score by 1". */
+const val LOSING_SCORE_STEP_NAME = "losing score"
+
+/** The losing score, as the ruleset editor shows it: "−3". */
+val Ruleset.losingScoreText: String get() = scoreText(losingScore)
+
+/** The losing score's row, as a screen reader names its switch: "A fencer loses at −3". */
+val Ruleset.losingScoreDescription: String get() = "$LOSING_SCORE_NAME $losingScoreText"
 
 /** The last-exchange time, as the ruleset editor shows it: "10 seconds left". */
 val Ruleset.lastExchangeText: String get() = "${lastExchange.inWholeSeconds} seconds left"

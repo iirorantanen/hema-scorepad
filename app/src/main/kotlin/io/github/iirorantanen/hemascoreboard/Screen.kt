@@ -133,6 +133,9 @@ import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
+import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
@@ -172,6 +175,8 @@ import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
+import io.github.iirorantanen.hemascoreboard.bout.losingScoreDescription
+import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
@@ -198,6 +203,7 @@ import io.github.iirorantanen.hemascoreboard.bout.warningLimitChoiceText
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
+import io.github.iirorantanen.hemascoreboard.bout.withBelowZero
 import io.github.iirorantanen.hemascoreboard.bout.withWay
 import io.github.iirorantanen.hemascoreboard.bout.withdrawList
 import kotlin.math.floor
@@ -1494,7 +1500,7 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 22
+private const val RULESET_VALUES = 24
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
@@ -1504,7 +1510,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
                 it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints, it.exchangeLimit, it.exchangeLimitOn,
                 it.lastExchange.inWholeSeconds, it.warningCostOn, ArrayList(it.warningCosts), it.warningLimit, it.warningLimitOn, it.warningLimitDisqualifies,
-                it.warningLimitAcrossBouts, it.warningLimitAcrossBoutsOn, it.belowZero,
+                it.warningLimitAcrossBouts, it.warningLimitAcrossBoutsOn, it.belowZero, it.losingScore, it.losingScoreOn,
             )
         }
     },
@@ -1515,7 +1521,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
                 it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean, it[11] as Int, it[12] as Boolean,
                 (it[13] as Long).seconds, it[14] as Boolean, it[15] as List<Int>, it[16] as Int, it[17] as Boolean, it[18] as Boolean,
-                it[19] as Int, it[20] as Boolean, it[21] as Boolean,
+                it[19] as Int, it[20] as Boolean, it[21] as Boolean, it[22] as Int, it[23] as Boolean,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -1710,7 +1716,22 @@ private fun RulesetEditor(
                     onStep = { edit(draft.stepped(pointCapSteps = it)) },
                 )
                 // Hit points stop at 0, which ends the bout, so the row shows only without them.
-                Setting(name = "Scores go below 0", on = draft.belowZero, onSwitch = { edit(draft.copy(belowZero = it)) })
+                Setting(name = "Scores go below 0", on = draft.belowZero, onSwitch = { edit(draft.withBelowZero(it)) })
+                // Only scores that go below 0 can reach a losing score.
+                if (draft.belowZero) {
+                    Setting(
+                        name = LOSING_SCORE_NAME,
+                        on = draft.losingScoreOn,
+                        onSwitch = { edit(draft.copy(losingScoreOn = it)) },
+                        value = draft.losingScoreText,
+                        step = "1",
+                        stepName = LOSING_SCORE_STEP_NAME,
+                        canLower = draft.losingScore > LOSING_SCORES.first,
+                        canRaise = draft.losingScore < LOSING_SCORES.last,
+                        description = draft.losingScoreDescription,
+                        onStep = { edit(draft.stepped(losingScoreSteps = it)) },
+                    )
+                }
             }
             val problem = bout.rulesetNameProblem(draft.label, replacing)
             if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
