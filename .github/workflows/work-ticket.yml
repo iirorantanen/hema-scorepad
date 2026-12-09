@@ -2,7 +2,8 @@
 # Started every night by the schedule, which takes the next ticket, and by hand by someone with write access: Actions,
 # "Work ticket", "Run workflow", or `gh workflow run work-ticket.yml -f ticket=76`.
 # The run works on `development`: its pull request targets `development` and comes from the Claude GitHub App, so the Check
-# workflow runs on it, and the run merges it once the check passes. `main` moves only at a release, which the maintainer makes.
+# and Review workflows run on it, and the run merges it once the check passes and it has read the review. `main` moves
+# only at a release, which the maintainer makes.
 # GitHub reads this file from the default branch, `main`, for a scheduled run: a change to it takes effect at the next release.
 # Repository settings it needs are in the README, under Development.
 name: Work ticket
@@ -69,7 +70,9 @@ jobs:
     # "!cancelled()": without a status function, a skipped `night` skips this job too.
     if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.night.outputs.go == 'true') }}
     runs-on: ubuntu-24.04 # image ships the Android SDK and its command-line tools, not the emulator or a system image
-    timeout-minutes: 60
+    # The longest run before the Review workflow took 58 minutes. A run also waits for the review, which gets 30,
+    # and answers it.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:

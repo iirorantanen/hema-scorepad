@@ -1,0 +1,121 @@
+# Reviews one pull request into `development`, unattended: a Claude session that saw none of the work runs the skill
+# .claude/skills/review-pull-request and posts what it finds on the pull request, as inline comments and one summary comment.
+# Started when such a pull request is opened, or a draft is marked ready for review. A push to an open pull request starts
+# no review, so a fix pushed in answer to the findings is not reviewed again.
+# The check passes whatever the review finds and fails only when the review did not run to its end or posted nothing.
+# It gates no merge.
+# GitHub reads this file from the pull request, and the Claude GitHub App gives its token only to a workflow file identical
+# to the one on `main`: the first review runs after the release that brings this file to `main`, and a change to the file
+# takes effect at the next release. Until then a run posts nothing and fails.
+# Repository settings it needs are in the README, under Development.
+name: Review
+run-name: "Review pull request #${{ github.event.pull_request.number }}"
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+    branches: [development]
+
+permissions:
+  contents: read
+  pull-requests: read # the last step reads the pull request's comments; the review is posted with the Claude GitHub App's token
+  id-token: write # the Claude GitHub App's token is fetched with the run's OIDC token
+
+jobs:
+  review:
+    # The pull requests of the repository owner and of the Claude GitHub App, which a Work ticket run opens. Every other
+    # author's is skipped, Dependabot's included, and a skipped job fails no check. GitHub hands no secret to a run that
+    # Dependabot starts.
+    # A draft is skipped when it is opened and reviewed when it is marked ready, so the two events review it once.
+    if: >-
+      !github.event.pull_request.draft &&
+      (github.event.pull_request.user.login == github.repository_owner ||
+      github.event.pull_request.user.login == 'claude[bot]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # The skill ends the summary comment with this address, and the last step looks for it. A run started again has
+      # another attempt number.
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # the commits of the pull request, not their merge into development
+          fetch-depth: 0 # the review compares with origin/development and reads `git log`
+          persist-credentials: false
+
+      # On a pull request the action replaces `.claude/` and `CLAUDE.md` in the checkout with those of `development`, so
+      # the skill that reviews is never the one the pull request changes.
+      - uses: anthropics/claude-code-action@v1
+        with:
+          # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: "Review pull request ${{ github.event.pull_request.number }} with the review-pull-request skill. The address of this run: ${{ env.RUN_URL }}"
+          # The action refuses a run that a bot started, and the Claude GitHub App opens the pull request of a Work
+          # ticket run.
+          allowed_bots: claude
+          # mattpocock-skills: code-review, which the skill calls.
+          plugin_marketplaces: https://github.com/anthropics/claude-plugins-official.git
+          plugins: mattpocock-skills@claude-plugins-official
+          # The two variables, and ScheduleWakeup and Monitor in the deny list, are those of work-ticket.yml: a headless
+          # run ends when a turn ends, so a session that waits for a subagent of the review in the background never wakes.
+          settings: |
+            {"env": {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "BASH_DEFAULT_TIMEOUT_MS": "600000"}}
+          # The run reads the repository, the pull request and its tickets, and writes comments on the pull request.
+          # "--permission-mode default" makes the allow list strict: a call that no rule covers is denied. In auto mode,
+          # the action's own default, a safety review can pass such a call. `Edit(build/**)` lets the run write one kind
+          # of file, the body of the summary comment. Naming the inline comment tool makes the action start its server.
+          # "opus" is the alias of the latest Opus. Without the two, the run takes the defaults of the subscription's plan.
+          claude_args: |
+            --model opus
+            --effort high
+            --permission-mode default
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh repo view:*),Bash(git rev-parse:*),Bash(git log:*),Bash(git diff:*),Bash(git show:*),Bash(git grep:*),Edit(build/**),mcp__github_inline_comment__create_inline_comment"
+            --disallowedTools "ScheduleWakeup,Monitor"
+
+      # The action's step passes with nothing posted when the session ends its turn early, and when the Claude GitHub App
+      # gives no token because this file differs from the one on `main`.
+      - name: Fail a run that posted no review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          posted=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments \
+            --jq '[.comments[] | select(.body | contains(env.RUN_URL))] | length')
+          echo "Comments on pull request #$PR that name this run: $posted."
+          if [ "$posted" -eq 0 ]; then
+            echo "The run posted no review on pull request #$PR." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      # The action hides what Claude wrote, as the log of a run is public. When the run fails, in the action or in the
+      # step above, this prints Claude's last message alone, which names the cause: a refused token or a usage limit, for
+      # example. A run the Claude GitHub App gave no token has no message to print.
+      - name: Why Claude stopped
+        if: failure()
+        run: |
+          jq -r '.[] | select(.type == "result") | "\(.subtype): \(.result // "no message")"' "$RUNNER_TEMP/claude-execution-output.json" || true
+
+      # The transcript of the run, for a retro (README, Development): what Claude read, ran and wrote, which the log
+      # leaves out. An artifact of a public repository is public, and a tool result can hold the token of the Claude
+      # subscription, as the action passes the environment of the job to every command Claude runs. The archive is
+      # therefore encrypted to the key in the repository, and only the maintainer's private key opens it.
+      # Claude Code writes ~/.claude/projects as the run goes, so a run that was cut off leaves a transcript too. The
+      # action writes its execution file at the end: tar reports one that is missing and archives the rest. tar stops
+      # at a directory it cannot enter, so the directory is made when no session began.
+      # When gpg fails, there is no file to upload: the plain archive is never written to disk.
+      - name: Encrypt the transcript
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p "$HOME/.claude/projects"
+          tar -czf - -C "$HOME/.claude" projects -C "$RUNNER_TEMP" claude-execution-output.json |
+            gpg --batch --recipient-file .github/transcript-key.asc --encrypt --output "$RUNNER_TEMP/transcript.tar.gz.gpg"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: transcript
+          path: ${{ runner.temp }}/transcript.tar.gz.gpg
+          retention-days: 14
+          if-no-files-found: ignore
