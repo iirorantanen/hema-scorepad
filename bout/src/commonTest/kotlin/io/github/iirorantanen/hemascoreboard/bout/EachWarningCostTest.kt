@@ -138,7 +138,7 @@ class EachWarningCostTest {
 
     @Test
     fun `the earlier release's number word is the first warning that costs, and text without the costs reads as that release's`() {
-        val words = { costs: List<Int> -> Ruleset("C", warningCosts = costs, warningCostOn = true).toWords().split(' ').takeLast(6).joinToString(" ") }
+        val words = { costs: List<Int> -> Ruleset("C", warningCosts = costs, warningCostOn = true).toWords().split(' ').dropLast(WARNING_LIMIT_WORDS).takeLast(6).joinToString(" ") }
 
         assertEquals("2 true 0 1 2 2", words(listOf(0, 1, 2, 2)))
         assertEquals("1 true 3 0 0 0", words(listOf(3, 0, 0, 0)))

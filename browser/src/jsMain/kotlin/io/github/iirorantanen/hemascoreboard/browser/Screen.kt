@@ -25,6 +25,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
@@ -59,6 +60,7 @@ import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withWay
@@ -625,6 +627,11 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
         raise.onclick = { edit(draft.steppedWarningCost(warning, 1)) }
     }
     element("ruleset-warning-cost-switch").onchange = { edit(draft.copy(warningCostOn = !draft.warningCostOn)) }
+    element("ruleset-warning-limit-down").onclick = { edit(draft.stepped(warningLimitSteps = -1)) }
+    element("ruleset-warning-limit-up").onclick = { edit(draft.stepped(warningLimitSteps = 1)) }
+    element("ruleset-warning-limit-switch").onchange = { edit(draft.copy(warningLimitOn = !draft.warningLimitOn)) }
+    element("warning-limit-loses").onchange = { edit(draft.copy(warningLimitDisqualifies = false)) }
+    element("warning-limit-disqualified").onchange = { edit(draft.copy(warningLimitDisqualifies = true)) }
     element("ruleset-bout-length-down").onclick = { edit(draft.stepped(boutLengthSteps = -1)) }
     element("ruleset-bout-length-up").onclick = { edit(draft.stepped(boutLengthSteps = 1)) }
     element("ruleset-bout-length-switch").onchange = { edit(draft.copy(timerOn = !draft.timerOn)) }
@@ -1165,9 +1172,27 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         draw()
         onChange()
     }
+    // The fencer the question last asked whether to withdraw after Record or Next bout, until it closes.
+    var withdrawalShown: String? = null
     // A control the change hid, as End pool, cannot take the focus back: the title of the pool takes it.
     // Next bout hides once the bout it opened is on the scoreboard, and the focus stays in the closed question: New bout, beside it, takes it.
     question.addEventListener("close", {
+        // Cancel, Escape and a tap outside leave the fencer in, as Withdraw has already answered.
+        val shown = withdrawalShown
+        withdrawalShown = null
+        if (shown != null && scoreboard.withdrawalAsked == shown) {
+            scoreboard.answerWithdrawal(withdraw = false)
+            draw()
+            onChange()
+        }
+        // After Record or Next bout stored a bout the warning limit disqualified a fencer in, and after each answer.
+        val asked = scoreboard.withdrawalAsked
+        val from = scoreboard.pools.firstOrNull { asked in it.names }
+        if (asked != null && from != null) {
+            withdrawalShown = asked
+            ask("Withdraw $asked?", from.withdrawText(asked), "Keep $asked in the pool", "Withdraw", "Withdraw $asked") { scoreboard.answerWithdrawal(withdraw = true) }
+            return@addEventListener
+        }
         if (pool.open && !pool.contains(document.activeElement)) element("pool-title").focus()
         if (!pool.open && question.contains(document.activeElement)) element("new-bout").focus()
     })
@@ -1301,6 +1326,14 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
         (lower as HTMLButtonElement).disabled = draft.warningCosts[warning] == DOUBLE_POINTS.first
         (raise as HTMLButtonElement).disabled = draft.warningCosts[warning] == DOUBLE_POINTS.last
     }
+    drawSetting("ruleset-warning-limit", draft.warningLimitOn, draft.warningLimitText)
+    element("ruleset-warning-limit-switch").setAttribute("aria-label", "Warning limit, ${draft.warningLimitText}")
+    (element("ruleset-warning-limit-down") as HTMLButtonElement).disabled = draft.warningLimit == WARNING_LIMITS.first
+    (element("ruleset-warning-limit-up") as HTMLButtonElement).disabled = draft.warningLimit == WARNING_LIMITS.last
+    // Hidden while off, as the steps are. The choice is kept while off.
+    element("ruleset-warning-limit-choice").hidden = !draft.warningLimitOn
+    (element("warning-limit-loses") as HTMLInputElement).checked = !draft.warningLimitDisqualifies
+    (element("warning-limit-disqualified") as HTMLInputElement).checked = draft.warningLimitDisqualifies
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
     drawSteps("ruleset-bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
     // Shown whatever the bout length's switch, as the ruleset keeps the time either way.

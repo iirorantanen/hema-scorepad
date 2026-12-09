@@ -180,12 +180,13 @@ data class Settings(
         // every word the builds before it read, and the pause switch and the count-up switch after it, for the same reason.
         // A custom ruleset's exchange limit follows the count-up switch, the last word the builds before it read, and its
         // last-exchange time follows the exchange limit, and its warning cost the time, for the same reason. The clicker
-        // switch is last, after the warning cost, for the same reason.
+        // switch is last, after the warning cost, for the same reason, and a custom ruleset's warning limit after it.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
         return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
             (if (builtIn == null) " ${ruleset.toWordsBeforeDoubles()}" else "") + " ${theme.name} $warningsOn" +
             (if (builtIn == null) " ${ruleset.doubleWords()}" else "") + " $simpleModeOn $pauseOn $countUpOn" +
-            (if (builtIn == null) " ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()} ${ruleset.warningCostWords()}" else "") + " $clickerOn"
+            (if (builtIn == null) " ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()} ${ruleset.warningCostWords()}" else "") + " $clickerOn" +
+            (if (builtIn == null) " ${ruleset.warningLimitWords()}" else "")
     }
 }
 
@@ -200,10 +201,12 @@ internal fun readSettings(text: String): Settings {
     val ruleset = when {
         words.size <= 4 -> Ruleset.POINTS_ONLY
         // Only this release and later write a custom ruleset; its double rules, where written, follow the warnings switch,
-        // and its exchange limit, last-exchange time and warning cost, where written, the count-up switch.
+        // and its exchange limit, last-exchange time and warning cost, where written, the count-up switch, and its warning
+        // limit, where written, the clicker switch.
         words[4] == "CUSTOM" -> readRuleset(
             words.subList(9, themeAt) + words.drop(themeAt + 2).take(DOUBLE_RULE_WORDS) +
-                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(wordsAfterCountUp),
+                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3).take(wordsAfterCountUp) +
+                words.drop(themeAt + 2 + DOUBLE_RULE_WORDS + 3 + wordsAfterCountUp + 1).take(WARNING_LIMIT_WORDS),
         )
         else -> Ruleset.builtIn.getValue(words[4])
     }
@@ -550,15 +553,34 @@ data class BoutState(
     val reachedExchangeLimit: Boolean get() =
         settings.ruleset.exchangeLimitOn && log.count { it.double || it.hits.isNotEmpty() || it.calls.isNotEmpty() } >= settings.ruleset.exchangeLimit
 
-    /** Until the point cap, the double limit or the exchange limit ends the bout: under a ruleset with hits, the referee or a judge can enter hits. */
-    val hitsCanBeEntered: Boolean get() = !reachedPointCap && !reachedDoubleLimit && !reachedExchangeLimit
+    /**
+     * With the warnings switch on, the fencer's warnings in the point log have reached the ruleset's warning limit: the bout
+     * has ended, lost by them.
+     */
+    fun reachedWarningLimit(fencer: Fencer): Boolean =
+        settings.warningsOn && settings.ruleset.warningLimitOn && warnings(fencer) >= settings.ruleset.warningLimit
+
+    /** Either fencer has reached the warning limit. */
+    private val anyAtWarningLimit: Boolean get() = Fencer.entries.any(::reachedWarningLimit)
+
+    /** The bout has ended lost by both fencers: at the double limit, or with both at the warning limit. */
+    val lostByBoth: Boolean get() = reachedDoubleLimit || Fencer.entries.all(::reachedWarningLimit)
+
+    /** The one fencer the warning limit lost the bout for, or null where it lost it for neither or for both. */
+    internal val lostAtWarningLimit: Fencer? get() = Fencer.entries.singleOrNull(::reachedWarningLimit)?.takeUnless { lostByBoth }
+
+    /** The point cap, the double limit, the exchange limit or the warning limit has ended the bout. */
+    private val ended: Boolean get() = reachedPointCap || reachedDoubleLimit || reachedExchangeLimit || anyAtWarningLimit
+
+    /** Until the point cap, the double limit, the exchange limit or the warning limit ends the bout: under a ruleset with hits, the referee or a judge can enter hits. */
+    val hitsCanBeEntered: Boolean get() = !ended
 
     /**
-     * A tap on the fencer's half awards them a point: under a ruleset without hits, before the double limit, with the
-     * fencer below the point cap. A double can take a score past the point cap.
+     * A tap on the fencer's half awards them a point: under a ruleset without hits, before the double limit and the
+     * warning limit, with the fencer below the point cap. A double can take a score past the point cap.
      */
     fun pointCanBeAwarded(fencer: Fencer): Boolean =
-        settings.ruleset.hits.isEmpty() && !reachedDoubleLimit && pointCap?.let { score(fencer) < it } != false
+        settings.ruleset.hits.isEmpty() && !reachedDoubleLimit && !anyAtWarningLimit && pointCap?.let { score(fencer) < it } != false
 
     /** A hold deducts a point from the fencer, or under hit points a hit point: while they have one. */
     fun pointCanBeDeducted(fencer: Fencer): Boolean = score(fencer) > 0
@@ -576,12 +598,13 @@ data class BoutState(
     fun warnings(fencer: Fencer): Int = log.count { it.warning && it.fencer == fencer }
 
     /**
-     * With the doubles switch on, before the double limit and the exchange limit, while either fencer can still be awarded
-     * a point; for a double that gives points, while no score has reached the point cap.
+     * With the doubles switch on, before the double limit, the exchange limit and the warning limit, while either fencer can
+     * still be awarded a point; for a double that gives points, while no score has reached the point cap.
      */
     val doubleCanBeRecorded: Boolean get() = settings.doublesOn &&
         !reachedDoubleLimit &&
         !reachedExchangeLimit &&
+        !anyAtWarningLimit &&
         when {
             settings.ruleset.hits.isEmpty() && settings.ruleset.doublePoints == 0 -> pointCap?.let { cap -> Fencer.entries.any { score(it) < cap } } ?: true
             else -> !reachedPointCap
@@ -674,11 +697,19 @@ data class BoutState(
         }
         is RefereeAction.RecordWarning -> if (!settings.warningsOn) {
             BoutUpdate(this, emptyList())
-        } else if (warningCost(action.fencer) > 0) {
-            deducting(action.fencer, warningCost(action.fencer)) { it.copy(warning = true) }
         } else {
-            val entry = LoggedPoint(action.fencer, timeRemaining, score(Fencer.RED), score(Fencer.BLUE), points = 0, warning = true)
-            BoutUpdate(copy(log = log + entry), emptyList())
+            val update = if (warningCost(action.fencer) > 0) {
+                deducting(action.fencer, warningCost(action.fencer)) { it.copy(warning = true) }
+            } else {
+                val entry = LoggedPoint(action.fencer, timeRemaining, score(Fencer.RED), score(Fencer.BLUE), points = 0, warning = true)
+                BoutUpdate(copy(log = log + entry), emptyList())
+            }
+            // The warning that reaches the limit in a bout not yet ended ends it, once, also where it took the last hit point.
+            if (ended || !update.state.reachedWarningLimit(action.fencer) || Signal.END_OF_BOUT in update.signals) {
+                update
+            } else {
+                BoutUpdate(update.state.copy(timerRunning = false, hits = emptyMap()), update.signals + Signal.END_OF_BOUT)
+            }
         }
         RefereeAction.Undo -> if (hits.isNotEmpty()) {
             BoutUpdate(copy(hits = emptyMap()), emptyList())
@@ -762,7 +793,7 @@ data class BoutState(
         val blue = score(Fencer.BLUE) - if (fencer == Fencer.BLUE) points else 0
         val after = copy(log = log + kind(LoggedPoint(fencer, timeRemaining, red, blue, points = points)))
         // Only under hit points can a deduction end the bout: one that takes the last hit point, in a bout not yet ended.
-        val ends = !reachedPointCap && !reachedDoubleLimit && !reachedExchangeLimit && after.reachedPointCap
+        val ends = !ended && after.reachedPointCap
         // Ending the bout clears the hits entered, as no exchange is confirmed after the end; undo does not bring them back.
         return BoutUpdate(
             after.copy(timerRunning = timerRunning && !ends, hits = if (ends) emptyMap() else hits),
@@ -804,10 +835,10 @@ data class BoutState(
 
     /**
      * A tap would start the bout timer: it is switched on, has time left or counts up, and neither a score has reached the point cap
-     * nor the doubles the double limit nor the exchanges the exchange limit, any of which ends the bout. A deduction or an undo that
-     * opens the bout again lets it be started again.
+     * nor the doubles the double limit nor the exchanges the exchange limit nor a fencer's warnings the warning limit, any of which
+     * ends the bout. A deduction or an undo that opens the bout again lets it be started again.
      */
-    val timerCanBeStarted: Boolean get() = settings.timerOn && (timeRemaining > Duration.ZERO || settings.countUpOn) && !reachedPointCap && !reachedDoubleLimit && !reachedExchangeLimit
+    val timerCanBeStarted: Boolean get() = settings.timerOn && (timeRemaining > Duration.ZERO || settings.countUpOn) && !ended
 
     /** A correction of the bout timer is offered, its steps shown: the bout timer is switched on and paused. */
     val timerCorrectionOffered: Boolean get() = settings.timerOn && !timerRunning

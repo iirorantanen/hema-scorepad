@@ -110,7 +110,8 @@ class ClickerTest {
         val counter = Ruleset("Counter", doublePoints = 2, doubleLimit = 4, doubleLimitOn = true)
         listOf(Settings(simpleModeOn = true, pauseOn = true, countUpOn = true), Settings(ruleset = counter, warningsOn = true, volumeButtonsOn = true), Settings(ruleset = Ruleset.NORDIC_3_2, flashOn = true)).forEach { settings ->
             listOf(true, false).forEach { on ->
-                val text = settings.copy(clickerOn = on).toText()
+                // A custom ruleset's warning limit, written after it, left out.
+                val text = settings.copy(clickerOn = on).textBeforeWarningLimit()
 
                 assertEquals("$on", text.substringAfterLast(' '))
                 // A build before the clicker switch leaves the last word unread, and so reads settings it wrote with the switch off.

@@ -5,28 +5,54 @@ package io.github.iirorantanen.hemascoreboard.bout
 /** The bout at [place] in the bout order, as its accessible names give it: "Anna against Bertil". */
 fun Pool.pairText(place: Int): String = order[place].let { "${it.getValue(Fencer.RED)} against ${it.getValue(Fencer.BLUE)}" }
 
-/** The recorded score of the bout at [place]: "4–2", or "4–2, lost by both" for a bout [Pool.lostByBoth]; null when none is recorded. */
+/**
+ * The recorded score of the bout at [place]: "4–2", or "4–2, lost by both" for a bout [Pool.lostByBoth], and for a bout
+ * [Pool.lostBy] one fencer "4–2, lost by Anna", or "4–2, Anna disqualified" where the pool's warning limit disqualifies;
+ * null when none is recorded.
+ */
 fun Pool.recordedText(place: Int): String? = scores[place]?.let { score ->
-    Fencer.entries.joinToString("–") { "${score.getValue(it)}" } + if (place in lostByBoth) ", lost by both" else ""
+    Fencer.entries.joinToString("–") { "${score.getValue(it)}" } + when (place) {
+        in lostByBoth -> ", lost by both"
+        in lostBy -> order[place].getValue(lostBy.getValue(place)).let { if (settings.ruleset.warningLimitDisqualifies) ", $it disqualified" else ", lost by $it" }
+        else -> ""
+    }
 }
 
 /** The line under the bout on the scoreboard in the bout order: "On the scoreboard: 1–0". */
 fun BoutState.onScoreboardText(): String = "On the scoreboard: " + Fencer.entries.joinToString("–") { "${score(it)}" }
 
+/** The line the questions that record a pool bout's score add when both fencers reached the warning limit, and not the double limit. */
+private const val WARNING_LIMIT_BOTH_NOTE = "\nLost by both: the warning limit was reached."
+
+/** The line the questions that record a pool bout's score add when [name] alone reached the warning limit of [ruleset]. */
+private fun warningLimitNote(name: String, ruleset: Ruleset) =
+    if (ruleset.warningLimitDisqualifies) "\n$name disqualified: the warning limit was reached." else "\nLost by $name: the warning limit was reached."
+
 /**
  * The body of the "Record the score?" question for a pool bout, which has both names: "Anna 1 – Bertil 0", and a line
- * more when the bout ended at the double limit.
+ * more when the bout ended at the double limit or the warning limit.
  */
 fun BoutState.recordText(): String =
-    Fencer.entries.joinToString(" – ") { "${names.getValue(it)} ${score(it)}" } + if (reachedDoubleLimit) DOUBLE_LIMIT_NOTE else ""
+    Fencer.entries.joinToString(" – ") { "${names.getValue(it)} ${score(it)}" } + when {
+        reachedDoubleLimit -> DOUBLE_LIMIT_NOTE
+        lostByBoth -> WARNING_LIMIT_BOTH_NOTE
+        else -> lostAtWarningLimit?.let { warningLimitNote(names.getValue(it), settings.ruleset) }.orEmpty()
+    }
 
 /**
  * The body of the "Delete the recorded score?" question for the bout at [place], as [recordText] words it from the
  * recorded score: "Anna 1 – Bertil 0", with a line more for each withdrawn fencer whose bouts would then stop counting.
  */
 fun Pool.deleteText(place: Int): String = scores.getValue(place).let { score ->
+    // shortcut: a bout lost by both is said to be at the warning limit only where the pool's ruleset has no double limit, as
+    // the pool does not store which limit it was; store it if a ruleset with both limits makes that matter.
+    val lost = when (place) {
+        in lostByBoth -> if (settings.ruleset.warningLimitOn && !settings.ruleset.doubleLimitOn) WARNING_LIMIT_BOTH_NOTE else DOUBLE_LIMIT_NOTE
+        in lostBy -> warningLimitNote(order[place].getValue(lostBy.getValue(place)), settings.ruleset)
+        else -> ""
+    }
     Fencer.entries.joinToString(" – ") { "${order[place].getValue(it)} ${score.getValue(it)}" } +
-        (if (place in lostByBoth) DOUBLE_LIMIT_NOTE else "") +
+        lost +
         order[place].values.filter { it in withdrawn }.joinToString("") { "\nNone of $it's bouts will count." }
 }
 

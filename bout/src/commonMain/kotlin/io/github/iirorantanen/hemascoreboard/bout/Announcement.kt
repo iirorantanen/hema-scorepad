@@ -49,10 +49,13 @@ internal fun BoutState.announcement(action: RefereeAction, update: BoutUpdate): 
             // A tap or hold that changes nothing adds no entry.
             if (after.log.size == log.size) return null
             val entry = after.log.last()
-            // A warning that takes nothing is not announced.
-            if (entry.warning && entry.points == 0) return null
+            val ends = Signal.END_OF_BOUT in update.signals
+            // A warning that takes nothing is not announced, unless it ends the bout.
+            if (entry.warning && entry.points == 0 && !ends) return null
             val ended = when {
-                Signal.END_OF_BOUT !in update.signals -> null
+                !ends -> null
+                // Also where the same warning took the last hit point.
+                entry.warning && after.reachedWarningLimit(entry.fencer!!) -> "Warning limit reached"
                 after.reachedDoubleLimit -> "Double limit reached"
                 // The point cap, or a fencer's last hit point, reached at the exchange limit is said as itself.
                 after.reachedExchangeLimit && !after.reachedPointCap -> "Exchange limit reached"
