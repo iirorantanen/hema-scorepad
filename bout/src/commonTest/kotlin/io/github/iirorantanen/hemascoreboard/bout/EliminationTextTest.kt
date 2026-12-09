@@ -64,17 +64,20 @@ class EliminationTextTest {
 
     @Test
     fun `confirming the start question seeds the top of the ranking, leaving out withdrawn fencers`() {
-        val scoreboard = tournament(10) { confirm(Question.Withdraw("Fencer 1")) }
-        val ranking = scoreboard.tournament!!.ranking.filterNot { it.row.withdrawn }.map { it.row.name }
+        val scoreboard = tournament(10)
+        // Withdrawn once all their bouts are recorded, the top fencer stays counted and ranked in the top 8.
+        val top = scoreboard.tournament!!.ranking.first().row.name
+        scoreboard.confirm(Question.Withdraw(top))
+        val ranking = scoreboard.tournament!!.ranking.map { it.row.name }
+        assertEquals(top, ranking.first())
 
         scoreboard.confirm(Question.StartElimination(8))
 
-        assertEquals(ranking.take(8), scoreboard.tournament!!.elimination!!.seeds)
-        assertEquals(false, "Fencer 1" in scoreboard.tournament!!.elimination!!.seeds)
+        assertEquals(ranking.drop(1).take(8), scoreboard.tournament!!.elimination!!.seeds)
     }
 
     @Test
-    fun `the wait line shows until every pool bout that counts is recorded, under the label's choice of Fencers going on`() {
+    fun `the wait line shows until every pool bout that counts is recorded`() {
         val scoreboard = tournament(8, left = setOf(1 to 2))
 
         assertEquals("The elimination starts once every pool bout is recorded.", scoreboard.tournament!!.waitText())
@@ -82,11 +85,10 @@ class EliminationTextTest {
         scoreboard.award(Fencer.RED, 1)
         scoreboard.confirm(Question.RecordScore)
         assertNull(scoreboard.tournament!!.waitText())
-        assertEquals("Fencers going on", GOING_ON_LABEL)
     }
 
     @Test
-    fun `the needs-winner line shows on equal scores, and the placings under their heading from 1 to the last place`() {
+    fun `the needs-winner line shows on equal scores, and the placings rows from 1 to the last place`() {
         val scoreboard = tournament(6)
         scoreboard.confirm(Question.StartElimination(4))
         scoreboard.openEliminationBout(0)
@@ -99,8 +101,9 @@ class EliminationTextTest {
 
         scoreboard.confirm(Question.RecordScore)
         (1..3).forEach { scoreboard.fence(it, 1, 0) }
-        val placings = scoreboard.tournament!!.placings!!
-        assertEquals("Placings", PLACINGS_HEADING)
-        assertEquals((1..6).map { "$it. ${placings[it - 1]}" }, placings.mapIndexed { index, name -> placingText(index + 1, name) })
+        assertEquals(
+            listOf("1. Fencer 1", "2. Fencer 2", "3. Fencer 3", "4. Fencer 4", "5. Fencer 5", "6. Fencer 6"),
+            scoreboard.tournament!!.placings!!.mapIndexed { index, name -> placingText(index + 1, name) },
+        )
     }
 }
