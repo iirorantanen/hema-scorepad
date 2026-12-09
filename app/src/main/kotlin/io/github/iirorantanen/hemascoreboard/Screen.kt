@@ -1353,7 +1353,7 @@ private fun Modifier.holdOpensNothing() = pointerInput(Unit) {
 private fun PoolRow.said(ranked: Boolean = false) = when {
     !counted -> "bouts not counted"
     else -> (if (ranked) "$fenced ${if (fenced == 1) "bout" else "bouts"} fenced, " else "") +
-        "$won won, $tied tied, $lost lost, $scored points scored, $received received, difference ${differenceText()}"
+        "$won won, $tied tied, $lost lost, ${scoreText(scored)} points scored, ${scoreText(received)} received, difference ${differenceText()}"
 }
 
 /**
@@ -1485,7 +1485,7 @@ private fun Question(
 /** What the ruleset editor holds: the [draft] as the referee changes it, and the custom ruleset it edits, null for a new one. */
 private data class RulesetEditing(val draft: Ruleset, val replacing: Ruleset?)
 
-private const val RULESET_VALUES = 21
+private const val RULESET_VALUES = 22
 
 // The editor keeps what the referee entered across a rotation, as the rest of the screen's state does.
 private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
@@ -1495,7 +1495,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
                 it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints, it.exchangeLimit, it.exchangeLimitOn,
                 it.lastExchange.inWholeSeconds, it.warningCostOn, ArrayList(it.warningCosts), it.warningLimit, it.warningLimitOn, it.warningLimitDisqualifies,
-                it.warningLimitAcrossBouts, it.warningLimitAcrossBoutsOn,
+                it.warningLimitAcrossBouts, it.warningLimitAcrossBoutsOn, it.belowZero,
             )
         }
     },
@@ -1506,7 +1506,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
                 it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean, it[11] as Int, it[12] as Boolean,
                 (it[13] as Long).seconds, it[14] as Boolean, it[15] as List<Int>, it[16] as Int, it[17] as Boolean, it[18] as Boolean,
-                it[19] as Int, it[20] as Boolean,
+                it[19] as Int, it[20] as Boolean, it[21] as Boolean,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -1700,6 +1700,8 @@ private fun RulesetEditor(
                     step = POINT_CAP_STEP_TEXT,
                     onStep = { edit(draft.stepped(pointCapSteps = it)) },
                 )
+                // Hit points stop at 0, which ends the bout, so the row shows only without them.
+                Setting(name = "Scores go below 0", on = draft.belowZero, onSwitch = { edit(draft.copy(belowZero = it)) })
             }
             val problem = bout.rulesetNameProblem(draft.label, replacing)
             if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
@@ -2094,7 +2096,7 @@ private fun JudgesLine(bout: BoutState, judges: Map<Int, JudgePlace<*>>, onActio
  */
 @Composable
 private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: BoutState, flash: Signal?, onAction: (RefereeAction) -> Unit) {
-    val score = bout.score(fencer)
+    val score = scoreText(bout.score(fencer))
     val judging = LocalJudging.current
     // A judge's device shows zones only where the judge's call counts.
     val hits = if (judging && !bout.judgesCall) emptyList() else bout.settings.ruleset.hits
@@ -2154,7 +2156,7 @@ private fun RowScope.Half(fencer: Fencer, outside: WindowInsetsSides, bout: Bout
                     // changed. So a new score text for each room it can have: the area, the name line and Double's room.
                     key(this@BoxWithConstraints.maxWidth, this@BoxWithConstraints.maxHeight, bout.names, doubleRoom) {
                         BasicText(
-                            text = score.toString(),
+                            text = score,
                             modifier = Modifier
                                 .weight(1f, fill = false)
                                 .padding(vertical = if (bout.names.isEmpty()) doubleRoom else 0.dp)

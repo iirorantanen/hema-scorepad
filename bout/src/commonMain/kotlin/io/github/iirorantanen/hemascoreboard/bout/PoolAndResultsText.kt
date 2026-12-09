@@ -12,7 +12,7 @@ fun Pool.pairText(place: Int): String = order[place].let { "${it.getValue(Fencer
  */
 fun Pool.recordedText(place: Int): String? = scores[place]?.let { score ->
     val disqualified = settings.ruleset.warningLimitDisqualifies || lostAcrossBouts(place)
-    Fencer.entries.joinToString("–") { "${score.getValue(it)}" } + when (place) {
+    Fencer.entries.joinToString("–") { scoreText(score.getValue(it)) } + when (place) {
         in lostByBoth -> ", lost by both"
         in lostBy -> order[place].getValue(lostBy.getValue(place)).let { if (disqualified) ", $it disqualified" else ", lost by $it" }
         else -> ""
@@ -20,7 +20,7 @@ fun Pool.recordedText(place: Int): String? = scores[place]?.let { score ->
 }
 
 /** The line under the bout on the scoreboard in the bout order: "On the scoreboard: 1–0". */
-fun BoutState.onScoreboardText(): String = "On the scoreboard: " + Fencer.entries.joinToString("–") { "${score(it)}" }
+fun BoutState.onScoreboardText(): String = "On the scoreboard: " + Fencer.entries.joinToString("–") { scoreText(score(it)) }
 
 /** The line the questions that record a pool bout's score add when both fencers reached the warning limit, and not the double limit. */
 private const val WARNING_LIMIT_BOTH_NOTE = "\nLost by both: the warning limit was reached."
@@ -37,7 +37,7 @@ private fun acrossBoutsNote(name: String) = "\n$name disqualified: the warning l
  * more when the bout ended at the double limit, the warning limit or the warning limit across bouts.
  */
 fun BoutState.recordText(): String =
-    Fencer.entries.joinToString(" – ") { "${names.getValue(it)} ${score(it)}" } + when {
+    Fencer.entries.joinToString(" – ") { "${names.getValue(it)} ${scoreText(score(it))}" } + when {
         reachedDoubleLimit -> DOUBLE_LIMIT_NOTE
         lostByBoth -> WARNING_LIMIT_BOTH_NOTE
         else -> lostAtWarningLimit?.let {
@@ -57,7 +57,7 @@ fun Pool.deleteText(place: Int): String = scores.getValue(place).let { score ->
         in lostBy -> order[place].getValue(lostBy.getValue(place)).let { if (lostAcrossBouts(place)) acrossBoutsNote(it) else warningLimitNote(it, settings.ruleset) }
         else -> ""
     }
-    Fencer.entries.joinToString(" – ") { "${order[place].getValue(it)} ${score.getValue(it)}" } +
+    Fencer.entries.joinToString(" – ") { "${order[place].getValue(it)} ${scoreText(score.getValue(it))}" } +
         lost +
         order[place].values.filter { it in withdrawn }.joinToString("") { "\nNone of $it's bouts will count." }
 }
@@ -85,20 +85,14 @@ fun PoolRow.noteText(): String? =
     listOfNotNull("Withdrawn".takeIf { withdrawn }, warningCountText(warnings).takeIf { warnings > 0 }).joinToString(", ").ifEmpty { null }
 
 /** The ± of a row of the pool table or the ranking, points scored minus received: "+4", "0", or "−4" with U+2212 as the "−" heading. */
-fun PoolRow.differenceText(): String = (scored - received).let {
-    when {
-        it > 0 -> "+$it"
-        it < 0 -> "−${-it}"
-        else -> "0"
-    }
-}
+fun PoolRow.differenceText(): String = (scored - received).let { if (it > 0) "+$it" else scoreText(it) }
 
 /**
  * The counts of a row of the pool table in its columns W, T, L, +, − and ±, with B, the bouts fenced, first in the
  * [ranked] row of the ranking; "–" in each while the row's bouts do not count.
  */
 fun PoolRow.countTexts(ranked: Boolean = false): List<String> =
-    (listOfNotNull(fenced.takeIf { ranked }, won, tied, lost, scored, received).map { "$it" } + differenceText()).map { if (counted) it else "–" }
+    (listOfNotNull(fenced.takeIf { ranked }, won, tied, lost, scored, received).map(::scoreText) + differenceText()).map { if (counted) it else "–" }
 
 /** The name of a row of the pool table, as a screen reader says it: "Anna", "Anna, withdrawn", "Anna, withdrawn, 2 warnings". */
 fun PoolRow.nameText(): String = listOfNotNull(name, noteText()?.lowercase()).joinToString(", ")
@@ -110,7 +104,7 @@ fun RankingRow.noteText(): String = "Pool $pool" + if (row.withdrawn) ", withdra
 fun Result.nameText(fencer: Fencer): String = names[fencer] ?: fencer.label
 
 /** [fencer]'s score in the result: "3", or "3 hit points left" for a result with hit points. */
-fun Result.scoreText(fencer: Fencer): String = "${scores.getValue(fencer)}" + if (hitPoints) " hit points left" else ""
+fun Result.scoreText(fencer: Fencer): String = scoreText(scores.getValue(fencer)) + if (hitPoints) " hit points left" else ""
 
 /** "Doubles: 2", or null for a result that kept no count of doubles. */
 fun Result.doublesText(): String? = doubles?.let(::doublesLine)

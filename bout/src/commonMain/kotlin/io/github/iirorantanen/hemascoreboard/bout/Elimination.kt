@@ -156,7 +156,7 @@ fun Elimination.pairText(place: Int): String {
  * null when none is recorded.
  */
 fun Elimination.recordedText(place: Int): String? = scores[place]?.let { score ->
-    Fencer.entries.joinToString("–") { "${score.getValue(it)}" } + lostBy[place]?.let { fencer ->
+    Fencer.entries.joinToString("–") { scoreText(score.getValue(it)) } + lostBy[place]?.let { fencer ->
         val name = bout(place)!!.getValue(fencer)
         if (ruleset.warningLimitDisqualifies || lostAcrossBouts(place, name)) ", $name disqualified" else ", lost by $name"
     }.orEmpty()

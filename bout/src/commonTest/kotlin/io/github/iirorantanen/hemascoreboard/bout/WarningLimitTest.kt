@@ -136,11 +136,11 @@ class WarningLimitTest {
         assertEquals(bout.copy(timerRunning = false), read)
         assertEquals(listOf(disqualifying.copy(warningLimit = 4)), BoutState.newBoutFromText(bout.toText())?.customRulesets)
         assertEquals(bout.nextSettings.copy(clickerOn = true), readSettings(bout.nextSettings.copy(clickerOn = true).toText()))
-        assertEquals("4 true true", disqualifying.copy(warningLimit = 4).toWords().split(' ').dropLast(WARNING_LIMIT_ACROSS_BOUTS_WORDS).takeLast(3).joinToString(" "))
+        assertEquals("4 true true", disqualifying.copy(warningLimit = 4).toWords().split(' ').dropLast(WARNING_LIMIT_ACROSS_BOUTS_WORDS + BELOW_ZERO_WORDS).takeLast(3).joinToString(" "))
         val earlier = "- false 180000000000 true 10 true C 0 3 false 10 false 10 2 false 0 1 1 1"
         assertEquals(Ruleset("C"), readRuleset(earlier.split(' ')))
         // A later release's words after the limit are read past.
-        assertEquals(three.copy(label = "C"), readRuleset("$earlier 3 true false 3 false later words".split(' ')))
+        assertEquals(three.copy(label = "C"), readRuleset("$earlier 3 true false 3 false false later words".split(' ')))
     }
 
     @Test
@@ -158,7 +158,7 @@ class WarningLimitTest {
         )
         listOf(three, keptOff, disqualifying, disqualifyingOff)
             .forEach { assertEquals(SharedRulesetReading.Adds(it), BoutState().readSharedRuleset(it.sharedText()), it.toString()) }
-        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(three.sharedText().replace("HSR6", "HSR8")))
+        assertEquals(SharedRulesetReading.NeedsNewerRelease, BoutState().readSharedRuleset(three.sharedText().replace("HSR6", "HSR9")))
     }
 
     @Test
