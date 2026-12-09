@@ -270,16 +270,51 @@ class Scoreboard(
     }
 
     /**
-     * Adds the shared pool in [text], as [readSharedPool] reads it, when no pool or tournament is open. It runs as a single
+     * On a scoreboard running a shared pool, its shared pool text with its recorded scores and withdrawals, to hand back
+     * to the scoreboard that started the tournament; or null. Nothing changes here.
+     */
+    fun handBack(): String? = pool?.let { pool -> pool.shared?.let { pool.sharedText(it.letter, it.mark) } }
+
+    /** What Add shared pool makes of [text]: with a tournament open, a pool of it handed back or a refusal; else as [readSharedPool] reads it. */
+    fun sharedPoolReading(text: String): SharedPoolReading = when (val open = tournament) {
+        null -> readSharedPool(text)
+        else -> open.readHandedBackPool(text)
+    }
+
+    /**
+     * Takes the shared pool in [text], as [sharedPoolReading] reads it. With no pool or tournament open, it runs as a single
      * pool does, under the settings it came with, its ruleset a copy the custom rulesets do not take; End pool brings back
-     * the referee's own ruleset, bout length, point cap and doubles switch.
+     * the referee's own ruleset, bout length, point cap and doubles switch. A pool of the open tournament handed back, until
+     * the elimination starts, replaces that pool's recorded scores and withdrawals and ends its hand-over. A bout of it on
+     * the scoreboard stays the pool bout, unless the return withdraws one of its fencers, as [withdraw] leaves it.
      */
     fun addSharedPool(text: String) {
-        val reading = readSharedPool(text)
-        if (reading !is SharedPoolReading.Adds || pools.isNotEmpty()) return
-        val added = reading.pool
-        val own = bout.nextSettings
-        keepPool(added.copy(settings = added.settings.fixed(own).copy(simpleModeOn = own.simpleModeOn), shared = reading.from.copy(own = own)))
+        when (val reading = sharedPoolReading(text)) {
+            is SharedPoolReading.Adds -> if (pools.isEmpty()) {
+                val added = reading.pool
+                val own = bout.nextSettings
+                keepPool(added.copy(settings = added.settings.fixed(own).copy(simpleModeOn = own.simpleModeOn), shared = reading.from.copy(own = own)))
+            }
+            is SharedPoolReading.HandedBack -> if (elimination == null) {
+                val pools = pools
+                val pool = pools[reading.index]
+                val back = reading.pool
+                keepPools(
+                    pools,
+                    reading.index,
+                    pool.copy(
+                        scores = back.scores,
+                        lostByBoth = back.lostByBoth,
+                        lostBy = back.lostBy,
+                        warnings = back.warnings,
+                        withdrawn = back.withdrawn,
+                        handedOver = false,
+                        onScoreboard = pool.onScoreboard?.takeIf { place -> pool.order[place].values.none { it in back.withdrawn } },
+                    ),
+                )
+            }
+            else -> {}
+        }
     }
 
     /**

@@ -29,6 +29,7 @@ import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.canAdd
 import io.github.iirorantanen.hemascoreboard.bout.countTexts
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
@@ -49,7 +50,6 @@ import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
-import io.github.iirorantanen.hemascoreboard.bout.readSharedPool
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordText
@@ -922,7 +922,12 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         val shown = shown()
         val open = pools.getOrNull(shown)
         val showsElimination = tournament != null && shown == pools.size + 1
-        listOf("pool-entry", "start-pool", "add-shared-pool").forEach { element(it).hidden = pools.isNotEmpty() }
+        listOf("pool-entry", "start-pool").forEach { element(it).hidden = pools.isNotEmpty() }
+        // Beside End tournament it takes a pool handed back, until the elimination starts.
+        element("add-shared-pool").apply {
+            hidden = pools.isNotEmpty() && (tournament == null || elimination != null || showsElimination)
+            setAttribute("aria-label", if (tournament != null) "Add a pool handed back from another scoreboard" else "Add a pool shared from another scoreboard")
+        }
         element("pool-title").textContent = open?.letter?.let { "Pool $it" } ?: "Pool"
         val handedOver = open?.handedOver == true
         element("pool-handed-over").hidden = !handedOver
@@ -935,6 +940,11 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         element("take-back").apply {
             hidden = !handedOver || elimination != null
             setAttribute("aria-label", "Take back Pool $letter from the other scoreboard")
+        }
+        // A shared pool added here is handed back beside End pool.
+        element("hand-back").apply {
+            hidden = open?.letter == null
+            setAttribute("aria-label", "Hand Pool ${open?.letter} back to the scoreboard that started the tournament")
         }
         element("end-pool").apply {
             hidden = pools.isEmpty()
@@ -1178,24 +1188,26 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
     }
-    // Hand over goes to the browser's share sheet or, where it has none, is copied, as Share does for a ruleset. The
-    // Scoreboard reads the stored tournament first, so a pool another tab handed over is not handed over again.
+    // Hand over and Hand back go to the browser's share sheet or, where it has none, are copied, as Share does for a
+    // ruleset. The Scoreboard reads the stored tournament first, so a pool another tab handed over is not handed over again.
     val copied = element("pool-copied")
-    element("hand-over").onclick = {
-        val text = scoreboard.handOver(shown())
-        if (text != null) {
-            val navigator = window.navigator.asDynamic()
-            // The promise rejects when the referee closes the share sheet without sharing, or the browser refuses the copy: nothing to do then.
-            if (navigator.share != undefined) {
-                navigator.share(json("text" to text)).catch { }
-            } else {
-                navigator.clipboard.writeText(text).then { copied.textContent = "The shared pool is copied." }.catch { }
-            }
+    fun share(text: String?) {
+        if (text == null) return
+        val navigator = window.navigator.asDynamic()
+        // The promise rejects when the referee closes the share sheet without sharing, or the browser refuses the copy: nothing to do then.
+        if (navigator.share != undefined) {
+            navigator.share(json("text" to text)).catch { }
+        } else {
+            navigator.clipboard.writeText(text).then { copied.textContent = "The shared pool is copied." }.catch { }
         }
+    }
+    element("hand-over").onclick = {
+        share(scoreboard.handOver(shown()))
         draw()
         onChange()
         element("pool-title").focus()
     }
+    element("hand-back").onclick = { share(scoreboard.handBack()) }
     element("take-back").onclick = {
         scoreboard.takeBack(shown())
         copied.textContent = ""
@@ -1207,9 +1219,9 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     val sharedPool = dialog("shared-pool-dialog")
     val sharedField = element("shared-pool-text") as HTMLTextAreaElement
     fun drawReading() {
-        val reading = readSharedPool(sharedField.value)
+        val reading = scoreboard.sharedPoolReading(sharedField.value)
         element("shared-pool-line").textContent = if (sharedField.value.isBlank()) "Paste the text of a shared pool" else reading.line
-        (element("confirm-shared-pool") as HTMLButtonElement).disabled = reading !is SharedPoolReading.Adds
+        (element("confirm-shared-pool") as HTMLButtonElement).disabled = !reading.canAdd
     }
     sharedField.oninput = { drawReading() }
     element("add-shared-pool").onclick = {
@@ -1219,8 +1231,9 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     }
     // Add, in the dialog's form, closes the dialog after this. The Scoreboard adds nothing over a pool another tab started.
     element("confirm-shared-pool").onclick = {
+        // The pool shown is the one added, or the one handed back.
+        chosen = (scoreboard.sharedPoolReading(sharedField.value) as? SharedPoolReading.HandedBack)?.index ?: 0
         scoreboard.addSharedPool(sharedField.value)
-        chosen = 0
         draw()
         onChange()
     }

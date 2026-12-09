@@ -361,17 +361,18 @@
     <p id="pool-copied" class="note" role="status"></p>
     <form method="dialog">
       <button type="button" id="start-pool" aria-label="Start the pool">Start pool</button>
-      <button type="button" id="add-shared-pool" aria-label="Add a pool shared from another scoreboard">Add shared pool</button>
       <button type="button" id="edit-names" aria-label="Edit the fencers' names">Edit names</button>
       <button type="button" id="withdraw-fencer" aria-label="Withdraw a fencer or return one to the pool">Withdraw a fencer</button>
       <button type="button" id="hand-over">Hand over</button>
       <button type="button" id="take-back">Take back</button>
+      <button type="button" id="hand-back">Hand back</button>
+      <button type="button" id="add-shared-pool">Add shared pool</button>
       <button type="button" id="end-pool" aria-label="End the pool">End pool</button>
       <button aria-label="Close the pool">Close</button>
     </form>
   </div>
 </dialog>
-<!-- Opens over the pool with no pool open. Screen.kt shows what the pasted text reads as, and makes Add available while it is a pool to add. -->
+<!-- Opens over the pool with no pool open, or in a tournament until the elimination starts. Screen.kt shows what the pasted text reads as, and makes Add available while it is a pool to add or one of the tournament handed back. -->
 <dialog id="shared-pool-dialog" aria-labelledby="shared-pool-title">
   <div>
     <h1 id="shared-pool-title" tabindex="-1" autofocus>Add shared pool</h1>
