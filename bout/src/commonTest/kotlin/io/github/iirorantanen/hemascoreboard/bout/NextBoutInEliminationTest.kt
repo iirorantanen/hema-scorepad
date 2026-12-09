@@ -49,7 +49,7 @@ class NextBoutInEliminationTest {
         val second = scoreboard.elimination.bout(1)!!
         scoreboard.begin(0, 3, 1)
 
-        assertEquals(1, scoreboard.nextEliminationBoutAt)
+        assertEquals(NextBoutAt.InElimination(1), scoreboard.nextBoutAt)
         assertFalse(scoreboard.recordScoreInControlBar)
         assertEquals("${first.getValue(Fencer.RED)} 3 – ${first.getValue(Fencer.BLUE)} 1\nNext: Quarterfinals, ${second.line()}", scoreboard.text(Question.NextBout)?.body)
 
@@ -74,7 +74,7 @@ class NextBoutInEliminationTest {
         // Recorded again, Blue now wins the first quarterfinal.
         scoreboard.begin(0, 0, 2)
 
-        assertEquals(4, scoreboard.nextEliminationBoutAt)
+        assertEquals(NextBoutAt.InElimination(4), scoreboard.nextBoutAt)
         val semifinal = listOf(quarterfinal.getValue(Fencer.BLUE), scoreboard.elimination.winner(1)!!).sortedBy(scoreboard.elimination.seeds::indexOf)
         assertEquals("Next: Semifinals, ${semifinal[0]} – ${semifinal[1]}", scoreboard.nextLine)
 
@@ -89,7 +89,7 @@ class NextBoutInEliminationTest {
         val scoreboard = elimination()
         (0..4).forEach { scoreboard.fence(it) }
         scoreboard.begin(5, 1, 0)
-        assertEquals(6, scoreboard.nextEliminationBoutAt)
+        assertEquals(NextBoutAt.InElimination(6), scoreboard.nextBoutAt)
         val line = scoreboard.nextLine
 
         val bronze = scoreboard.confirm(Question.NextBout).names
@@ -115,7 +115,7 @@ class NextBoutInEliminationTest {
         val scoreboard = elimination()
         scoreboard.begin(0, 2, 2)
 
-        assertEquals(1, scoreboard.nextEliminationBoutAt)
+        assertEquals(NextBoutAt.InElimination(1), scoreboard.nextBoutAt)
         assertTrue(scoreboard.needsWinner)
         assertNull(scoreboard.text(Question.NextBout))
         assertEquals("Record the score and open the next bout", scoreboard.nextBoutName())
@@ -143,7 +143,7 @@ class NextBoutInEliminationTest {
         scoreboard.begin(0, 3, 0)
         repeat(3) { scoreboard.handle(RefereeAction.RecordDouble) }
 
-        assertEquals(1, scoreboard.nextEliminationBoutAt)
+        assertEquals(NextBoutAt.InElimination(1), scoreboard.nextBoutAt)
         assertTrue(scoreboard.needsWinner)
         assertNull(scoreboard.text(Question.NextBout))
         scoreboard.confirm(Question.NextBout)
@@ -160,7 +160,7 @@ class NextBoutInEliminationTest {
 
         scoreboard.award(Fencer.RED, 1)
         scoreboard.award(Fencer.BLUE, 1)
-        assertNull(scoreboard.nextEliminationBoutAt)
+        assertNull(scoreboard.nextBoutAt)
         assertNull(scoreboard.nextBoutName())
         assertTrue(scoreboard.recordScoreInControlBar)
         assertTrue(scoreboard.needsWinner)
@@ -180,7 +180,7 @@ class NextBoutInEliminationTest {
         scoreboard.fence(7)
         scoreboard.begin(6, 1, 0)
 
-        assertNull(scoreboard.nextEliminationBoutAt)
+        assertNull(scoreboard.nextBoutAt)
         assertTrue(scoreboard.recordScoreInControlBar)
     }
 
@@ -188,13 +188,13 @@ class NextBoutInEliminationTest {
     fun `neither shows on an elimination bout not begun, nor once New bout makes it a plain bout`() {
         val scoreboard = elimination()
         scoreboard.openEliminationBout(0)
-        assertNull(scoreboard.nextEliminationBoutAt)
+        assertNull(scoreboard.nextBoutAt)
         assertNull(scoreboard.nextBoutName())
         assertFalse(scoreboard.recordScoreInControlBar)
 
         scoreboard.handle(RefereeAction.NewBout)
         scoreboard.award(Fencer.RED, 1)
-        assertNull(scoreboard.nextEliminationBoutAt)
+        assertNull(scoreboard.nextBoutAt)
         assertNull(scoreboard.nextBoutName())
         assertFalse(scoreboard.recordScoreInControlBar)
         assertNull(scoreboard.recordScoreName())
@@ -208,7 +208,7 @@ class NextBoutInEliminationTest {
         scoreboard.award(Fencer.RED, 1)
         val next = scoreboard.pools[0].order[1]
         assertEquals("Record the score and open the next bout, ${next.getValue(Fencer.RED)} against ${next.getValue(Fencer.BLUE)}", scoreboard.nextBoutName())
-        assertNull(scoreboard.nextEliminationBoutAt)
+        assertEquals(NextBoutAt.InPool(0, 1), scoreboard.nextBoutAt)
         assertNull(scoreboard.recordScoreName())
 
         scoreboard.confirm(Question.NextBout)

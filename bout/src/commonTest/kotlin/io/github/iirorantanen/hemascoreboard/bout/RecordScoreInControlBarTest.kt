@@ -50,7 +50,7 @@ class RecordScoreInControlBarTest {
         scoreboard.fence(0)
         scoreboard.begin(1)
         assertFalse(scoreboard.recordScoreInControlBar, "another bout unrecorded")
-        assertEquals(0 to 2, scoreboard.nextBoutAt)
+        assertEquals(NextBoutAt.InPool(0, 2), scoreboard.nextBoutAt)
     }
 
     @Test

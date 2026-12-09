@@ -134,14 +134,14 @@ class NextBoutTest {
         scoreboard.begin(0, 0)
         // Within the pool, no letter.
         assertEquals("Next: ${scoreboard.pools[0].order[1].pair()}", scoreboard.next)
-        assertEquals(0 to 1, scoreboard.nextBoutAt)
+        assertEquals(NextBoutAt.InPool(0, 1), scoreboard.nextBoutAt)
         scoreboard.confirm(Question.RecordScore)
         scoreboard.fence(0, 1)
         scoreboard.begin(0, 2)
         val next = scoreboard.pools[1].order[0]
 
         assertEquals("Next: Pool B, ${next.pair()}", scoreboard.next)
-        assertEquals(1 to 0, scoreboard.nextBoutAt)
+        assertEquals(NextBoutAt.InPool(1, 0), scoreboard.nextBoutAt)
 
         val bout = scoreboard.confirm(Question.NextBout)
 
