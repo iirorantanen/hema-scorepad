@@ -169,6 +169,10 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         drawPools()
     }
 
+    fun handBack(): String? = scoreboard.handBack()
+
+    fun sharedPoolReading(text: String) = scoreboard.sharedPoolReading(text)
+
     fun addSharedPool(text: String) {
         scoreboard.addSharedPool(text)
         // The bout takes the shared pool's settings.

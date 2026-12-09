@@ -17,16 +17,17 @@ private const val MARK_LENGTH = 6
 /** A new tournament's mark: letters and digits at random, none a space. */
 internal fun newMark(random: Random = Random.Default): String = (1..MARK_LENGTH).map { MARK_CHARACTERS[random.nextInt(MARK_CHARACTERS.length)] }.joinToString("")
 
+/** The [index]th pool of the tournament, whose [Tournament.mark] is set, as a shared pool ([Pool.sharedText]). */
+internal fun Tournament.sharedPoolText(index: Int): String = pools[index].sharedText('A' + index, mark!!)
+
 /**
- * The [index]th pool of the tournament, whose [Tournament.mark] is set, as a shared pool: a line naming it and HEMA
- * Scorepad, then the pool on one line, starting with the version mark. The pool keeps its names in the order dealt, which
- * give its bout order, its recorded scores with who lost a bout at a warning limit and a bout's warnings, its withdrawals,
- * and the settings the tournament fixes for its pools apart from simple mode.
+ * The pool as Pool [letter] of the tournament with the [mark], as a shared pool: a line naming it and HEMA Scorepad, then
+ * the pool on one line, starting with the version mark. The pool keeps its names in the order dealt, which give its bout
+ * order, its recorded scores with who lost a bout at a warning limit or by both and a bout's warnings, its withdrawals,
+ * and the settings the tournament fixes for its pools apart from simple mode. A bout on the scoreboard is not in it.
  */
-internal fun Tournament.sharedPoolText(index: Int): String {
-    val letter = 'A' + index
-    val pool = pools[index]
-    val sent = pool.copy(settings = pool.settings.fixed(Settings()).copy(simpleModeOn = false), onScoreboard = null, handedOver = false, shared = null)
+internal fun Pool.sharedText(letter: Char, mark: String): String {
+    val sent = copy(settings = settings.fixed(Settings()).copy(simpleModeOn = false), onScoreboard = null, handedOver = false, shared = null)
     return "Pool $letter of a tournament, for HEMA Scorepad\n$SHARED_POOL_MARK$SHARED_POOL_VERSION $letter $mark ${Base64.UrlSafe.encode(sent.toText().encodeToByteArray())}"
 }
 
@@ -39,6 +40,19 @@ sealed interface SharedPoolReading {
         override val line get() = "Pool ${from.letter}: ${pool.names.size} fencers, ${isolatedName(pool.settings.ruleset.label)}"
     }
 
+    /**
+     * Pool [index] of the open tournament handed back, A for 0: Add replaces that pool's recorded scores and withdrawals
+     * with the [pool]'s and ends its hand-over.
+     */
+    data class HandedBack internal constructor(val index: Int, internal val pool: Pool) : SharedPoolReading {
+        override val line get() = "Pool ${'A' + index}: ${pool.names.size} fencers, ${pool.scores.size} of ${pool.order.size} bouts recorded"
+    }
+
+    /** A shared pool of another tournament, or with this one's mark and a letter or names no pool of it has. */
+    data object FromAnotherTournament : SharedPoolReading {
+        override val line = "This pool is from another tournament"
+    }
+
     data object NotASharedPool : SharedPoolReading {
         override val line = "This is not a shared pool"
     }
@@ -48,6 +62,9 @@ sealed interface SharedPoolReading {
         override val line = "This pool needs a newer release of HEMA Scorepad"
     }
 }
+
+/** Whether Add takes the pool read: one to add, or one of the open tournament handed back. */
+val SharedPoolReading.canAdd: Boolean get() = this is SharedPoolReading.Adds || this is SharedPoolReading.HandedBack
 
 /** Reads [text], the whole shared pool text or its pool line alone. */
 fun readSharedPool(text: String): SharedPoolReading {
@@ -65,4 +82,17 @@ fun readSharedPool(text: String): SharedPoolReading {
         // As Hand over writes it, whatever the text says.
         SharedPoolReading.Adds(pool.copy(onScoreboard = null, handedOver = false, shared = from), from)
     } ?: SharedPoolReading.NotASharedPool
+}
+
+/** Reads [text] as a pool of this tournament handed back, matched by the tournament's mark, the pool's letter and its names. */
+internal fun Tournament.readHandedBackPool(text: String): SharedPoolReading = when (val reading = readSharedPool(text)) {
+    is SharedPoolReading.Adds -> {
+        val index = reading.from.letter - 'A'
+        if (reading.from.mark == mark && pools.getOrNull(index)?.names == reading.pool.names) {
+            SharedPoolReading.HandedBack(index, reading.pool)
+        } else {
+            SharedPoolReading.FromAnotherTournament
+        }
+    }
+    else -> reading
 }
