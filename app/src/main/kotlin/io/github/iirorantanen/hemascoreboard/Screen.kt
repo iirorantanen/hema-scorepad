@@ -2161,37 +2161,38 @@ private fun RowScope.Half(
                 val nameSize = remember(constraints.maxHeight, doubleRoom, tall, density, bout.names) {
                     fun lineHeight(text: String, size: TextUnit) =
                         measurer.measure(text, TextStyle(fontSize = size, fontWeight = FontWeight.Bold), softWrap = false, maxLines = 1).size.height
-                    val names = bout.names.values.joinToString(" ")
+                    val names = Fencer.entries.joinToString(" ") { bout.names[it] ?: it.label }
                     val room = constraints.maxHeight - 2 * with(density) { doubleRoom.roundToPx() } - lineHeight(score, 24.sp)
                     (24 downTo 8).map { it.sp }.firstOrNull { (if (tall) 2 else 1) * lineHeight(names, it) <= room } ?: 8.sp
                 }
-                // Auto-size steps in pixels from its least size. The steps of before #117, 8sp apart from 24sp under a name and
-                // 48sp with none, go on down to the smallest above 0, so a score with room is as large as before at every font
-                // scale, and one without shrinks as far as the height needs and is never clipped.
+                // Auto-size steps in pixels from its least size. The steps of before #117, 8sp apart from 24sp under the name
+                // line, go on down to the smallest above 0, so a score with room is as large as before at every font scale, and
+                // one without shrinks as far as the height needs and is never clipped.
                 val scoreLeast = with(density) {
                     val step = 8.sp.toPx()
-                    val base = (if (bout.names.isEmpty()) 48.sp else 24.sp).toPx()
+                    val base = 24.sp.toPx()
                     (base - step * floor((base - 0.5f) / step)).toSp()
                 }
                 val nameStyle = TextStyle(color = palette.onHalf(fencer), fontSize = nameSize, fontWeight = FontWeight.Bold)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     // On one line above the score. It clears the double and warning controls, which it would otherwise meet at
                     // the top: below them in a tall score area, and beside them in a wide one, which has no height to spare.
-                    // A fencer with no name keeps the line empty while the other has one, so the two scores stay level.
-                    if (bout.names.isNotEmpty()) {
-                        BasicText(
-                            text = name.orEmpty(),
-                            modifier = Modifier.padding(
+                    // A fencer with no name shows the word Red or Blue there (#115), so more than colour tells the halves
+                    // apart. The word is not a name: the score's description already says the colour, so it is not read.
+                    BasicText(
+                        text = name ?: fencer.label,
+                        modifier = Modifier
+                            .padding(
                                 top = doubleRoom,
                                 start = if (!tall) startRoom else 0.dp,
                                 end = if (!tall) endRoom else 0.dp,
-                            ),
-                            style = nameStyle,
-                            softWrap = false,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                            )
+                            .then(if (name == null) Modifier.clearAndSetSemantics {} else Modifier),
+                        style = nameStyle,
+                        softWrap = false,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     // Seen on the Compose BOM 2026.11.01 (#120): a score whose room changed kept its old size until its digits
                     // changed. So a new score text for each room it can have: the area, the name line, Double's room and the
                     // narrower score area.
@@ -2201,7 +2202,6 @@ private fun RowScope.Half(
                             modifier = Modifier
                                 .weight(1f, fill = false)
                                 .widthIn(max = scoreWidth)
-                                .padding(vertical = if (bout.names.isEmpty()) doubleRoom else 0.dp)
                                 .semantics { contentDescription = "${fencer.label} $score" },
                             style = TextStyle(color = palette.onHalf(fencer), fontWeight = FontWeight.Bold),
                             // Without wrapping, a score wider than the half counts as overflow, so auto-size shrinks it to the width.
@@ -2214,7 +2214,7 @@ private fun RowScope.Half(
                     }
                     // As much room below the score as the name takes above it, so in a tall score area the score shrinks
                     // about its centre and comes no nearer Confirm.
-                    if (bout.names.isNotEmpty() && tall) BasicText(text = "", modifier = Modifier.padding(bottom = doubleRoom), style = nameStyle)
+                    if (tall) BasicText(text = "", modifier = Modifier.padding(bottom = doubleRoom), style = nameStyle)
                 }
             }
         }

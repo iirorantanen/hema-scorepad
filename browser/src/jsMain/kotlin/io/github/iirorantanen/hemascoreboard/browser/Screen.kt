@@ -406,9 +406,11 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         scoreButton.setAttribute("aria-label", listOfNotNull(name, "${fencer.label} $score", award, deduct).joinToString(", "))
         scoreButton.setAttribute("aria-disabled", (award == null && deduct == null).toString())
         scoreButton.firstElementChild!!.textContent = score
-        (scoreButton.lastElementChild as HTMLElement).apply {
-            hidden = name == null
-            textContent = name.orEmpty()
+        // With no name, the word Red or Blue (#115); the aria-label above keeps a screen reader from reading it.
+        scoreButton.lastElementChild!!.apply {
+            textContent = name ?: fencer.label
+            // A typed name's language is unknown; the colour word is in the page's English.
+            if (name == null) removeAttribute("lang") else setAttribute("lang", "")
         }
         // The text as typed stays while the bout's name is it without the spaces at either end, which the bout drops.
         // A name changed elsewhere, as New bout clearing it, shows instead.
@@ -450,7 +452,6 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
     val halves = element("halves")
     halves.classList.toggle("doubles", bout.settings.doublesOn)
     halves.classList.toggle("warnings", bout.settings.warningsOn)
-    halves.classList.toggle("named", bout.names.isNotEmpty())
     // Each part of the halves is in the page in the order of the side arrangement, so a screen reader and the Tab key meet
     // them left to right. Moved only when the sides swap: a moved control loses the focus.
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE

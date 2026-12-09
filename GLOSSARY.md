@@ -181,7 +181,7 @@ Moving the reading of the paused bout timer by 5 seconds with the steps either s
 _Avoid_: Adjustment, timer edit
 
 **Half**:
-The part of the display that belongs to one fencer. It shows that fencer's score in their colour, and the referee deducts a point by touching and holding it. Under a ruleset without hits the referee awards a point by tapping anywhere on it; under a ruleset with hits it also holds that fencer's zones. A half is a fencer's and a side is a place: the Red half is on the left side or the right side of the display, and swap sides moves it to the other.
+The part of the display that belongs to one fencer. It shows that fencer's score and their name, or the word Red or Blue when they have none, in their colour, and the referee deducts a point by touching and holding it. Under a ruleset without hits the referee awards a point by tapping anywhere on it; under a ruleset with hits it also holds that fencer's zones. A half is a fencer's and a side is a place: the Red half is on the left side or the right side of the display, and swap sides moves it to the other.
 _Avoid_: Side as a name for a fencer's half, panel, zone or column as a name for a half
 
 **Zone**:
