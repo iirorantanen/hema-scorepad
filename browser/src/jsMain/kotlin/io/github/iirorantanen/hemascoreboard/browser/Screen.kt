@@ -3,6 +3,7 @@ package io.github.iirorantanen.hemascoreboard.browser
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
@@ -22,7 +23,8 @@ import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
-import io.github.iirorantanen.hemascoreboard.bout.WARNING_COSTS_FROM
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
@@ -51,6 +53,7 @@ import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
+import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
@@ -558,8 +561,11 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     element("ruleset-exchange-limit-down").onclick = { edit(draft.stepped(exchangeLimitSteps = -1)) }
     element("ruleset-exchange-limit-up").onclick = { edit(draft.stepped(exchangeLimitSteps = 1)) }
     element("ruleset-exchange-limit-switch").onchange = { edit(draft.copy(exchangeLimitOn = !draft.exchangeLimitOn)) }
-    element("ruleset-warning-cost-down").onclick = { edit(draft.stepped(warningCostSteps = -1)) }
-    element("ruleset-warning-cost-up").onclick = { edit(draft.stepped(warningCostSteps = 1)) }
+    WARNING_COST_NAMES.indices.forEach { warning ->
+        val (lower, _, raise) = element("warning-cost-$warning").children.let { row -> (0..2).map { row.item(it) as HTMLElement } }
+        lower.onclick = { edit(draft.steppedWarningCost(warning, -1)) }
+        raise.onclick = { edit(draft.steppedWarningCost(warning, 1)) }
+    }
     element("ruleset-warning-cost-switch").onchange = { edit(draft.copy(warningCostOn = !draft.warningCostOn)) }
     element("ruleset-bout-length-down").onclick = { edit(draft.stepped(boutLengthSteps = -1)) }
     element("ruleset-bout-length-up").onclick = { edit(draft.stepped(boutLengthSteps = 1)) }
@@ -1225,10 +1231,21 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     element("ruleset-exchange-limit-switch").setAttribute("aria-label", "Bout ends after ${draft.exchangeLimitText}")
     (element("ruleset-exchange-limit-down") as HTMLButtonElement).disabled = draft.exchangeLimit == EXCHANGE_LIMITS.first
     (element("ruleset-exchange-limit-up") as HTMLButtonElement).disabled = draft.exchangeLimit == EXCHANGE_LIMITS.last
-    drawSetting("ruleset-warning-cost", draft.warningCostOn, draft.warningCostText)
-    element("ruleset-warning-cost-switch").setAttribute("aria-label", "Warnings cost a point, ${draft.warningCostText.lowercase()}")
-    (element("ruleset-warning-cost-down") as HTMLButtonElement).disabled = draft.warningCostFrom == WARNING_COSTS_FROM.first
-    (element("ruleset-warning-cost-up") as HTMLButtonElement).disabled = draft.warningCostFrom == WARNING_COSTS_FROM.last
+    drawSetting("ruleset-warning-cost", draft.warningCostOn)
+    // Hidden while off, as a setting's steps are. The costs are kept while off.
+    element("ruleset-warning-cost-steps").hidden = !draft.warningCostOn
+    WARNING_COST_NAMES.forEachIndexed { warning, name ->
+        val row = element("warning-cost-$warning")
+        val (lower, value, raise) = (0..2).map { row.children.item(it) as HTMLElement }
+        val cost = draft.warningCostText(warning)
+        (row.previousElementSibling as HTMLElement).textContent = name
+        row.setAttribute("aria-label", "$name, $cost")
+        value.textContent = cost
+        lower.setAttribute("aria-label", "Lower the cost of ${WARNING_COST_STEP_NAMES[warning]} by 1")
+        raise.setAttribute("aria-label", "Raise the cost of ${WARNING_COST_STEP_NAMES[warning]} by 1")
+        (lower as HTMLButtonElement).disabled = draft.warningCosts[warning] == DOUBLE_POINTS.first
+        (raise as HTMLButtonElement).disabled = draft.warningCosts[warning] == DOUBLE_POINTS.last
+    }
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
     drawSteps("ruleset-bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
     // Shown whatever the bout length's switch, as the ruleset keeps the time either way.

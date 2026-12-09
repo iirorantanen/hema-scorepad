@@ -119,6 +119,7 @@ import androidx.core.location.LocationManagerCompat
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
@@ -139,7 +140,8 @@ import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
-import io.github.iirorantanen.hemascoreboard.bout.WARNING_COSTS_FROM
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
@@ -169,6 +171,7 @@ import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepped
+import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
@@ -1437,7 +1440,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
             listOf(
                 it.label, ArrayList(it.hits), it.eachHitCounts, it.boutLength.inWholeSeconds, it.timerOn, it.pointCap, it.pointCapOn,
                 it.doublePoints, it.doubleLimit, it.doubleLimitOn, it.hitPoints, it.exchangeLimit, it.exchangeLimitOn,
-                it.lastExchange.inWholeSeconds, it.warningCostFrom, it.warningCostOn,
+                it.lastExchange.inWholeSeconds, it.warningCostOn, ArrayList(it.warningCosts),
             )
         }
     },
@@ -1447,7 +1450,7 @@ private val rulesetEditingSaver = listSaver<RulesetEditing?, Any>(
             Ruleset(
                 it[0] as String, it[1] as List<Int>, it[2] as Boolean, (it[3] as Long).seconds, it[4] as Boolean, it[5] as Int, it[6] as Boolean,
                 it[7] as Int, it[8] as Int, it[9] as Boolean, it[10] as Boolean, it[11] as Int, it[12] as Boolean,
-                (it[13] as Long).seconds, it[14] as Int, it[15] as Boolean,
+                (it[13] as Long).seconds, it[14] as Boolean, it[15] as List<Int>,
             )
         }
         rulesets.firstOrNull()?.let { RulesetEditing(it, rulesets.getOrNull(1)) }
@@ -1555,18 +1558,23 @@ private fun RulesetEditor(
                     onStep = { edit(draft.stepped(exchangeLimitSteps = it)) },
                 )
             }
-            Setting(
-                name = "Warnings cost a point",
-                on = draft.warningCostOn,
-                onSwitch = { edit(draft.copy(warningCostOn = it)) },
-                value = draft.warningCostText,
-                step = "1",
-                stepName = "first warning that costs a point",
-                canLower = draft.warningCostFrom > WARNING_COSTS_FROM.first,
-                canRaise = draft.warningCostFrom < WARNING_COSTS_FROM.last,
-                description = "Warnings cost a point, ${draft.warningCostText.lowercase()}",
-                onStep = { edit(draft.stepped(warningCostSteps = it)) },
-            )
+            Setting(name = "Warnings cost points", on = draft.warningCostOn, onSwitch = { edit(draft.copy(warningCostOn = it)) })
+            // Hidden while off, as a Setting's steps are. The costs are kept while off.
+            if (draft.warningCostOn) {
+                WARNING_COST_NAMES.forEachIndexed { warning, name ->
+                    val cost = draft.warningCostText(warning)
+                    BasicText(text = name, modifier = Modifier.padding(top = 8.dp).semantics { contentDescription = "$name, $cost" }, style = dialogText)
+                    Steps(
+                        cost,
+                        "−1",
+                        "Lower the cost of ${WARNING_COST_STEP_NAMES[warning]} by 1",
+                        "+1",
+                        "Raise the cost of ${WARNING_COST_STEP_NAMES[warning]} by 1",
+                        downEnabled = draft.warningCosts[warning] > DOUBLE_POINTS.first,
+                        upEnabled = draft.warningCosts[warning] < DOUBLE_POINTS.last,
+                    ) { edit(draft.steppedWarningCost(warning, it)) }
+                }
+            }
             BasicText(text = "Warnings count with warnings switched on in the settings.", style = dialogNote)
             Setting(
                 name = "Bout length",
