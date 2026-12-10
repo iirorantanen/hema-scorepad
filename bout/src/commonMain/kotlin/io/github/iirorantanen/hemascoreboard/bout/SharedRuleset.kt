@@ -169,3 +169,21 @@ fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
         .first { named -> named in held || held.none { it.label == named.label } }
     return if (named in held) SharedRulesetReading.AlreadyOnDevice(named) else SharedRulesetReading.Adds(named)
 }
+
+/**
+ * The words of Add shared ruleset and of Add shared pool: the control's text and the dialog's [title], the screen reader
+ * name of its [field], the [prompt] under an empty field, and the screen reader names of its [cancel] and its [add].
+ */
+data class AddSharedText(val title: String, val field: String, val prompt: String, val cancel: String, val add: String)
+
+private fun addSharedText(what: String) =
+    AddSharedText("Add shared $what", "The shared $what", "Paste the text of a shared $what", "Close without adding a $what", "Add the $what")
+
+/** The words of Add shared ruleset, in the settings. */
+val ADD_SHARED_RULESET = addSharedText("ruleset")
+
+/** Add shared ruleset's screen reader name in the settings. */
+const val ADD_SHARED_RULESET_NAME = "Add a ruleset shared from another device"
+
+/** The words of Add shared pool, in the pool. */
+val ADD_SHARED_POOL = addSharedText("pool")
