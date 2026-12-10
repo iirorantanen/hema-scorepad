@@ -420,7 +420,7 @@ class CallTest {
 
     @Test
     fun `an exchange with calls counts toward the exchange limit, after which a judge can enter no hit`() {
-        val bout = Refereeing(1, ruleset = Ruleset("Two exchanges", hits = listOf(3, 2), exchangeLimit = 1, exchangeLimitOn = true))
+        val bout = Refereeing(1, ruleset = Ruleset("One exchange", hits = listOf(3, 2), exchangeLimit = 1, exchangeLimitOn = true))
         bout.referee(RefereeAction.EnterHit(Fencer.RED, 3))
         bout.judge(1, mapOf(Fencer.RED to 3))
 

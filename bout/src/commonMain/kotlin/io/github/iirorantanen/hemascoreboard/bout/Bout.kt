@@ -612,10 +612,16 @@ data class BoutState(
     internal val reachedLosingScore: Boolean get() =
         settings.ruleset.belowZero && settings.ruleset.losingScoreOn && Fencer.entries.any { score(it) <= settings.ruleset.losingScore }
 
-    /** The point cap, the double limit, the exchange limit, the warning limit or the losing score has ended the bout. */
+    /**
+     * The point cap, the double limit, the exchange limit, the warning limit or the losing score has ended the bout, or on
+     * a judge's device the referee's bout has ended, whichever way.
+     */
     private val ended: Boolean get() = endedForJudge || reachedPointCap || reachedDoubleLimit || reachedExchangeLimit || anyAtWarningLimit || reachedLosingScore
 
-    /** Until the point cap, the double limit, the exchange limit, the warning limit or the losing score ends the bout: under a ruleset with hits, the referee or a judge can enter hits. */
+    /**
+     * Until the point cap, the double limit, the exchange limit, the warning limit or the losing score ends the bout, on a
+     * judge's device the referee's: under a ruleset with hits, the referee or a judge can enter hits.
+     */
     val hitsCanBeEntered: Boolean get() = !ended
 
     /**
