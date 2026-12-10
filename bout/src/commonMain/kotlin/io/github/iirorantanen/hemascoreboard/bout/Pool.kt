@@ -63,7 +63,7 @@ data class PoolRow(
 /**
  * A group of 3 to 8 fencers in which each fences each of the others once, one bout at a time on this device. Its
  * [settings] are the copy taken at its start: every bout of the pool is fenced under their ruleset, bout length, point
- * cap and doubles switch.
+ * cap and doubles switch. Its [tableOrder] is the copy taken at its start too.
  */
 data class Pool internal constructor(
     /** As entered, each kept as a fencer's name is. */
@@ -93,6 +93,8 @@ data class Pool internal constructor(
     val handedOver: Boolean = false,
     /** For a shared pool added on this scoreboard: its letter, the tournament's mark and the referee's own settings from before. */
     internal val shared: SharedFrom? = null,
+    /** How the [table] is ordered: [TableOrder.WINS] for a pool of a tournament. */
+    val tableOrder: TableOrder = TableOrder.WINS,
 ) {
     /** The letter of a shared pool added on this scoreboard, B for Pool B, or null for any other pool. */
     val letter: Char? get() = shared?.letter
@@ -154,8 +156,8 @@ data class Pool internal constructor(
      * A row per fencer, from the recorded scores that [counts] only: a bout [lostByBoth] is lost by both fencers, a bout
      * [lostBy] one fencer is lost by them and won by the other, any other is won by the higher score, and equal scores are
      * a tie. Each such score counts in points scored and received.
-     * Ordered by wins, then points scored minus received, then points scored, then the order the names were entered;
-     * the rows whose bouts are not counted go last, in the order entered.
+     * Ordered by the [tableOrder]: by table points, then each of its keys, then the order the names were entered; the
+     * rows whose bouts are not counted go last, in the order entered.
      */
     val table: List<PoolRow>
         get() = names.map { name ->
@@ -181,7 +183,7 @@ data class Pool internal constructor(
                 counted = name !in withdrawn || allRecorded(name),
                 warnings = if (settings.ruleset.warningLimitAcrossBoutsOn) countAcrossBouts(name) else 0,
             )
-        }.sortedWith(compareBy<PoolRow> { !it.counted }.thenByDescending { it.won }.thenByDescending { it.scored - it.received }.thenByDescending { it.scored })
+        }.sortedWith(tableOrder.comparator)
 }
 
 // The settings of the pool's start on the first line, then the place of the bout on the scoreboard or "-", a line
@@ -191,12 +193,14 @@ data class Pool internal constructor(
 // "warnings:<red>,<blue>", in a result's form (ADR 0017, ADR 0023); then a line "withdrawn <name>" per fencer withdrawn, in
 // the order entered, so a pool with none is stored as before. Last, a line "handed over" for a pool of a tournament with
 // another scoreboard, and for a shared pool added here a line "shared <letter> <mark> <the referee's own settings>", so a
-// pool with neither is stored as before (ADR 0025).
+// pool with neither is stored as before (ADR 0025). Last, for a pool under a custom table order, a line "order <its words>",
+// so a pool under Wins is stored as before (ADR 0030).
 
 private const val LOST_WORD = "lost"
 private const val WITHDRAWN_WORD = "withdrawn"
 private const val HANDED_OVER_LINE = "handed over"
 private const val SHARED_WORD = "shared"
+private const val ORDER_WORD = "order"
 
 /** Where a shared pool added on this scoreboard came from: Pool [letter] of the tournament with the [mark]; and the referee's [own] settings from before Add, which End pool brings back. */
 internal data class SharedFrom(val letter: Char, val mark: String, val own: Settings)
@@ -234,7 +238,11 @@ internal fun Pool.toText(): String = (
             scoreLine(place, score, if (place in lostByBoth) LOST_WORD else lostBy[place]?.lostWord, warnings[place])
         } +
         names.filter { it in withdrawn }.map { "$WITHDRAWN_WORD $it" } +
-        listOfNotNull(HANDED_OVER_LINE.takeIf { handedOver }, shared?.let { "$SHARED_WORD ${it.letter} ${it.mark} ${it.own.toText()}" })
+        listOfNotNull(
+            HANDED_OVER_LINE.takeIf { handedOver },
+            shared?.let { "$SHARED_WORD ${it.letter} ${it.mark} ${it.own.toText()}" },
+            tableOrder.takeIf { it != TableOrder.WINS }?.let { "$ORDER_WORD ${it.toWords()}" },
+        )
     ).joinToString("\n")
 
 /** The pool [toText] wrote, or null for no pool: for no text, an ended pool's empty text, or text that is not such a pool, as one a later release saved may not be. */
@@ -245,7 +253,8 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
         val lines = text.lines()
         val (nameLines, otherLines) = lines.drop(2).partition { it.startsWith("name ") }
         val (withdrawnLines, afterWithdrawn) = otherLines.partition { it.startsWith("$WITHDRAWN_WORD ") }
-        val (sharedLines, afterShared) = afterWithdrawn.partition { it.startsWith("$SHARED_WORD ") }
+        val (orderLines, afterOrder) = afterWithdrawn.partition { it.startsWith("$ORDER_WORD ") }
+        val (sharedLines, afterShared) = afterOrder.partition { it.startsWith("$SHARED_WORD ") }
         val scoreLines = afterShared.filter { it != HANDED_OVER_LINE }
         val shared = sharedLines.lastOrNull()?.let { line ->
             val (_, letter, mark, own) = line.split(' ', limit = 4)
@@ -266,6 +275,7 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
             warnings = recorded.mapNotNull { (place, line) -> line.warnings?.let { place to it } }.toMap(),
             handedOver = HANDED_OVER_LINE in afterShared,
             shared = shared,
+            tableOrder = orderLines.map { readTableOrder(it.removePrefix("$ORDER_WORD ")) }.lastOrNull() ?: TableOrder.WINS,
         ).also { pool ->
             require((pool.scores.keys + listOfNotNull(pool.onScoreboard)).all { it in pool.order.indices })
             // Withdrawn while more than two were in, so at least two stay.

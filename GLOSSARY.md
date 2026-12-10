@@ -285,8 +285,20 @@ Recording the score of the pool bout on the scoreboard and opening the first bou
 _Avoid_: Next match, continue
 
 **Pool table**:
-A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received and their difference, from the recorded scores that count only (see Withdrawal), ordered by wins, then points scored minus received, then points scored, then the order the names were entered. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A bout recorded after one fencer reached the warning limit is lost by that fencer and won by the other; where both did, it is lost by both. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
+A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received and their difference, from the recorded scores that count only (see Withdrawal), its rows following the pool's table order: under Wins, ordered by wins, then points scored minus received, then points scored, then the order the names were entered. Under a custom table order each row also shows its table points. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A bout recorded after one fencer reached the warning limit is lost by that fencer and won by the other; where both did, it is lost by both. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
 _Avoid_: Standings, ranking (the ranking is across a tournament's pools), leaderboard
+
+**Table order**:
+The way a pool's table is ordered: the table points a win, a tie and a loss give, then up to three keys, then the order the names were entered. The built-in one is "Wins". A pool takes a copy of the chosen table order at its start; a tournament's pools are under Wins.
+_Avoid_: Standings rules, tiebreakers, scoring system
+
+**Table points**:
+The points a table order gives a fencer per bout won, tied or lost; never a **Point** of score.
+_Avoid_: Pool points, match points
+
+**Custom table order**:
+A table order the referee created, as a **Custom ruleset** is: named, its name unique on the device among all table orders, "Wins" included, and kept on the device apart from the bout. A pool keeps a copy of its custom table order, so editing or deleting the table order changes no open pool.
+_Avoid_: Own table order, user table order
 
 **Withdrawal**:
 A fencer leaving an open pool before it ends, by the referee's choice. The withdrawn fencer's bouts not yet fenced are not fenced. While every bout of theirs has a recorded score, all of them count in the pool table; while any has none, none of them counts, for anyone. The referee can return the fencer to the pool while it is open.

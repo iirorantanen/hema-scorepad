@@ -15,6 +15,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.SignalQueue
+import io.github.iirorantanen.hemascoreboard.bout.TableOrder
 import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
 import io.github.iirorantanen.hemascoreboard.bout.nextBoutName
 import io.github.iirorantanen.hemascoreboard.bout.recordScoreName
@@ -90,7 +91,22 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var recordScoreName by mutableStateOf(scoreboard.recordScoreName())
         private set
 
+    /** The table orders the referee can choose, as Compose state. */
+    var tableOrders by mutableStateOf(scoreboard.tableOrders)
+        private set
+
+    /** The table order of the pool open, or the one chosen for the next pool, as Compose state. */
+    var tableOrder by mutableStateOf(scoreboard.tableOrder)
+        private set
+
+    /** The custom table orders the referee saved, as Compose state. */
+    var customTableOrders by mutableStateOf(scoreboard.customTableOrders)
+        private set
+
     private fun drawPools() {
+        tableOrders = scoreboard.tableOrders
+        tableOrder = scoreboard.tableOrder
+        customTableOrders = scoreboard.customTableOrders
         nextBoutName = scoreboard.nextBoutName()
         recordScoreName = scoreboard.recordScoreName()
         pools = scoreboard.pools
@@ -130,6 +146,23 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         scoreboard.startPool(names, pools)
         drawPools()
     }
+
+    fun chooseTableOrder(order: TableOrder) {
+        scoreboard.chooseTableOrder(order)
+        drawPools()
+    }
+
+    fun saveTableOrder(order: TableOrder, replacing: TableOrder?) {
+        scoreboard.saveTableOrder(order, replacing)
+        drawPools()
+    }
+
+    fun deleteTableOrder(order: TableOrder) {
+        scoreboard.deleteTableOrder(order)
+        drawPools()
+    }
+
+    fun tableOrderNameProblem(name: String, editing: TableOrder?): String? = scoreboard.tableOrderNameProblem(name, editing)
 
     fun openPoolBout(place: Int, pool: Int) {
         bout = scoreboard.openPoolBout(place, pool)

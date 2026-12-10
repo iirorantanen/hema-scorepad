@@ -4,8 +4,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 
 /**
- * Where a device keeps the bout, and the settings with it, between launches, and the results and the pool or tournament
- * apart from them, as texts only the bout module reads. A results or pool text that cannot be read then never costs the
+ * Where a device keeps the bout, and the settings with it, between launches, and the results, the pool or tournament and
+ * the table orders apart from them, as texts only the bout module reads. A results or pool text that cannot be read then never costs the
  * bout. The pool text holds a tournament in place of a pool while one is open.
  */
 interface BoutStore {
@@ -23,6 +23,11 @@ interface BoutStore {
     fun readPool(): String?
 
     fun writePool(text: String)
+
+    /** The table orders text last written, or null when nothing has been written. */
+    fun readTableOrders(): String?
+
+    fun writeTableOrders(text: String)
 }
 
 /** The bout Next bout opens ([Scoreboard.nextBoutAt]): a bout of a pool, or of the elimination. */
@@ -256,14 +261,85 @@ class Scoreboard(
         return bout
     }
 
+    // The table orders text last written, for a store that keeps nothing, as [poolText] is.
+    private var tableOrdersText: String? = null
+
+    // Read from the store each time, as the results are, so a browser tab neither drops a table order another tab saved nor keeps one it deleted.
+    private val kept: KeptTableOrders get() = keptTableOrders(store.readTableOrders() ?: tableOrdersText)
+
+    private fun keepTableOrders(chosen: TableOrder, custom: List<TableOrder>) {
+        val text = KeptTableOrders(chosen, custom, kept.unread).toText()
+        tableOrdersText = text
+        store.writeTableOrders(text)
+    }
+
+    /** The custom table orders the referee saved, in the order created. Kept on the device apart from the bout. */
+    val customTableOrders: List<TableOrder> get() = kept.custom
+
+    /**
+     * The table order of the pool open, or with none the one chosen for the next pool, [TableOrder.WINS] until another is
+     * chosen. Remembered between launches.
+     */
+    val tableOrder: TableOrder
+        get() = when (val open = pool) {
+            null -> kept.chosen
+            else -> open.tableOrder
+        }
+
+    /**
+     * The table orders the referee can choose: Wins, then the custom ones in the order created, the [tableOrder] in the place
+     * of the one of its name, or last when none has it, as a pool's another browser tab started under one this tab does not hold.
+     */
+    val tableOrders: List<TableOrder>
+        get() {
+            val chosen = tableOrder
+            val held = listOf(TableOrder.WINS) + customTableOrders
+            return if (held.any { it.label == chosen.label }) held.map { if (it.label == chosen.label) chosen else it } else held + chosen
+        }
+
+    /**
+     * Why [name] cannot be saved as the name of a custom table order, the one [editing] or a new one, or null when it can:
+     * unique among the table orders, Wins included, once kept as a fencer's name is.
+     */
+    fun tableOrderNameProblem(name: String, editing: TableOrder?): String? {
+        val kept = cleanedName(name) ?: return "Name the table order"
+        return "A table order of this name exists".takeIf { (listOf(TableOrder.WINS) + customTableOrders).any { it != editing && it.label == kept } }
+    }
+
+    /** Chooses [order], Wins or a custom one, for the next pool, while no pool or tournament is open. */
+    fun chooseTableOrder(order: TableOrder) {
+        val kept = kept
+        if (pools.isEmpty() && (order == TableOrder.WINS || order in kept.custom)) keepTableOrders(order, kept.custom)
+    }
+
+    /**
+     * Saves a custom table order: a new one, or an edit of the custom table order [replacing], which keeps its place in the
+     * order created. The name is kept as a fencer's name is. The saved one is chosen. A pool open keeps its own copy. Does
+     * nothing when the name has a [tableOrderNameProblem], a value is not one the editor allows, or [replacing] is not a
+     * custom table order.
+     */
+    fun saveTableOrder(order: TableOrder, replacing: TableOrder? = null) {
+        val custom = customTableOrders
+        val saved = order.copy(label = cleanedName(order.label) ?: return)
+        if (tableOrderNameProblem(order.label, replacing) != null || !saved.valid || replacing != null && replacing !in custom) return
+        keepTableOrders(saved, if (replacing == null) custom + saved else custom.map { if (it == replacing) saved else it })
+    }
+
+    /** Deletes a custom table order; Wins is chosen when it was the chosen one. A pool open keeps its own copy. Does nothing to Wins. */
+    fun deleteTableOrder(order: TableOrder) {
+        val kept = kept
+        if (order in kept.custom) keepTableOrders(kept.chosen.takeIf { it != order } ?: TableOrder.WINS, kept.custom - order)
+    }
+
     /**
      * Starts a pool of [names] as entered, or with more than one [pools] a tournament of them dealt into the pools, when
-     * none is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout.
+     * none is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout. A pool takes a
+     * copy of the chosen [tableOrder]; a tournament's pools are under Wins.
      */
     fun startPool(names: List<String>, pools: Int = 1) {
         if (this.pools.isNotEmpty() || pools !in 1..MOST_POOLS || poolNamesProblem(names, pools) != null) return
         val kept = names.map { cleanedName(it)!! }
-        if (pools == 1) keepPool(Pool(kept, bout.nextSettings)) else keepTournament(Tournament.dealt(kept, pools, bout.nextSettings).copy(mark = newMark()))
+        if (pools == 1) keepPool(Pool(kept, bout.nextSettings, tableOrder = tableOrder)) else keepTournament(Tournament.dealt(kept, pools, bout.nextSettings).copy(mark = newMark()))
     }
 
     /**
