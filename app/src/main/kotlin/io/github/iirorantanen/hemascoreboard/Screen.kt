@@ -310,7 +310,7 @@ fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (Ref
         if (judging == null) {
             ThemedScreen(bout, flash, announcement, onAction, results, pool, judges)
         } else {
-            // A placeholder of 0–0 under the scoreboard's ruleset until its bout arrives, within a second of joining.
+            // A placeholder of 0–0 under Nordic 3–2 until the scoreboard's bout, with its own ruleset, arrives within a second of joining.
             val judged = judging.shown ?: BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
             // The judge's zones and Confirm make the judge's call; the rest of the bout is the referee's.
             val onJudgeAction = { action: RefereeAction ->
@@ -614,7 +614,7 @@ private fun SettingsDialog(
             if (full) {
                 Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
                 Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
-                if (settings.ruleset == Ruleset.NORDIC_3_2) Judges(bout, judges)
+                if (bout.judgesCanConnect) Judges(bout, judges)
                 // Opens in place of the settings, as Licences does.
                 Control("Judge a bout", "Find a scoreboard to judge", onClick = onJudgeABout)
                 // Each opens in place of the settings, as Licences does.

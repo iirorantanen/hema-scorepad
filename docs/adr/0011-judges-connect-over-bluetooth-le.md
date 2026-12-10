@@ -1,6 +1,6 @@
 # Judges connect over Bluetooth LE
 
-The scoreboard ran on one device and linked to no other. The maintainer decided on 2026-12-03 (#46) that judges join the referee's scoreboard from their own phones under Nordic 3–2. This first piece connects one judge, on Android 12 and later, who follows the bout read-only.
+The scoreboard ran on one device and linked to no other. The maintainer decided on 2026-12-03 (#46) that judges join the referee's scoreboard from their own phones under Nordic 3–2. On 2026-12-08 the maintainer extended judges to every ruleset with hits (#239). This first piece connects one judge, on Android 12 and later, who follows the bout read-only.
 
 One device, the referee's, holds the bout: the bout timer, the point log, doubles, warnings, deductions, undo, the fencers' names and any pool, exactly as on a scoreboard with no judge. The judge's device receives a snapshot of the bout from a GATT characteristic of the referee's device, carrying a link version, and shows it read-only. The bout rules in the shared `bout` module stay its one source; the judge's device works nothing out of its own.
 

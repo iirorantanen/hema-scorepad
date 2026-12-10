@@ -413,6 +413,8 @@ data class BoutState(
      * sets; empty for a plain bout. Not written out.
      */
     val otherBoutsWarnings: Map<Fencer, Int> = emptyMap(),
+    /** On a judge's device, the referee's bout has ended, whichever way: [judgedBout] rebuilds only the counts. Not written out. */
+    val endedForJudge: Boolean = false,
 ) {
     /**
      * The rulesets the referee can choose: the built-in ones, then the custom ones in the order created, then the chosen
@@ -611,7 +613,7 @@ data class BoutState(
         settings.ruleset.belowZero && settings.ruleset.losingScoreOn && Fencer.entries.any { score(it) <= settings.ruleset.losingScore }
 
     /** The point cap, the double limit, the exchange limit, the warning limit or the losing score has ended the bout. */
-    private val ended: Boolean get() = reachedPointCap || reachedDoubleLimit || reachedExchangeLimit || anyAtWarningLimit || reachedLosingScore
+    private val ended: Boolean get() = endedForJudge || reachedPointCap || reachedDoubleLimit || reachedExchangeLimit || anyAtWarningLimit || reachedLosingScore
 
     /** Until the point cap, the double limit, the exchange limit, the warning limit or the losing score ends the bout: under a ruleset with hits, the referee or a judge can enter hits. */
     val hitsCanBeEntered: Boolean get() = !ended
@@ -627,10 +629,16 @@ data class BoutState(
     fun pointCanBeDeducted(fencer: Fencer): Boolean = score(fencer) > 0 || settings.ruleset.belowZero
 
     /**
-     * The bout is under Nordic 3–2, the one ruleset judges connect under: the judges' calls count. In a bout under another
-     * ruleset, as one begun before the referee chose Nordic 3–2 for the next, the judges connected make no call.
+     * The bout is under a ruleset with hits, the rulesets judges connect under: the judges' calls count. In a bout under a
+     * ruleset without, as one begun before the referee chose a ruleset with hits for the next, the judges connected make no call.
      */
-    val judgesCall: Boolean get() = settings.ruleset == Ruleset.NORDIC_3_2
+    val judgesCall: Boolean get() = settings.ruleset.hits.isNotEmpty()
+
+    /**
+     * The ruleset chosen for the next bout, as simple mode leaves it, has hits: judges can connect. Choosing one without
+     * hits, or simple mode, disconnects them at once, also during a bout; choosing another with hits keeps them.
+     */
+    val judgesCanConnect: Boolean get() = nextSettings.inEffect.ruleset.hits.isNotEmpty()
 
     /** The doubles in the point log. */
     val doubles: Int get() = log.count { it.double }
@@ -706,8 +714,9 @@ data class BoutState(
         RefereeAction.ConfirmExchange -> if (hits.isEmpty() || settings.ruleset.hitPoints && reachedPointCap) {
             BoutUpdate(this, emptyList())
         } else {
-            // With judges connected the referee's call counts among theirs, also when no judge has sent one.
-            val exchangeCalls = if (judges.isEmpty() || !judgesCall) emptyMap() else mapOf(REFEREE to hits) + calls
+            // With judges connected the referee's call counts among theirs, also when no judge has sent one. Hits entered
+            // mean a ruleset with hits, so the judges call.
+            val exchangeCalls = if (judges.isEmpty()) emptyMap() else mapOf(REFEREE to hits) + calls
             val combinedHits = if (exchangeCalls.isEmpty()) hits else combined(exchangeCalls)
             val entry = exchangeEntry(combinedHits, settings.ruleset, timeRemaining, score(Fencer.RED), score(Fencer.BLUE)).copy(calls = exchangeCalls)
             val after = copy(log = log + entry, hits = emptyMap(), calls = emptyMap(), exchange = exchange + 1)
@@ -764,8 +773,8 @@ data class BoutState(
         } else {
             val undone = copy(log = log.dropLast(1))
             // Undoing the only entry leaves a bout that has not begun, so a change stored during it applies now. The
-            // judges' calls for the exchange in progress stay.
-            BoutUpdate(if (undone.begun) undone else undone.fresh(nextSettings).copy(calls = calls), emptyList())
+            // judges' calls for the exchange in progress stay, unless that change scores differently, as after a correction.
+            if (undone.begun) BoutUpdate(undone, emptyList()) else undone.change(nextSettings, rulesetChosen = false)
         }
         is RefereeAction.ConnectJudges -> BoutUpdate(copy(judges = action.judges, calls = calls.filterKeys { it in action.judges }), emptyList())
         is RefereeAction.SendCall -> {
@@ -881,7 +890,8 @@ data class BoutState(
                 effect.ruleset.eachHitCounts == this.settings.ruleset.eachHitCounts &&
                 effect.ruleset.hitPoints == this.settings.ruleset.hitPoints &&
                 effect.ruleset.lowerLoses == this.settings.ruleset.lowerLoses
-            fresh(chosen).copy(hits = if (sameScoring) hits else emptyMap(), calls = if (sameScoring) calls else emptyMap())
+            // Dropping the judges' calls ends the exchange, so their devices clear the hits they entered under the other scoring.
+            if (sameScoring) fresh(chosen).copy(hits = hits, calls = calls) else fresh(chosen).copy(exchange = exchange + 1)
         }
         return BoutUpdate(update, emptyList())
     }

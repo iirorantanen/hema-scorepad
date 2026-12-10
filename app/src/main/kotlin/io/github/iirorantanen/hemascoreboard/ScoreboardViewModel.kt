@@ -12,7 +12,6 @@ import io.github.iirorantanen.hemascoreboard.bout.Question
 import io.github.iirorantanen.hemascoreboard.bout.QuestionText
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
-import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.SignalQueue
@@ -110,10 +109,10 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     init {
         viewModelScope.launch { play(signals, wake, vibrator, { bout.settings.flashOn }, { bout.settings.soundOn }) { flash = it } }
-        // Judges only under Nordic 3–2: choosing another ruleset, or simple mode, switches Judges off at once, also during a bout.
+        // Judges only under a ruleset with hits: choosing one without, or simple mode, switches Judges off at once, also during a bout.
         viewModelScope.launch {
             snapshotFlow { bout }.collect {
-                if (it.nextSettings.inEffect.ruleset == Ruleset.NORDIC_3_2) judges.publish(it) else judges.stopHosting()
+                if (it.judgesCanConnect) judges.publish(it) else judges.stopHosting()
             }
         }
         judges.onJudges = { handle(RefereeAction.ConnectJudges(it)) }

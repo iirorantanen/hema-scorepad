@@ -5,13 +5,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** A Nordic 3–2 scoreboard, its signals, and [judges] connected. */
-private class Refereeing(vararg judges: Int, val store: InMemoryBoutStore = InMemoryBoutStore()) {
+/** A scoreboard under [ruleset], Nordic 3–2 unless given, its signals, and [judges] connected. */
+private class Refereeing(vararg judges: Int, val store: InMemoryBoutStore = InMemoryBoutStore(), ruleset: Ruleset = Ruleset.NORDIC_3_2) {
     val signals = mutableListOf<Signal>()
     val scoreboard = Scoreboard(store) { signals += it }
 
     init {
         scoreboard.handle(RefereeAction.ChangeSettings(Settings(ruleset = Ruleset.NORDIC_3_2, doublesOn = true)))
+        // Saving chooses the ruleset with its own defaults.
+        if (ruleset != Ruleset.NORDIC_3_2) scoreboard.handle(RefereeAction.SaveRuleset(ruleset))
+        check(scoreboard.bout.settings.ruleset == ruleset) { "The scoreboard did not take $ruleset" }
         if (judges.isNotEmpty()) scoreboard.handle(RefereeAction.ConnectJudges(judges.toSet()))
     }
 
@@ -317,18 +320,204 @@ class CallTest {
     }
 
     @Test
-    fun `in a bout under a custom ruleset with hits, judges connected for the next bout's Nordic 3–2 make no calls`() {
+    fun `in a bout under Points only, judges connected for the next bout's ruleset with hits make no calls`() {
         val bout = Refereeing()
-        bout.referee(RefereeAction.SaveRuleset(Ruleset("Same hits", hits = listOf(3, 2))), RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.ConfirmExchange)
-        bout.referee(RefereeAction.ChangeSettings(bout.bout.nextSettings.copy(ruleset = Ruleset.NORDIC_3_2)), RefereeAction.ConnectJudges(setOf(1, 2)))
+        bout.referee(RefereeAction.ChangeSettings(Settings()), RefereeAction.AwardPoint(Fencer.RED))
+        bout.referee(RefereeAction.ChangeSettings(bout.bout.nextSettings.copy(ruleset = Ruleset.NORDIC_3_2)), RefereeAction.ConnectJudges(setOf(1)))
         bout.judge(1, mapOf(Fencer.BLUE to 2))
-        bout.judge(2, mapOf(Fencer.BLUE to 2))
-        assertEquals(emptyMap(), bout.bout.calls)
-
-        bout.referee(RefereeAction.EnterHit(Fencer.RED, 2), RefereeAction.ConfirmExchange)
 
         assertFalse(bout.bout.judgesCall)
-        assertEquals(mapOf(Fencer.RED to 2), bout.bout.log.last().hits)
-        assertEquals(emptyMap(), bout.bout.log.last().calls)
+        assertEquals(emptyMap(), bout.bout.calls)
+    }
+
+    @Test
+    fun `under a custom ruleset with hits 4 and 1, the judge's zones are 4 and 1 and the call is taken`() {
+        val bout = Refereeing(1, ruleset = Ruleset("Four one", hits = listOf(4, 1)))
+        val judged = checkNotNull(judgedBout(bout.bout.judgeText()))
+
+        bout.judge(1, mapOf(Fencer.RED to 4))
+
+        assertEquals(listOf(4, 1), judged.settings.ruleset.hits)
+        assertTrue(judged.judgesCall)
+        assertEquals(mapOf(1 to mapOf(Fencer.RED to 4)), bout.bout.calls)
+    }
+
+    @Test
+    fun `under higher hit minus lower, the referee's and two judges' Red 4, Blue 1 against one judge's Red 1, Blue 1 give Red three points`() {
+        val bout = Refereeing(1, 2, 3, ruleset = Ruleset("Four one", hits = listOf(4, 1)))
+        bout.referee(RefereeAction.EnterHit(Fencer.RED, 4), RefereeAction.EnterHit(Fencer.BLUE, 1))
+        bout.judge(1, mapOf(Fencer.RED to 4, Fencer.BLUE to 1))
+        bout.judge(2, mapOf(Fencer.RED to 4, Fencer.BLUE to 1))
+        bout.judge(3, mapOf(Fencer.RED to 1, Fencer.BLUE to 1))
+
+        bout.referee(RefereeAction.ConfirmExchange)
+
+        assertEquals(3, bout.bout.score(Fencer.RED))
+        assertEquals(0, bout.bout.score(Fencer.BLUE))
+        assertEquals(4, bout.bout.log.single().calls.size)
+        assertEquals(listOf(Signal.RED_POINT), bout.signals)
+    }
+
+    @Test
+    fun `under each fencer's hit counts, a combined Red 3, Blue 2 is one entry for both, with Red's signal, then Blue's`() {
+        val bout = Refereeing(1, 2, ruleset = Ruleset("Both count", hits = listOf(3, 2), eachHitCounts = true))
+        bout.referee(RefereeAction.EnterHit(Fencer.RED, 3))
+        bout.judge(1, mapOf(Fencer.RED to 3, Fencer.BLUE to 2))
+        bout.judge(2, mapOf(Fencer.RED to 3, Fencer.BLUE to 2))
+
+        bout.referee(RefereeAction.ConfirmExchange)
+
+        val entry = bout.bout.log.single()
+        assertEquals("Red +3, Blue +2", entry.label())
+        assertEquals(listOf("Referee: Red 3, Blue no hit", "Judge 1: Red 3, Blue 2", "Judge 2: Red 3, Blue 2"), entry.callLines())
+        assertEquals(listOf(Signal.RED_POINT, Signal.BLUE_POINT), bout.signals)
+        assertTrue(bout.bout.shareText().endsWith("Red +3, Blue +2 (Red 3, Blue 2; Referee: Red 3, Blue no hit; Judge 1: Red 3, Blue 2; Judge 2: Red 3, Blue 2)  ·  Red 3 – Blue 2"))
+
+        bout.referee(RefereeAction.Undo)
+        assertEquals(emptyList(), bout.bout.log)
+    }
+
+    @Test
+    fun `under hit points, a combined hit is taken from the other fencer, and the judge sees the hit points left`() {
+        val bout = Refereeing(1, 2, ruleset = Ruleset("Health", hits = listOf(3, 2), hitPoints = true))
+        bout.referee(RefereeAction.EnterHit(Fencer.BLUE, 2))
+        bout.judge(1, mapOf(Fencer.RED to 3))
+        bout.judge(2, mapOf(Fencer.RED to 3))
+
+        bout.referee(RefereeAction.ConfirmExchange)
+
+        assertEquals(10, bout.bout.score(Fencer.RED))
+        assertEquals(7, bout.bout.score(Fencer.BLUE))
+        assertEquals(7, checkNotNull(judgedBout(bout.bout.judgeText())).score(Fencer.BLUE))
+    }
+
+    @Test
+    fun `under hit points, with a fencer at none a judge can enter no hit and send no call`() {
+        val bout = Refereeing(1, ruleset = Ruleset("Health", hits = listOf(3, 2), hitPoints = true, pointCap = 3))
+        bout.referee(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.ConfirmExchange)
+        val judged = checkNotNull(judgedBout(bout.bout.judgeText()))
+
+        assertEquals(0, judged.score(Fencer.BLUE))
+        assertFalse(judged.hitsCanBeEntered)
+        assertEquals(noHit, judged.handle(RefereeAction.EnterHit(Fencer.RED, 2)).state.hits)
+        bout.referee(RefereeAction.SendCall(1, judged.callText()))
+        assertEquals(emptyMap(), bout.bout.calls)
+    }
+
+    @Test
+    fun `where the lower hit loses the difference, a combined Red 3, Blue 2 takes one from Blue`() {
+        val bout = Refereeing(1, 2, ruleset = Ruleset("Lower", hits = listOf(3, 2), lowerLoses = true, belowZero = true))
+        bout.referee(RefereeAction.EnterHit(Fencer.RED, 3))
+        bout.judge(1, mapOf(Fencer.RED to 3, Fencer.BLUE to 2))
+        bout.judge(2, mapOf(Fencer.RED to 3, Fencer.BLUE to 2))
+
+        bout.referee(RefereeAction.ConfirmExchange)
+
+        assertEquals(0, bout.bout.score(Fencer.RED))
+        assertEquals(-1, bout.bout.score(Fencer.BLUE))
+        assertEquals(listOf(Signal.RED_POINT), bout.signals)
+    }
+
+    @Test
+    fun `an exchange with calls counts toward the exchange limit, after which a judge can enter no hit`() {
+        val bout = Refereeing(1, ruleset = Ruleset("Two exchanges", hits = listOf(3, 2), exchangeLimit = 1, exchangeLimitOn = true))
+        bout.referee(RefereeAction.EnterHit(Fencer.RED, 3))
+        bout.judge(1, mapOf(Fencer.RED to 3))
+
+        bout.referee(RefereeAction.ConfirmExchange)
+        val judged = checkNotNull(judgedBout(bout.bout.judgeText()))
+
+        assertEquals(listOf(Signal.RED_POINT, Signal.END_OF_BOUT), bout.signals)
+        assertFalse(judged.hitsCanBeEntered)
+        bout.referee(RefereeAction.SendCall(1, judged.handle(RefereeAction.EnterHit(Fencer.RED, 3)).state.callText()))
+        assertEquals(emptyMap(), bout.bout.calls)
+    }
+
+    @Test
+    fun `at the double limit a judge can enter no hit`() {
+        val bout = Refereeing(1, ruleset = Ruleset("One double", hits = listOf(3, 2), doubleLimit = 1, doubleLimitOn = true))
+
+        bout.referee(RefereeAction.RecordDouble)
+
+        assertFalse(checkNotNull(judgedBout(bout.bout.judgeText())).hitsCanBeEntered)
+    }
+
+    @Test
+    fun `judges can connect under a ruleset with hits, and not under Points only or in simple mode`() {
+        val bout = Refereeing(1, 2)
+        assertTrue(bout.bout.judgesCanConnect)
+
+        bout.referee(RefereeAction.SaveRuleset(Ruleset("Four one", hits = listOf(4, 1))))
+        assertTrue(bout.bout.judgesCanConnect)
+        assertEquals(setOf(1, 2), bout.bout.judges)
+
+        bout.referee(RefereeAction.ChangeSettings(bout.bout.nextSettings.copy(simpleModeOn = true)))
+        assertFalse(bout.bout.judgesCanConnect)
+
+        bout.referee(RefereeAction.ChangeSettings(bout.bout.nextSettings.copy(simpleModeOn = false, ruleset = Ruleset.POINTS_ONLY)))
+        assertFalse(bout.bout.judgesCanConnect)
+    }
+
+    @Test
+    fun `an edit of the chosen custom ruleset that keeps hits keeps judges, and one to Points or deleting it does not`() {
+        val four = Ruleset("Four one", hits = listOf(4, 1))
+        val bout = Refereeing(1, ruleset = four)
+
+        val eachCounts = four.withWay(Way.EACH_HIT_COUNTS)
+        bout.referee(RefereeAction.SaveRuleset(eachCounts, replacing = four))
+        assertTrue(bout.bout.judgesCanConnect)
+
+        val points = eachCounts.enteringPoints()
+        bout.referee(RefereeAction.SaveRuleset(points, replacing = eachCounts))
+        assertFalse(bout.bout.judgesCanConnect)
+
+        bout.referee(RefereeAction.SaveRuleset(four, replacing = points), RefereeAction.DeleteRuleset(four))
+        assertFalse(bout.bout.judgesCanConnect)
+    }
+
+    @Test
+    fun `before the bout has begun, another ruleset with hits that scores differently drops the calls and ends the exchange on the judges' devices`() {
+        val bout = Refereeing(1)
+        bout.judge(1, mapOf(Fencer.RED to 3))
+        val before = checkNotNull(judgedBout(bout.bout.judgeText())).exchange
+
+        bout.referee(RefereeAction.SaveRuleset(Ruleset("Four one", hits = listOf(4, 1))))
+
+        assertEquals(emptyMap(), bout.bout.calls)
+        assertTrue(checkNotNull(judgedBout(bout.bout.judgeText())).exchange != before)
+    }
+
+    @Test
+    fun `an undo back to a bout not begun under another ruleset with hits drops the calls made under the old one`() {
+        val bout = Refereeing(1, 2)
+        bout.referee(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.ConfirmExchange, RefereeAction.SaveRuleset(Ruleset("Four one", hits = listOf(4, 1))))
+        bout.judge(1, mapOf(Fencer.BLUE to 2))
+        bout.judge(2, mapOf(Fencer.BLUE to 2))
+
+        bout.referee(RefereeAction.Undo, RefereeAction.EnterHit(Fencer.RED, 1), RefereeAction.ConfirmExchange)
+
+        assertEquals(mapOf(Fencer.RED to 1), bout.bout.log.single().hits)
+        assertEquals(setOf(REFEREE), bout.bout.log.single().calls.keys)
+    }
+
+    @Test
+    fun `after a warning that cost a point at the point cap, a judge can still enter no hit`() {
+        val bout = Refereeing(1, ruleset = Ruleset("Costly", hits = listOf(3, 2), pointCap = 3, warningCostOn = true))
+        bout.referee(RefereeAction.ChangeSettings(bout.bout.nextSettings.copy(warningsOn = true)))
+        bout.referee(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.ConfirmExchange, RefereeAction.RecordWarning(Fencer.RED), RefereeAction.RecordWarning(Fencer.RED))
+
+        assertEquals(2, bout.bout.score(Fencer.RED))
+        assertFalse(bout.bout.hitsCanBeEntered)
+        assertFalse(checkNotNull(judgedBout(bout.bout.judgeText())).hitsCanBeEntered)
+    }
+
+    @Test
+    fun `after a change to another ruleset with hits, the next bout's judges call under it`() {
+        val bout = Refereeing(1)
+        bout.referee(RefereeAction.SaveRuleset(Ruleset("Four one", hits = listOf(4, 1))), RefereeAction.NewBout)
+        bout.judge(1, mapOf(Fencer.RED to 4))
+
+        assertEquals(setOf(1), bout.bout.judges)
+        assertEquals(mapOf(1 to mapOf(Fencer.RED to 4)), bout.bout.calls)
     }
 }

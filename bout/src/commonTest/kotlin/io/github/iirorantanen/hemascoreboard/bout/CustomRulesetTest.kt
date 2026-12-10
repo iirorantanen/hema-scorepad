@@ -213,7 +213,8 @@ class CustomRulesetTest {
 
         assertEquals(saved, nextLaunch.bout.customRulesets)
         assertEquals(eachCounts, nextLaunch.bout.settings.ruleset)
-        assertEquals(scoreboard.bout, nextLaunch.bout)
+        // The count of exchanges, which a change of scoring moves on for the judges' devices, is not written out.
+        assertEquals(scoreboard.bout.copy(exchange = 0), nextLaunch.bout)
         assertEquals(saved, nextLaunch.handle(RefereeAction.NewBout).customRulesets)
     }
 

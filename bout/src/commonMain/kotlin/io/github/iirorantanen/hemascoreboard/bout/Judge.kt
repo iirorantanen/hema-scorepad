@@ -4,7 +4,7 @@ import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** The version of what a scoreboard and its judges send each other. A judge's release that speaks another shows the scoreboard as "Different release". */
-const val JUDGE_LINK_VERSION = 3
+const val JUDGE_LINK_VERSION = 4
 
 /** The most judges one scoreboard takes. */
 const val MAX_JUDGES = 4
@@ -32,16 +32,17 @@ fun <D> Map<Int, JudgePlace<D>>.drop(device: D): Map<Int, JudgePlace<D>> = mapVa
 val <D> Map<Int, JudgePlace<D>>.connected: Set<Int> get() = filterValues { it.device != null }.keys
 
 /** The words of the first line of [judgeText], the version first. */
-private const val JUDGE_WORDS = 11
+private const val JUDGE_WORDS = 12
 
 /**
  * The bout as the referee's device sends it to a judge's: the settings, the score, the counts of doubles and warnings, the
- * bout timer reading in whole seconds, "Last exchange", the side arrangement and the count of exchanges ended. Without the
- * fencers' names, the hits not confirmed, the calls, the point log's entries and the custom rulesets. The reading is rounded
- * up as [reading] rounds it, so the text changes once a second while the bout timer runs, not at every frame.
+ * bout timer reading in whole seconds, "Last exchange", the side arrangement, the count of exchanges ended and whether the
+ * bout has ended, which the counts alone do not tell, as at the exchange limit. Without the fencers' names, the hits not
+ * confirmed, the calls, the point log's entries and the custom rulesets. The reading is rounded up as [reading] rounds it,
+ * so the text changes once a second while the bout timer runs, not at every frame.
  */
 fun BoutState.judgeText(): String = "$JUDGE_LINK_VERSION ${timeRemaining.secondsUp.seconds.inWholeNanoseconds} $timerRunning $inLastExchange $sidesSwapped " +
-    "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange\n${settings.toText()}"
+    "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange ${!hitsCanBeEntered}\n${settings.toText()}"
 
 /**
  * The bout a judge's device shows for [text] that [judgeText] wrote, or null when the text is not such a bout: another
@@ -67,6 +68,7 @@ fun judgedBout(text: String): BoutState? = readOrNull {
         inLastExchange = words[3].toBooleanStrict(),
         sidesSwapped = words[4].toBooleanStrict(),
         exchange = words[10].toInt(),
+        endedForJudge = words[11].toBooleanStrict(),
     )
 }
 
