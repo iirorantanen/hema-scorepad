@@ -7,6 +7,7 @@ enum class TableKey(val label: String) {
     SCORED("Points scored"),
     FEWEST_RECEIVED("Fewest received"),
     FEWEST_LOSSES("Fewest losses"),
+    FEWEST_DOUBLES("Fewest doubles"),
     NOTHING("Nothing"),
 }
 
@@ -64,6 +65,7 @@ private fun TableKey.value(row: PoolRow): Int = when (this) {
     TableKey.SCORED -> row.scored
     TableKey.FEWEST_RECEIVED -> -row.received
     TableKey.FEWEST_LOSSES -> -row.lost
+    TableKey.FEWEST_DOUBLES -> -row.doubles
     TableKey.NOTHING -> 0
 }
 

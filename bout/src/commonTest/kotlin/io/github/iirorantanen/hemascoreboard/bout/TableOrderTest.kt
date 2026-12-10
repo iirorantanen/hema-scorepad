@@ -138,7 +138,7 @@ class TableOrderTest {
     }
 
     @Test
-    fun `table points go from 0 to 9 by one, and each Then by row offers the six keys`() {
+    fun `table points go from 0 to 9 by one, and each Then by row offers the seven keys`() {
         var order = TableOrder("Club")
         repeat(12) { order = order.steppedPoints(TableOutcome.WIN, 1) }
         assertEquals(9, order.win)
@@ -146,7 +146,7 @@ class TableOrderTest {
         assertEquals(0, order.loss)
         assertEquals(1, order.steppedPoints(TableOutcome.TIE, 1).tie)
         assertEquals(
-            listOf("Wins", "Difference", "Points scored", "Fewest received", "Fewest losses", "Nothing"),
+            listOf("Wins", "Difference", "Points scored", "Fewest received", "Fewest losses", "Fewest doubles", "Nothing"),
             TableKey.entries.map { it.label },
         )
         assertEquals(listOf(TableKey.DIFFERENCE, TableKey.FEWEST_LOSSES, TableKey.NOTHING), order.withThenBy(1, TableKey.FEWEST_LOSSES).thenBy)
