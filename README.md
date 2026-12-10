@@ -18,7 +18,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - The sound, switched on in the settings, lets the fencers hear the last exchange and the end of the bout.
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
 - Warnings, switched on in the settings, are recorded for a fencer with one tap and counted on that fencer's half.
-- Judges: under Nordic 3–2, up to four judges follow the bout on their own phones, connected over Bluetooth, without the fencers' names, and enter the hits they saw; each fencer's hit is the one most of the referee and the judges call, and the referee's otherwise.
+- Judges: under a ruleset with hits, Nordic 3–2 or one of the referee's own, up to four judges follow the bout on their own phones, connected over Bluetooth, without the fencers' names, and enter the hits they saw; each fencer's hit is the one most of the referee and the judges call, and the referee's otherwise.
 - Undo takes back the most recent entry, and the point log lists every point, deduction, exchange, double and warning that stands, and can be shared as text.
 - Results keeps the final score of each bout, with the fencers' names, to look up after the session. One result or all of them can be deleted.
 - A pool of three to eight fencers: the scoreboard sets the bout order, opens each bout with the two names, and totals the recorded scores in the pool table. A tournament runs up to four pools, up to 32 fencers, ranks every fencer across them, and ends in an elimination of the top 4, 8 or 16 with a final and a bronze match. A pool of a tournament can be handed to another scoreboard as text, run there and handed back with its scores.

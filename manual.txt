@@ -117,7 +117,7 @@ Judges and the volume buttons (Android app only)
 
 With Volume buttons switched on in the settings, the phone's volume buttons score under a ruleset without hits, and no longer change the volume. In portrait, volume up stands for the half on the left and volume down for the half on the right; in landscape, the button nearer the left end of the display stands for the half on the left. A press awards a point, and a hold deducts one.
 
-Under Nordic 3–2, up to four judges can follow the bout on their own phones, connected over Bluetooth with no pairing. Switch Judges on in the settings: the settings show a four-digit number for this scoreboard. On each judge's phone, switch Simple mode off, tap Judge a bout and tap the scoreboard with that number. The judge sees the bout without the fencers' names, enters the hits they saw and taps Confirm to send their call.
+Under a ruleset with hits, Nordic 3–2 or one of your own, up to four judges can follow the bout on their own phones, connected over Bluetooth with no pairing. Switch Judges on in the settings: the settings show a four-digit number for this scoreboard. On each judge's phone, switch Simple mode off, tap Judge a bout and tap the scoreboard with that number. The judge sees the bout without the fencers' names, enters the hits they saw and taps Confirm to send their call.
 
 When you confirm an exchange, each fencer's hit is the one that more than half of the calls give, yours and each connected judge's, and yours where no hit does. Remove, beside a judge in the settings, frees that judge's place. On the judge's phone, Leave returns to its own bout.
 
