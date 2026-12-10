@@ -69,9 +69,7 @@ class SharedWordsTest {
         val scoreboard = Scoreboard(InMemoryBoutStore()) {}
         scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia"))
         scoreboard.withdraw("Bertil")
-        val pool = scoreboard.pool!!
-        val notCounted = pool.order.indices.first { "Bertil" in pool.order[it].values }
-        assertEquals("${pool.pairText(notCounted)}, not counted", pool.notCountedDescription(notCounted))
+        assertEquals("Anna against Bertil, not counted", scoreboard.pool!!.notCountedDescription(0))
     }
 
     @Test
