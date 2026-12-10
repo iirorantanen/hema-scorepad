@@ -171,29 +171,43 @@ class TableOrderTest {
 
     @Test
     fun `fewest received and fewest losses put the lower count first, and Nothing leaves the order entered`() {
-        // Anna beats Bertil 5–4, Bertil beats Cecilia 1–0, Cecilia beats Anna 5–0: one win each.
-        val scores = mapOf(0 to mapOf(Fencer.RED to 5, Fencer.BLUE to 4), 1 to mapOf(Fencer.RED to 1, Fencer.BLUE to 0), 2 to mapOf(Fencer.RED to 0, Fencer.BLUE to 5))
-        fun table(vararg keys: TableKey) = Pool(names, Settings(), scores = scores, tableOrder = TableOrder("Keys", thenBy = keys.toList())).table.map { it.name }
+        // A pool under [order]: Anna beats Bertil 5–4, Bertil and Cecilia score [bertilCecilia], Cecilia beats Anna 5–0.
+        fun pool(order: TableOrder, bertilCecilia: Pair<Int, Int> = 1 to 0) = Scoreboard(InMemoryBoutStore()) {}.apply {
+            saveTableOrder(order)
+            startPool(names)
+            fence("Anna", "Bertil", 5, 4)
+            fence("Bertil", "Cecilia", bertilCecilia.first, bertilCecilia.second)
+            fence("Anna", "Cecilia", 0, 5)
+        }.pool!!.table.map { it.name }
+
+        // One win each.
+        fun table(vararg keys: TableKey) = pool(TableOrder("Keys", thenBy = keys.toList()))
         // Received: Anna 9, Bertil 5, Cecilia 1.
         assertEquals(listOf("Cecilia", "Bertil", "Anna"), table(TableKey.FEWEST_RECEIVED, TableKey.NOTHING, TableKey.NOTHING))
         assertEquals(listOf("Anna", "Bertil", "Cecilia"), table(TableKey.NOTHING, TableKey.NOTHING, TableKey.NOTHING))
         assertEquals(listOf("Anna", "Bertil", "Cecilia"), table(TableKey.FEWEST_LOSSES, TableKey.WINS, TableKey.NOTHING))
         // Difference: Anna −4, Bertil 0, Cecilia +4; then points scored would put Anna first.
         assertEquals(listOf("Cecilia", "Bertil", "Anna"), table(TableKey.NOTHING, TableKey.DIFFERENCE, TableKey.SCORED))
-        val oneLoss = Pool(names, Settings(), scores = scores + (1 to mapOf(Fencer.RED to 1, Fencer.BLUE to 1)), tableOrder = TableOrder("Losses", win = 0, thenBy = listOf(TableKey.FEWEST_LOSSES, TableKey.NOTHING, TableKey.NOTHING)))
+        val losses = TableOrder("Losses", win = 0, thenBy = listOf(TableKey.FEWEST_LOSSES, TableKey.NOTHING, TableKey.NOTHING))
         // Bertil and Cecilia tie: Cecilia has no loss, Anna and Bertil one each, so they keep the order entered.
-        assertEquals(listOf("Cecilia", "Anna", "Bertil"), oneLoss.table.map { it.name })
+        assertEquals(listOf("Cecilia", "Anna", "Bertil"), pool(losses, bertilCecilia = 1 to 1))
     }
 
     @Test
-    fun `a bout lost by both gives both fencers the table points of a loss`() {
-        val pool = Pool(
-            names,
-            Settings(),
-            scores = mapOf(0 to mapOf(Fencer.RED to 2, Fencer.BLUE to 1)),
-            lostByBoth = setOf(0),
-            tableOrder = TableOrder("Loss counts", win = 3, tie = 2, loss = 1),
-        )
+    fun `a bout lost by both at the double limit gives both fencers the table points of a loss`() {
+        val ruleset = Ruleset("Three doubles", doubleLimit = 3, doubleLimitOn = true)
+        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
+        scoreboard.handle(RefereeAction.SaveRuleset(ruleset))
+        scoreboard.handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(ruleset = ruleset, doublesOn = true, simpleModeOn = false)))
+        scoreboard.saveTableOrder(TableOrder("Loss counts", win = 3, tie = 2, loss = 1))
+        scoreboard.startPool(names)
+        scoreboard.openPoolBout(0)
+        scoreboard.award(Fencer.RED, 2)
+        scoreboard.award(Fencer.BLUE, 1)
+        repeat(3) { scoreboard.handle(RefereeAction.RecordDouble) }
+        scoreboard.recordScore()
+        val pool = scoreboard.pool!!
+        // Anna and Bertil lost the bout, Cecilia has not fenced.
         assertEquals(listOf("1", "1", "0"), pool.table.sortedBy { names.indexOf(it.name) }.map { pool.countTexts(it).first() })
     }
 
