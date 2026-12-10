@@ -320,6 +320,10 @@ _Avoid_: Bracket, knockout, direct elimination, DE
 An elimination in which a fencer goes out only at their second lost bout. A fencer who loses once fences on in the second chance. It has no bronze match. The referee chooses it under "Format" before the elimination starts.
 _Avoid_: Double knockout, DE (also read as direct elimination)
 
+**Unbeaten rounds**:
+The rounds of a double elimination's fencers who have lost no bout, under the single elimination's headings, "Last 16", "Quarterfinals" and "Semifinals", up to the unbeaten final. Each loser goes on to the second chance.
+_Avoid_: Winners' bracket, upper bracket
+
 **Second chance**:
 The rounds of a double elimination's fencers who have lost one bout, "Second chance 1", "Second chance 2", … up to "Second chance final", between the unbeaten final's loser and the last second-chance winner. A fencer who loses a second-chance bout is out.
 _Avoid_: Losers' bracket, lower bracket, repechage

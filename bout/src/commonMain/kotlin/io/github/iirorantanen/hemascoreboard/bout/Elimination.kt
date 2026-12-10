@@ -228,6 +228,9 @@ const val GOING_ON_LABEL = "Fencers going on"
 /** The label of the choice of the elimination's format. */
 const val FORMAT_LABEL = "Format"
 
+/** The choices of [FORMAT_LABEL], whether the elimination is double, in their order: single, chosen at first, then double. */
+val FORMAT_CHOICES = listOf(false, true)
+
 /** A choice of [FORMAT_LABEL]: "Single", or "Double" for a [double] elimination. */
 fun formatText(double: Boolean): String = if (double) "Double" else "Single"
 
