@@ -835,9 +835,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         }
     }
 
-    // With "Pools" at 1, the table order choice, Edit while a custom one is chosen, and New table order.
+    // For every count of pools, the table order choice, Edit while a custom one is chosen, and New table order.
     fun drawTableOrderEntry() {
-        element("table-order-entry").hidden = count != 1
         element("table-order-label").textContent = TABLE_ORDER_NAME
         drawTableOrderChoice(element("table-orders"), "table-order", enabled = true) { drawTableOrderEntry() }
         val chosen = scoreboard.tableOrder
@@ -889,9 +888,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
     }
-    // The counts of a row of the pool table, with the bouts fenced first in the ranking, or the [texts] given, said once, in
-    // the name, when not counted.
-    fun Element.appendCounts(row: PoolRow, ranked: Boolean = false, texts: List<String> = row.countTexts(ranked)) =
+    // The [texts] of the counts of a row of the pool table or the ranking, said once, in the name, when not counted.
+    fun Element.appendCounts(row: PoolRow, texts: List<String>) =
         texts.forEach {
             appendElement("td") {
                 textContent = it
@@ -1095,6 +1093,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         if (open == null) {
             val ranking = element("ranking-table").querySelector("tbody") as HTMLElement
             ranking.clear()
+            element("ranking-table-points-head").hidden = tournament?.showsTablePoints != true
             tournament?.ranking?.forEachIndexed { index, ranked ->
                 val row = ranked.row
                 ranking.appendElement("tr") {
@@ -1108,7 +1107,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                             textContent = note
                         }
                     }
-                    appendCounts(row, ranked = true)
+                    appendCounts(row, texts = tournament.countTexts(row))
                 }
             }
             return
@@ -1201,8 +1200,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
         element("table-points-head").hidden = !open.showsTablePoints
-        // A pool alone shows its table order, fixed until it ends.
-        element("pool-table-order").hidden = tournament != null
+        // The pool's table order, fixed until the pool or tournament ends.
         element("pool-table-order-label").textContent = TABLE_ORDER_NAME
         drawTableOrderChoice(element("pool-table-orders"), "pool-table-order", enabled = false) {}
     }

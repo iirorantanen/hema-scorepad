@@ -289,7 +289,7 @@ A row per fencer of a pool, with the bouts won, tied and lost and the points sco
 _Avoid_: Standings, ranking (the ranking is across a tournament's pools), leaderboard
 
 **Table order**:
-The way a pool's table is ordered: the table points a win, a tie and a loss give, then up to three keys, then the order the names were entered. The built-in one is "Wins". A pool takes a copy of the chosen table order at its start; a tournament's pools are under Wins.
+The way a pool's table is ordered: the table points a win, a tie and a loss give, then up to three keys, then the order the names were entered. The built-in one is "Wins". A pool takes a copy of the chosen table order at its start, and each pool of a tournament the same copy.
 _Avoid_: Standings rules, tiebreakers, scoring system
 
 **Table points**:
@@ -297,7 +297,7 @@ The points a table order gives a fencer per bout won, tied or lost; never a **Po
 _Avoid_: Pool points, match points
 
 **Custom table order**:
-A table order the referee created, as a **Custom ruleset** is: named, its name unique on the device among all table orders, "Wins" included, and kept on the device apart from the bout. A pool keeps a copy of its custom table order, so editing or deleting the table order changes no open pool.
+A table order the referee created, as a **Custom ruleset** is: named, its name unique on the device among all table orders, "Wins" included, and kept on the device apart from the bout. A pool keeps a copy of its custom table order, so editing or deleting the table order changes no open pool or tournament.
 _Avoid_: Own table order, user table order
 
 **Withdrawal**:
@@ -309,7 +309,7 @@ What the scoreboard asks the referee before a change it makes only once they con
 _Avoid_: Prompt, alert, dialog as a name for a question
 
 **Tournament**:
-Two to four pools run together, followed by an elimination: the fencers are dealt into the pools at the start and ranked across them in the ranking, and the top of the ranking go on to the elimination.
+Two to four pools run together, followed by an elimination: the fencers are dealt into the pools at the start and ranked across them in the ranking, and the top of the ranking go on to the elimination. Its pools share one table order, fixed at its start.
 _Avoid_: Competition, event
 
 **Elimination**:
@@ -349,7 +349,7 @@ The order of a tournament's fencers once the final and the bronze match are reco
 _Avoid_: Results, final standings
 
 **Ranking**:
-A row per fencer of a tournament, from the recorded bouts of all its pools, each with the letter of the fencer's pool, the bouts fenced, and their counts from its pool table with the difference, ordered by bouts won per bout fenced, then points scored minus received per bout fenced, then points scored per bout fenced, then the order the names were entered. A fencer with no bout fenced counts 0 on each.
+A row per fencer of a tournament, from the recorded bouts of all its pools, each with the letter of the fencer's pool, the bouts fenced, and their counts from its pool table with the difference, its rows following the tournament's table order with each count per bout fenced: table points per bout fenced, then each key per bout fenced, then the order the names were entered. Under Wins that is bouts won per bout fenced, then points scored minus received per bout fenced, then points scored per bout fenced. A fencer with no bout fenced counts 0 on each. Under a custom table order each row also shows its total table points.
 _Avoid_: Standings, leaderboard, seeding
 
 **Privacy**:

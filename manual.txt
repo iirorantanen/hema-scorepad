@@ -97,7 +97,7 @@ Open Pool in the settings, enter three to eight names with Add a fencer, and tap
 
 Tap a bout of the bout order to open it on the scoreboard with the two names. When it ends, tap Next bout in the control bar: it records the score and opens the next bout. For the last bout, tap Record score in its place. The pool table totals the recorded scores: bouts won, tied and lost, points scored and received, and their difference.
 
-Before Start pool, Table order chooses how the pool table is ordered: "Wins", by wins, then the difference, then points scored, or a table order of your own. New table order sets the table points a win, a tie and a loss give, and up to three keys that then order fencers on equal table points; the table then shows TP, each fencer's table points. The pool keeps its table order until it ends. A tournament's pools are ordered by wins.
+Before Start pool, Table order chooses how the pool table is ordered: "Wins", by wins, then the difference, then points scored, or a table order of your own. New table order sets the table points a win, a tie and a loss give, and up to three keys that then order fencers on equal table points; the table then shows TP, each fencer's table points. The pool keeps its table order until it ends.
 
 Tap any bout to open it again and record it again. To delete a score recorded on the wrong bout, touch and hold the bout and tap Delete. Edit names corrects a misspelt name. While a pool is open, its ruleset, bout length, point cap and doubles are fixed.
 
@@ -107,7 +107,7 @@ The pool is kept on the device until End pool, also when the scoreboard is close
 
 A tournament of several pools and its elimination
 
-In Pool, before entering the names, choose 2, 3 or 4 under Pools, enter three to eight names for each pool, and tap Start tournament. The scoreboard deals the fencers into Pool A, Pool B and so on. Each pool runs as a single pool does, except that Next bout on a pool's last bout opens the first bout of the next pool, and Ranking ranks every fencer across the pools.
+In Pool, before entering the names, choose 2, 3 or 4 under Pools, enter three to eight names for each pool, and tap Start tournament. The scoreboard deals the fencers into Pool A, Pool B and so on. Each pool runs as a single pool does, except that Next bout on a pool's last bout opens the first bout of the next pool, and Ranking ranks every fencer across the pools. Table order works for a tournament as for a pool: every pool and the ranking follow the one chosen before Start tournament, the ranking counting each fencer's table points and keys per bout fenced, since pools can differ in size by one, and showing TP, each fencer's total table points, under a table order of your own.
 
 To have another referee run a pool on their own scoreboard, show the pool and tap Hand over, and send them the text. On their scoreboard, Add shared pool in Pool takes the pasted text and runs the pool there. When it is done, Hand back there sends its scores back, and Add shared pool here brings them into the ranking. Take back runs the pool here again without them.
 

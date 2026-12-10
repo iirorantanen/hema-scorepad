@@ -4,6 +4,8 @@ ADR 0013 kept the scoreboard to a single pool and left out "elimination, seeding
 
 A **Tournament** is two to four pools run together on one phone, one bout at a time, as the pool is. The referee enters 6 to 32 names and chooses the count of pools; the scoreboard deals the fencers into Pool A, Pool B, … in snake order of entry, so a referee who enters the strongest first spreads them, and pool sizes differ by at most one. Each pool keeps its bout order and pool table as a single pool does. The **Ranking** orders every fencer across the pools by bouts won per bout fenced, then points scored minus received per bout fenced, then points scored per bout fenced, then entry order, since pools can differ in size by one. Once every pool bout is recorded, the top of the ranking go on to an elimination of 4, 8 or 16, seeded from the ranking, to a final and a bronze match. The ruleset, the bout length, the point cap and the doubles switch are fixed for the whole tournament at its start, as for a pool. The tournament is kept on the device until the referee ends it, as the pool is.
 
+- ADR 0032 supersedes this order of the ranking: the ranking follows the tournament's table order, each count per bout fenced; under "Wins" it is the order above.
+
 What keeps the scoreboard apart from HEMA Scorecard and Hemagon still holds: it is fully mobile and needs no internet connection. A single pool stays as ADR 0013 describes it, and the tournament is free, not Deluxe (`GLOSSARY.md`).
 
 ## Considered Options

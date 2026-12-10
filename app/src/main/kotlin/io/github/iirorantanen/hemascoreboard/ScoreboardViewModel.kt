@@ -95,7 +95,7 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var tableOrders by mutableStateOf(scoreboard.tableOrders)
         private set
 
-    /** The table order of the pool open, or the one chosen for the next pool, as Compose state. */
+    /** The table order of the pool or tournament open, or the one chosen for the next, as Compose state. */
     var tableOrder by mutableStateOf(scoreboard.tableOrder)
         private set
 

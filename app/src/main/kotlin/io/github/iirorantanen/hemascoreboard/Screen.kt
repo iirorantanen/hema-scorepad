@@ -1188,15 +1188,12 @@ private fun PoolDialog(
                     FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                         (1..MOST_POOLS).forEach { Choice("$it", selected = it == count) { onCount(it) } }
                     }
-                    // A tournament's pools are under Wins.
-                    if (count == 1) {
-                        BasicText(text = TABLE_ORDER_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
-                        TableOrderChoice(control)
-                        val chosen = control.tableOrder
-                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            if (chosen in control.customTableOrders) Control("Edit", chosen.editDescription()) { tableOrderEditing = TableOrderEditing(chosen, chosen) }
-                            Control(NEW_TABLE_ORDER, chosen.newDescription()) { tableOrderEditing = TableOrderEditing(chosen.copy(label = ""), replacing = null) }
-                        }
+                    BasicText(text = TABLE_ORDER_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                    TableOrderChoice(control)
+                    val chosen = control.tableOrder
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        if (chosen in control.customTableOrders) Control("Edit", chosen.editDescription()) { tableOrderEditing = TableOrderEditing(chosen, chosen) }
+                        Control(NEW_TABLE_ORDER, chosen.newDescription()) { tableOrderEditing = TableOrderEditing(chosen.copy(label = ""), replacing = null) }
                     }
                     entered.forEachIndexed { index, _ ->
                         PoolNameField(entered, index, onEnter) {
@@ -1281,15 +1278,17 @@ private fun PoolDialog(
                     }
                 } else if (pool == null) {
                     Heading("Ranking")
-                    val ranking = tournament?.ranking.orEmpty()
-                    val heads = listOf("B", "W", "T", "L", "+", "−", "±")
-                    val widths = columnWidths(listOf(heads) + ranking.map { it.row.countTexts(ranked = true) })
-                    PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
-                    ranking.forEachIndexed { index, ranked ->
-                        val row = ranked.row
-                        val note = ranked.noteText()
-                        val description = "Place ${index + 1}, ${row.name}, $note: ${row.said(ranked = true)}"
-                        PoolTableRow("${index + 1}. ${row.name}", row.countTexts(ranked = true), widths, Modifier.clearAndSetSemantics { contentDescription = description }, note)
+                    tournament?.let { open ->
+                        val ranking = open.ranking
+                        val heads = listOf("B") + listOfNotNull("TP".takeIf { open.showsTablePoints }) + listOf("W", "T", "L", "+", "−", "±")
+                        val widths = columnWidths(listOf(heads) + ranking.map { open.countTexts(it.row) })
+                        PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
+                        ranking.forEachIndexed { index, ranked ->
+                            val row = ranked.row
+                            val note = ranked.noteText()
+                            val description = "Place ${index + 1}, ${row.name}, $note: ${row.said(ranked = true, tablePoints = open.tablePointsSaid(row))}"
+                            PoolTableRow("${index + 1}. ${row.name}", open.countTexts(row), widths, Modifier.clearAndSetSemantics { contentDescription = description }, note)
+                        }
                     }
                 } else {
                     if (handedOver) BasicText(text = HANDED_OVER_NOTE, modifier = Modifier.padding(top = 8.dp), style = dialogText)
@@ -1364,11 +1363,9 @@ private fun PoolDialog(
                         val description = "${row.nameText()}: ${pool.tablePointsSaid(row)}${row.said()}"
                         PoolTableRow(row.name, pool.countTexts(row), widths, Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
                     }
-                    // A pool alone shows its table order, fixed until it ends.
-                    if (tournament == null) {
-                        BasicText(text = TABLE_ORDER_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
-                        TableOrderChoice(control, enabled = false)
-                    }
+                    // The pool's table order, fixed until the pool or tournament ends.
+                    BasicText(text = TABLE_ORDER_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                    TableOrderChoice(control, enabled = false)
                 }
             }
             // Close stays at the end, after Start pool, or the pool's controls, which wrap on a narrow phone.
@@ -1433,10 +1430,11 @@ private fun TableOrderChoice(control: PoolControl, enabled: Boolean = true) {
     }
 }
 
-// The words a screen reader says for the counts of a row of the pool table, with the bouts fenced first in the ranking.
-private fun PoolRow.said(ranked: Boolean = false) = when {
+// The words a screen reader says for the counts of a row of the pool table, with the bouts fenced first in the ranking,
+// and its [tablePoints] said after them.
+private fun PoolRow.said(ranked: Boolean = false, tablePoints: String = "") = when {
     !counted -> "bouts not counted"
-    else -> (if (ranked) "$fenced ${if (fenced == 1) "bout" else "bouts"} fenced, " else "") +
+    else -> (if (ranked) "$fenced ${if (fenced == 1) "bout" else "bouts"} fenced, " else "") + tablePoints +
         "$won won, $tied tied, $lost lost, ${scoreText(scored)} points scored, ${scoreText(received)} received, difference ${differenceText()}"
 }
 
