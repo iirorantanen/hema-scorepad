@@ -137,8 +137,8 @@ internal val WARNING_COSTS_FROM = 1..3
 /** The warnings a custom ruleset sets a cost for, as the ruleset editor names them. */
 val WARNING_COST_NAMES = listOf("1st warning", "2nd warning", "3rd warning", "Each after")
 
-/** The same warnings, as a screen reader names the steps of their costs. */
-val WARNING_COST_STEP_NAMES = listOf("the 1st warning", "the 2nd warning", "the 3rd warning", "each warning after the 3rd")
+/** The costs of the same warnings, as their step controls name them: "Lower the cost of the 2nd warning by 1". */
+val WARNING_COST_STEP_NAMES = listOf("cost of the 1st warning", "cost of the 2nd warning", "cost of the 3rd warning", "cost of each warning after the 3rd")
 
 /** The costs of a ruleset stored with one point for each warning from the [from]th onwards, and none before. */
 internal fun warningCostsFrom(from: Int): List<Int> = List(EACH_WARNING_COST_WORDS) { if (it + 1 >= from) 1 else 0 }
@@ -430,6 +430,82 @@ internal fun warningCountText(count: Int): String = if (count == 1) "1 warning" 
 
 /** What the warning limit gives, as the ruleset editor's choice names it: "Loses the bout", or with [disqualifies] "Disqualified". */
 fun warningLimitChoiceText(disqualifies: Boolean): String = if (disqualifies) "Disqualified" else "Loses the bout"
+
+/** The step of the double limit, the exchange limit, both warning limits and each warning cost, as their step controls show it: "1". */
+const val ONE_STEP_TEXT = "1"
+
+/** What a double gives, as the ruleset editor names its row: "A double gives", or under hit points "A double takes". */
+val Ruleset.doublePointsName: String get() = if (hitPoints) "A double takes" else "A double gives"
+
+/** The double row's step, [more] or fewer, as a screen reader names it: "Give one point fewer for a double", or under hit points "Take one hit point fewer for a double". */
+fun Ruleset.doublePointsStepName(more: Boolean): String =
+    "${if (hitPoints) "Take one hit point" else "Give one point"} ${if (more) "more" else "fewer"} for a double"
+
+/** The name of the ruleset editor's row for the double limit. */
+const val DOUBLE_LIMIT_NAME = "Bout ends after"
+
+/** The double limit as its step controls name it: "Lower the double limit by 1". */
+const val DOUBLE_LIMIT_STEP_NAME = "double limit"
+
+/** The note below the double limit. */
+const val DOUBLES_COUNT_NOTE = "Doubles count with doubles switched on in the settings."
+
+/** The double limit's row, as a screen reader names its switch: "Bout ends after 3 doubles". */
+val Ruleset.doubleLimitDescription: String get() = "$DOUBLE_LIMIT_NAME $doubleLimitText"
+
+/** The name of the ruleset editor's row for the exchange limit, the same as the double limit's. */
+const val EXCHANGE_LIMIT_NAME = DOUBLE_LIMIT_NAME
+
+/** The exchange limit as its step controls name it: "Lower the exchange limit by 1". */
+const val EXCHANGE_LIMIT_STEP_NAME = "exchange limit"
+
+/** The exchange limit's row, as a screen reader names its switch: "Bout ends after 10 exchanges". */
+val Ruleset.exchangeLimitDescription: String get() = "$EXCHANGE_LIMIT_NAME $exchangeLimitText"
+
+/** The name of the ruleset editor's switch for the warning costs. */
+const val WARNING_COST_NAME = "Warnings cost points"
+
+/** The cost of the [warning]th of [WARNING_COST_NAMES], from 0, as a screen reader names it: "2nd warning, 1 point". */
+fun Ruleset.warningCostDescription(warning: Int): String = "${WARNING_COST_NAMES[warning]}, ${warningCostText(warning)}"
+
+/** The name of the ruleset editor's row for the warning limit. */
+const val WARNING_LIMIT_NAME = "Warning limit"
+
+/** The warning limit as its step controls name it: "Lower the warning limit by 1". */
+const val WARNING_LIMIT_STEP_NAME = "warning limit"
+
+/** The warning limit's row, as a screen reader names its switch: "Warning limit, 3 warnings". */
+val Ruleset.warningLimitDescription: String get() = "$WARNING_LIMIT_NAME, $warningLimitText"
+
+/** The name of the ruleset editor's choice of what the warning limit gives. */
+const val WARNING_LIMIT_CHOICE_NAME = "At the limit"
+
+/** A choice of what the warning limit gives, as the Android app's screen reader names it: "At the limit, Disqualified". */
+fun warningLimitChoiceDescription(disqualifies: Boolean): String = "$WARNING_LIMIT_CHOICE_NAME, ${warningLimitChoiceText(disqualifies)}"
+
+/** The name of the ruleset editor's row for the warning limit across bouts. */
+const val WARNING_LIMIT_ACROSS_BOUTS_NAME = "Warning limit across bouts"
+
+/** The warning limit across bouts as its step controls name it: "Lower the warning limit across bouts by 1". */
+const val WARNING_LIMIT_ACROSS_BOUTS_STEP_NAME = "warning limit across bouts"
+
+/** The note below the warning limit across bouts. */
+const val WARNINGS_COUNT_NOTE = "Warnings count with warnings switched on in the settings."
+
+/** The warning limit across bouts' row, as a screen reader names its switch: "Warning limit across bouts, 3 warnings". */
+val Ruleset.warningLimitAcrossBoutsDescription: String get() = "$WARNING_LIMIT_ACROSS_BOUTS_NAME, $warningLimitAcrossBoutsText"
+
+/** The name of the ruleset editor's row for the last-exchange time. */
+const val LAST_EXCHANGE_NAME = "Last exchange"
+
+/** The last-exchange time's step down, as a screen reader names it. */
+const val LAST_EXCHANGE_LATER_NAME = "Call the last exchange 5 seconds later"
+
+/** The last-exchange time's step up, as a screen reader names it. */
+const val LAST_EXCHANGE_EARLIER_NAME = "Call the last exchange 5 seconds earlier"
+
+/** The last-exchange time's row, as a screen reader names it: "Last exchange, 10 seconds left". */
+val Ruleset.lastExchangeDescription: String get() = "$LAST_EXCHANGE_NAME, $lastExchangeText"
 
 /** The name of the ruleset editor's row for the losing score. */
 const val LOSING_SCORE_NAME = "A fencer loses at"

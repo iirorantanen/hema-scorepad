@@ -126,9 +126,14 @@ import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLES_COUNT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NAME
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
+import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_NAME
+import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_CHOICES
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
@@ -137,6 +142,9 @@ import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
 import io.github.iirorantanen.hemascoreboard.bout.KEEP_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_EARLIER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_LATER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
@@ -147,6 +155,7 @@ import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
 import io.github.iirorantanen.hemascoreboard.bout.NEW_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.ONE_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Pool
@@ -170,9 +179,16 @@ import io.github.iirorantanen.hemascoreboard.bout.TableOrder
 import io.github.iirorantanen.hemascoreboard.bout.TableOutcome
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
+import io.github.iirorantanen.hemascoreboard.bout.WARNINGS_COUNT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMITS
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_ACROSS_BOUTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_ACROSS_BOUTS_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_CHOICE_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.WithdrawEntry
 import io.github.iirorantanen.hemascoreboard.bout.addHit
@@ -181,7 +197,10 @@ import io.github.iirorantanen.hemascoreboard.bout.countTexts
 import io.github.iirorantanen.hemascoreboard.bout.deleteDescription
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.differenceText
+import io.github.iirorantanen.hemascoreboard.bout.doubleLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
+import io.github.iirorantanen.hemascoreboard.bout.doublePointsName
+import io.github.iirorantanen.hemascoreboard.bout.doublePointsStepName
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesSaid
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
@@ -189,11 +208,13 @@ import io.github.iirorantanen.hemascoreboard.bout.editDescription
 import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
+import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.formatText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.lastExchangeDescription
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreDescription
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
@@ -226,9 +247,13 @@ import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
 import io.github.iirorantanen.hemascoreboard.bout.thenByDescription
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import io.github.iirorantanen.hemascoreboard.bout.waitText
+import io.github.iirorantanen.hemascoreboard.bout.warningCostDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitChoiceDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitChoiceText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
@@ -1674,88 +1699,93 @@ private fun RulesetEditor(
                     Choice(LOWER_LOSES_NAME, selected = draft.way == Way.LOWER_LOSES) { edit(draft.withWay(Way.LOWER_LOSES)) }
                 }
             }
-            val (doubleDoes, stepName) = if (draft.hitPoints) "takes" to "Take one hit point" else "gives" to "Give one point"
-            BasicText(text = "A double $doubleDoes", modifier = Modifier.padding(top = 16.dp), style = dialogText)
-            Steps(draft.doublePointsText, "−", "$stepName fewer for a double", "+", "$stepName more for a double") {
+            BasicText(text = draft.doublePointsName, modifier = Modifier.padding(top = 16.dp), style = dialogText)
+            Steps(draft.doublePointsText, "−", draft.doublePointsStepName(more = false), "+", draft.doublePointsStepName(more = true)) {
                 edit(draft.stepped(doublePointsSteps = it))
             }
             Setting(
-                name = "Bout ends after",
+                name = DOUBLE_LIMIT_NAME,
                 on = draft.doubleLimitOn,
                 onSwitch = { edit(draft.copy(doubleLimitOn = it)) },
                 value = draft.doubleLimitText,
-                step = "1",
-                stepName = "double limit",
-                description = "Bout ends after ${draft.doubleLimitText}",
+                step = ONE_STEP_TEXT,
+                stepName = DOUBLE_LIMIT_STEP_NAME,
+                description = draft.doubleLimitDescription,
                 onStep = { edit(draft.stepped(doubleLimitSteps = it)) },
             )
-            BasicText(text = "Doubles count with doubles switched on in the settings.", style = dialogNote)
+            BasicText(text = DOUBLES_COUNT_NOTE, style = dialogNote)
             if (draft.hits.isNotEmpty()) {
                 Setting(
-                    name = "Bout ends after",
+                    name = EXCHANGE_LIMIT_NAME,
                     on = draft.exchangeLimitOn,
                     onSwitch = { edit(draft.copy(exchangeLimitOn = it)) },
                     value = draft.exchangeLimitText,
-                    step = "1",
-                    stepName = "exchange limit",
+                    step = ONE_STEP_TEXT,
+                    stepName = EXCHANGE_LIMIT_STEP_NAME,
                     canLower = draft.exchangeLimit > EXCHANGE_LIMITS.first,
                     canRaise = draft.exchangeLimit < EXCHANGE_LIMITS.last,
-                    description = "Bout ends after ${draft.exchangeLimitText}",
+                    description = draft.exchangeLimitDescription,
                     onStep = { edit(draft.stepped(exchangeLimitSteps = it)) },
                 )
             }
-            Setting(name = "Warnings cost points", on = draft.warningCostOn, onSwitch = { edit(draft.copy(warningCostOn = it)) })
+            Setting(name = WARNING_COST_NAME, on = draft.warningCostOn, onSwitch = { edit(draft.copy(warningCostOn = it)) })
             // Hidden while off, as a Setting's steps are. The costs are kept while off.
             if (draft.warningCostOn) {
                 WARNING_COST_NAMES.forEachIndexed { warning, name ->
-                    val cost = draft.warningCostText(warning)
-                    BasicText(text = name, modifier = Modifier.padding(top = 8.dp).semantics { contentDescription = "$name, $cost" }, style = dialogText)
+                    val description = draft.warningCostDescription(warning)
+                    val costName = WARNING_COST_STEP_NAMES[warning]
+                    BasicText(text = name, modifier = Modifier.padding(top = 8.dp).semantics { contentDescription = description }, style = dialogText)
                     Steps(
-                        cost,
-                        "−1",
-                        "Lower the cost of ${WARNING_COST_STEP_NAMES[warning]} by 1",
-                        "+1",
-                        "Raise the cost of ${WARNING_COST_STEP_NAMES[warning]} by 1",
+                        draft.warningCostText(warning),
+                        "−$ONE_STEP_TEXT",
+                        "Lower the $costName by $ONE_STEP_TEXT",
+                        "+$ONE_STEP_TEXT",
+                        "Raise the $costName by $ONE_STEP_TEXT",
                         downEnabled = draft.warningCosts[warning] > DOUBLE_POINTS.first,
                         upEnabled = draft.warningCosts[warning] < DOUBLE_POINTS.last,
                     ) { edit(draft.steppedWarningCost(warning, it)) }
                 }
             }
             Setting(
-                name = "Warning limit",
+                name = WARNING_LIMIT_NAME,
                 on = draft.warningLimitOn,
                 onSwitch = { edit(draft.copy(warningLimitOn = it)) },
                 value = draft.warningLimitText,
-                step = "1",
+                step = ONE_STEP_TEXT,
+                stepName = WARNING_LIMIT_STEP_NAME,
                 canLower = draft.warningLimit > WARNING_LIMITS.first,
                 canRaise = draft.warningLimit < WARNING_LIMITS.last,
-                description = "Warning limit, ${draft.warningLimitText}",
+                description = draft.warningLimitDescription,
                 onStep = { edit(draft.stepped(warningLimitSteps = it)) },
             )
             // Hidden while off, as the steps are. The choice is kept while off.
             if (draft.warningLimitOn) {
-                BasicText(text = "At the limit", modifier = Modifier.padding(top = 8.dp), style = dialogText)
+                BasicText(text = WARNING_LIMIT_CHOICE_NAME, modifier = Modifier.padding(top = 8.dp), style = dialogText)
                 FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                     listOf(false, true).forEach { disqualifies ->
-                        val choice = warningLimitChoiceText(disqualifies)
-                        Choice(choice, selected = draft.warningLimitDisqualifies == disqualifies, description = "At the limit, $choice") {
+                        Choice(
+                            warningLimitChoiceText(disqualifies),
+                            selected = draft.warningLimitDisqualifies == disqualifies,
+                            description = warningLimitChoiceDescription(disqualifies),
+                        ) {
                             edit(draft.copy(warningLimitDisqualifies = disqualifies))
                         }
                     }
                 }
             }
             Setting(
-                name = "Warning limit across bouts",
+                name = WARNING_LIMIT_ACROSS_BOUTS_NAME,
                 on = draft.warningLimitAcrossBoutsOn,
                 onSwitch = { edit(draft.copy(warningLimitAcrossBoutsOn = it)) },
                 value = draft.warningLimitAcrossBoutsText,
-                step = "1",
+                step = ONE_STEP_TEXT,
+                stepName = WARNING_LIMIT_ACROSS_BOUTS_STEP_NAME,
                 canLower = draft.warningLimitAcrossBouts > WARNING_LIMITS.first,
                 canRaise = draft.warningLimitAcrossBouts < WARNING_LIMITS.last,
-                description = "Warning limit across bouts, ${draft.warningLimitAcrossBoutsText}",
+                description = draft.warningLimitAcrossBoutsDescription,
                 onStep = { edit(draft.stepped(warningLimitAcrossBoutsSteps = it)) },
             )
-            BasicText(text = "Warnings count with warnings switched on in the settings.", style = dialogNote)
+            BasicText(text = WARNINGS_COUNT_NOTE, style = dialogNote)
             Setting(
                 name = "Bout length",
                 on = draft.timerOn,
@@ -1766,16 +1796,16 @@ private fun RulesetEditor(
             )
             // Shown whatever the bout length's switch, as the ruleset keeps the time either way.
             BasicText(
-                text = "Last exchange",
-                modifier = Modifier.padding(top = 16.dp).semantics { contentDescription = "Last exchange, ${draft.lastExchangeText}" },
+                text = LAST_EXCHANGE_NAME,
+                modifier = Modifier.padding(top = 16.dp).semantics { contentDescription = draft.lastExchangeDescription },
                 style = dialogText,
             )
             Steps(
                 draft.lastExchangeText,
                 "−",
-                "Call the last exchange 5 seconds later",
+                LAST_EXCHANGE_LATER_NAME,
                 "+",
-                "Call the last exchange 5 seconds earlier",
+                LAST_EXCHANGE_EARLIER_NAME,
                 downEnabled = draft.lastExchange > LAST_EXCHANGE_TIMES.first(),
                 upEnabled = draft.lastExchange < LAST_EXCHANGE_TIMES.last(),
             ) { edit(draft.stepped(lastExchangeSteps = it)) }
