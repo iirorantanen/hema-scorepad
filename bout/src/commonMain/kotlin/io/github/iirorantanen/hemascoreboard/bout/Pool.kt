@@ -43,7 +43,8 @@ fun renameProblem(pools: List<Pool>, index: Int, names: List<String>): String? =
 /**
  * A fencer's line in the pool table: bouts won, tied and lost, and points scored and received; whether the fencer is
  * [withdrawn], and whether their bouts are [counted], which they are not for a withdrawn fencer with a bout not recorded;
- * and under a ruleset with the warning limit across bouts on, the fencer's count of [warnings] across bouts, else 0.
+ * and under a ruleset with the warning limit across bouts on, the fencer's count of [warnings] across bouts, else 0;
+ * and where the pool [Pool.countsDoubles], the [doubles] of the fencer's bouts counted, else 0.
  */
 data class PoolRow(
     val name: String,
@@ -55,6 +56,7 @@ data class PoolRow(
     val withdrawn: Boolean = false,
     val counted: Boolean = true,
     val warnings: Int = 0,
+    val doubles: Int = 0,
 ) {
     /** The bouts fenced, a bout lost by both among them, as it counts in [lost]. */
     val fenced: Int get() = won + tied + lost
@@ -95,7 +97,15 @@ data class Pool internal constructor(
     internal val shared: SharedFrom? = null,
     /** How the [table] is ordered: the same in every pool of a tournament. */
     val tableOrder: TableOrder = TableOrder.WINS,
+    /** The doubles of each recorded bout, by its place in the [order], where the pool [countsDoubles]: one count per bout. */
+    val doubles: Map<Int, Int> = emptyMap(),
 ) {
+    /**
+     * Whether the [table] counts each fencer's doubles: under a table order with "Fewest doubles" among its keys, in a pool
+     * started with the doubles switch on and simple mode off.
+     */
+    val countsDoubles: Boolean get() = TableKey.FEWEST_DOUBLES in tableOrder.thenBy && settings.inEffect.doublesOn
+
     /** The letter of a shared pool added on this scoreboard, B for Pool B, or null for any other pool. */
     val letter: Char? get() = shared?.letter
 
@@ -155,7 +165,7 @@ data class Pool internal constructor(
     /**
      * A row per fencer, from the recorded scores that [counts] only: a bout [lostByBoth] is lost by both fencers, a bout
      * [lostBy] one fencer is lost by them and won by the other, any other is won by the higher score, and equal scores are
-     * a tie. Each such score counts in points scored and received.
+     * a tie. Each such score counts in points scored and received, and each such bout's [doubles] in both its fencers'.
      * Ordered by the [tableOrder]: by table points, then each of its keys, then the order the names were entered; the
      * rows whose bouts are not counted go last, in the order entered.
      */
@@ -182,6 +192,7 @@ data class Pool internal constructor(
                 withdrawn = name in withdrawn,
                 counted = name !in withdrawn || allRecorded(name),
                 warnings = if (settings.ruleset.warningLimitAcrossBoutsOn) countAcrossBouts(name) else 0,
+                doubles = if (countsDoubles) doubles.filterKeys { counts(it) && name in order[it].values }.values.sum() else 0,
             )
         }.sortedWith(tableOrder.comparator)
 }
@@ -190,7 +201,8 @@ data class Pool internal constructor(
 // "name <name>" per fencer in the order entered, and a line "score <place> <red> <blue>" per recorded score, with
 // " lost" at its end for a bout lost by both, or " red" or " blue" for a bout lost by that fencer at the warning limit, so
 // a pool with none reads in a release that does not know the words (ADR 0022), and last, for a bout with [Pool.warnings],
-// "warnings:<red>,<blue>", in a result's form (ADR 0017, ADR 0023); then a line "withdrawn <name>" per fencer withdrawn, in
+// "warnings:<red>,<blue>", in a result's form (ADR 0017, ADR 0023), and after it, for a bout with [Pool.doubles],
+// "doubles:<n>" (ADR 0033); then a line "withdrawn <name>" per fencer withdrawn, in
 // the order entered, so a pool with none is stored as before. Last, a line "handed over" for a pool of a tournament with
 // another scoreboard, and for a shared pool added here a line "shared <letter> <mark> <the referee's own settings>", so a
 // pool with neither is stored as before (ADR 0025). Last, for a pool under a custom table order, a line "order <its words>",
@@ -211,21 +223,30 @@ internal val Fencer.lostWord: String get() = name.lowercase()
 /** The fencer each [lostWord] stands for. */
 internal val lostWords = Fencer.entries.associateBy { it.lostWord }
 
-/** A score line: "score <place> <red> <blue>", then the word [end] where given, then the warnings word of [warnings] where given. */
-internal fun scoreLine(place: Int, score: Map<Fencer, Int>, end: String?, warnings: Map<Fencer, Int>?): String =
-    "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" + end?.let { " $it" }.orEmpty() + warnings?.let { " ${warningsWord(it)}" }.orEmpty()
+/**
+ * A score line: "score <place> <red> <blue>", then the word [end] where given, then the warnings word of [warnings] where
+ * given, then "doubles:<n>" for [doubles] where given (ADR 0033).
+ */
+internal fun scoreLine(place: Int, score: Map<Fencer, Int>, end: String?, warnings: Map<Fencer, Int>?, doubles: Int? = null): String =
+    "score $place ${score.getValue(Fencer.RED)} ${score.getValue(Fencer.BLUE)}" + end?.let { " $it" }.orEmpty() +
+        warnings?.let { " ${warningsWord(it)}" }.orEmpty() + doubles?.let { " $DOUBLES_WORD$it" }.orEmpty()
+
+private const val DOUBLES_WORD = "doubles:"
 
 /** A recorded bout as [scoreLine] wrote it. */
-internal class ScoreLine(val place: Int, val score: Map<Fencer, Int>, val end: String?, val warnings: Map<Fencer, Int>?)
+internal class ScoreLine(val place: Int, val score: Map<Fencer, Int>, val end: String?, val warnings: Map<Fencer, Int>?, val doubles: Int?)
 
 /** The score line [line], whose word after the score, if any, is one of [ends]; throws for any other line. */
 internal fun readScoreLine(line: String, ends: Set<String>): ScoreLine {
-    val all = line.split(' ')
+    val withDoubles = line.split(' ')
+    val doubles = withDoubles.last().takeIf { it.startsWith(DOUBLES_WORD) }?.let { it.removePrefix(DOUBLES_WORD).toInt() }
+    require((doubles ?: 0) >= 0)
+    val all = if (doubles == null) withDoubles else withDoubles.dropLast(1)
     val warnings = all.last().takeIf { it.startsWith(WARNINGS_WORD) }?.let(::warningCounts)
     require(warnings?.values.orEmpty().all { it >= 0 })
     val words = if (warnings == null) all else all.dropLast(1)
     require(words[0] == "score" && (words.size == 4 || words.size == 5 && words[4] in ends))
-    return ScoreLine(words[1].toInt(), mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt()), words.getOrNull(4), warnings)
+    return ScoreLine(words[1].toInt(), mapOf(Fencer.RED to words[2].toInt(), Fencer.BLUE to words[3].toInt()), words.getOrNull(4), warnings, doubles)
 }
 
 /** The line the questions that record a pool bout's score add under its names and scores when it has ended at the double limit. */
@@ -235,7 +256,7 @@ internal fun Pool.toText(): String = (
     listOf(settings.toText(), "${onScoreboard ?: "-"}") +
         names.map { "name $it" } +
         scores.map { (place, score) ->
-            scoreLine(place, score, if (place in lostByBoth) LOST_WORD else lostBy[place]?.lostWord, warnings[place])
+            scoreLine(place, score, if (place in lostByBoth) LOST_WORD else lostBy[place]?.lostWord, warnings[place], doubles[place])
         } +
         names.filter { it in withdrawn }.map { "$WITHDRAWN_WORD $it" } +
         listOfNotNull(
@@ -276,6 +297,7 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
             handedOver = HANDED_OVER_LINE in afterShared,
             shared = shared,
             tableOrder = orderLines.map { readTableOrder(it.removePrefix("$ORDER_WORD ")) }.lastOrNull() ?: TableOrder.WINS,
+            doubles = recorded.mapNotNull { (place, line) -> line.doubles?.let { place to it } }.toMap(),
         ).also { pool ->
             require((pool.scores.keys + listOfNotNull(pool.onScoreboard)).all { it in pool.order.indices })
             // Withdrawn while more than two were in, so at least two stay.

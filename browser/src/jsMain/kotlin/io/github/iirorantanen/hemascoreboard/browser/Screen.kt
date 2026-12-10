@@ -1200,6 +1200,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
         element("table-points-head").hidden = !open.showsTablePoints
+        element("doubles-head").hidden = !open.countsDoubles
         // The pool's table order, fixed until the pool or tournament ends.
         element("pool-table-order-label").textContent = TABLE_ORDER_NAME
         drawTableOrderChoice(element("pool-table-orders"), "pool-table-order", enabled = false) {}

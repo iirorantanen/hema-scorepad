@@ -100,11 +100,18 @@ private fun TableOrder.pointsSaid(row: PoolRow): String = if (shown && row.count
 /** Whether the pool table shows the column TP, table points, before W: under a custom table order. */
 val Pool.showsTablePoints: Boolean get() = tableOrder.shown
 
-/** The counts of [row] of the pool table as [countTexts] gives them, with its table points first where [showsTablePoints]. */
-fun Pool.countTexts(row: PoolRow): List<String> = tableOrder.pointsTexts(row) + row.countTexts()
+/**
+ * The counts of [row] of the pool table as [countTexts] gives them, with its table points first where [showsTablePoints]
+ * and its doubles last, the column D, where the pool [Pool.countsDoubles], "–" there too while its bouts do not count.
+ */
+fun Pool.countTexts(row: PoolRow): List<String> =
+    tableOrder.pointsTexts(row) + row.countTexts() + listOfNotNull((if (row.counted) scoreText(row.doubles) else "–").takeIf { countsDoubles })
 
 /** What a screen reader says of [row]'s table points before its counts: "3 table points, ", or nothing where TP does not show or the row is not counted. */
 fun Pool.tablePointsSaid(row: PoolRow): String = tableOrder.pointsSaid(row)
+
+/** What a screen reader says of [row]'s doubles after its counts: ", doubles 2", or nothing where D does not show or the row is not counted. */
+fun Pool.doublesSaid(row: PoolRow): String = if (countsDoubles && row.counted) ", doubles ${row.doubles}" else ""
 
 /** Whether the ranking shows the column TP, the total table points, after B and before W: under a custom table order. */
 val Tournament.showsTablePoints: Boolean get() = tableOrder.shown

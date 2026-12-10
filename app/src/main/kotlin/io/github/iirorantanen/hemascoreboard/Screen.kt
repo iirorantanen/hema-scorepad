@@ -183,6 +183,7 @@ import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.differenceText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
+import io.github.iirorantanen.hemascoreboard.bout.doublesSaid
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
 import io.github.iirorantanen.hemascoreboard.bout.editDescription
 import io.github.iirorantanen.hemascoreboard.bout.enteringHits
@@ -1356,11 +1357,11 @@ private fun PoolDialog(
                         }
                     }
                     Heading("Pool table")
-                    val heads = listOfNotNull("TP".takeIf { pool.showsTablePoints }) + listOf("W", "T", "L", "+", "−", "±")
+                    val heads = listOfNotNull("TP".takeIf { pool.showsTablePoints }) + listOf("W", "T", "L", "+", "−", "±") + listOfNotNull("D".takeIf { pool.countsDoubles })
                     val widths = columnWidths(listOf(heads) + pool.table.map { pool.countTexts(it) })
                     PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
                     pool.table.forEach { row ->
-                        val description = "${row.nameText()}: ${pool.tablePointsSaid(row)}${row.said()}"
+                        val description = "${row.nameText()}: ${pool.tablePointsSaid(row)}${row.said()}${pool.doublesSaid(row)}"
                         PoolTableRow(row.name, pool.countTexts(row), widths, Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
                     }
                     // The pool's table order, fixed until the pool or tournament ends.

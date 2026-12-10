@@ -383,7 +383,8 @@ class Scoreboard(
      * Takes the shared pool in [text], as [sharedPoolReading] reads it. With no pool or tournament open, it runs as a single
      * pool does, under the settings it came with, its ruleset a copy the custom rulesets do not take; End pool brings back
      * the referee's own ruleset, bout length, point cap and doubles switch. A pool of the open tournament handed back, until
-     * the elimination starts, replaces that pool's recorded scores and withdrawals and ends its hand-over. A bout of it on
+     * the elimination starts, replaces that pool's recorded scores, their doubles where the pool [Pool.countsDoubles], and its
+     * withdrawals, and ends its hand-over. A bout of it on
      * the scoreboard stays the pool bout, unless the return withdraws one of its fencers, as [withdraw] leaves it.
      */
     fun addSharedPool(text: String) {
@@ -405,6 +406,8 @@ class Scoreboard(
                         lostByBoth = back.lostByBoth,
                         lostBy = back.lostBy,
                         warnings = back.warnings,
+                        // The other scoreboard's simple mode can differ: keep them only where this pool counts them.
+                        doubles = back.doubles.takeIf { pool.countsDoubles }.orEmpty(),
                         withdrawn = back.withdrawn,
                         handedOver = false,
                         onScoreboard = pool.onScoreboard?.takeIf { place -> pool.order[place].values.none { it in back.withdrawn } },
@@ -494,8 +497,8 @@ class Scoreboard(
 
     /**
      * Stores the score of the pool or elimination bout on the scoreboard, while [canRecordScore], whether it was lost by
-     * one fencer at a warning limit, and for a pool bout whether it was lost by both, and its warnings where the ruleset
-     * counts them across bouts, in place of any recorded before. Then, for a pool bout, asks whether to withdraw each
+     * one fencer at a warning limit, and for a pool bout whether it was lost by both, its warnings where the ruleset
+     * counts them across bouts, and its doubles where the pool [Pool.countsDoubles], in place of any recorded before. Then, for a pool bout, asks whether to withdraw each
      * fencer the pool's warning limit under "Disqualified", or its warning limit across bouts, disqualified ([withdrawalAsked]).
      */
     internal fun recordScore() {
@@ -516,6 +519,7 @@ class Scoreboard(
                 lostByBoth = if (bout.lostByBoth) pool.lostByBoth + place else pool.lostByBoth - place,
                 lostBy = pool.lostBy.with(place, lostBy),
                 warnings = pool.warnings.with(place, warnings),
+                doubles = pool.doubles.with(place, bout.doubles.takeIf { pool.countsDoubles }),
             ),
         )
         toAsk = Fencer.entries.filter(bout::disqualified).map(bout.names::getValue)
@@ -570,7 +574,13 @@ class Scoreboard(
         keepPools(
             pools,
             pool,
-            deleting.copy(scores = deleting.scores - place, lostByBoth = deleting.lostByBoth - place, lostBy = deleting.lostBy - place, warnings = deleting.warnings - place),
+            deleting.copy(
+                scores = deleting.scores - place,
+                lostByBoth = deleting.lostByBoth - place,
+                lostBy = deleting.lostBy - place,
+                warnings = deleting.warnings - place,
+                doubles = deleting.doubles - place,
+            ),
         )
     }
 

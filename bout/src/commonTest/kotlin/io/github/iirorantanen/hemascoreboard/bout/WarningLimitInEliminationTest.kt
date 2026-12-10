@@ -351,7 +351,8 @@ class WarningLimitInEliminationTest {
         assertEquals(elimination, nextLaunch.elimination)
         assertEquals("4–2, Anna disqualified", nextLaunch.tournament!!.elimination!!.recordedText(0))
 
-        // A lost bout recorded at equal scores reads back; one at equal scores lost by neither does not, nor a third word.
+        // A lost bout recorded at equal scores reads back; one at equal scores lost by neither does not, nor a third word,
+        // nor doubles, which only a pool bout stores.
         val stored = store.pool!!
         assertEquals("David", Scoreboard(InMemoryBoutStore(store.text, null, stored.replace("score 0 4 2 red", "score 0 2 2 red"))) {}.tournament!!.elimination!!.winner(0))
         listOf(
@@ -359,6 +360,7 @@ class WarningLimitInEliminationTest {
             stored.replace("score 0 4 2 red", "score 0 4 2 lost"),
             stored.replace("score 0 4 2 red", "score 0 4 2 red red"),
             stored.replace("warnings:1,0", "warnings:-1,0"),
+            stored.replace("warnings:0,1", "warnings:0,1 doubles:1"),
         ).forEach { unreadable ->
             assertNull(Scoreboard(InMemoryBoutStore(store.text, null, unreadable)) {}.tournament, unreadable)
         }

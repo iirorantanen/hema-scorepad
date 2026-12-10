@@ -23,7 +23,7 @@ internal fun Tournament.sharedPoolText(index: Int): String = pools[index].shared
 /**
  * The pool as Pool [letter] of the tournament with the [mark], as a shared pool: a line naming it and HEMA Scorepad, then
  * the pool on one line, starting with the version mark. The pool keeps its names in the order dealt, which give its bout
- * order, its recorded scores with who lost a bout at a warning limit or by both and a bout's warnings, its withdrawals,
+ * order, its recorded scores with who lost a bout at a warning limit or by both, a bout's warnings and its doubles, its withdrawals,
  * and the settings the tournament fixes for its pools apart from simple mode. A bout on the scoreboard is not in it.
  */
 internal fun Pool.sharedText(letter: Char, mark: String): String {

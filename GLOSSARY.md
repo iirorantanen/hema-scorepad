@@ -285,11 +285,11 @@ Recording the score of the pool bout on the scoreboard and opening the first bou
 _Avoid_: Next match, continue
 
 **Pool table**:
-A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received and their difference, from the recorded scores that count only (see Withdrawal), its rows following the pool's table order: under Wins, ordered by wins, then points scored minus received, then points scored, then the order the names were entered. Under a custom table order each row also shows its table points. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A bout recorded after one fencer reached the warning limit is lost by that fencer and won by the other; where both did, it is lost by both. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
+A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received and their difference, from the recorded scores that count only (see Withdrawal), its rows following the pool's table order: under Wins, ordered by wins, then points scored minus received, then points scored, then the order the names were entered. Under a custom table order each row also shows its table points. Under a table order with "Fewest doubles", in a pool started with the doubles switch on, each row also counts the fencer's doubles: each recorded bout's one count of doubles, added to both its fencers. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A bout recorded after one fencer reached the warning limit is lost by that fencer and won by the other; where both did, it is lost by both. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
 _Avoid_: Standings, ranking (the ranking is across a tournament's pools), leaderboard
 
 **Table order**:
-The way a pool's table is ordered: the table points a win, a tie and a loss give, then up to three keys, then the order the names were entered. The built-in one is "Wins". A pool takes a copy of the chosen table order at its start, and each pool of a tournament the same copy.
+The way a pool's table is ordered: the table points a win, a tie and a loss give, then up to three keys, then the order the names were entered. The keys are "Wins", "Difference", "Points scored", "Fewest received", "Fewest losses", "Fewest doubles" and "Nothing". The built-in one is "Wins". A pool takes a copy of the chosen table order at its start, and each pool of a tournament the same copy.
 _Avoid_: Standings rules, tiebreakers, scoring system
 
 **Table points**:

@@ -139,7 +139,7 @@ private fun Tournament.eliminationFromText(text: String): Elimination {
     val (seedLines, scoreLines) = lines.drop(if (double) 2 else 1).partition { it.startsWith("seed ") }
     val seeds = seedLines.map { it.removePrefix("seed ") }
     require(seeds.size in ELIMINATION_SIZES && seeds.distinct() == seeds && names.containsAll(seeds))
-    val recorded = scoreLines.map { readScoreLine(it, lostWords.keys) }.associateBy { it.place }
+    val recorded = scoreLines.map { readScoreLine(it, lostWords.keys).also { line -> require(line.doubles == null) } }.associateBy { it.place }
     return eliminationOf(seeds, double).copy(
         scores = recorded.mapValues { it.value.score },
         onScoreboard = lines[0].takeIf { it != "-" }?.toInt(),
