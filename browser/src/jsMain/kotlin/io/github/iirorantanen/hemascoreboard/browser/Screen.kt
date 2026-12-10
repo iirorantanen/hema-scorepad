@@ -1,14 +1,36 @@
 package io.github.iirorantanen.hemascoreboard.browser
 
+import io.github.iirorantanen.hemascoreboard.bout.ADD_FENCER
+import io.github.iirorantanen.hemascoreboard.bout.ADD_HIT_VALUE
+import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_POOL
+import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET
+import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET_NAME
+import io.github.iirorantanen.hemascoreboard.bout.AboutText
+import io.github.iirorantanen.hemascoreboard.bout.BELOW_ZERO_NAME
+import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_NAME
+import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.CANCEL_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.CLICKER_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.CLOSE_POOL_NAME
+import io.github.iirorantanen.hemascoreboard.bout.CLOSE_RESULTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.COUNT_UP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.COUNT_UP_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
+import io.github.iirorantanen.hemascoreboard.bout.DELETE_ALL_RESULTS
+import io.github.iirorantanen.hemascoreboard.bout.DELETE_ALL_RESULTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.DELETE_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLES_COUNT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
+import io.github.iirorantanen.hemascoreboard.bout.EACH_HIT_COUNTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.EDIT_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.EDIT_NAMES_NAME
+import io.github.iirorantanen.hemascoreboard.bout.EDIT_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_NAME
@@ -18,7 +40,16 @@ import io.github.iirorantanen.hemascoreboard.bout.FORMAT_CHOICES
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
+import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.HAND_BACK
+import io.github.iirorantanen.hemascoreboard.bout.HAND_OVER
+import io.github.iirorantanen.hemascoreboard.bout.HIGHER_MINUS_LOWER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_WAY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
+import io.github.iirorantanen.hemascoreboard.bout.KEEP_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.KEEP_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.KEEP_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_EARLIER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_LATER_NAME
@@ -32,17 +63,44 @@ import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
+import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_NAME
+import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_QUESTION
+import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.NEW_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.NEW_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.NEXT_BOUT_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.NO_RESULTS
 import io.github.iirorantanen.hemascoreboard.bout.ONE_STEP_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.OPEN_POOL_NAME
+import io.github.iirorantanen.hemascoreboard.bout.OPEN_SETTINGS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.PAUSE_TIMER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.PAUSE_TIMER_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
+import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.POOL_TABLE_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.Question
 import io.github.iirorantanen.hemascoreboard.bout.QuestionText
+import io.github.iirorantanen.hemascoreboard.bout.RECORD_SCORE_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.RESULT_KEPT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.RULESET_NAME_FIELD
+import io.github.iirorantanen.hemascoreboard.bout.RULESET_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
+import io.github.iirorantanen.hemascoreboard.bout.SAVE_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.SAVE_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.SHARE_POINT_LOG_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SHOW_POINT_LOG_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SHOW_RESULTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION
+import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SWAP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
@@ -50,13 +108,18 @@ import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME_FIELD
 import io.github.iirorantanen.hemascoreboard.bout.TABLE_POINTS
+import io.github.iirorantanen.hemascoreboard.bout.TAKE_BACK
+import io.github.iirorantanen.hemascoreboard.bout.TEST_BUILD_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.THEN_BY_KEYS
 import io.github.iirorantanen.hemascoreboard.bout.THEN_BY_NAME
+import io.github.iirorantanen.hemascoreboard.bout.TIMER_DOWN_NAME
+import io.github.iirorantanen.hemascoreboard.bout.TIMER_UP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TableKey
 import io.github.iirorantanen.hemascoreboard.bout.TableOrder
 import io.github.iirorantanen.hemascoreboard.bout.TableOutcome
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
+import io.github.iirorantanen.hemascoreboard.bout.UNDO_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNINGS_COUNT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
@@ -67,12 +130,20 @@ import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_ACROSS_BOUTS_STE
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_CHOICE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WITHDRAW_FENCER
+import io.github.iirorantanen.hemascoreboard.bout.WITHDRAW_FENCER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WITHDRAW_NO_ONE
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.addSharedPoolName
 import io.github.iirorantanen.hemascoreboard.bout.canAdd
 import io.github.iirorantanen.hemascoreboard.bout.countTexts
+import io.github.iirorantanen.hemascoreboard.bout.deductName
+import io.github.iirorantanen.hemascoreboard.bout.deductText
+import io.github.iirorantanen.hemascoreboard.bout.deductedName
 import io.github.iirorantanen.hemascoreboard.bout.deleteDescription
-import io.github.iirorantanen.hemascoreboard.bout.deleteText
+import io.github.iirorantanen.hemascoreboard.bout.deleteResultsText
+import io.github.iirorantanen.hemascoreboard.bout.deleteScoreText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsName
@@ -80,48 +151,65 @@ import io.github.iirorantanen.hemascoreboard.bout.doublePointsStepName
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
 import io.github.iirorantanen.hemascoreboard.bout.editDescription
+import io.github.iirorantanen.hemascoreboard.bout.endPoolName
+import io.github.iirorantanen.hemascoreboard.bout.endPoolText
 import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.fencerFor
+import io.github.iirorantanen.hemascoreboard.bout.fencerNameFieldName
 import io.github.iirorantanen.hemascoreboard.bout.formatText
+import io.github.iirorantanen.hemascoreboard.bout.handBackName
+import io.github.iirorantanen.hemascoreboard.bout.handOverName
+import io.github.iirorantanen.hemascoreboard.bout.hitStepName
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeDescription
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreDescription
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
+import io.github.iirorantanen.hemascoreboard.bout.nameFieldName
 import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
 import io.github.iirorantanen.hemascoreboard.bout.newDescription
 import io.github.iirorantanen.hemascoreboard.bout.nextBoutName
+import io.github.iirorantanen.hemascoreboard.bout.notCountedDescription
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.placingText
+import io.github.iirorantanen.hemascoreboard.bout.pointLogTitle
 import io.github.iirorantanen.hemascoreboard.bout.points
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordScoreName
 import io.github.iirorantanen.hemascoreboard.bout.recordedText
+import io.github.iirorantanen.hemascoreboard.bout.removeFencerName
+import io.github.iirorantanen.hemascoreboard.bout.removeHitName
 import io.github.iirorantanen.hemascoreboard.bout.renameProblem
 import io.github.iirorantanen.hemascoreboard.bout.rowName
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.seededText
+import io.github.iirorantanen.hemascoreboard.bout.shareDescription
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.showsTablePoints
+import io.github.iirorantanen.hemascoreboard.bout.startPoolName
+import io.github.iirorantanen.hemascoreboard.bout.startPoolText
+import io.github.iirorantanen.hemascoreboard.bout.stepControlName
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepName
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedPoints
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
+import io.github.iirorantanen.hemascoreboard.bout.takeBackName
 import io.github.iirorantanen.hemascoreboard.bout.text
+import io.github.iirorantanen.hemascoreboard.bout.timerName
 import io.github.iirorantanen.hemascoreboard.bout.waitText
 import io.github.iirorantanen.hemascoreboard.bout.warningCostDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
@@ -270,10 +358,114 @@ private fun dialog(id: String) = (element(id) as HTMLDialogElement).also { dialo
 }
 
 /**
+ * Fills the elements index.html leaves empty with the fixed texts the Android app also shows or speaks, which come from
+ * the bout module (ADR 0026). A text that depends on the bout is filled where it is drawn.
+ */
+private fun fillTexts() {
+    fun text(id: String, text: String) {
+        element(id).textContent = text
+    }
+    fun name(id: String, name: String) = element(id).setAttribute("aria-label", name)
+    // The bout timer, the control bar and the point log.
+    name("timer-down", TIMER_DOWN_NAME)
+    name("timer-up", TIMER_UP_NAME)
+    text("last-exchange", LAST_EXCHANGE_NAME)
+    name("undo", UNDO_NAME)
+    name("log", SHOW_POINT_LOG_NAME)
+    name("swap", SWAP_NAME)
+    text("new-bout", NEW_BOUT_TEXT)
+    name("new-bout", NEW_BOUT_NAME)
+    text("next-bout", NEXT_BOUT_TEXT)
+    text("record-score", RECORD_SCORE_TEXT)
+    name("settings", OPEN_SETTINGS_NAME)
+    Fencer.entries.forEach { fencer ->
+        text("deduct-${fencer.id}", fencer.deductText)
+        name("deduct-${fencer.id}", fencer.deductName)
+    }
+    name("share-point-log", SHARE_POINT_LOG_NAME)
+    text("new-bout-title", NEW_BOUT_QUESTION.title)
+    text("new-bout-text", NEW_BOUT_QUESTION.body.orEmpty())
+    text("result-note", RESULT_KEPT_NOTE)
+    name("keep-bout", NEW_BOUT_QUESTION.cancel)
+    text("confirm-new-bout", NEW_BOUT_QUESTION.confirm)
+    name("confirm-new-bout", NEW_BOUT_QUESTION.confirmName)
+    // The settings.
+    text("simple-mode-name", SIMPLE_MODE_NAME)
+    text("simple-mode-note", SIMPLE_MODE_NOTE)
+    Fencer.entries.forEach { name("${it.id}-name", it.nameFieldName) }
+    text("ruleset-note", RULESET_NOTE)
+    text("new-ruleset", NEW_RULESET)
+    text("add-shared-ruleset", ADD_SHARED_RULESET.title)
+    name("add-shared-ruleset", ADD_SHARED_RULESET_NAME)
+    text("count-up-name", COUNT_UP_NAME)
+    text("count-up-note", COUNT_UP_NOTE)
+    name("results", SHOW_RESULTS_NAME)
+    name("pool", OPEN_POOL_NAME)
+    text("clicker-note", CLICKER_NOTE)
+    text("pause-name", PAUSE_TIMER_NAME)
+    text("pause-note", PAUSE_TIMER_NOTE)
+    // The release build has written its number here.
+    if (element("release").textContent.isNullOrEmpty()) text("release", TEST_BUILD_TEXT)
+    listOf("licences" to AboutText.LICENCES, "privacy" to AboutText.PRIVACY, "manual" to AboutText.MANUAL).forEach { (id, about) ->
+        name(id, about.showName)
+        name("close-$id", about.closeName)
+    }
+    // The settings and the ruleset editor both.
+    listOf("", "ruleset-").forEach { prefix ->
+        text("${prefix}bout-length-name", BOUT_LENGTH_NAME)
+        text("${prefix}point-cap-name", POINT_CAP_NAME)
+        text("${prefix}point-cap-hit-points", HIT_POINTS_NAME)
+    }
+    // The ruleset editor, Add shared ruleset and the question before a custom ruleset is deleted.
+    name("ruleset-name", RULESET_NAME_FIELD)
+    text("add-hit", ADD_HIT_VALUE)
+    text("higher-minus-lower-name", HIGHER_MINUS_LOWER_NAME)
+    text("each-hit-counts-name", EACH_HIT_COUNTS_NAME)
+    text("hit-points-name", HIT_POINTS_WAY_NAME)
+    text("ruleset-below-zero-name", BELOW_ZERO_NAME)
+    name("cancel-ruleset", CANCEL_RULESET)
+    name("save-ruleset", SAVE_RULESET)
+    name("keep-ruleset", KEEP_RULESET)
+    name("confirm-delete-ruleset", DELETE_RULESET)
+    listOf("ruleset" to ADD_SHARED_RULESET, "pool" to ADD_SHARED_POOL).forEach { (what, words) ->
+        text("shared-$what-title", words.title)
+        name("shared-$what-text", words.field)
+        name("cancel-shared-$what", words.cancel)
+        name("confirm-shared-$what", words.add)
+    }
+    // Results.
+    text("no-results", NO_RESULTS)
+    text("delete-all-results", DELETE_ALL_RESULTS)
+    name("delete-all-results", DELETE_ALL_RESULTS_NAME)
+    name("close-results", CLOSE_RESULTS_NAME)
+    // The pool, Edit names and the withdraw list.
+    text("add-fencer", ADD_FENCER)
+    text("pool-handed-over", HANDED_OVER_NOTE)
+    text("pool-table-heading", POOL_TABLE_HEADING)
+    text("start-elimination", START_ELIMINATION)
+    name("start-elimination", START_ELIMINATION_NAME)
+    text("edit-names", EDIT_NAMES)
+    name("edit-names", EDIT_NAMES_NAME)
+    text("withdraw-fencer", WITHDRAW_FENCER)
+    name("withdraw-fencer", WITHDRAW_FENCER_NAME)
+    text("hand-over", HAND_OVER)
+    text("take-back", TAKE_BACK)
+    text("hand-back", HAND_BACK)
+    text("add-shared-pool", ADD_SHARED_POOL.title)
+    name("close-pool", CLOSE_POOL_NAME)
+    text("edit-names-title", EDIT_NAMES)
+    name("keep-names", KEEP_NAMES)
+    name("save-names", SAVE_NAMES)
+    text("withdraw-title", WITHDRAW_FENCER)
+    name("withdraw-no-one", WITHDRAW_NO_ONE)
+}
+
+/**
  * Draws the bout the Scoreboard holds on the page in index.html, turns taps into referee actions, and passes on
  * elapsed time and the page becoming hidden. Holds no scoring rules.
  */
 fun showScreen(scoreboard: Scoreboard) {
+    fillTexts()
     // A reload loses only what a bout that has not begun leaves unstored: hits entered and an open dialog. The pool or tournament is stored.
     val switchRelease = switchReleaseWhen {
         !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null
@@ -309,7 +501,7 @@ fun showScreen(scoreboard: Scoreboard) {
             handle(RefereeAction.CorrectTimer(add))
             // The new reading is said after a step, and "Last exchange" with it, as the Android app's live regions say them.
             val bout = scoreboard.bout
-            announce("Bout timer ${bout.reading(bout.timeRemaining)}" + if (bout.inLastExchange) ", last exchange" else "")
+            announce(bout.timerName + if (bout.inLastExchange) ", last exchange" else "")
         }
     }
     element("undo").onclick = { handle(RefereeAction.Undo) }
@@ -465,7 +657,7 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
     val pool = scoreboard.pools.firstOrNull { it.onScoreboard != null }
     val hits = bout.settings.ruleset.hits
     // Under hit points a deduction takes a hit point.
-    val point = if (bout.settings.ruleset.hitPoints) "a hit point" else "a point"
+    val point = bout.settings.ruleset.deductedName
     Fencer.entries.forEach { fencer ->
         val score = scoreText(bout.score(fencer))
         val name = bout.names[fencer]
@@ -572,11 +764,11 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
     element("edit-ruleset").hidden = bout.nextSettings.ruleset !in bout.customRulesets
     element("share-ruleset").apply {
         hidden = bout.nextSettings.ruleset !in bout.customRulesets
-        setAttribute("aria-label", "Share the ruleset ${bout.nextSettings.ruleset.label} as text")
+        setAttribute("aria-label", bout.nextSettings.ruleset.shareDescription())
     }
     element("ruleset-copied").textContent = ""
     drawSetting("bout-length", bout.nextSettings.timerOn, bout.nextSettings.boutLength.reading())
-    drawSteps("bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
+    drawSteps("bout-length", BOUT_LENGTH_STEP_NAME, BOUT_LENGTH_STEP_TEXT)
     drawSetting("count-up", bout.nextSettings.countUpOn)
     // In simple mode the bout is under Points only, whatever the referee's own ruleset.
     drawPointCap("point-cap", bout.nextSettings.inEffect.ruleset.hitPoints, bout.nextSettings.pointCapOn, bout.nextSettings.pointCap)
@@ -638,18 +830,18 @@ private fun drawPointCap(id: String, hitPoints: Boolean, on: Boolean, value: Int
     drawSetting(id, on || hitPoints, value.toString())
     element("$id-row").hidden = hitPoints
     element("$id-hit-points").hidden = !hitPoints
-    drawSteps(id, if (hitPoints) "hit points" else "point cap", POINT_CAP_STEP_TEXT)
+    drawSteps(id, if (hitPoints) HIT_POINTS_STEP_NAME else POINT_CAP_STEP_NAME, POINT_CAP_STEP_TEXT)
 }
 
 /** The step controls of [id], which lower and raise the [name] by [step]. */
 private fun drawSteps(id: String, name: String, step: String) {
     element("$id-down").apply {
         textContent = "−$step"
-        setAttribute("aria-label", "Lower the $name by $step")
+        setAttribute("aria-label", stepControlName(name, step, up = false))
     }
     element("$id-up").apply {
         textContent = "+$step"
-        setAttribute("aria-label", "Raise the $name by $step")
+        setAttribute("aria-label", stepControlName(name, step, up = true))
     }
 }
 
@@ -677,7 +869,7 @@ private fun showRulesetEditor(scoreboard: Scoreboard, handle: (RefereeAction) ->
     fun open(ruleset: Ruleset, editing: Ruleset?) {
         replacing = editing
         name.value = ruleset.label
-        element("ruleset-editor-title").textContent = if (editing == null) "New ruleset" else "Edit ruleset"
+        element("ruleset-editor-title").textContent = if (editing == null) NEW_RULESET else EDIT_RULESET
         edit(ruleset)
         editor.showModal()
     }
@@ -758,11 +950,12 @@ private fun showResults(scoreboard: Scoreboard) {
     var asked: Result? = null
     fun ask(result: Result?) {
         asked = result
-        element("delete-result-title").textContent = if (result == null) "Delete all results?" else "Delete this result?"
-        element("keep-result").setAttribute("aria-label", if (result == null) "Keep the results" else "Keep the result")
+        val words = deleteResultsText(all = result == null)
+        element("delete-result-title").textContent = words.title
+        element("keep-result").setAttribute("aria-label", words.cancel)
         element("confirm-delete-result").apply {
-            textContent = if (result == null) "Delete all" else "Delete"
-            setAttribute("aria-label", if (result == null) "Delete all results" else "Delete the result")
+            textContent = words.confirm
+            setAttribute("aria-label", words.confirmName)
         }
         confirmation.showModal()
     }
@@ -790,7 +983,7 @@ private fun Element.appendNameField(idPrefix: String, index: Int, name: String, 
     }
     val field = appendElement("input") {
         id = "$idPrefix-$index"
-        setAttribute("aria-label", "Fencer ${index + 1}'s name")
+        setAttribute("aria-label", fencerNameFieldName(index))
         setAttribute("autocomplete", "off")
         setAttribute("autocapitalize", "words")
         setAttribute("spellcheck", "false")
@@ -885,7 +1078,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                 }
                 if (entered.size > FEWEST_IN_POOL) {
                     (appendElement("button") { textContent = "Remove" } as HTMLElement).apply {
-                        setAttribute("aria-label", "Remove fencer ${index + 1}")
+                        setAttribute("aria-label", removeFencerName(index))
                         onclick = {
                             entered.removeAt(index)
                             drawNames()
@@ -897,9 +1090,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         }
         element("add-fencer").hidden = entered.size >= MOST_IN_POOL * count
         element("start-pool").apply {
-            val started = if (count > 1) "tournament" else "pool"
-            textContent = "Start $started"
-            setAttribute("aria-label", "Start the $started")
+            textContent = startPoolText(count)
+            setAttribute("aria-label", startPoolName(count))
         }
         drawProblem()
         drawTableOrderEntry()
@@ -1022,8 +1214,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                                     textContent = bout.onScoreboardText()
                                 }
                                 if (scoreboard.canRecordScore || scoreboard.needsWinnerText() != null) {
-                                    (appendElement("button") { textContent = "Record score" } as HTMLButtonElement).apply {
-                                        setAttribute("aria-label", "Record the score of $against")
+                                    (appendElement("button") { textContent = RECORD_SCORE_TEXT } as HTMLButtonElement).apply {
+                                        setAttribute("aria-label", recordScoreName(against))
                                         disabled = !scoreboard.canRecordScore
                                         onclick = { ask(Question.RecordScore) }
                                     }
@@ -1062,7 +1254,6 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         val pools = scoreboard.pools
         val tournament = scoreboard.tournament
         val elimination = tournament?.elimination
-        val what = if (tournament != null) "tournament" else "pool"
         val shown = shown()
         val open = pools.getOrNull(shown)
         val showsElimination = tournament != null && shown == pools.size + 1
@@ -1070,7 +1261,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         // Beside End tournament it takes a pool handed back, until the elimination starts.
         element("add-shared-pool").apply {
             hidden = pools.isNotEmpty() && (tournament == null || elimination != null || showsElimination)
-            setAttribute("aria-label", if (tournament != null) "Add a pool handed back from another scoreboard" else "Add a pool shared from another scoreboard")
+            setAttribute("aria-label", addSharedPoolName(tournament != null))
         }
         element("pool-title").textContent = open?.letter?.let { "Pool $it" } ?: "Pool"
         val handedOver = open?.handedOver == true
@@ -1079,21 +1270,21 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         val letter = 'A' + shown
         element("hand-over").apply {
             hidden = open == null || tournament == null || elimination != null || handedOver
-            setAttribute("aria-label", "Hand Pool $letter to another scoreboard")
+            setAttribute("aria-label", handOverName(letter))
         }
         element("take-back").apply {
             hidden = !handedOver || elimination != null
-            setAttribute("aria-label", "Take back Pool $letter from the other scoreboard")
+            setAttribute("aria-label", takeBackName(letter))
         }
         // A shared pool added here is handed back beside End pool.
         element("hand-back").apply {
             hidden = open?.letter == null
-            setAttribute("aria-label", "Hand Pool ${open?.letter} back to the scoreboard that started the tournament")
+            setAttribute("aria-label", open?.letter?.let(::handBackName).orEmpty())
         }
         element("end-pool").apply {
             hidden = pools.isEmpty()
-            textContent = "End $what"
-            setAttribute("aria-label", "End the $what")
+            textContent = endPoolText(tournament != null)
+            setAttribute("aria-label", endPoolName(tournament != null))
         }
         element("pool-open").hidden = open == null
         // A fencer is renamed or withdrawn in the pool shown, until the elimination starts, unless it is with another scoreboard.
@@ -1160,7 +1351,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                             (if (opens) "Open the bout " else "") + against + recorded?.let { ", recorded $it" }.orEmpty() +
                                 if (deletes) ", hold to delete the recorded score" else ""
                         } else {
-                            "$against, not counted"
+                            open.notCountedDescription(place)
                         },
                     )
                     appendElement("span") {
@@ -1180,10 +1371,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                 val askDelete = {
                     val stored = scoreboard.pools.getOrNull(shown)?.takeIf { deletes && place in it.scores && it.counts(place) }
                     if (stored != null) {
-                        ask(
-                            QuestionText("Delete the recorded score?", stored.deleteText(place), "Keep the score", "Delete", "Delete the recorded score"),
-                            PoolAsked.DeleteScore(place, shown, stored.scores[place]),
-                        )
+                        ask(stored.deleteScoreText(place), PoolAsked.DeleteScore(place, shown, stored.scores[place]))
                     }
                 }
                 // A hold never also opens the bout.
@@ -1197,8 +1385,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                             textContent = bout.onScoreboardText()
                         }
                         if (scoreboard.canRecordScore) {
-                            (appendElement("button") { textContent = "Record score" } as HTMLElement).apply {
-                                setAttribute("aria-label", "Record the score of $against")
+                            (appendElement("button") { textContent = RECORD_SCORE_TEXT } as HTMLElement).apply {
+                                setAttribute("aria-label", recordScoreName(against))
                                 onclick = { ask(Question.RecordScore) }
                             }
                         }
@@ -1351,7 +1539,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     val sharedField = element("shared-pool-text") as HTMLTextAreaElement
     fun drawReading() {
         val reading = scoreboard.sharedPoolReading(sharedField.value)
-        element("shared-pool-line").textContent = if (sharedField.value.isBlank()) "Paste the text of a shared pool" else reading.line
+        element("shared-pool-line").textContent = if (sharedField.value.isBlank()) ADD_SHARED_POOL.prompt else reading.line
         (element("confirm-shared-pool") as HTMLButtonElement).disabled = !reading.canAdd
     }
     sharedField.oninput = { drawReading() }
@@ -1566,7 +1754,7 @@ private fun showSharedRulesets(scoreboard: Scoreboard, handle: (RefereeAction) -
     val field = element("shared-ruleset-text") as HTMLTextAreaElement
     fun drawReading() {
         val reading = scoreboard.bout.readSharedRuleset(field.value)
-        element("shared-ruleset-line").textContent = if (field.value.isBlank()) "Paste the text of a shared ruleset" else reading.line
+        element("shared-ruleset-line").textContent = if (field.value.isBlank()) ADD_SHARED_RULESET.prompt else reading.line
         (element("confirm-shared-ruleset") as HTMLButtonElement).disabled = reading !is SharedRulesetReading.Adds
     }
     field.oninput = { drawReading() }
@@ -1591,9 +1779,9 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
         if (hit != null) {
             val (value, lower, raise, remove) = (0..3).map { row.children.item(it) as HTMLElement }
             value.textContent = "Hit $hit"
-            lower.setAttribute("aria-label", "Lower the hit value $hit")
-            raise.setAttribute("aria-label", "Raise the hit value $hit")
-            remove.setAttribute("aria-label", "Remove the hit value $hit")
+            lower.setAttribute("aria-label", hitStepName(hit, up = false))
+            raise.setAttribute("aria-label", hitStepName(hit, up = true))
+            remove.setAttribute("aria-label", removeHitName(hit))
             remove.hidden = hits.size < 2
         }
     }
@@ -1632,9 +1820,9 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
         row.setAttribute("aria-label", draft.warningCostDescription(warning))
         value.textContent = draft.warningCostText(warning)
         lower.textContent = "−$ONE_STEP_TEXT"
-        lower.setAttribute("aria-label", "Lower the ${WARNING_COST_STEP_NAMES[warning]} by $ONE_STEP_TEXT")
+        lower.setAttribute("aria-label", stepControlName(WARNING_COST_STEP_NAMES[warning], ONE_STEP_TEXT, up = false))
         raise.textContent = "+$ONE_STEP_TEXT"
-        raise.setAttribute("aria-label", "Raise the ${WARNING_COST_STEP_NAMES[warning]} by $ONE_STEP_TEXT")
+        raise.setAttribute("aria-label", stepControlName(WARNING_COST_STEP_NAMES[warning], ONE_STEP_TEXT, up = true))
         (lower as HTMLButtonElement).disabled = draft.warningCosts[warning] == DOUBLE_POINTS.first
         (raise as HTMLButtonElement).disabled = draft.warningCosts[warning] == DOUBLE_POINTS.last
     }
@@ -1660,7 +1848,7 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     (element("ruleset-warning-limit-across-bouts-up") as HTMLButtonElement).disabled = draft.warningLimitAcrossBouts == WARNING_LIMITS.last
     element("ruleset-warnings-note").textContent = WARNINGS_COUNT_NOTE
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
-    drawSteps("ruleset-bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
+    drawSteps("ruleset-bout-length", BOUT_LENGTH_STEP_NAME, BOUT_LENGTH_STEP_TEXT)
     // Shown whatever the bout length's switch, as the ruleset keeps the time either way.
     element("ruleset-last-exchange-name").textContent = LAST_EXCHANGE_NAME
     element("ruleset-last-exchange-down").setAttribute("aria-label", LAST_EXCHANGE_LATER_NAME)
@@ -1688,7 +1876,7 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     (element("save-ruleset") as HTMLButtonElement).disabled = problem != null
     element("delete-ruleset").apply {
         hidden = replacing == null
-        setAttribute("aria-label", "Delete the ruleset ${replacing?.label}")
+        setAttribute("aria-label", replacing?.deleteDescription().orEmpty())
     }
 }
 
@@ -1702,7 +1890,7 @@ private fun drawTimer(bout: BoutState) {
         step.disabled = !bout.timerCanBeCorrected(add)
     }
     val reading = bout.reading(bout.timeRemaining)
-    val name = "Bout timer $reading" + (if (bout.inLastExchange) ", last exchange" else "") +
+    val name = bout.timerName + (if (bout.inLastExchange) ", last exchange" else "") +
         when {
             bout.timerRunning -> ", pause"
             bout.timerCanBeStarted -> ", start"
@@ -1725,7 +1913,7 @@ private fun drawTimer(bout: BoutState) {
 
 /** Every entry still standing, oldest first. */
 private fun drawPointLog(bout: BoutState) {
-    element("point-log-title").textContent = if (bout.log.isEmpty()) "No points yet" else "Point log"
+    element("point-log-title").textContent = bout.pointLogTitle
     // Where the browser has no share sheet, Share copies the text instead; with neither, there is no way to share.
     val navigator = window.navigator.asDynamic()
     element("share-point-log").hidden = bout.log.isEmpty() || (navigator.share == undefined && navigator.clipboard == undefined)

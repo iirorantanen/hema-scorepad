@@ -8,6 +8,111 @@ const val HANDED_OVER_NOTE = "With another scoreboard"
 /** The bout at [place] in the bout order, as its accessible names give it: "Anna against Bertil". */
 fun Pool.pairText(place: Int): String = order[place].let { "${it.getValue(Fencer.RED)} against ${it.getValue(Fencer.BLUE)}" }
 
+/** The bout at [place] in the bout order, as a screen reader names it while it does not [Pool.counts]: "Anna against Bertil, not counted". */
+fun Pool.notCountedDescription(place: Int): String = "${pairText(place)}, not counted"
+
+/** Pool in the settings, as a screen reader names it. */
+const val OPEN_POOL_NAME = "Open the pool"
+
+/** Close of the pool, as a screen reader names it. */
+const val CLOSE_POOL_NAME = "Close the pool"
+
+/** The heading of the pool table. */
+const val POOL_TABLE_HEADING = "Pool table"
+
+/** The control that adds a name field to a pool not yet started. */
+const val ADD_FENCER = "Add a fencer"
+
+/** Remove beside the name field of the fencer at [index], from 0, as a screen reader names it: "Remove fencer 4". */
+fun removeFencerName(index: Int): String = "Remove fencer ${index + 1}"
+
+/** The name field of the fencer at [index] of a pool, from 0, as a screen reader names it: "Fencer 4's name". */
+fun fencerNameFieldName(index: Int): String = "Fencer ${index + 1}'s name"
+
+internal fun poolWord(tournament: Boolean) = if (tournament) "tournament" else "pool"
+
+/** The control that starts the pool, or with more than one of [pools] the tournament: "Start pool", "Start tournament". */
+fun startPoolText(pools: Int): String = "Start ${poolWord(pools > 1)}"
+
+/** The same control, as a screen reader names it: "Start the pool", "Start the tournament". */
+fun startPoolName(pools: Int): String = "Start the ${poolWord(pools > 1)}"
+
+/** The control that ends the pool, or the [tournament]: "End pool", "End tournament". */
+fun endPoolText(tournament: Boolean): String = "End ${poolWord(tournament)}"
+
+/** The same control, as a screen reader names it: "End the pool", "End the tournament". */
+fun endPoolName(tournament: Boolean): String = "End the ${poolWord(tournament)}"
+
+/** Edit names, the control in the pool and the title of the dialog it opens. */
+const val EDIT_NAMES = "Edit names"
+
+/** Edit names' screen reader name in the pool. */
+const val EDIT_NAMES_NAME = "Edit the fencers' names"
+
+/** Cancel of Edit names, as a screen reader names it. */
+const val KEEP_NAMES = "Keep the names"
+
+/** Save of Edit names, as a screen reader names it. */
+const val SAVE_NAMES = "Save the names"
+
+/** Withdraw a fencer, the control in the pool and the title of the withdraw list. */
+const val WITHDRAW_FENCER = "Withdraw a fencer"
+
+/** Withdraw a fencer's screen reader name in the pool. */
+const val WITHDRAW_FENCER_NAME = "Withdraw a fencer or return one to the pool"
+
+/** Cancel of the withdraw list, as a screen reader names it. */
+const val WITHDRAW_NO_ONE = "Withdraw no one"
+
+/** The control that hands a pool of the tournament to another scoreboard. */
+const val HAND_OVER = "Hand over"
+
+/** Hand over, as a screen reader names it for Pool [letter]: "Hand Pool B to another scoreboard". */
+fun handOverName(letter: Char): String = "Hand Pool $letter to another scoreboard"
+
+/** The control that takes back a pool of the tournament that is with another scoreboard. */
+const val TAKE_BACK = "Take back"
+
+/** Take back, as a screen reader names it for Pool [letter]: "Take back Pool B from the other scoreboard". */
+fun takeBackName(letter: Char): String = "Take back Pool $letter from the other scoreboard"
+
+/** The control that hands a shared pool back to the scoreboard that started the tournament. */
+const val HAND_BACK = "Hand back"
+
+/** Hand back, as a screen reader names it for the shared Pool [letter]: "Hand Pool B back to the scoreboard that started the tournament". */
+fun handBackName(letter: Char): String = "Hand Pool $letter back to the scoreboard that started the tournament"
+
+/** Add shared pool, as a screen reader names it: "Add a pool shared from another scoreboard", or in a [tournament] "Add a pool handed back from another scoreboard". */
+fun addSharedPoolName(tournament: Boolean): String = "Add a pool ${if (tournament) "handed back" else "shared"} from another scoreboard"
+
+/** The screen reader name of the hold that asks before a recorded score is deleted, and of the question's Delete. */
+const val DELETE_SCORE_NAME = "Delete the recorded score"
+
+/** The question before the recorded score of the bout at [place] is deleted, with [deleteText] as its body. */
+fun Pool.deleteScoreText(place: Int): QuestionText = QuestionText("$DELETE_SCORE_NAME?", deleteText(place), "Keep the score", "Delete", DELETE_SCORE_NAME)
+
+/** Results in the settings, as a screen reader names it. */
+const val SHOW_RESULTS_NAME = "Show the results"
+
+/** Close of Results, as a screen reader names it. */
+const val CLOSE_RESULTS_NAME = "Close the results"
+
+/** The line Results shows with no result kept. */
+const val NO_RESULTS = "No results yet."
+
+/** Results' control that deletes every result. */
+const val DELETE_ALL_RESULTS = "Delete all"
+
+/** The same control, as a screen reader names it. */
+const val DELETE_ALL_RESULTS_NAME = "Delete all results"
+
+/** The question before one result is deleted, or [all] of them: "Delete this result?" or "Delete all results?". */
+fun deleteResultsText(all: Boolean): QuestionText = if (all) {
+    QuestionText("$DELETE_ALL_RESULTS_NAME?", null, "Keep the results", DELETE_ALL_RESULTS, DELETE_ALL_RESULTS_NAME)
+} else {
+    QuestionText("Delete this result?", null, "Keep the result", "Delete", "Delete the result")
+}
+
 /**
  * The recorded score of the bout at [place]: "4–2", or "4–2, lost by both" for a bout [Pool.lostByBoth], and for a bout
  * [Pool.lostBy] one fencer "4–2, lost by Anna", or "4–2, Anna disqualified" where the pool's warning limit disqualifies

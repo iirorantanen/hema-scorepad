@@ -431,6 +431,54 @@ internal fun warningCountText(count: Int): String = if (count == 1) "1 warning" 
 /** What the warning limit gives, as the ruleset editor's choice names it: "Loses the bout", or with [disqualifies] "Disqualified". */
 fun warningLimitChoiceText(disqualifies: Boolean): String = if (disqualifies) "Disqualified" else "Loses the bout"
 
+/** New ruleset in the settings, and the title of the ruleset editor for a new ruleset. */
+const val NEW_RULESET = "New ruleset"
+
+/** The title of the ruleset editor for an edit of a custom ruleset. */
+const val EDIT_RULESET = "Edit ruleset"
+
+/** The ruleset editor's name field, as a screen reader names it. */
+const val RULESET_NAME_FIELD = "The ruleset's name"
+
+/** The step of hit value [hit], [up] or down, as a screen reader names it: "Lower the hit value 3". */
+fun hitStepName(hit: Int, up: Boolean): String = "${if (up) "Raise" else "Lower"} the hit value $hit"
+
+/** Remove beside hit value [hit], as a screen reader names it: "Remove the hit value 3". */
+fun removeHitName(hit: Int): String = "Remove the hit value $hit"
+
+/** The control that adds a hit value. */
+const val ADD_HIT_VALUE = "Add a hit value"
+
+/** The ruleset editor's choice of [Way.HIGHER_MINUS_LOWER]. */
+const val HIGHER_MINUS_LOWER_NAME = "Higher hit minus lower"
+
+/** The ruleset editor's choice of [Way.EACH_HIT_COUNTS]. */
+const val EACH_HIT_COUNTS_NAME = "Each fencer's hit counts"
+
+/** The ruleset editor's choice of [Way.HIT_POINTS]. */
+const val HIT_POINTS_WAY_NAME = "Each hit takes hit points"
+
+/** The ruleset editor's switch of scores below 0. */
+const val BELOW_ZERO_NAME = "Scores go below 0"
+
+/** The ruleset editor's Cancel, as a screen reader names it. */
+const val CANCEL_RULESET = "Close the ruleset editor without saving"
+
+/** The ruleset editor's Save, as a screen reader names it. */
+const val SAVE_RULESET = "Save the ruleset"
+
+/** Cancel of the question before a custom ruleset is deleted, as a screen reader names it. */
+const val KEEP_RULESET = "Keep the ruleset"
+
+/** Delete of the question before a custom ruleset is deleted, as a screen reader names it. */
+const val DELETE_RULESET = "Delete the ruleset"
+
+/** "Delete the ruleset Club", as a screen reader names the editor's Delete. */
+fun Ruleset.deleteDescription(): String = "$DELETE_RULESET $label"
+
+/** "Share the ruleset Club as text", as a screen reader names Share in the settings. */
+fun Ruleset.shareDescription(): String = "Share the ruleset $label as text"
+
 /** The step of the double limit, the exchange limit, both warning limits and each warning cost, as their step controls show it: "1". */
 const val ONE_STEP_TEXT = "1"
 

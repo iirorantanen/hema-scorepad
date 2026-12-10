@@ -15,7 +15,9 @@
 <body>
 <!-- DeviceEffects.kt puts the class "flash" on both parts of a half or on main while a flash shows. Screen.kt puts the class of the theme shown on the body. -->
 <!-- Screen.kt fills in the scores, the zones, the bout timer, the accessible names of the halves and the bout timer, the point log
-     and the settings, and puts the halves in the order of the side arrangement. -->
+     and the settings, and puts the halves in the order of the side arrangement. Each text of two or more words that the
+     Android app also shows or speaks comes from the bout module (docs/adr/0026): its element here is empty, and Screen.kt
+     fills it when the script starts or when it draws. -->
 <main>
   <!-- In display order, top to bottom and left to right, so a screen reader and the Tab key meet them as they show: the
        warning controls either side of the double control, each half's score part, Confirm, then each half's zones. -->
@@ -40,23 +42,23 @@
   </div>
   <!-- The bout timer, with the steps that correct its reading either side of it, shown while it is paused. -->
   <div id="bout-timer">
-    <button id="timer-down" class="timer-step" aria-label="Take 5 seconds off the bout timer" hidden>−5</button>
-    <button id="timer"><span id="last-exchange" hidden>Last exchange</span><span></span></button>
-    <button id="timer-up" class="timer-step" aria-label="Add 5 seconds to the bout timer" hidden>+5</button>
+    <button id="timer-down" class="timer-step" hidden>−5</button>
+    <button id="timer"><span id="last-exchange" hidden></span><span></span></button>
+    <button id="timer-up" class="timer-step" hidden>+5</button>
   </div>
   <!-- A screen reader says what Screen.kt writes here. It reads the accessible name of the bout timer only on focus. -->
   <p id="announcement" aria-live="polite"></p>
   <div id="controls">
-    <button id="undo" aria-label="Undo the most recent entry">Undo</button>
-    <button id="log" aria-label="Show the point log">Log</button>
-    <button id="swap" aria-label="Swap sides">Swap</button>
-    <button id="new-bout" aria-label="Start a new bout">New bout</button>
+    <button id="undo">Undo</button>
+    <button id="log">Log</button>
+    <button id="swap">Swap</button>
+    <button id="new-bout"></button>
     <!-- While a pool or elimination bout that has begun is on the scoreboard and another bout has no recorded score. Screen.kt names it. -->
-    <button id="next-bout" hidden>Next bout</button>
+    <button id="next-bout" hidden></button>
     <!-- In Next bout's place while a pool or elimination bout that has begun is on the scoreboard and Next bout does not show. Screen.kt names it. -->
-    <button id="record-score" hidden>Record score</button>
+    <button id="record-score" hidden></button>
     <!-- A glyph, not the word, so five controls fit in one row, measured on 2026-11-30 at a 320px wide viewport at the default text size. The variation selector asks for the text glyph, not an emoji. -->
-    <button id="settings" aria-label="Open the settings">⚙&#xFE0E;</button>
+    <button id="settings">⚙&#xFE0E;</button>
   </div>
 </main>
 <dialog id="point-log" aria-labelledby="point-log-title">
@@ -65,28 +67,28 @@
     <ol id="points"></ol>
     <!-- A deduction without a hold, for a keyboard, a screen reader or a referee who cannot hold a touch. Red first, whatever the side arrangement. -->
     <div id="deduct" class="row">
-      <button id="deduct-red" aria-label="Deduct a point from Red">Deduct from Red</button>
-      <button id="deduct-blue" aria-label="Deduct a point from Blue">Deduct from Blue</button>
+      <button id="deduct-red"></button>
+      <button id="deduct-blue"></button>
     </div>
     <!-- Where the browser has no share sheet, Share copies the point log and Screen.kt says so here. Never hidden, so a
          screen reader announces the text. -->
     <p id="point-log-copied" class="note" role="status"></p>
     <!-- A phone without a back button, and a screen reader, need a control that closes the point log. -->
     <form method="dialog">
-      <button type="button" id="share-point-log" aria-label="Share the point log as text">Share</button>
+      <button type="button" id="share-point-log">Share</button>
       <button aria-label="Close the point log">Close</button>
     </form>
   </div>
 </dialog>
 <dialog id="new-bout-confirmation" aria-labelledby="new-bout-title">
   <div>
-    <h1 id="new-bout-title">Start a new bout?</h1>
-    <p>This clears the score, the point log, the bout timer and the fencers' names.</p>
+    <h1 id="new-bout-title"></h1>
+    <p id="new-bout-text"></p>
     <!-- Shown once the bout has begun. -->
-    <p id="result-note" hidden>The result is kept in Results.</p>
+    <p id="result-note" hidden></p>
     <form method="dialog">
-      <button aria-label="Keep the current bout">Cancel</button>
-      <button id="confirm-new-bout" aria-label="Clear the current bout">New bout</button>
+      <button id="keep-bout">Cancel</button>
+      <button id="confirm-new-bout"></button>
     </form>
   </div>
 </dialog>
@@ -95,14 +97,14 @@
     <!-- Opening the settings focuses the title, not the first name field: a phone's keyboard opens only when the referee taps a field. -->
     <h1 id="settings-title" tabindex="-1" autofocus>Settings</h1>
     <div class="scroll">
-      <label class="switch">Simple mode<input type="checkbox" role="switch" id="simple-mode-switch"></label>
-      <p class="note">Off shows every setting.</p>
+      <label class="switch"><span id="simple-mode-name"></span><input type="checkbox" role="switch" id="simple-mode-switch"></label>
+      <p class="note" id="simple-mode-note"></p>
       <!-- Simple mode hides each part marked "full": every setting but the bout length, the point cap and About. -->
       <div class="full">
         <p>Fencers</p>
         <!-- Screen.kt sets the most characters a name has. -->
-        <p><label for="red-name" class="red">Red</label><input id="red-name" dir="auto" lang="" aria-label="Red's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
-        <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" dir="auto" lang="" aria-label="Blue's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+        <p><label for="red-name" class="red">Red</label><input id="red-name" dir="auto" lang="" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+        <p><label for="blue-name" class="blue">Blue</label><input id="blue-name" dir="auto" lang="" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
       </div>
       <h2>Bout</h2>
       <!-- Screen.kt sets the note, when there is one, from the bout module. -->
@@ -111,13 +113,13 @@
         <p id="ruleset-label">Ruleset</p>
         <!-- Screen.kt puts a choice per ruleset here, the built-in ones first. -->
         <div id="rulesets" class="row wrap" role="radiogroup" aria-labelledby="ruleset-label"></div>
-        <p class="note">A ruleset sets its own bout length and point cap.</p>
+        <p class="note" id="ruleset-note"></p>
         <!-- The ruleset editor and Add shared ruleset open over the settings, as the licences do. Share and Edit show while a custom ruleset is chosen. -->
         <div class="row wrap">
           <button id="share-ruleset" hidden>Share</button>
           <button id="edit-ruleset" hidden>Edit</button>
-          <button id="new-ruleset">New ruleset</button>
-          <button id="add-shared-ruleset" aria-label="Add a ruleset shared from another device">Add shared ruleset</button>
+          <button id="new-ruleset"></button>
+          <button id="add-shared-ruleset"></button>
         </div>
         <!-- Where the browser has no share sheet, Share copies the shared ruleset and Screen.kt says so here. Never hidden while
              the ruleset choice shows, so a screen reader announces the text. -->
@@ -125,19 +127,19 @@
       </div>
       <!-- A setting with a switch: its name and the switch, then, while it is on, a step down, its value and a step up.
            Screen.kt writes the bout length's and the point cap's steps and their names from the bout module's. -->
-      <label class="switch">Bout length<input type="checkbox" role="switch" id="bout-length-switch"></label>
+      <label class="switch"><span id="bout-length-name"></span><input type="checkbox" role="switch" id="bout-length-switch"></label>
       <div id="bout-length-steps" class="row steps">
         <button id="bout-length-down"></button>
         <output id="bout-length-value"></output>
         <button id="bout-length-up"></button>
       </div>
       <div class="full">
-        <label class="switch">Count up<input type="checkbox" role="switch" id="count-up-switch"></label>
-        <p class="note">The bout timer counts up from 0:00, runs on past the bout length through the last exchange, and pauses when that exchange is entered.</p>
+        <label class="switch"><span id="count-up-name"></span><input type="checkbox" role="switch" id="count-up-switch"></label>
+        <p class="note" id="count-up-note"></p>
       </div>
-      <label class="switch" id="point-cap-row">Point cap<input type="checkbox" role="switch" id="point-cap-switch"></label>
+      <label class="switch" id="point-cap-row"><span id="point-cap-name"></span><input type="checkbox" role="switch" id="point-cap-switch"></label>
       <!-- In the point cap's place under a ruleset with hit points, which are always on, so with no switch. -->
-      <p id="point-cap-hit-points" hidden>Hit points</p>
+      <p id="point-cap-hit-points" hidden></p>
       <div id="point-cap-steps" class="row steps">
         <button id="point-cap-down"></button>
         <output id="point-cap-value"></output>
@@ -147,24 +149,24 @@
         <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
         <label class="switch">Warnings<input type="checkbox" role="switch" id="warnings-switch"></label>
         <!-- Results and the pool open over the settings, as the licences do. -->
-        <div><button id="results" aria-label="Show the results">Results</button></div>
-        <div><button id="pool" aria-label="Open the pool">Pool</button></div>
+        <div><button id="results">Results</button></div>
+        <div><button id="pool">Pool</button></div>
         <h2>Device</h2>
         <label class="switch">Flash<input type="checkbox" role="switch" id="flash-switch"></label>
         <label class="switch">Sound<input type="checkbox" role="switch" id="sound-switch"></label>
         <p id="no-vibration-note" class="note" hidden>This browser cannot vibrate. Switch on the flash to see each signal; the sound gives only the last exchange and the end of the bout.</p>
         <label class="switch">Clicker<input type="checkbox" role="switch" id="clicker-switch"></label>
-        <p class="note">Page Up and Page Down, or the arrow keys, score under a ruleset without hits.</p>
-        <label class="switch">Pause the bout timer<input type="checkbox" role="switch" id="pause-switch"></label>
-        <p class="note">Each point, hit, deduction, double and warning pauses the bout timer.</p>
+        <p class="note" id="clicker-note"></p>
+        <label class="switch"><span id="pause-name"></span><input type="checkbox" role="switch" id="pause-switch"></label>
+        <p class="note" id="pause-note"></p>
       </div>
       <h2>About</h2>
-      <!-- The release build writes the release number here (browser/build.gradle.kts). -->
-      <p class="note">Test build</p>
+      <!-- The release build writes the release number here (browser/build.gradle.kts). Left empty, Screen.kt says it is a test build. -->
+      <p class="note" id="release"></p>
       <div class="row">
-        <button id="licences" aria-label="Show the licences">Licences</button>
-        <button id="privacy" aria-label="Show the privacy text">Privacy</button>
-        <button id="manual" aria-label="Show the manual">Manual</button>
+        <button id="licences">Licences</button>
+        <button id="privacy">Privacy</button>
+        <button id="manual">Manual</button>
       </div>
     </div>
     <form method="dialog"><button aria-label="Close the settings">Close</button></form>
@@ -174,7 +176,7 @@
 <dialog id="ruleset-editor" aria-labelledby="ruleset-editor-title">
   <div>
     <h1 id="ruleset-editor-title" tabindex="-1" autofocus></h1>
-    <p><label for="ruleset-name">Name</label><input id="ruleset-name" dir="auto" lang="" aria-label="The ruleset's name" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+    <p><label for="ruleset-name">Name</label><input id="ruleset-name" dir="auto" lang="" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
     <div class="row wrap" role="radiogroup" aria-labelledby="enter-label">
       <span id="enter-label">Enter</span>
       <label class="choice"><input type="radio" name="enter" id="enter-points">Points</label>
@@ -184,11 +186,11 @@
     <div id="hit-0" class="row wrap"><span></span><button>−</button><button>+</button><button>Remove</button></div>
     <div id="hit-1" class="row wrap"><span></span><button>−</button><button>+</button><button>Remove</button></div>
     <div id="hit-2" class="row wrap"><span></span><button>−</button><button>+</button><button>Remove</button></div>
-    <div class="row wrap"><button id="add-hit">Add a hit value</button></div>
+    <div class="row wrap"><button id="add-hit"></button></div>
     <div id="ways" class="row wrap" role="radiogroup" aria-label="Way">
-      <label class="choice"><input type="radio" name="way" id="higher-minus-lower">Higher hit minus lower</label>
-      <label class="choice"><input type="radio" name="way" id="each-hit-counts">Each fencer's hit counts</label>
-      <label class="choice"><input type="radio" name="way" id="hit-points">Each hit takes hit points</label>
+      <label class="choice"><input type="radio" name="way" id="higher-minus-lower"><span id="higher-minus-lower-name"></span></label>
+      <label class="choice"><input type="radio" name="way" id="each-hit-counts"><span id="each-hit-counts-name"></span></label>
+      <label class="choice"><input type="radio" name="way" id="hit-points"><span id="hit-points-name"></span></label>
       <label class="choice"><input type="radio" name="way" id="lower-loses"><span id="lower-loses-name"></span></label>
     </div>
     <!-- The words of the rows from here to the warning note, and of Last exchange, come from the bout module. -->
@@ -242,7 +244,7 @@
       <button id="ruleset-warning-limit-across-bouts-up"></button>
     </div>
     <p class="note" id="ruleset-warnings-note"></p>
-    <label class="switch">Bout length<input type="checkbox" role="switch" id="ruleset-bout-length-switch"></label>
+    <label class="switch"><span id="ruleset-bout-length-name"></span><input type="checkbox" role="switch" id="ruleset-bout-length-switch"></label>
     <div id="ruleset-bout-length-steps" class="row steps">
       <button id="ruleset-bout-length-down"></button>
       <output id="ruleset-bout-length-value"></output>
@@ -254,15 +256,15 @@
       <output id="ruleset-last-exchange-value"></output>
       <button id="ruleset-last-exchange-up">+</button>
     </div>
-    <label class="switch" id="ruleset-point-cap-row">Point cap<input type="checkbox" role="switch" id="ruleset-point-cap-switch"></label>
-    <p id="ruleset-point-cap-hit-points" hidden>Hit points</p>
+    <label class="switch" id="ruleset-point-cap-row"><span id="ruleset-point-cap-name"></span><input type="checkbox" role="switch" id="ruleset-point-cap-switch"></label>
+    <p id="ruleset-point-cap-hit-points" hidden></p>
     <div id="ruleset-point-cap-steps" class="row steps">
       <button id="ruleset-point-cap-down"></button>
       <output id="ruleset-point-cap-value"></output>
       <button id="ruleset-point-cap-up"></button>
     </div>
     <!-- Hidden under hit points, which stop at 0. -->
-    <label class="switch" id="ruleset-below-zero-row">Scores go below 0<input type="checkbox" role="switch" id="ruleset-below-zero-switch"></label>
+    <label class="switch" id="ruleset-below-zero-row"><span id="ruleset-below-zero-name"></span><input type="checkbox" role="switch" id="ruleset-below-zero-switch"></label>
     <!-- Shown only while scores go below 0; its words come from the bout module. -->
     <div id="ruleset-losing-score">
       <label class="switch"><span id="ruleset-losing-score-name"></span><input type="checkbox" role="switch" id="ruleset-losing-score-switch"></label>
@@ -275,21 +277,21 @@
     <!-- Why Save is unavailable, while it is. -->
     <p id="ruleset-problem" class="note"></p>
     <form method="dialog">
-      <button aria-label="Close the ruleset editor without saving">Cancel</button>
+      <button id="cancel-ruleset">Cancel</button>
       <button type="button" id="delete-ruleset">Delete</button>
-      <button id="save-ruleset" aria-label="Save the ruleset">Save</button>
+      <button id="save-ruleset">Save</button>
     </form>
   </div>
 </dialog>
 <!-- Opens over the settings. Screen.kt shows what the pasted text reads as, and makes Add available while it is a ruleset to add. -->
 <dialog id="shared-ruleset-dialog" aria-labelledby="shared-ruleset-title">
   <div>
-    <h1 id="shared-ruleset-title" tabindex="-1" autofocus>Add shared ruleset</h1>
-    <textarea id="shared-ruleset-text" rows="4" aria-label="The shared ruleset" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <h1 id="shared-ruleset-title" tabindex="-1" autofocus></h1>
+    <textarea id="shared-ruleset-text" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
     <p id="shared-ruleset-line" class="note" role="status"></p>
     <form method="dialog">
-      <button aria-label="Close without adding a ruleset">Cancel</button>
-      <button id="confirm-shared-ruleset" aria-label="Add the ruleset">Add</button>
+      <button id="cancel-shared-ruleset">Cancel</button>
+      <button id="confirm-shared-ruleset">Add</button>
     </form>
   </div>
 </dialog>
@@ -298,8 +300,8 @@
   <div>
     <h1 id="delete-ruleset-title"></h1>
     <form method="dialog">
-      <button aria-label="Keep the ruleset">Cancel</button>
-      <button id="confirm-delete-ruleset" aria-label="Delete the ruleset">Delete</button>
+      <button id="keep-ruleset">Cancel</button>
+      <button id="confirm-delete-ruleset">Delete</button>
     </form>
   </div>
 </dialog>
@@ -308,11 +310,11 @@
 <dialog id="results-dialog" aria-labelledby="results-title">
   <div>
     <h1 id="results-title" tabindex="-1" autofocus>Results</h1>
-    <p id="no-results">No results yet.</p>
+    <p id="no-results"></p>
     <ol id="result-list" class="scroll"></ol>
     <form method="dialog">
-      <button type="button" id="delete-all-results" aria-label="Delete all results">Delete all</button>
-      <button aria-label="Close the results">Close</button>
+      <button type="button" id="delete-all-results"></button>
+      <button id="close-results">Close</button>
     </form>
   </div>
 </dialog>
@@ -349,15 +351,15 @@
           </div>
         </div>
         <div id="pool-names"></div>
-        <div><button id="add-fencer" aria-label="Add a fencer">Add a fencer</button></div>
+        <div><button id="add-fencer"></button></div>
         <!-- Why Start pool is unavailable, while it is. -->
         <p id="pool-problem" class="note"></p>
       </div>
       <div id="pool-open">
-        <p id="pool-handed-over" hidden>With another scoreboard</p>
+        <p id="pool-handed-over" hidden></p>
         <h2>Bouts</h2>
         <ol id="pool-bouts"></ol>
-        <h2>Pool table</h2>
+        <h2 id="pool-table-heading"></h2>
         <table id="pool-table">
           <!-- TP, table points, shows only under a custom table order. -->
           <thead><tr><th aria-label="fencer"></th><th id="table-points-head" aria-label="table points" hidden>TP</th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th><th aria-label="difference">±</th><th id="doubles-head" aria-label="doubles" hidden>D</th></tr></thead>
@@ -388,22 +390,22 @@
           <!-- The label of the choice of the elimination's format. Screen.kt words it and its choices. -->
           <p id="format-label"></p>
           <div id="format" class="row wrap" role="radiogroup" aria-labelledby="format-label"></div>
-          <div><button type="button" id="start-elimination" aria-label="Start the elimination">Start elimination</button></div>
+          <div><button type="button" id="start-elimination"></button></div>
         </div>
         <div id="elimination-rounds"></div>
       </div>
     </div>
     <p id="pool-copied" class="note" role="status"></p>
     <form method="dialog">
-      <button type="button" id="start-pool" aria-label="Start the pool">Start pool</button>
-      <button type="button" id="edit-names" aria-label="Edit the fencers' names">Edit names</button>
-      <button type="button" id="withdraw-fencer" aria-label="Withdraw a fencer or return one to the pool">Withdraw a fencer</button>
-      <button type="button" id="hand-over">Hand over</button>
-      <button type="button" id="take-back">Take back</button>
-      <button type="button" id="hand-back">Hand back</button>
-      <button type="button" id="add-shared-pool">Add shared pool</button>
-      <button type="button" id="end-pool" aria-label="End the pool">End pool</button>
-      <button aria-label="Close the pool">Close</button>
+      <button type="button" id="start-pool"></button>
+      <button type="button" id="edit-names"></button>
+      <button type="button" id="withdraw-fencer"></button>
+      <button type="button" id="hand-over"></button>
+      <button type="button" id="take-back"></button>
+      <button type="button" id="hand-back"></button>
+      <button type="button" id="add-shared-pool"></button>
+      <button type="button" id="end-pool"></button>
+      <button id="close-pool">Close</button>
     </form>
   </div>
 </dialog>
@@ -444,35 +446,35 @@
 <!-- Opens over the pool with no pool open, or in a tournament until the elimination starts. Screen.kt shows what the pasted text reads as, and makes Add available while it is a pool to add or one of the tournament handed back. -->
 <dialog id="shared-pool-dialog" aria-labelledby="shared-pool-title">
   <div>
-    <h1 id="shared-pool-title" tabindex="-1" autofocus>Add shared pool</h1>
-    <textarea id="shared-pool-text" rows="4" aria-label="The shared pool" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <h1 id="shared-pool-title" tabindex="-1" autofocus></h1>
+    <textarea id="shared-pool-text" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
     <p id="shared-pool-line" class="note" role="status"></p>
     <form method="dialog">
-      <button aria-label="Close without adding a pool">Cancel</button>
-      <button id="confirm-shared-pool" aria-label="Add the pool">Add</button>
+      <button id="cancel-shared-pool">Cancel</button>
+      <button id="confirm-shared-pool">Add</button>
     </form>
   </div>
 </dialog>
 <!-- Opens over the pool. Screen.kt fills it with a name field per fencer of the pool shown, in the order entered. -->
 <dialog id="edit-names-dialog" aria-labelledby="edit-names-title">
   <div>
-    <h1 id="edit-names-title">Edit names</h1>
+    <h1 id="edit-names-title"></h1>
     <div id="edit-names-list" class="scroll"></div>
     <!-- Why Save is unavailable, while it is. -->
     <p id="edit-names-problem" class="note"></p>
     <form method="dialog">
-      <button aria-label="Keep the names">Cancel</button>
-      <button type="button" id="save-names" aria-label="Save the names">Save</button>
+      <button id="keep-names">Cancel</button>
+      <button type="button" id="save-names">Save</button>
     </form>
   </div>
 </dialog>
 <!-- Opens over the pool. Screen.kt fills it with a control per fencer: each still in, to withdraw, and each withdrawn, to return. -->
 <dialog id="withdraw-dialog" aria-labelledby="withdraw-title">
   <div>
-    <h1 id="withdraw-title">Withdraw a fencer</h1>
+    <h1 id="withdraw-title"></h1>
     <div id="withdraw-list"></div>
     <form method="dialog">
-      <button aria-label="Withdraw no one">Cancel</button>
+      <button id="withdraw-no-one">Cancel</button>
     </form>
   </div>
 </dialog>
@@ -495,7 +497,7 @@
     <pre id="licences-text" tabindex="0">
 @licences@
 </pre>
-    <form method="dialog"><button aria-label="Close the licences">Close</button></form>
+    <form method="dialog"><button id="close-licences">Close</button></form>
   </div>
 </dialog>
 <!-- Opens over the settings, as the licences do. -->
@@ -506,7 +508,7 @@
     <pre id="privacy-text" tabindex="0">
 @privacy@
 </pre>
-    <form method="dialog"><button aria-label="Close the privacy text">Close</button></form>
+    <form method="dialog"><button id="close-privacy">Close</button></form>
   </div>
 </dialog>
 <!-- Opens over the settings, as the licences do. -->
@@ -517,7 +519,7 @@
     <pre id="manual-text" tabindex="0">
 @manual@
 </pre>
-    <form method="dialog"><button aria-label="Close the manual">Close</button></form>
+    <form method="dialog"><button id="close-manual">Close</button></form>
   </div>
 </dialog>
 </body>

@@ -113,7 +113,7 @@ A line named as run in part has code no test reaches, most often one side of a b
 ./gradlew :bout:koverHtmlReport
 ```
 
-Compare the words the Android app, the browser version and the bout module each write. A text of two or more words that both versions show or speak comes from the bout module ([ADR 0026](docs/adr/0026-words-both-versions-share-come-from-the-bout-module.md)), and the check fails, naming the text and each file and line, when more than one of the three writes it. [`scripts/ui-words-baseline.txt`](scripts/ui-words-baseline.txt) lists the texts that more than one of the three wrote when the check was added: they pass, and a change that moves one into the bout module deletes its line.
+Compare the words the Android app, the browser version and the bout module each write. A text of two or more words that both versions show or speak comes from the bout module ([ADR 0026](docs/adr/0026-words-both-versions-share-come-from-the-bout-module.md)), and the check fails, naming the text and each file and line, when more than one of the three writes it.
 
 ```bash
 python3 scripts/ui-words.py
