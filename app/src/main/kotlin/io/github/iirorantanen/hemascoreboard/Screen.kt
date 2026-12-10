@@ -130,6 +130,7 @@ import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
@@ -187,6 +188,7 @@ import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
+import io.github.iirorantanen.hemascoreboard.bout.formatText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.label
@@ -365,6 +367,8 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var poolCount by rememberSaveable { mutableStateOf(1) }
     // The count going on to the elimination, 8 at first, here for the same reason.
     var goingOn by rememberSaveable { mutableStateOf(8) }
+    // The elimination's format, single at first, here for the same reason.
+    var doubleElimination by rememberSaveable { mutableStateOf(false) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     var judgeABout by rememberSaveable { mutableStateOf(false) }
@@ -475,7 +479,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
             // A bout opened from the pool shows on the scoreboard.
-            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, poolCount, { poolCount = it }, goingOn, { goingOn = it }, volumeButtonsScore, onOpened = {
+            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, poolCount, { poolCount = it }, goingOn, { goingOn = it }, doubleElimination, { doubleElimination = it }, volumeButtonsScore, onOpened = {
                 showPool = false
                 showSettings = false
             }) { showPool = false }
@@ -1010,7 +1014,7 @@ private val questionSaver = Saver<Question?, String>(
             Question.NextBout -> "NextBout"
             is Question.Withdraw -> "Withdraw ${question.name}"
             is Question.Return -> "Return ${question.name}"
-            is Question.StartElimination -> "StartElimination ${question.count}"
+            is Question.StartElimination -> "StartElimination ${question.count}" + " double".takeIf { question.double }.orEmpty()
         }
     },
     restore = { saved ->
@@ -1019,7 +1023,7 @@ private val questionSaver = Saver<Question?, String>(
             saved == "RecordScore" -> Question.RecordScore
             saved == "NextBout" -> Question.NextBout
             saved.startsWith("Withdraw ") -> Question.Withdraw(saved.removePrefix("Withdraw "))
-            saved.startsWith("StartElimination ") -> Question.StartElimination(saved.removePrefix("StartElimination ").toInt())
+            saved.startsWith("StartElimination ") -> saved.split(' ').let { Question.StartElimination(it[1].toInt(), double = it.getOrNull(2) == "double") }
             else -> Question.Return(saved.removePrefix("Return "))
         }
     },
@@ -1038,7 +1042,7 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * action, asks before deleting that score. With a tournament open, a choice of Pool A, Pool B, … and
  * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool, with
  * Add shared pool beside it until the elimination starts. A shared pool added here has Hand back beside End pool.
- * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on and Start elimination, or once
+ * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
  * Only the names, the bout order and the tables scroll, so Close stays in reach.
  */
@@ -1052,6 +1056,8 @@ private fun PoolDialog(
     onCount: (Int) -> Unit,
     goingOn: Int,
     onGoingOn: (Int) -> Unit,
+    double: Boolean,
+    onDouble: (Boolean) -> Unit,
     volumeButtonsScore: Boolean,
     onOpened: () -> Unit,
     onDismiss: () -> Unit,
@@ -1209,7 +1215,11 @@ private fun PoolDialog(
                         FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                             goingOnChoices.forEach { Choice("$it", selected = it == going, description = "$it fencers going on") { onGoingOn(it) } }
                         }
-                        Control("Start elimination", "Start the elimination") { question = Question.StartElimination(going) }
+                        BasicText(text = FORMAT_LABEL, modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                        FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+                            listOf(false, true).forEach { Choice(formatText(it), selected = it == double) { onDouble(it) } }
+                        }
+                        Control("Start elimination", "Start the elimination") { question = Question.StartElimination(going, double) }
                     }
                 } else if (showsElimination && elimination != null) {
                     elimination.rounds.forEach { round ->

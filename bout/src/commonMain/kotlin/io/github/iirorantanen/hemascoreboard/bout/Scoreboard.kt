@@ -102,7 +102,7 @@ class Scoreboard(
     private fun otherBoutsWarnings(pools: List<Pool>, elimination: Elimination?, names: Map<Fencer, String>): Map<Fencer, Int> {
         eliminationOnScoreboard?.let { place ->
             if (elimination == null) return emptyMap()
-            return elimination.seeds.indices.firstOrNull { it == place && elimination.bout(it) == names }?.let(elimination::otherBoutsWarnings).orEmpty()
+            return elimination.places.firstOrNull { it == place && elimination.bout(it) == names && elimination.opens(it) }?.let(elimination::otherBoutsWarnings).orEmpty()
         }
         val (index, place) = onScoreboard ?: return emptyMap()
         val pool = pools.getOrNull(index)?.takeIf { place < it.order.size && it.counts(place) } ?: return emptyMap()
@@ -131,8 +131,11 @@ class Scoreboard(
         onScoreboard = pools.takeIf { it.any { pool -> pool.onScoreboard != null } }?.let {
             pools.indices.firstNotNullOfOrNull { index -> pools[index].order.indexOf(bout.names).takeIf { it >= 0 }?.let { index to it } }
         }
+        // The stored place first: a double elimination can pair the same two again, as its final's second bout does.
+        // shortcut: a tab reloaded on a bout another tab's recording left plain takes the stored place when its pair is the
+        // same; store the place with the bout if tabs that fence rematches side by side come up.
         eliminationOnScoreboard = stored?.elimination?.takeIf { it.onScoreboard != null }?.let { elimination ->
-            elimination.seeds.indices.firstOrNull { elimination.bout(it) == bout.names }
+            (listOfNotNull(elimination.onScoreboard) + elimination.places).firstOrNull { elimination.bout(it) == bout.names && elimination.opens(it) }
         }
         // The first read of the bout came before its pool or elimination bout was known.
         bout = bout.copy(otherBoutsWarnings = otherBoutsWarnings(pools, stored?.elimination, bout.names))
@@ -170,7 +173,7 @@ class Scoreboard(
                 pools = own(open.pools, eliminating = open.elimination != null),
                 elimination = open.elimination?.let { elimination ->
                     // A bout whose next round another tab recorded no longer records, as it no longer opens.
-                    val own = elimination.seeds.indices.firstOrNull { it == eliminationOnScoreboard && elimination.bout(it) == bout.names && elimination.opens(it) }
+                    val own = elimination.places.firstOrNull { it == eliminationOnScoreboard && elimination.bout(it) == bout.names && elimination.opens(it) }
                     elimination.copy(
                         onScoreboard = own,
                         scoreboardWarnings = if (own != null && bout.settings.warningsOn) bout.names.entries.associate { (fencer, name) -> name to bout.warnings(fencer) } else emptyMap(),
@@ -427,14 +430,14 @@ class Scoreboard(
     }
 
     /**
-     * Starts the elimination of the top [count] of the tournament's ranking, while [Tournament.canStartElimination]. From
+     * Starts the elimination of the top [count] of the tournament's ranking, a [double] one where asked, while [Tournament.canStartElimination]. From
      * then on the pools' bouts neither open nor record, and no fencer is withdrawn or returned.
      */
-    internal fun startElimination(count: Int) {
+    internal fun startElimination(count: Int, double: Boolean = false) {
         val open = tournament?.takeIf { it.canStartElimination(count) } ?: return
         // The pools as stored, so each fencer's pool count is their recorded bouts' alone.
         val pools = open.copy(pools = open.pools.map { it.copy(onScoreboard = null, scoreboardWarnings = emptyMap()) })
-        keepTournament(pools.copy(elimination = pools.eliminationOf(count)))
+        keepTournament(pools.copy(elimination = pools.eliminationOf(count, double)))
     }
 
     /**
@@ -575,14 +578,18 @@ class Scoreboard(
      * has begun: the first bout of that pool, other than it, with no recorded score and that [Pool.counts]; with none, in
      * a tournament, the first such bout of the first other pool, from Pool A, that has one and is not with another
      * scoreboard. Once this scoreboard's elimination bout on the scoreboard has begun: the first bout of the elimination,
-     * round by round, then the bronze match, then the final, whose two fencers are known once that bout is recorded and
+     * round by round, then the bronze match, then the final, or in a double elimination each unbeaten round and then the
+     * second-chance rounds it feeds, then the second-chance final, the final and its second bout while it is needed
+     * ([Elimination.places]), whose two fencers are known once that bout is recorded and
      * that has no recorded score. Who wins does not change which bout it is, so it is known also while [needsWinner], when
-     * Next bout shows unavailable.
+     * Next bout shows unavailable; only on a double elimination's final, whose second bout comes next while the fencer
+     * from the second chance would win it, and on equal scores while that fencer is on Blue.
      */
     val nextBoutAt: NextBoutAt?
         get() {
-            // The first bout with no recorded score has both fencers known: the bouts that feed it come before it and are recorded.
-            eliminationRecorded?.let { after -> return after.seeds.indices.firstOrNull { it !in after.scores }?.let(NextBoutAt::InElimination) }
+            // The first bout with no recorded score has both fencers known: the bouts that feed it come before it and are
+            // recorded. Only the final's second bout, while not needed, has none.
+            eliminationRecorded?.let { after -> return after.places.firstOrNull { it !in after.scores && after.bout(it) != null }?.let(NextBoutAt::InElimination) }
             val index = pools.indexOfFirst { it.onScoreboard != null }.takeIf { it >= 0 && bout.begun } ?: return null
             return nextFrom(index, pools[index].onScoreboard)?.let { (pool, place) -> NextBoutAt.InPool(pool, place) }
         }
@@ -618,7 +625,7 @@ class Scoreboard(
             Question.NextBout -> nextBout()
             is Question.Withdraw -> if (withdrawalAsked == question.name) answerWithdrawal(true) else withdraw(question.name)
             is Question.Return -> returnToPool(question.name)
-            is Question.StartElimination -> startElimination(question.count)
+            is Question.StartElimination -> startElimination(question.count, question.double)
         }
         return bout
     }
