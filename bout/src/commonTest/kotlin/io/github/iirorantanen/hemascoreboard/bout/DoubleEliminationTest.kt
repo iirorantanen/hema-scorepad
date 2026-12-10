@@ -133,6 +133,13 @@ class DoubleEliminationTest {
         scoreboard.award(Fencer.RED, 1)
         assertNull(scoreboard.nextBoutAt)
         assertTrue(scoreboard.recordScoreInControlBar)
+        // Led by the fencer from the second chance, Next bout opens the second bout; undone, Record score shows again.
+        scoreboard.award(Fencer.BLUE, 2)
+        assertEquals(NextBoutAt.InElimination(final + 1), scoreboard.nextBoutAt)
+        assertFalse(scoreboard.recordScoreInControlBar)
+        repeat(2) { scoreboard.handle(RefereeAction.Undo) }
+        assertNull(scoreboard.nextBoutAt)
+        assertTrue(scoreboard.recordScoreInControlBar)
 
         scoreboard.fence(final, red = 0, blue = 1)
 
@@ -247,7 +254,7 @@ class DoubleEliminationTest {
 
     @Test
     fun `Format offers Single and Double, and Start elimination's question names the double elimination, the single one's as before`() {
-        assertEquals(listOf("Single", "Double"), listOf(false, true).map(::formatText))
+        assertEquals(listOf("Single", "Double"), FORMAT_CHOICES.map(::formatText))
         val scoreboard = Scoreboard(InMemoryBoutStore()) {}.apply {
             startPool((1..6).map { "Fencer $it" }, pools = 2)
             tournament!!.pools.forEachIndexed { pool, it ->

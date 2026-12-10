@@ -130,6 +130,7 @@ import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.FORMAT_CHOICES
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
@@ -368,7 +369,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     // The count going on to the elimination, 8 at first, here for the same reason.
     var goingOn by rememberSaveable { mutableStateOf(8) }
     // The elimination's format, single at first, here for the same reason.
-    var doubleElimination by rememberSaveable { mutableStateOf(false) }
+    var doubleElimination by rememberSaveable { mutableStateOf(FORMAT_CHOICES.first()) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     var judgeABout by rememberSaveable { mutableStateOf(false) }
@@ -1217,7 +1218,7 @@ private fun PoolDialog(
                         }
                         BasicText(text = FORMAT_LABEL, modifier = Modifier.padding(top = 12.dp), style = dialogText)
                         FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
-                            listOf(false, true).forEach { Choice(formatText(it), selected = it == double) { onDouble(it) } }
+                            FORMAT_CHOICES.forEach { Choice(formatText(it), selected = it == double) { onDouble(it) } }
                         }
                         Control("Start elimination", "Start the elimination") { question = Question.StartElimination(going, double) }
                     }
