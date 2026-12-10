@@ -17,9 +17,15 @@ class WarningLimitInEliminationTest {
 
     /**
      * A scoreboard whose tournament under [ruleset] has every pool bout recorded, won 1–0 on Red, Anna with [annaWarnings]
-     * in her first pool bout, and the elimination of 4 started; warnings on unless [warningsOn] is false.
+     * in her first pool bout, and the elimination of 4 started, a double one where [double]; warnings on unless [warningsOn] is false.
      */
-    private fun elimination(ruleset: Ruleset = across, annaWarnings: Int = 2, warningsOn: Boolean = true, store: InMemoryBoutStore = InMemoryBoutStore()): Board {
+    private fun elimination(
+        ruleset: Ruleset = across,
+        annaWarnings: Int = 2,
+        warningsOn: Boolean = true,
+        store: InMemoryBoutStore = InMemoryBoutStore(),
+        double: Boolean = false,
+    ): Board {
         val signals = mutableListOf<Signal>()
         val announced = mutableListOf<String>()
         val scoreboard = Scoreboard(store, announce = { announced += it }) { signals += it }.apply {
@@ -38,7 +44,7 @@ class WarningLimitInEliminationTest {
             }
             handle(RefereeAction.ChangeSettings(bout.nextSettings.copy(warningsOn = warningsOn)))
             handle(RefereeAction.NewBout)
-            startElimination(4)
+            startElimination(4, double)
         }
         return Board(scoreboard, signals, announced, store)
     }
@@ -356,5 +362,19 @@ class WarningLimitInEliminationTest {
         ).forEach { unreadable ->
             assertNull(Scoreboard(InMemoryBoutStore(store.text, null, unreadable)) {}.tournament, unreadable)
         }
+    }
+
+    @Test
+    fun `in a double elimination a fencer's warnings count across every bout of theirs, the second chance's among them`() {
+        val scoreboard = elimination(annaWarnings = 0, double = true).scoreboard
+        // Semifinals at 0 and 1, Second chance 1 at 2, the unbeaten final at 3, the second-chance final at 4, the final at 5.
+        scoreboard.fence(0, points = mapOf("David" to 1), warnings = mapOf("Anna" to 1))
+        scoreboard.fence(1, points = mapOf("Bertil" to 1))
+        scoreboard.fence(2, points = mapOf("Anna" to 1))
+        scoreboard.fence(3, points = mapOf("Bertil" to 1))
+        scoreboard.fence(4, points = mapOf("Anna" to 1), warnings = mapOf("Anna" to 1))
+
+        assertEquals(mapOf(Fencer.RED to "Anna", Fencer.BLUE to "Bertil"), scoreboard.elimination.bout(5))
+        assertEquals("Anna (1), 2 warnings", scoreboard.elimination.seededText("Anna", 5))
     }
 }

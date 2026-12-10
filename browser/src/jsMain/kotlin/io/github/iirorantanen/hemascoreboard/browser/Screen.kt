@@ -9,6 +9,7 @@ import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
@@ -64,6 +65,7 @@ import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.fencerFor
+import io.github.iirorantanen.hemascoreboard.bout.formatText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
@@ -792,6 +794,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     var count = 1
     // The count going on chosen, 8 at first, or 4 where 8 is not offered.
     var goingOn = 8
+    // The elimination's format, single at first.
+    var double = false
     // The pool shown, the count of pools for the ranking, or one more for the elimination.
     var chosen = 0
     fun shown() = if (scoreboard.tournament == null) 0 else chosen.coerceIn(0, scoreboard.pools.size + 1)
@@ -918,7 +922,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         element(if (pool.open) "pool-title" else "new-bout").focus()
     }
 
-    // The elimination of the [tournament]: why it cannot start yet, or Fencers going on and Start elimination, or once
+    // The elimination of the [tournament]: why it cannot start yet, or Fencers going on, Format and Start elimination, or once
     // started its rounds, each bout as a pool bout shows, and the placings under the final.
     fun drawElimination(tournament: Tournament, draw: () -> Unit) {
         val elimination = tournament.elimination
@@ -943,7 +947,19 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
         choices.forEachIndexed { index, count -> (group.children.item(index)!!.firstElementChild as HTMLInputElement).checked = count == going }
-        element("start-elimination").onclick = { ask(Question.StartElimination(going)) }
+        element("format-label").textContent = FORMAT_LABEL
+        val formats = element("format")
+        // Built once, so a choice keeps the focus.
+        if (formats.children.length == 0) {
+            listOf(false, true).forEach { format ->
+                choice(formats, "format", formatText(format)).onchange = {
+                    double = format
+                    draw()
+                }
+            }
+        }
+        listOf(false, true).forEachIndexed { index, format -> (formats.children.item(index)!!.firstElementChild as HTMLInputElement).checked = format == double }
+        element("start-elimination").onclick = { ask(Question.StartElimination(going, double)) }
         val rounds = element("elimination-rounds")
         rounds.clear()
         if (elimination == null) return

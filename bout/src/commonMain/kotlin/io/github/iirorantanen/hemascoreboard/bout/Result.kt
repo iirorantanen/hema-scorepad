@@ -48,7 +48,10 @@ private const val FENCED_WORD = "fenced:"
 
 // The code stored for each place a result names, by the words Results shows for it: fixed, whatever those words become.
 private val fencedCodes: Map<String, String> = mapOf("Pool" to "pool") + poolLetters.associate { "Pool $it" to "pool-$it" } +
-    mapOf("Last 16" to "last-16", "Quarterfinals" to "quarterfinals", "Semifinals" to "semifinals", "Bronze match" to "bronze-match", "Final" to "final")
+    mapOf("Last 16" to "last-16", "Quarterfinals" to "quarterfinals", "Semifinals" to "semifinals", "Bronze match" to "bronze-match", "Final" to "final") +
+    // A double elimination of 16 has the most second-chance rounds, 5.
+    mapOf("Unbeaten final" to "unbeaten-final", "Second chance final" to "second-chance-final", "Final, second bout" to "final-second-bout") +
+    (1..5).associate { "Second chance $it" to "second-chance-$it" }
 
 /** The [WARNINGS_WORD] word of Red's and Blue's [counts], as in "warnings:1,0". */
 internal fun warningsWord(counts: Map<Fencer, Int>): String = WARNINGS_WORD + Fencer.entries.joinToString(",") { "${counts.getValue(it)}" }

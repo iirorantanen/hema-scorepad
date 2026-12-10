@@ -15,3 +15,4 @@ A list saved by release 1.8 has no such word and reads back naming nothing. Rele
 
 - The words Results shows for a place can change in a later release; the codes cannot.
 - A later release that keeps more in a result still adds a word of its own with its own prefix, at the end of the line.
+- The double elimination (ADR 0031) adds the codes `fenced:unbeaten-final`, `fenced:second-chance-1` to `fenced:second-chance-5`, `fenced:second-chance-final` and `fenced:final-second-bout`. A release before it reads a result with one of them as naming nothing.

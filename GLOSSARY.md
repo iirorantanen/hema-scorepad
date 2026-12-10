@@ -281,7 +281,7 @@ Storing the score of the pool or elimination bout on the scoreboard as that bout
 _Avoid_: Save result, submit
 
 **Next bout**:
-Recording the score of the pool bout on the scoreboard and opening the first bout of the bout order with no recorded score, once the referee confirms. In a tournament, when the bout's pool has none left, it opens the first such bout of the first pool, from Pool A, that has one. In the control bar while that bout has begun and another bout has no recorded score. During the elimination it records the elimination bout on the scoreboard and opens the first bout of the elimination, round by round, then the bronze match, then the final, whose two fencers are known and that has no recorded score; it can be pressed only once the bout has a winner.
+Recording the score of the pool bout on the scoreboard and opening the first bout of the bout order with no recorded score, once the referee confirms. In a tournament, when the bout's pool has none left, it opens the first such bout of the first pool, from Pool A, that has one. In the control bar while that bout has begun and another bout has no recorded score. During the elimination it records the elimination bout on the scoreboard and opens the first bout of the elimination, round by round, then the bronze match, then the final, or in a double elimination each unbeaten round and the second chance it feeds, then the finals, whose two fencers are known and that has no recorded score; it can be pressed only once the bout has a winner.
 _Avoid_: Next match, continue
 
 **Pool table**:
@@ -313,23 +313,35 @@ Two to four pools run together, followed by an elimination: the fencers are deal
 _Avoid_: Competition, event
 
 **Elimination**:
-The bouts after a tournament's pools, in which the top 4, 8 or 16 of the ranking fence in rounds and the winner of each bout goes on, up to the final. A bout lost by one fencer at a warning limit is won by the other, whatever the score.
+The bouts after a tournament's pools, in which the top 4, 8 or 16 of the ranking fence in rounds and the winner of each bout goes on, up to the final. A bout lost by one fencer at a warning limit is won by the other, whatever the score. It is single, a fencer going out at their first lost bout, unless it is a double elimination.
 _Avoid_: Bracket, knockout, direct elimination, DE
+
+**Double elimination**:
+An elimination in which a fencer goes out only at their second lost bout. A fencer who loses once fences on in the second chance. It has no bronze match. The referee chooses it under "Format" before the elimination starts.
+_Avoid_: Double knockout, DE (also read as direct elimination)
+
+**Second chance**:
+The rounds of a double elimination's fencers who have lost one bout, "Second chance 1", "Second chance 2", … up to "Second chance final", between the unbeaten final's loser and the last second-chance winner. A fencer who loses a second-chance bout is out.
+_Avoid_: Losers' bracket, lower bracket, repechage
+
+**Unbeaten final**:
+The bout of a double elimination between the last two fencers who have lost no bout. Its winner fences the final; its loser the second-chance final.
+_Avoid_: Winners' final, upper final
 
 **Seed**:
 A fencer's place among those going on to the elimination, from 1 for the top of the ranking. It fixes the first-round pairs and who is on Red.
 _Avoid_: Rank as a name for a seed
 
 **Final**:
-The elimination's last bout, between the semifinals' winners.
-_Avoid_: Gold match, final bout
+The elimination's last bout, between the semifinals' winners. In a double elimination, between the unbeaten final's winner and the second-chance final's winner; if the fencer from the second chance wins it, both have lost once, and a second bout between the same two, "Final, second bout", decides.
+_Avoid_: Gold match, final bout, grand final
 
 **Bronze match**:
-The bout between the semifinals' losers, for third place.
+The bout between the semifinals' losers, for third place. A double elimination has none.
 _Avoid_: Third-place match, small final, repechage
 
 **Placings**:
-The order of a tournament's fencers once the final and the bronze match are recorded: the final's winner and loser, the bronze match's winner and loser, then the fencers out in each earlier round, the latest round first and each round in seed order, then the fencers who did not go on in the order of the ranking. A withdrawn fencer is never placed above a fencer of the elimination.
+The order of a tournament's fencers once the final and the bronze match are recorded: the final's winner and loser, the bronze match's winner and loser, then the fencers out in each earlier round, the latest round first and each round in seed order, then the fencers who did not go on in the order of the ranking. In a double elimination, once the final's last bout is recorded: its winner and loser, then the fencers out in each second-chance round, the second-chance final first and each round in seed order, then the fencers who did not go on. A withdrawn fencer is never placed above a fencer of the elimination.
 _Avoid_: Results, final standings
 
 **Ranking**:

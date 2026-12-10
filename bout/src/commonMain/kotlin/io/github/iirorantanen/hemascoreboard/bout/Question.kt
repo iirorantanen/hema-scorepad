@@ -2,7 +2,7 @@ package io.github.iirorantanen.hemascoreboard.bout
 
 /**
  * A question of the pool, which [Scoreboard.confirm] confirms: end the pool or the tournament, record the score, Next bout,
- * withdraw a fencer or return one, or start the elimination with a count going on.
+ * withdraw a fencer or return one, or start the elimination with a count going on, a double one where asked.
  */
 sealed interface Question {
     data object End : Question
@@ -15,7 +15,7 @@ sealed interface Question {
 
     data class Return(val name: String) : Question
 
-    data class StartElimination(val count: Int) : Question
+    data class StartElimination(val count: Int, val double: Boolean = false) : Question
 }
 
 /** The words of a [Question]: its [title], the [body] under it or none, Cancel's screen reader name [cancel], and the confirm's [confirm] text and screen reader [confirmName]. */
@@ -64,7 +64,8 @@ fun Scoreboard.text(question: Question): QuestionText? = when (question) {
     is Question.StartElimination -> question.count.takeIf { tournament?.canStartElimination(it) == true }?.let { count ->
         QuestionText(
             "Start the elimination?",
-            "The top $count of the ranking go on.\nPool scores can no longer be recorded.",
+            "The top $count of the ranking go on.\n" + "Double elimination: a fencer goes out at their second lost bout.\n".takeIf { question.double }.orEmpty() +
+                "Pool scores can no longer be recorded.",
             "Do not start the elimination",
             "Start",
             "Start the elimination",
