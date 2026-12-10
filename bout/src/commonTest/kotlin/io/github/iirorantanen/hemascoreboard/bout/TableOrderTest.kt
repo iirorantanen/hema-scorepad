@@ -352,12 +352,4 @@ class TableOrderTest {
         assertEquals(emptyList(), tab.customTableOrders)
         assertNull(other.tableOrders)
     }
-
-    @Test
-    fun `a tournament orders its pools under Wins whatever the chosen table order`() {
-        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
-        scoreboard.saveTableOrder(tiesCount)
-        scoreboard.startPool(listOf("Anna", "Bertil", "Cecilia", "David", "Eva", "Frida"), 2)
-        assertTrue(scoreboard.pools.all { it.tableOrder == TableOrder.WINS && !it.showsTablePoints })
-    }
 }

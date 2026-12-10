@@ -93,7 +93,7 @@ data class Pool internal constructor(
     val handedOver: Boolean = false,
     /** For a shared pool added on this scoreboard: its letter, the tournament's mark and the referee's own settings from before. */
     internal val shared: SharedFrom? = null,
-    /** How the [table] is ordered: [TableOrder.WINS] for a pool of a tournament. */
+    /** How the [table] is ordered: the same in every pool of a tournament. */
     val tableOrder: TableOrder = TableOrder.WINS,
 ) {
     /** The letter of a shared pool added on this scoreboard, B for Pool B, or null for any other pool. */

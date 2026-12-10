@@ -33,20 +33,18 @@ data class Tournament internal constructor(
     val handedOverText: String?
         get() = pools.indexOfFirst { it.handedOver }.takeIf { it >= 0 }?.let { "Pool ${'A' + it} is with another scoreboard" }
 
+    /** The table order of every pool, the copy taken at Start tournament (ADR 0032). */
+    val tableOrder: TableOrder get() = pools[0].tableOrder
+
     /**
-     * A row per fencer, from the recorded scores each pool table counts, ordered by bouts won per bout fenced, then
-     * points scored minus received per bout fenced, then points scored per bout fenced, then the order the names were
-     * entered, as pools can differ in size by one. A fencer with no bout fenced counts 0 on each. The rows whose bouts
-     * are not counted go last, as in the pool table.
+     * A row per fencer, from the recorded scores each pool table counts, ordered by the [tableOrder] with each count per
+     * bout fenced, as pools can differ in size by one: table points, then each of its keys, then the order the names were
+     * entered. Under Wins that is bouts won, then points scored minus received, then points scored. A fencer with no bout
+     * fenced counts 0 on each. The rows whose bouts are not counted go last, as in the pool table.
      */
     val ranking: List<RankingRow>
-        get() = pools.indices.flatMap { index -> pools[index].table.map { RankingRow('A' + index, it) } }.sortedWith(
-            compareBy<RankingRow> { !it.row.counted }
-                .thenByDescending { it.row.perBout(it.row.won) }
-                .thenByDescending { it.row.perBout(it.row.scored - it.row.received) }
-                .thenByDescending { it.row.perBout(it.row.scored) }
-                .thenBy { names.indexOf(it.row.name) },
-        )
+        get() = pools.indices.flatMap { index -> pools[index].table.map { RankingRow('A' + index, it) } }
+            .sortedWith(compareBy(tableOrder.perBoutComparator) { it: RankingRow -> it.row }.thenBy { names.indexOf(it.row.name) })
 
     /** Whether every pool bout that [Pool.counts] has a recorded score, so the elimination can start. */
     val poolsRecorded: Boolean get() = pools.all { pool -> pool.order.indices.all { it in pool.scores || !pool.counts(it) } }
@@ -77,12 +75,13 @@ data class Tournament internal constructor(
     internal companion object {
         /**
          * [names] dealt into [count] pools in snake order of entry: for two pools 1 A, 2 B, 3 B, 4 A, 5 A, 6 B. Pool sizes
-         * then differ by at most one, and each pool keeps its fencers in the order dealt.
+         * then differ by at most one, and each pool keeps its fencers in the order dealt. Each pool takes the one copy of
+         * the [settings] and of the [tableOrder].
          */
-        fun dealt(names: List<String>, count: Int, settings: Settings) = Tournament(
+        fun dealt(names: List<String>, count: Int, settings: Settings, tableOrder: TableOrder = TableOrder.WINS) = Tournament(
             List(count) { pool ->
                 val dealt = names.filterIndexed { index, _ -> index % count == if (index / count % 2 == 0) pool else count - 1 - pool }
-                Pool(dealt, settings)
+                Pool(dealt, settings, tableOrder = tableOrder)
             },
             names,
         )
@@ -125,9 +124,10 @@ internal fun tournamentFromText(text: String?): Tournament? = if (text == null |
         val names = headLines.drop(1).map { line -> line.removePrefix("name ").also { require(line.startsWith("name ")) } }
         val pools = parts.drop(1).map { requireNotNull(poolFromText(it)) }
         require(pools.size in 2..MOST_POOLS && poolNamesProblem(names, pools.size) == null && names.all { cleanedName(it) == it })
-        // As Start tournament dealt them, under the one copy of the settings.
+        // As Start tournament dealt them, under the one copy of the settings and of the table order.
         val settings = pools[0].settings
         require(pools.map { it.names to it.settings } == Tournament.dealt(names, pools.size, settings).pools.map { it.names to settings })
+        require(pools.all { it.tableOrder == pools[0].tableOrder })
         Tournament(pools, names, mark = mark).let { tournament -> tournament.copy(elimination = eliminationText?.let { tournament.eliminationFromText(it) }) }
     }
 }
@@ -155,6 +155,3 @@ private fun Tournament.eliminationFromText(text: String): Elimination {
         )
     }
 }
-
-// Equal quotients of whole numbers are equal doubles, so a tie on a ratio stays a tie.
-private fun PoolRow.perBout(count: Int): Double = if (fenced == 0) 0.0 else count.toDouble() / fenced

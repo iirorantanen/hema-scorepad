@@ -280,11 +280,11 @@ class Scoreboard(
     val customTableOrders: List<TableOrder> get() = kept.custom
 
     /**
-     * The table order of the pool open, or with none the one chosen for the next pool, [TableOrder.WINS] until another is
-     * chosen. Remembered between launches.
+     * The table order of the pool or tournament open, or with none the one chosen for the next, [TableOrder.WINS] until
+     * another is chosen. Remembered between launches.
      */
     val tableOrder: TableOrder
-        get() = when (val open = pool) {
+        get() = when (val open = pools.firstOrNull()) {
             null -> kept.chosen
             else -> open.tableOrder
         }
@@ -336,13 +336,14 @@ class Scoreboard(
 
     /**
      * Starts a pool of [names] as entered, or with more than one [pools] a tournament of them dealt into the pools, when
-     * none is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout. A pool takes a
-     * copy of the chosen [tableOrder]; a tournament's pools are under Wins.
+     * none is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout. A pool, or each
+     * pool of a tournament, takes a copy of the chosen [tableOrder].
      */
     fun startPool(names: List<String>, pools: Int = 1) {
         if (this.pools.isNotEmpty() || pools !in 1..MOST_POOLS || poolNamesProblem(names, pools) != null) return
         val kept = names.map { cleanedName(it)!! }
-        if (pools == 1) keepPool(Pool(kept, bout.nextSettings, tableOrder = tableOrder)) else keepTournament(Tournament.dealt(kept, pools, bout.nextSettings).copy(mark = newMark()))
+        val order = tableOrder
+        if (pools == 1) keepPool(Pool(kept, bout.nextSettings, tableOrder = order)) else keepTournament(Tournament.dealt(kept, pools, bout.nextSettings, order).copy(mark = newMark()))
     }
 
     /**

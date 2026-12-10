@@ -337,7 +337,7 @@
       <div id="pool-entry">
         <p id="pool-count-label">Pools</p>
         <div id="pool-count" class="row wrap" role="radiogroup" aria-labelledby="pool-count-label"></div>
-        <!-- With "Pools" at 1: the table order choice, Edit while a custom one is chosen, and New table order, which open the
+        <!-- For every count of pools: the table order choice, Edit while a custom one is chosen, and New table order, which open the
              table order editor over the pool. Screen.kt words them from the bout module and puts a choice per table order here. -->
         <div id="table-order-entry">
           <p id="table-order-label"></p>
@@ -362,7 +362,7 @@
           <thead><tr><th aria-label="fencer"></th><th id="table-points-head" aria-label="table points" hidden>TP</th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th><th aria-label="difference">±</th></tr></thead>
           <tbody></tbody>
         </table>
-        <!-- A pool alone shows its table order, fixed until it ends. Screen.kt fills it as the choice above. -->
+        <!-- The pool's table order, fixed until the pool or tournament ends. Screen.kt fills it as the choice above. -->
         <div id="pool-table-order">
           <p id="pool-table-order-label"></p>
           <div id="pool-table-orders" class="row wrap" role="radiogroup" aria-labelledby="pool-table-order-label"></div>
@@ -371,7 +371,8 @@
       <div id="ranking" hidden>
         <h2>Ranking</h2>
         <table id="ranking-table">
-          <thead><tr><th aria-label="fencer"></th><th aria-label="bouts fenced">B</th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th><th aria-label="difference">±</th></tr></thead>
+          <!-- TP, the total table points, shows only under a custom table order. -->
+          <thead><tr><th aria-label="fencer"></th><th aria-label="bouts fenced">B</th><th id="ranking-table-points-head" aria-label="table points" hidden>TP</th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th><th aria-label="difference">±</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>

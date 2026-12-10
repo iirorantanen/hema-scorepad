@@ -89,15 +89,31 @@ fun PoolRow.differenceText(): String = (scored - received).let { if (it > 0) "+$
 fun PoolRow.countTexts(ranked: Boolean = false): List<String> =
     (listOfNotNull(fenced.takeIf { ranked }, won, tied, lost, scored, received).map(::scoreText) + differenceText()).map { if (counted) it else "–" }
 
+// Whether a table shows the column TP, table points: under a custom table order.
+private val TableOrder.shown: Boolean get() = this != TableOrder.WINS
+
+// The TP of [row], "–" while its bouts do not count, or nothing where TP does not show.
+private fun TableOrder.pointsTexts(row: PoolRow): List<String> = if (shown) listOf(if (row.counted) scoreText(tablePoints(row)) else "–") else emptyList()
+
+private fun TableOrder.pointsSaid(row: PoolRow): String = if (shown && row.counted) "${tablePointsText(tablePoints(row))}, " else ""
+
 /** Whether the pool table shows the column TP, table points, before W: under a custom table order. */
-val Pool.showsTablePoints: Boolean get() = tableOrder != TableOrder.WINS
+val Pool.showsTablePoints: Boolean get() = tableOrder.shown
 
 /** The counts of [row] of the pool table as [countTexts] gives them, with its table points first where [showsTablePoints]. */
-fun Pool.countTexts(row: PoolRow): List<String> =
-    listOfNotNull(scoreText(tableOrder.tablePoints(row)).takeIf { showsTablePoints }?.let { if (row.counted) it else "–" }) + row.countTexts()
+fun Pool.countTexts(row: PoolRow): List<String> = tableOrder.pointsTexts(row) + row.countTexts()
 
 /** What a screen reader says of [row]'s table points before its counts: "3 table points, ", or nothing where TP does not show or the row is not counted. */
-fun Pool.tablePointsSaid(row: PoolRow): String = if (showsTablePoints && row.counted) "${tablePointsText(tableOrder.tablePoints(row))}, " else ""
+fun Pool.tablePointsSaid(row: PoolRow): String = tableOrder.pointsSaid(row)
+
+/** Whether the ranking shows the column TP, the total table points, after B and before W: under a custom table order. */
+val Tournament.showsTablePoints: Boolean get() = tableOrder.shown
+
+/** The counts of [row] of the ranking as [PoolRow.countTexts] gives them for it, with its total table points after B where [showsTablePoints]. */
+fun Tournament.countTexts(row: PoolRow): List<String> = row.countTexts(ranked = true).let { it.take(1) + tableOrder.pointsTexts(row) + it.drop(1) }
+
+/** What a screen reader says of [row]'s table points after its bouts fenced: "3 table points, ", or nothing where TP does not show or the row is not counted. */
+fun Tournament.tablePointsSaid(row: PoolRow): String = tableOrder.pointsSaid(row)
 
 /** The name of a row of the pool table, as a screen reader says it: "Anna", "Anna, withdrawn", "Anna, withdrawn, 2 warnings". */
 fun PoolRow.nameText(): String = listOfNotNull(name, noteText()?.lowercase()).joinToString(", ")

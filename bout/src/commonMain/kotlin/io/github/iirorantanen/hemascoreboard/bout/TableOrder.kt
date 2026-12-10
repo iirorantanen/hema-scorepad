@@ -67,9 +67,18 @@ private fun TableKey.value(row: PoolRow): Int = when (this) {
     TableKey.NOTHING -> 0
 }
 
+// The rows whose bouts are counted first, then by table points, then by each key, each count as [measure] makes it.
+private fun TableOrder.comparator(measure: PoolRow.(Int) -> Double): Comparator<PoolRow> =
+    thenBy.fold(compareBy<PoolRow> { !it.counted }.thenByDescending { it.measure(tablePoints(it)) }) { order, key -> order.thenByDescending { it.measure(key.value(it)) } }
+
 /** The rows whose bouts are counted first, then by table points, then by each key; a stable sort keeps the order entered after them. */
-internal val TableOrder.comparator: Comparator<PoolRow>
-    get() = thenBy.fold(compareBy<PoolRow> { !it.counted }.thenByDescending { tablePoints(it) }) { order, key -> order.thenByDescending { key.value(it) } }
+internal val TableOrder.comparator: Comparator<PoolRow> get() = comparator { it.toDouble() }
+
+/**
+ * As [comparator], each count per bout fenced, as the pools of a tournament can differ in size by one; a fencer with no
+ * bout fenced counts 0 on each. Equal quotients of whole numbers are equal doubles, so a tie on a ratio stays a tie.
+ */
+internal val TableOrder.perBoutComparator: Comparator<PoolRow> get() = comparator { if (fenced == 0) 0.0 else it.toDouble() / fenced }
 
 /** Whether a custom table order is one the scoreboard keeps: a name as [cleanedName] leaves it, and values the editor allows. */
 internal val TableOrder.valid: Boolean
