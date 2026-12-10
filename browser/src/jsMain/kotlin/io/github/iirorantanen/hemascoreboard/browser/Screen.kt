@@ -5,9 +5,14 @@ import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLES_COUNT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NAME
+import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
+import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_NAME
+import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_CHOICES
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
@@ -15,6 +20,9 @@ import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
 import io.github.iirorantanen.hemascoreboard.bout.KEEP_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_EARLIER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_LATER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
@@ -25,6 +33,7 @@ import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
 import io.github.iirorantanen.hemascoreboard.bout.NEW_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.ONE_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
@@ -48,27 +57,39 @@ import io.github.iirorantanen.hemascoreboard.bout.TableOrder
 import io.github.iirorantanen.hemascoreboard.bout.TableOutcome
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
+import io.github.iirorantanen.hemascoreboard.bout.WARNINGS_COUNT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_STEP_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMITS
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_ACROSS_BOUTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_ACROSS_BOUTS_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_CHOICE_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.canAdd
 import io.github.iirorantanen.hemascoreboard.bout.countTexts
 import io.github.iirorantanen.hemascoreboard.bout.deleteDescription
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
+import io.github.iirorantanen.hemascoreboard.bout.doubleLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
+import io.github.iirorantanen.hemascoreboard.bout.doublePointsName
+import io.github.iirorantanen.hemascoreboard.bout.doublePointsStepName
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
 import io.github.iirorantanen.hemascoreboard.bout.editDescription
 import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
+import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.fencerFor
 import io.github.iirorantanen.hemascoreboard.bout.formatText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.label
+import io.github.iirorantanen.hemascoreboard.bout.lastExchangeDescription
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreDescription
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
@@ -102,8 +123,12 @@ import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
 import io.github.iirorantanen.hemascoreboard.bout.text
 import io.github.iirorantanen.hemascoreboard.bout.waitText
+import io.github.iirorantanen.hemascoreboard.bout.warningCostDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitAcrossBoutsText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitChoiceText
+import io.github.iirorantanen.hemascoreboard.bout.warningLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
@@ -1579,50 +1604,68 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     (element("hit-points") as HTMLInputElement).checked = draft.way == Way.HIT_POINTS
     (element("lower-loses") as HTMLInputElement).checked = draft.way == Way.LOWER_LOSES
     element("lower-loses-name").textContent = LOWER_LOSES_NAME
-    val (doubleDoes, stepName) = if (draft.hitPoints) "takes" to "Take one hit point" else "gives" to "Give one point"
-    element("double-points-label").textContent = "A double $doubleDoes"
-    element("double-points-down").setAttribute("aria-label", "$stepName fewer for a double")
-    element("double-points-up").setAttribute("aria-label", "$stepName more for a double")
+    element("double-points-label").textContent = draft.doublePointsName
+    element("double-points-down").setAttribute("aria-label", draft.doublePointsStepName(more = false))
+    element("double-points-up").setAttribute("aria-label", draft.doublePointsStepName(more = true))
     element("double-points-value").textContent = draft.doublePointsText
+    element("ruleset-double-limit-name").textContent = DOUBLE_LIMIT_NAME
     drawSetting("ruleset-double-limit", draft.doubleLimitOn, draft.doubleLimitText)
+    drawSteps("ruleset-double-limit", DOUBLE_LIMIT_STEP_NAME, ONE_STEP_TEXT)
+    element("ruleset-doubles-note").textContent = DOUBLES_COUNT_NOTE
     element("ruleset-exchange-limit").hidden = hits.isEmpty()
+    element("ruleset-exchange-limit-name").textContent = EXCHANGE_LIMIT_NAME
     drawSetting("ruleset-exchange-limit", draft.exchangeLimitOn, draft.exchangeLimitText)
+    drawSteps("ruleset-exchange-limit", EXCHANGE_LIMIT_STEP_NAME, ONE_STEP_TEXT)
     // Both switches read "Bout ends after", so a screen reader names each with its value.
-    element("ruleset-double-limit-switch").setAttribute("aria-label", "Bout ends after ${draft.doubleLimitText}")
-    element("ruleset-exchange-limit-switch").setAttribute("aria-label", "Bout ends after ${draft.exchangeLimitText}")
+    element("ruleset-double-limit-switch").setAttribute("aria-label", draft.doubleLimitDescription)
+    element("ruleset-exchange-limit-switch").setAttribute("aria-label", draft.exchangeLimitDescription)
     (element("ruleset-exchange-limit-down") as HTMLButtonElement).disabled = draft.exchangeLimit == EXCHANGE_LIMITS.first
     (element("ruleset-exchange-limit-up") as HTMLButtonElement).disabled = draft.exchangeLimit == EXCHANGE_LIMITS.last
+    element("ruleset-warning-cost-name").textContent = WARNING_COST_NAME
     drawSetting("ruleset-warning-cost", draft.warningCostOn)
     // Hidden while off, as a setting's steps are. The costs are kept while off.
     element("ruleset-warning-cost-steps").hidden = !draft.warningCostOn
     WARNING_COST_NAMES.forEachIndexed { warning, name ->
         val row = element("warning-cost-$warning")
         val (lower, value, raise) = (0..2).map { row.children.item(it) as HTMLElement }
-        val cost = draft.warningCostText(warning)
         (row.previousElementSibling as HTMLElement).textContent = name
-        row.setAttribute("aria-label", "$name, $cost")
-        value.textContent = cost
-        lower.setAttribute("aria-label", "Lower the cost of ${WARNING_COST_STEP_NAMES[warning]} by 1")
-        raise.setAttribute("aria-label", "Raise the cost of ${WARNING_COST_STEP_NAMES[warning]} by 1")
+        row.setAttribute("aria-label", draft.warningCostDescription(warning))
+        value.textContent = draft.warningCostText(warning)
+        lower.textContent = "−$ONE_STEP_TEXT"
+        lower.setAttribute("aria-label", "Lower the ${WARNING_COST_STEP_NAMES[warning]} by $ONE_STEP_TEXT")
+        raise.textContent = "+$ONE_STEP_TEXT"
+        raise.setAttribute("aria-label", "Raise the ${WARNING_COST_STEP_NAMES[warning]} by $ONE_STEP_TEXT")
         (lower as HTMLButtonElement).disabled = draft.warningCosts[warning] == DOUBLE_POINTS.first
         (raise as HTMLButtonElement).disabled = draft.warningCosts[warning] == DOUBLE_POINTS.last
     }
+    element("ruleset-warning-limit-name").textContent = WARNING_LIMIT_NAME
     drawSetting("ruleset-warning-limit", draft.warningLimitOn, draft.warningLimitText)
-    element("ruleset-warning-limit-switch").setAttribute("aria-label", "Warning limit, ${draft.warningLimitText}")
+    drawSteps("ruleset-warning-limit", WARNING_LIMIT_STEP_NAME, ONE_STEP_TEXT)
+    element("ruleset-warning-limit-switch").setAttribute("aria-label", draft.warningLimitDescription)
     (element("ruleset-warning-limit-down") as HTMLButtonElement).disabled = draft.warningLimit == WARNING_LIMITS.first
     (element("ruleset-warning-limit-up") as HTMLButtonElement).disabled = draft.warningLimit == WARNING_LIMITS.last
     // Hidden while off, as the steps are. The choice is kept while off.
     element("ruleset-warning-limit-choice").hidden = !draft.warningLimitOn
+    // Each choice is named through its group, so with its own text alone.
+    element("warning-limit-choice-label").textContent = WARNING_LIMIT_CHOICE_NAME
+    element("warning-limit-loses-name").textContent = warningLimitChoiceText(disqualifies = false)
+    element("warning-limit-disqualified-name").textContent = warningLimitChoiceText(disqualifies = true)
     (element("warning-limit-loses") as HTMLInputElement).checked = !draft.warningLimitDisqualifies
     (element("warning-limit-disqualified") as HTMLInputElement).checked = draft.warningLimitDisqualifies
+    element("ruleset-warning-limit-across-bouts-name").textContent = WARNING_LIMIT_ACROSS_BOUTS_NAME
     drawSetting("ruleset-warning-limit-across-bouts", draft.warningLimitAcrossBoutsOn, draft.warningLimitAcrossBoutsText)
-    element("ruleset-warning-limit-across-bouts-switch").setAttribute("aria-label", "Warning limit across bouts, ${draft.warningLimitAcrossBoutsText}")
+    drawSteps("ruleset-warning-limit-across-bouts", WARNING_LIMIT_ACROSS_BOUTS_STEP_NAME, ONE_STEP_TEXT)
+    element("ruleset-warning-limit-across-bouts-switch").setAttribute("aria-label", draft.warningLimitAcrossBoutsDescription)
     (element("ruleset-warning-limit-across-bouts-down") as HTMLButtonElement).disabled = draft.warningLimitAcrossBouts == WARNING_LIMITS.first
     (element("ruleset-warning-limit-across-bouts-up") as HTMLButtonElement).disabled = draft.warningLimitAcrossBouts == WARNING_LIMITS.last
+    element("ruleset-warnings-note").textContent = WARNINGS_COUNT_NOTE
     drawSetting("ruleset-bout-length", draft.timerOn, draft.boutLength.reading())
     drawSteps("ruleset-bout-length", "bout length", BOUT_LENGTH_STEP_TEXT)
     // Shown whatever the bout length's switch, as the ruleset keeps the time either way.
-    element("ruleset-last-exchange").setAttribute("aria-label", "Last exchange, ${draft.lastExchangeText}")
+    element("ruleset-last-exchange-name").textContent = LAST_EXCHANGE_NAME
+    element("ruleset-last-exchange-down").setAttribute("aria-label", LAST_EXCHANGE_LATER_NAME)
+    element("ruleset-last-exchange-up").setAttribute("aria-label", LAST_EXCHANGE_EARLIER_NAME)
+    element("ruleset-last-exchange").setAttribute("aria-label", draft.lastExchangeDescription)
     element("ruleset-last-exchange-value").textContent = draft.lastExchangeText
     (element("ruleset-last-exchange-down") as HTMLButtonElement).disabled = draft.lastExchange == LAST_EXCHANGE_TIMES.first()
     (element("ruleset-last-exchange-up") as HTMLButtonElement).disabled = draft.lastExchange == LAST_EXCHANGE_TIMES.last()

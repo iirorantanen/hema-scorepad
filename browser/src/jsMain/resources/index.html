@@ -191,67 +191,68 @@
       <label class="choice"><input type="radio" name="way" id="hit-points">Each hit takes hit points</label>
       <label class="choice"><input type="radio" name="way" id="lower-loses"><span id="lower-loses-name"></span></label>
     </div>
-    <p id="double-points-label">A double gives</p>
+    <!-- The words of the rows from here to the warning note, and of Last exchange, come from the bout module. -->
+    <p id="double-points-label"></p>
     <div class="row steps" role="group" aria-labelledby="double-points-label">
-      <button id="double-points-down" aria-label="Give one point fewer for a double">−</button>
+      <button id="double-points-down">−</button>
       <output id="double-points-value"></output>
-      <button id="double-points-up" aria-label="Give one point more for a double">+</button>
+      <button id="double-points-up">+</button>
     </div>
-    <label class="switch">Bout ends after<input type="checkbox" role="switch" id="ruleset-double-limit-switch"></label>
+    <label class="switch"><span id="ruleset-double-limit-name"></span><input type="checkbox" role="switch" id="ruleset-double-limit-switch"></label>
     <div id="ruleset-double-limit-steps" class="row steps">
-      <button id="ruleset-double-limit-down" aria-label="Lower the double limit by 1">−1</button>
+      <button id="ruleset-double-limit-down"></button>
       <output id="ruleset-double-limit-value"></output>
-      <button id="ruleset-double-limit-up" aria-label="Raise the double limit by 1">+1</button>
+      <button id="ruleset-double-limit-up"></button>
     </div>
-    <p class="note">Doubles count with doubles switched on in the settings.</p>
+    <p class="note" id="ruleset-doubles-note"></p>
     <div id="ruleset-exchange-limit">
-      <label class="switch">Bout ends after<input type="checkbox" role="switch" id="ruleset-exchange-limit-switch"></label>
+      <label class="switch"><span id="ruleset-exchange-limit-name"></span><input type="checkbox" role="switch" id="ruleset-exchange-limit-switch"></label>
       <div id="ruleset-exchange-limit-steps" class="row steps">
-        <button id="ruleset-exchange-limit-down" aria-label="Lower the exchange limit by 1">−1</button>
+        <button id="ruleset-exchange-limit-down"></button>
         <output id="ruleset-exchange-limit-value"></output>
-        <button id="ruleset-exchange-limit-up" aria-label="Raise the exchange limit by 1">+1</button>
+        <button id="ruleset-exchange-limit-up"></button>
       </div>
     </div>
-    <label class="switch">Warnings cost points<input type="checkbox" role="switch" id="ruleset-warning-cost-switch"></label>
+    <label class="switch"><span id="ruleset-warning-cost-name"></span><input type="checkbox" role="switch" id="ruleset-warning-cost-switch"></label>
     <!-- The cost of the 1st, 2nd and 3rd warning and each after, each named and stepped by Screen.kt, all hidden while the switch is off. -->
     <div id="ruleset-warning-cost-steps">
-      <p aria-hidden="true"></p><div id="warning-cost-0" class="row steps" role="group"><button>−1</button><output></output><button>+1</button></div>
-      <p aria-hidden="true"></p><div id="warning-cost-1" class="row steps" role="group"><button>−1</button><output></output><button>+1</button></div>
-      <p aria-hidden="true"></p><div id="warning-cost-2" class="row steps" role="group"><button>−1</button><output></output><button>+1</button></div>
-      <p aria-hidden="true"></p><div id="warning-cost-3" class="row steps" role="group"><button>−1</button><output></output><button>+1</button></div>
+      <p aria-hidden="true"></p><div id="warning-cost-0" class="row steps" role="group"><button></button><output></output><button></button></div>
+      <p aria-hidden="true"></p><div id="warning-cost-1" class="row steps" role="group"><button></button><output></output><button></button></div>
+      <p aria-hidden="true"></p><div id="warning-cost-2" class="row steps" role="group"><button></button><output></output><button></button></div>
+      <p aria-hidden="true"></p><div id="warning-cost-3" class="row steps" role="group"><button></button><output></output><button></button></div>
     </div>
-    <label class="switch">Warning limit<input type="checkbox" role="switch" id="ruleset-warning-limit-switch"></label>
+    <label class="switch"><span id="ruleset-warning-limit-name"></span><input type="checkbox" role="switch" id="ruleset-warning-limit-switch"></label>
     <div id="ruleset-warning-limit-steps" class="row steps">
-      <button id="ruleset-warning-limit-down" aria-label="Lower the warning limit by 1">−1</button>
+      <button id="ruleset-warning-limit-down"></button>
       <output id="ruleset-warning-limit-value"></output>
-      <button id="ruleset-warning-limit-up" aria-label="Raise the warning limit by 1">+1</button>
+      <button id="ruleset-warning-limit-up"></button>
     </div>
     <!-- Hidden while the warning limit is off; the choice is kept. -->
     <div id="ruleset-warning-limit-choice">
-      <p id="warning-limit-choice-label">At the limit</p>
+      <p id="warning-limit-choice-label"></p>
       <div class="row wrap" role="radiogroup" aria-labelledby="warning-limit-choice-label">
-        <label class="choice"><input type="radio" name="warning-limit-choice" id="warning-limit-loses">Loses the bout</label>
-        <label class="choice"><input type="radio" name="warning-limit-choice" id="warning-limit-disqualified">Disqualified</label>
+        <label class="choice"><input type="radio" name="warning-limit-choice" id="warning-limit-loses"><span id="warning-limit-loses-name"></span></label>
+        <label class="choice"><input type="radio" name="warning-limit-choice" id="warning-limit-disqualified"><span id="warning-limit-disqualified-name"></span></label>
       </div>
     </div>
-    <label class="switch">Warning limit across bouts<input type="checkbox" role="switch" id="ruleset-warning-limit-across-bouts-switch"></label>
+    <label class="switch"><span id="ruleset-warning-limit-across-bouts-name"></span><input type="checkbox" role="switch" id="ruleset-warning-limit-across-bouts-switch"></label>
     <div id="ruleset-warning-limit-across-bouts-steps" class="row steps">
-      <button id="ruleset-warning-limit-across-bouts-down" aria-label="Lower the warning limit across bouts by 1">−1</button>
+      <button id="ruleset-warning-limit-across-bouts-down"></button>
       <output id="ruleset-warning-limit-across-bouts-value"></output>
-      <button id="ruleset-warning-limit-across-bouts-up" aria-label="Raise the warning limit across bouts by 1">+1</button>
+      <button id="ruleset-warning-limit-across-bouts-up"></button>
     </div>
-    <p class="note">Warnings count with warnings switched on in the settings.</p>
+    <p class="note" id="ruleset-warnings-note"></p>
     <label class="switch">Bout length<input type="checkbox" role="switch" id="ruleset-bout-length-switch"></label>
     <div id="ruleset-bout-length-steps" class="row steps">
       <button id="ruleset-bout-length-down"></button>
       <output id="ruleset-bout-length-value"></output>
       <button id="ruleset-bout-length-up"></button>
     </div>
-    <p aria-hidden="true">Last exchange</p>
+    <p id="ruleset-last-exchange-name" aria-hidden="true"></p>
     <div id="ruleset-last-exchange" class="row steps" role="group">
-      <button id="ruleset-last-exchange-down" aria-label="Call the last exchange 5 seconds later">−</button>
+      <button id="ruleset-last-exchange-down">−</button>
       <output id="ruleset-last-exchange-value"></output>
-      <button id="ruleset-last-exchange-up" aria-label="Call the last exchange 5 seconds earlier">+</button>
+      <button id="ruleset-last-exchange-up">+</button>
     </div>
     <label class="switch" id="ruleset-point-cap-row">Point cap<input type="checkbox" role="switch" id="ruleset-point-cap-switch"></label>
     <p id="ruleset-point-cap-hit-points" hidden>Hit points</p>
