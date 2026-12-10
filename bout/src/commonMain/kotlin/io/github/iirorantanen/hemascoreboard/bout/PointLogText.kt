@@ -39,6 +39,21 @@ fun LoggedPoint.callLines(): List<String> = calls.entries.sortedBy { it.key }.ma
     "${if (who == REFEREE) "Referee" else "Judge $who"}: ${hits.hitsText()}"
 }
 
+/** The title of the point log: "Point log", or "No points yet" while it has no entry. */
+val BoutState.pointLogTitle: String get() = if (log.isEmpty()) "No points yet" else "Point log"
+
+/** The point log's control that deducts a point from [this] fencer: "Deduct from Red". */
+val Fencer.deductText: String get() = "Deduct from $label"
+
+/** The same control, as a screen reader names it: "Deduct a point from Red". */
+val Fencer.deductName: String get() = "Deduct a point from $label"
+
+/** What a deduction takes under [this] ruleset, as a half's screen reader name says it: "a point", or under hit points "a hit point". */
+val Ruleset.deductedName: String get() = if (hitPoints) "a hit point" else "a point"
+
+/** Share's screen reader name in the point log. */
+const val SHARE_POINT_LOG_NAME = "Share the point log as text"
+
 /** A score as every display shows it: "3", or below 0 with the minus sign U+2212 the point log's "−1" has: "−2". */
 fun scoreText(score: Int): String = if (score < 0) "−${-score}" else "$score"
 

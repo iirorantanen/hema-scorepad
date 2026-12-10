@@ -122,14 +122,38 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.location.LocationManagerCompat
+import io.github.iirorantanen.hemascoreboard.bout.ADD_FENCER
+import io.github.iirorantanen.hemascoreboard.bout.ADD_HIT_VALUE
+import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_POOL
+import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET
+import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET_NAME
+import io.github.iirorantanen.hemascoreboard.bout.AboutText
+import io.github.iirorantanen.hemascoreboard.bout.AddSharedText
+import io.github.iirorantanen.hemascoreboard.bout.BELOW_ZERO_NAME
+import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_NAME
+import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.CANCEL_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.CLICKER_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.CLOSE_POOL_NAME
+import io.github.iirorantanen.hemascoreboard.bout.CLOSE_RESULTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.COUNT_UP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.COUNT_UP_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.DELETE_ALL_RESULTS
+import io.github.iirorantanen.hemascoreboard.bout.DELETE_ALL_RESULTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.DELETE_RULESET
+import io.github.iirorantanen.hemascoreboard.bout.DELETE_SCORE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLES_COUNT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
+import io.github.iirorantanen.hemascoreboard.bout.EACH_HIT_COUNTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.EDIT_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.EDIT_NAMES_NAME
+import io.github.iirorantanen.hemascoreboard.bout.EDIT_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_NAME
@@ -140,7 +164,15 @@ import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.HAND_BACK
+import io.github.iirorantanen.hemascoreboard.bout.HAND_OVER
+import io.github.iirorantanen.hemascoreboard.bout.HIGHER_MINUS_LOWER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_WAY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
+import io.github.iirorantanen.hemascoreboard.bout.KEEP_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.KEEP_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.KEEP_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_EARLIER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_LATER_NAME
@@ -154,18 +186,45 @@ import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
+import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_NAME
+import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_QUESTION
+import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.NEW_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.NEW_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.NEXT_BOUT_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.NO_RESULTS
 import io.github.iirorantanen.hemascoreboard.bout.ONE_STEP_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.OPEN_POOL_NAME
+import io.github.iirorantanen.hemascoreboard.bout.OPEN_SETTINGS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.PAUSE_TIMER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.PAUSE_TIMER_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
+import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.POOL_TABLE_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.Pool
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.Question
 import io.github.iirorantanen.hemascoreboard.bout.QuestionText
+import io.github.iirorantanen.hemascoreboard.bout.RECORD_SCORE_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.RESULT_KEPT_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.RULESET_NAME_FIELD
+import io.github.iirorantanen.hemascoreboard.bout.RULESET_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
+import io.github.iirorantanen.hemascoreboard.bout.SAVE_NAMES
+import io.github.iirorantanen.hemascoreboard.bout.SAVE_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.SHARE_POINT_LOG_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SHOW_POINT_LOG_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SHOW_RESULTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION
+import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SWAP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
@@ -173,12 +232,17 @@ import io.github.iirorantanen.hemascoreboard.bout.Signal
 import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME_FIELD
 import io.github.iirorantanen.hemascoreboard.bout.TABLE_POINTS
+import io.github.iirorantanen.hemascoreboard.bout.TAKE_BACK
+import io.github.iirorantanen.hemascoreboard.bout.TEST_BUILD_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.THEN_BY_NAME
+import io.github.iirorantanen.hemascoreboard.bout.TIMER_DOWN_NAME
+import io.github.iirorantanen.hemascoreboard.bout.TIMER_UP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TableKey
 import io.github.iirorantanen.hemascoreboard.bout.TableOrder
 import io.github.iirorantanen.hemascoreboard.bout.TableOutcome
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
+import io.github.iirorantanen.hemascoreboard.bout.UNDO_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNINGS_COUNT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
@@ -189,13 +253,21 @@ import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_ACROSS_BOUTS_STE
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_CHOICE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WITHDRAW_FENCER
+import io.github.iirorantanen.hemascoreboard.bout.WITHDRAW_FENCER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.WITHDRAW_NO_ONE
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.WithdrawEntry
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.addSharedPoolName
 import io.github.iirorantanen.hemascoreboard.bout.canAdd
 import io.github.iirorantanen.hemascoreboard.bout.countTexts
+import io.github.iirorantanen.hemascoreboard.bout.deductName
+import io.github.iirorantanen.hemascoreboard.bout.deductText
+import io.github.iirorantanen.hemascoreboard.bout.deductedName
 import io.github.iirorantanen.hemascoreboard.bout.deleteDescription
-import io.github.iirorantanen.hemascoreboard.bout.deleteText
+import io.github.iirorantanen.hemascoreboard.bout.deleteResultsText
+import io.github.iirorantanen.hemascoreboard.bout.deleteScoreText
 import io.github.iirorantanen.hemascoreboard.bout.differenceText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
@@ -205,12 +277,18 @@ import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesSaid
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
 import io.github.iirorantanen.hemascoreboard.bout.editDescription
+import io.github.iirorantanen.hemascoreboard.bout.endPoolName
+import io.github.iirorantanen.hemascoreboard.bout.endPoolText
 import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
+import io.github.iirorantanen.hemascoreboard.bout.fencerNameFieldName
 import io.github.iirorantanen.hemascoreboard.bout.formatText
+import io.github.iirorantanen.hemascoreboard.bout.handBackName
+import io.github.iirorantanen.hemascoreboard.bout.handOverName
+import io.github.iirorantanen.hemascoreboard.bout.hitStepName
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.label
@@ -218,25 +296,35 @@ import io.github.iirorantanen.hemascoreboard.bout.lastExchangeDescription
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreDescription
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
+import io.github.iirorantanen.hemascoreboard.bout.nameFieldName
 import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.newDescription
+import io.github.iirorantanen.hemascoreboard.bout.notCountedDescription
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.placingText
+import io.github.iirorantanen.hemascoreboard.bout.pointLogTitle
 import io.github.iirorantanen.hemascoreboard.bout.points
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
+import io.github.iirorantanen.hemascoreboard.bout.recordScoreName
 import io.github.iirorantanen.hemascoreboard.bout.recordedText
+import io.github.iirorantanen.hemascoreboard.bout.removeFencerName
+import io.github.iirorantanen.hemascoreboard.bout.removeHitName
 import io.github.iirorantanen.hemascoreboard.bout.renameProblem
 import io.github.iirorantanen.hemascoreboard.bout.rowName
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.seededText
+import io.github.iirorantanen.hemascoreboard.bout.shareDescription
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
 import io.github.iirorantanen.hemascoreboard.bout.showsTablePoints
+import io.github.iirorantanen.hemascoreboard.bout.startPoolName
+import io.github.iirorantanen.hemascoreboard.bout.startPoolText
+import io.github.iirorantanen.hemascoreboard.bout.stepControlName
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepName
 import io.github.iirorantanen.hemascoreboard.bout.stepped
@@ -244,7 +332,9 @@ import io.github.iirorantanen.hemascoreboard.bout.steppedPoints
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsSaid
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
+import io.github.iirorantanen.hemascoreboard.bout.takeBackName
 import io.github.iirorantanen.hemascoreboard.bout.thenByDescription
+import io.github.iirorantanen.hemascoreboard.bout.timerName
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import io.github.iirorantanen.hemascoreboard.bout.waitText
 import io.github.iirorantanen.hemascoreboard.bout.warningCostDescription
@@ -386,7 +476,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var settingsText by rememberSaveable { mutableStateOf<SettingsText?>(null) }
+    var settingsText by rememberSaveable { mutableStateOf<AboutText?>(null) }
     var showResults by rememberSaveable { mutableStateOf(false) }
     var showPool by rememberSaveable { mutableStateOf(false) }
     // Here, not in the pool, so the names entered for a pool not yet started stay when the pool closes.
@@ -481,17 +571,17 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
         ) {
             // A judge's device holds Swap alone, which swaps only its own display.
             if (judging == null) {
-                Control("Undo", "Undo the most recent entry", outlined = false) { onAction(RefereeAction.Undo) }
-                Control("Log", "Show the point log", outlined = false) { showLog = true }
+                Control("Undo", UNDO_NAME, outlined = false) { onAction(RefereeAction.Undo) }
+                Control("Log", SHOW_POINT_LOG_NAME, outlined = false) { showLog = true }
             }
-            Control("Swap", "Swap sides", outlined = false) { onAction(RefereeAction.SwapSides) }
+            Control("Swap", SWAP_NAME, outlined = false) { onAction(RefereeAction.SwapSides) }
             if (judging == null) {
-                Control("New bout", "Start a new bout", outlined = false) { showNewBoutConfirmation = true }
-                pool.nextBoutName?.let { Control("Next bout", it, enabled = winnerKnown, outlined = false) { askingNext = Question.NextBout } }
-                pool.recordScoreName?.let { Control("Record score", it, enabled = winnerKnown, outlined = false) { askingNext = Question.RecordScore } }
+                Control(NEW_BOUT_TEXT, NEW_BOUT_NAME, outlined = false) { showNewBoutConfirmation = true }
+                pool.nextBoutName?.let { Control(NEXT_BOUT_TEXT, it, enabled = winnerKnown, outlined = false) { askingNext = Question.NextBout } }
+                pool.recordScoreName?.let { Control(RECORD_SCORE_TEXT, it, enabled = winnerKnown, outlined = false) { askingNext = Question.RecordScore } }
                 // A glyph, not the word, so five controls fit in one row: measured on 2026-11-30 at 320dp up to
                 // font scale 1.0 and at 411dp up to 1.5, portrait.
-                Control("⚙", "Open the settings", outlined = false, modifier = Modifier.semantics { contentDescription = "Settings" }) { showSettings = true }
+                Control("⚙", OPEN_SETTINGS_NAME, outlined = false, modifier = Modifier.semantics { contentDescription = "Settings" }) { showSettings = true }
             }
         }
     }
@@ -512,7 +602,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             }) { showPool = false }
             editing != null -> RulesetEditor(bout, editing, volumeButtonsScore, { rulesetEditing = it }, onAction) { rulesetEditing = null }
             addingSharedRuleset -> AddShared(
-                "ruleset",
+                ADD_SHARED_RULESET,
                 read = { bout.readSharedRuleset(it).let { reading -> reading.line to (reading is SharedRulesetReading.Adds) } },
                 volumeButtonsScore,
                 onAdd = { onAction(RefereeAction.AddSharedRuleset(it)) },
@@ -587,7 +677,7 @@ private fun SettingsDialog(
     namesFixed: Boolean,
     volumeButtonsScore: Boolean,
     onAction: (RefereeAction) -> Unit,
-    onShowText: (SettingsText) -> Unit,
+    onShowText: (AboutText) -> Unit,
     onShowResults: () -> Unit,
     onShowPool: () -> Unit,
     onEditRuleset: (RulesetEditing) -> Unit,
@@ -607,8 +697,8 @@ private fun SettingsDialog(
             val open = !settingsFixed
             // Simple mode hides every setting but the bout length, the point cap and About.
             val full = !settings.simpleModeOn
-            Setting(name = "Simple mode", on = !full, enabled = open, onSwitch = { onChange(settings.copy(simpleModeOn = it)) })
-            BasicText(text = "Off shows every setting.", style = dialogNote)
+            Setting(name = SIMPLE_MODE_NAME, on = !full, enabled = open, onSwitch = { onChange(settings.copy(simpleModeOn = it)) })
+            BasicText(text = SIMPLE_MODE_NOTE, style = dialogNote)
             if (full) {
                 BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
                 Fencer.entries.forEach { fencer -> NameField(fencer, names[fencer].orEmpty(), enabled = !namesFixed, onAction) }
@@ -623,47 +713,49 @@ private fun SettingsDialog(
                         Choice(ruleset.label, selected = ruleset == settings.ruleset, enabled = open) { onChange(settings.copy(ruleset = ruleset)) }
                     }
                 }
-                BasicText(text = "A ruleset sets its own bout length and point cap.", style = dialogNote)
+                BasicText(text = RULESET_NOTE, style = dialogNote)
                 // The editor and Add shared ruleset open in place of the settings, as Licences does.
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     if (settings.ruleset in bout.customRulesets) {
-                        Control("Share", "Share the ruleset ${settings.ruleset.label} as text") {
+                        Control("Share", settings.ruleset.shareDescription()) {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, settings.ruleset.sharedText())
                             context.startActivity(Intent.createChooser(send, null))
                         }
                         Control("Edit", "Edit the ruleset ${settings.ruleset.label}", enabled = open) { onEditRuleset(RulesetEditing(settings.ruleset, settings.ruleset)) }
                     }
-                    Control("New ruleset", "Create a ruleset from ${settings.ruleset.label}", enabled = open) {
+                    Control(NEW_RULESET, "Create a ruleset from ${settings.ruleset.label}", enabled = open) {
                         onEditRuleset(RulesetEditing(settings.ruleset.copy(label = ""), replacing = null))
                     }
-                    Control("Add shared ruleset", "Add a ruleset shared from another device", onClick = onAddSharedRuleset)
+                    Control(ADD_SHARED_RULESET.title, ADD_SHARED_RULESET_NAME, onClick = onAddSharedRuleset)
                 }
             }
             Setting(
-                name = "Bout length",
+                name = BOUT_LENGTH_NAME,
                 on = settings.timerOn,
                 enabled = open,
                 onSwitch = { onChange(settings.copy(timerOn = it)) },
                 value = settings.boutLength.reading(),
                 step = BOUT_LENGTH_STEP_TEXT,
+                stepName = BOUT_LENGTH_STEP_NAME,
                 onStep = { onChange(settings.stepped(boutLengthSteps = it)) },
             )
             if (full) {
                 // Not fixed by a pool, as the warnings switch is not.
-                Setting(name = "Count up", on = settings.countUpOn, onSwitch = { onChange(settings.copy(countUpOn = it)) })
-                BasicText(text = "The bout timer counts up from 0:00, runs on past the bout length through the last exchange, and pauses when that exchange is entered.", style = dialogNote)
+                Setting(name = COUNT_UP_NAME, on = settings.countUpOn, onSwitch = { onChange(settings.copy(countUpOn = it)) })
+                BasicText(text = COUNT_UP_NOTE, style = dialogNote)
             }
             // In simple mode the bout is under Points only, whatever the referee's own ruleset.
             if (settings.inEffect.ruleset.hitPoints) {
                 HitPoints(settings.pointCap, enabled = open) { onChange(settings.stepped(pointCapSteps = it)) }
             } else {
                 Setting(
-                    name = "Point cap",
+                    name = POINT_CAP_NAME,
                     on = settings.pointCapOn,
                     enabled = open,
                     onSwitch = { onChange(settings.copy(pointCapOn = it)) },
                     value = settings.pointCap.toString(),
                     step = POINT_CAP_STEP_TEXT,
+                    stepName = POINT_CAP_STEP_NAME,
                     onStep = { onChange(settings.stepped(pointCapSteps = it)) },
                 )
             }
@@ -674,24 +766,24 @@ private fun SettingsDialog(
                 // Opens in place of the settings, as Licences does.
                 Control("Judge a bout", "Find a scoreboard to judge", onClick = onJudgeABout)
                 // Each opens in place of the settings, as Licences does.
-                Control("Results", "Show the results", onClick = onShowResults)
-                Control("Pool", "Open the pool", onClick = onShowPool)
+                Control("Results", SHOW_RESULTS_NAME, onClick = onShowResults)
+                Control("Pool", OPEN_POOL_NAME, onClick = onShowPool)
                 Heading("Device")
                 Setting(name = "Flash", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
                 Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
                 Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
                 BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
                 Setting(name = "Clicker", on = settings.clickerOn, onSwitch = { onChange(settings.copy(clickerOn = it)) })
-                BasicText(text = "Page Up and Page Down, or the arrow keys, score under a ruleset without hits.", style = dialogNote)
-                Setting(name = "Pause the bout timer", on = settings.pauseOn, onSwitch = { onChange(settings.copy(pauseOn = it)) })
-                BasicText(text = "Each point, hit, deduction, double and warning pauses the bout timer.", style = dialogNote)
+                BasicText(text = CLICKER_NOTE, style = dialogNote)
+                Setting(name = PAUSE_TIMER_NAME, on = settings.pauseOn, onSwitch = { onChange(settings.copy(pauseOn = it)) })
+                BasicText(text = PAUSE_TIMER_NOTE, style = dialogNote)
             }
             Heading("About")
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
             BasicText(
                 text =
                 if (BuildConfig.DEBUG) {
-                    listOfNotNull("Test build", BuildConfig.COMMIT).joinToString(" ")
+                    listOfNotNull(TEST_BUILD_TEXT, BuildConfig.COMMIT).joinToString(" ")
                 } else {
                     "Release " + context.packageManager.getPackageInfo(context.packageName, 0).versionName
                 },
@@ -700,7 +792,7 @@ private fun SettingsDialog(
             )
             // Wraps at a large font size, as the ruleset controls do.
             FlowRow {
-                SettingsText.entries.forEach { text -> Control(text.title, "Show the ${text.what}") { onShowText(text) } }
+                AboutText.entries.forEach { text -> Control(text.title, text.showName) { onShowText(text) } }
             }
         }
     }
@@ -850,7 +942,7 @@ private fun NameField(fencer: Fencer, name: String, enabled: Boolean, onAction: 
                 .background(palette.background)
                 .border(1.dp, palette.disabled)
                 .padding(horizontal = 8.dp, vertical = 12.dp)
-                .semantics { contentDescription = "${fencer.label}'s name" },
+                .semantics { contentDescription = fencer.nameFieldName },
             textStyle = if (enabled) dialogText else dialogText.copy(color = palette.disabled),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             singleLine = true,
@@ -862,16 +954,16 @@ private fun NameField(fencer: Fencer, name: String, enabled: Boolean, onAction: 
 /** [typed] as a name field keeps it in place of [shown]: a full name takes no further character; a longer paste into a shorter one is cut. */
 private fun typedName(typed: String, shown: String) = if (typed.length <= LONGEST_NAME || shown.length < LONGEST_NAME) typed.take(LONGEST_NAME) else shown
 
-/** A text the settings open in place of themselves: app/build.gradle.kts writes its [asset]. */
-private enum class SettingsText(val title: String, val what: String, val asset: String) {
-    LICENCES("Licences", "licences", "licences.txt"),
-    PRIVACY("Privacy", "privacy text", "privacy.txt"),
-    MANUAL("Manual", "manual", "manual.txt"),
+/** The asset of a text the settings open in place of themselves, which app/build.gradle.kts writes. */
+private val AboutText.asset get() = when (this) {
+    AboutText.LICENCES -> "licences.txt"
+    AboutText.PRIVACY -> "privacy.txt"
+    AboutText.MANUAL -> "manual.txt"
 }
 
 /** The licence texts, the privacy text or the manual. Only the text scrolls. */
 @Composable
-private fun SettingsTextDialog(settingsText: SettingsText, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
+private fun SettingsTextDialog(settingsText: AboutText, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val text = remember(settingsText) { context.assets.open(settingsText.asset).bufferedReader().use { it.readText() } }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
@@ -883,7 +975,7 @@ private fun SettingsTextDialog(settingsText: SettingsText, volumeButtonsScore: B
                 style = dialogText.copy(fontSize = 14.sp),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Control("Close", "Close the ${settingsText.what}", onClick = onDismiss)
+                Control("Close", settingsText.closeName, onClick = onDismiss)
             }
         }
     }
@@ -923,7 +1015,7 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = "Results", style = dialogTitle)
-            if (results.isEmpty()) BasicText(text = "No results yet.", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+            if (results.isEmpty()) BasicText(text = NO_RESULTS, modifier = Modifier.padding(top = 12.dp), style = dialogText)
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
                 results.forEachIndexed { index, result ->
                     val date = java.util.Date(result.kept.toEpochMilliseconds())
@@ -956,9 +1048,9 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
             }
             // Close stays at the end, with or without Delete all.
             Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                if (results.isNotEmpty()) Control("Delete all", "Delete all results") { asking = -1 }
+                if (results.isNotEmpty()) Control(DELETE_ALL_RESULTS, DELETE_ALL_RESULTS_NAME) { asking = -1 }
                 Spacer(Modifier.weight(1f))
-                Control("Close", "Close the results", onClick = onDismiss)
+                Control("Close", CLOSE_RESULTS_NAME, onClick = onDismiss)
             }
         }
     }
@@ -966,17 +1058,8 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
 
 /** Asks before one result, or [all] of them, are deleted. A tap outside or back cancels. */
 @Composable
-private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
-            BasicText(text = if (all) "Delete all results?" else "Delete this result?", style = dialogTitle)
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Control("Cancel", if (all) "Keep the results" else "Keep the result", onClick = onDismiss)
-                Control(if (all) "Delete all" else "Delete", if (all) "Delete all results" else "Delete the result", onClick = onConfirm)
-            }
-        }
-    }
-}
+private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) =
+    Question(deleteResultsText(all), volumeButtonsScore, onConfirm, onDismiss)
 
 /**
  * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; whether Record score
@@ -1101,7 +1184,6 @@ private fun PoolDialog(
     val showsElimination = tournament != null && shown == pools.size + 1
     // Null while the ranking or the elimination shows or no pool is open.
     val pool = pools.getOrNull(shown)
-    val what = if (tournament != null) "tournament" else "pool"
     // The count going on chosen, or 4 where it is not offered.
     val goingOnChoices = tournament?.goingOnChoices.orEmpty()
     val going = goingOn.takeIf { it in goingOnChoices } ?: goingOnChoices.firstOrNull() ?: 0
@@ -1129,7 +1211,7 @@ private fun PoolDialog(
     var tableOrderEditing by rememberSaveable(stateSaver = tableOrderEditingSaver) { mutableStateOf<TableOrderEditing?>(null) }
     if (addingShared && (pools.isEmpty() || tournament != null && elimination == null)) {
         AddShared(
-            "pool",
+            ADD_SHARED_POOL,
             read = { control.onReadShared(it).let { reading -> reading.line to reading.canAdd } },
             volumeButtonsScore,
             onAdd = {
@@ -1181,11 +1263,7 @@ private fun PoolDialog(
             )
             // Asked only while the score is still there to delete, as it may not be after another change or a rotation.
             asked <= ASK_DELETE && elimination == null && (ASK_DELETE - asked).let { it in pool.scores && pool.counts(it) } -> Question(
-                "Delete the recorded score?",
-                pool.deleteText(ASK_DELETE - asked),
-                cancel = "Keep the score",
-                confirm = "Delete",
-                confirmLabel = "Delete the recorded score",
+                pool.deleteScoreText(ASK_DELETE - asked),
                 volumeButtonsScore,
                 onConfirm = {
                     control.onDeleteScore(ASK_DELETE - asked, shown)
@@ -1224,11 +1302,11 @@ private fun PoolDialog(
                     entered.forEachIndexed { index, _ ->
                         PoolNameField(entered, index, onEnter) {
                             if (entered.size > FEWEST_IN_POOL) {
-                                Control("Remove", "Remove fencer ${index + 1}") { onEnter(entered.filterIndexed { i, _ -> i != index }) }
+                                Control("Remove", removeFencerName(index)) { onEnter(entered.filterIndexed { i, _ -> i != index }) }
                             }
                         }
                     }
-                    if (entered.size < MOST_IN_POOL * count) Control("Add a fencer", "Add a fencer") { onEnter(entered + "") }
+                    if (entered.size < MOST_IN_POOL * count) Control(ADD_FENCER, ADD_FENCER) { onEnter(entered + "") }
                     if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
                 } else if (showsElimination && elimination == null) {
                     val waiting = tournament?.let { it.handedOverText ?: it.waitText() }
@@ -1243,7 +1321,7 @@ private fun PoolDialog(
                         FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                             FORMAT_CHOICES.forEach { Choice(formatText(it), selected = it == double) { onDouble(it) } }
                         }
-                        Control("Start elimination", "Start the elimination") { question = Question.StartElimination(going, double) }
+                        Control(START_ELIMINATION, START_ELIMINATION_NAME) { question = Question.StartElimination(going, double) }
                     }
                 } else if (showsElimination && elimination != null) {
                     elimination.rounds.forEach { round ->
@@ -1285,7 +1363,7 @@ private fun PoolDialog(
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     BasicText(text = bout.onScoreboardText(), modifier = Modifier.weight(1f), style = dialogNote)
                                     if (control.canRecord || control.needsWinnerText != null) {
-                                        Control("Record score", "Record the score of $against", enabled = control.canRecord) { question = Question.RecordScore }
+                                        Control(RECORD_SCORE_TEXT, recordScoreName(against), enabled = control.canRecord) { question = Question.RecordScore }
                                     }
                                 }
                                 control.needsWinnerText?.let { BasicText(text = it, style = dialogNote) }
@@ -1333,13 +1411,13 @@ private fun PoolDialog(
                                 // while the pool is with another scoreboard, none opens.
                                 .then(
                                     when {
-                                        !counts -> Modifier.clearAndSetSemantics { contentDescription = "$against, not counted" }
+                                        !counts -> Modifier.clearAndSetSemantics { contentDescription = pool.notCountedDescription(place) }
                                         handedOver -> Modifier.clearAndSetSemantics { contentDescription = against + recorded?.let { ", recorded $it" }.orEmpty() }
                                         // A recorded bout's score is deleted after a question, on a hold or the accessibility action, as a result is.
                                         elimination == null && recorded != null -> Modifier.combinedClickable(
                                             onClickLabel = "Open the bout $against",
                                             role = Role.Button,
-                                            onLongClickLabel = "Delete the recorded score",
+                                            onLongClickLabel = DELETE_SCORE_NAME,
                                             onLongClick = { asking = ASK_DELETE - place },
                                         ) {
                                             if (bout.begun) asking = place else open(place)
@@ -1377,11 +1455,11 @@ private fun PoolDialog(
                                     modifier = Modifier.weight(1f),
                                     style = dialogNote,
                                 )
-                                if (control.canRecord) Control("Record score", "Record the score of $against") { question = Question.RecordScore }
+                                if (control.canRecord) Control(RECORD_SCORE_TEXT, recordScoreName(against)) { question = Question.RecordScore }
                             }
                         }
                     }
-                    Heading("Pool table")
+                    Heading(POOL_TABLE_HEADING)
                     val heads = listOfNotNull("TP".takeIf { pool.showsTablePoints }) + listOf("W", "T", "L", "+", "−", "±") + listOfNotNull("D".takeIf { pool.countsDoubles })
                     val widths = columnWidths(listOf(heads) + pool.table.map { pool.countTexts(it) })
                     PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
@@ -1397,8 +1475,7 @@ private fun PoolDialog(
             // Close stays at the end, after Start pool, or the pool's controls, which wrap on a narrow phone.
             FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 if (pools.isEmpty()) {
-                    val started = if (count > 1) "tournament" else "pool"
-                    Control("Start $started", "Start the $started", enabled = problem == null) {
+                    Control(startPoolText(count), startPoolName(count), enabled = problem == null) {
                         // A question saved for a pool that is gone, as after Android restored the app, must not open on the new one.
                         asking = null
                         question = null
@@ -1406,29 +1483,29 @@ private fun PoolDialog(
                         chosen = 0
                         control.onStart(entered, count)
                     }
-                    Control("Add shared pool", "Add a pool shared from another scoreboard") { addingShared = true }
+                    Control(ADD_SHARED_POOL.title, addSharedPoolName(tournament = false)) { addingShared = true }
                 } else {
                     // A fencer is renamed or withdrawn in the pool shown, and a pool of a tournament handed over or taken
                     // back. End pool, which loses the pool, goes last.
                     if (pool != null && elimination == null && handedOver) {
-                        Control("Take back", "Take back Pool ${'A' + shown} from the other scoreboard") { control.onTakeBack(shown) }
+                        Control(TAKE_BACK, takeBackName('A' + shown)) { control.onTakeBack(shown) }
                     } else if (pool != null && elimination == null) {
-                        Control("Edit names", "Edit the fencers' names") { asking = ASK_EDIT_NAMES }
-                        Control("Withdraw a fencer", "Withdraw a fencer or return one to the pool") { listing = true }
+                        Control(EDIT_NAMES, EDIT_NAMES_NAME) { asking = ASK_EDIT_NAMES }
+                        Control(WITHDRAW_FENCER, WITHDRAW_FENCER_NAME) { listing = true }
                         if (tournament != null) {
-                            Control("Hand over", "Hand Pool ${'A' + shown} to another scoreboard") { control.onHandOver(shown)?.let(::share) }
+                            Control(HAND_OVER, handOverName('A' + shown)) { control.onHandOver(shown)?.let(::share) }
                         }
                         pool.letter?.let { letter ->
-                            Control("Hand back", "Hand Pool $letter back to the scoreboard that started the tournament") { control.onHandBack()?.let(::share) }
+                            Control(HAND_BACK, handBackName(letter)) { control.onHandBack()?.let(::share) }
                         }
                     }
                     if (tournament != null && elimination == null && !showsElimination) {
-                        Control("Add shared pool", "Add a pool handed back from another scoreboard") { addingShared = true }
+                        Control(ADD_SHARED_POOL.title, addSharedPoolName(tournament = true)) { addingShared = true }
                     }
-                    Control("End $what", "End the $what") { question = Question.End }
+                    Control(endPoolText(tournament != null), endPoolName(tournament != null)) { question = Question.End }
                 }
                 // Fills what its line leaves, so Close stays at the end of the line it wraps onto too.
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Control("Close", "Close the pool", onClick = onDismiss) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { Control("Close", CLOSE_POOL_NAME, onClick = onDismiss) }
             }
         }
     }
@@ -1510,7 +1587,7 @@ private fun PoolNameField(names: List<String>, index: Int, onNames: (List<String
                 .background(palette.background)
                 .border(1.dp, palette.disabled)
                 .padding(horizontal = 8.dp, vertical = 12.dp)
-                .semantics { contentDescription = "Fencer ${index + 1}'s name" },
+                .semantics { contentDescription = fencerNameFieldName(index) },
             textStyle = dialogText,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             singleLine = true,
@@ -1531,14 +1608,14 @@ private fun EditNames(pools: List<Pool>, index: Int, volumeButtonsScore: Boolean
     val problem = renameProblem(pools, index, names)
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
-            BasicText(text = "Edit names", style = dialogTitle)
+            BasicText(text = EDIT_NAMES, style = dialogTitle)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 names.indices.forEach { PoolNameField(names, it, { names = it }) }
             }
             if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Control("Cancel", "Keep the names", onClick = onDismiss)
-                Control("Save", "Save the names", enabled = problem == null) { onSave(names) }
+                Control("Cancel", KEEP_NAMES, onClick = onDismiss)
+                Control("Save", SAVE_NAMES, enabled = problem == null) { onSave(names) }
             }
         }
     }
@@ -1549,11 +1626,11 @@ private fun EditNames(pools: List<Pool>, index: Int, volumeButtonsScore: Boolean
 private fun WithdrawList(entries: List<WithdrawEntry>, volumeButtonsScore: Boolean, onChoose: (Question) -> Unit, onDismiss: () -> Unit) {
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
-            BasicText(text = "Withdraw a fencer", style = dialogTitle)
+            BasicText(text = WITHDRAW_FENCER, style = dialogTitle)
             Column(Modifier.weight(1f, fill = false).padding(top = 8.dp).verticalScroll(rememberScrollState())) {
                 entries.forEach { entry -> Control(entry.text, entry.name, modifier = Modifier.fillMaxWidth()) { onChoose(entry.question) } }
             }
-            Control("Cancel", "Withdraw no one", modifier = Modifier.padding(top = 12.dp), onClick = onDismiss)
+            Control("Cancel", WITHDRAW_NO_ONE, modifier = Modifier.padding(top = 12.dp), onClick = onDismiss)
         }
     }
 }
@@ -1658,7 +1735,7 @@ private fun RulesetEditor(
     }
     ScoreboardDialog(volumeButtonsScore, onClose) {
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            BasicText(text = if (replacing == null) "New ruleset" else "Edit ruleset", style = dialogTitle)
+            BasicText(text = if (replacing == null) NEW_RULESET else EDIT_RULESET, style = dialogTitle)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(text = "Name", modifier = Modifier.width(64.dp), style = dialogText)
                 BasicTextField(
@@ -1670,7 +1747,7 @@ private fun RulesetEditor(
                         .background(palette.background)
                         .border(1.dp, palette.disabled)
                         .padding(horizontal = 8.dp, vertical = 12.dp)
-                        .semantics { contentDescription = "The ruleset's name" },
+                        .semantics { contentDescription = RULESET_NAME_FIELD },
                     textStyle = dialogText,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     singleLine = true,
@@ -1686,16 +1763,16 @@ private fun RulesetEditor(
                 draft.hits.forEach { hit ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         BasicText(text = "Hit $hit", modifier = Modifier.weight(1f), style = dialogText)
-                        Control("−", "Lower the hit value $hit") { edit(draft.copy(hits = draft.hits.stepHit(hit, up = false))) }
-                        Control("+", "Raise the hit value $hit") { edit(draft.copy(hits = draft.hits.stepHit(hit, up = true))) }
-                        if (draft.hits.size > 1) Control("Remove", "Remove the hit value $hit") { edit(draft.copy(hits = draft.hits - hit)) }
+                        Control("−", hitStepName(hit, up = false)) { edit(draft.copy(hits = draft.hits.stepHit(hit, up = false))) }
+                        Control("+", hitStepName(hit, up = true)) { edit(draft.copy(hits = draft.hits.stepHit(hit, up = true))) }
+                        if (draft.hits.size > 1) Control("Remove", removeHitName(hit)) { edit(draft.copy(hits = draft.hits - hit)) }
                     }
                 }
-                if (draft.hits.size < MOST_HITS) Control("Add a hit value", "Add a hit value") { edit(draft.copy(hits = draft.hits.addHit())) }
+                if (draft.hits.size < MOST_HITS) Control(ADD_HIT_VALUE, ADD_HIT_VALUE) { edit(draft.copy(hits = draft.hits.addHit())) }
                 FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
-                    Choice("Higher hit minus lower", selected = draft.way == Way.HIGHER_MINUS_LOWER) { edit(draft.withWay(Way.HIGHER_MINUS_LOWER)) }
-                    Choice("Each fencer's hit counts", selected = draft.way == Way.EACH_HIT_COUNTS) { edit(draft.withWay(Way.EACH_HIT_COUNTS)) }
-                    Choice("Each hit takes hit points", selected = draft.way == Way.HIT_POINTS) { edit(draft.withWay(Way.HIT_POINTS)) }
+                    Choice(HIGHER_MINUS_LOWER_NAME, selected = draft.way == Way.HIGHER_MINUS_LOWER) { edit(draft.withWay(Way.HIGHER_MINUS_LOWER)) }
+                    Choice(EACH_HIT_COUNTS_NAME, selected = draft.way == Way.EACH_HIT_COUNTS) { edit(draft.withWay(Way.EACH_HIT_COUNTS)) }
+                    Choice(HIT_POINTS_WAY_NAME, selected = draft.way == Way.HIT_POINTS) { edit(draft.withWay(Way.HIT_POINTS)) }
                     Choice(LOWER_LOSES_NAME, selected = draft.way == Way.LOWER_LOSES) { edit(draft.withWay(Way.LOWER_LOSES)) }
                 }
             }
@@ -1738,9 +1815,9 @@ private fun RulesetEditor(
                     Steps(
                         draft.warningCostText(warning),
                         "−$ONE_STEP_TEXT",
-                        "Lower the $costName by $ONE_STEP_TEXT",
+                        stepControlName(costName, ONE_STEP_TEXT, up = false),
                         "+$ONE_STEP_TEXT",
-                        "Raise the $costName by $ONE_STEP_TEXT",
+                        stepControlName(costName, ONE_STEP_TEXT, up = true),
                         downEnabled = draft.warningCosts[warning] > DOUBLE_POINTS.first,
                         upEnabled = draft.warningCosts[warning] < DOUBLE_POINTS.last,
                     ) { edit(draft.steppedWarningCost(warning, it)) }
@@ -1787,11 +1864,12 @@ private fun RulesetEditor(
             )
             BasicText(text = WARNINGS_COUNT_NOTE, style = dialogNote)
             Setting(
-                name = "Bout length",
+                name = BOUT_LENGTH_NAME,
                 on = draft.timerOn,
                 onSwitch = { edit(draft.copy(timerOn = it)) },
                 value = draft.boutLength.reading(),
                 step = BOUT_LENGTH_STEP_TEXT,
+                stepName = BOUT_LENGTH_STEP_NAME,
                 onStep = { edit(draft.stepped(boutLengthSteps = it)) },
             )
             // Shown whatever the bout length's switch, as the ruleset keeps the time either way.
@@ -1813,15 +1891,16 @@ private fun RulesetEditor(
                 HitPoints(draft.pointCap) { edit(draft.stepped(pointCapSteps = it)) }
             } else {
                 Setting(
-                    name = "Point cap",
+                    name = POINT_CAP_NAME,
                     on = draft.pointCapOn,
                     onSwitch = { edit(draft.copy(pointCapOn = it)) },
                     value = draft.pointCap.toString(),
                     step = POINT_CAP_STEP_TEXT,
+                    stepName = POINT_CAP_STEP_NAME,
                     onStep = { edit(draft.stepped(pointCapSteps = it)) },
                 )
                 // Hit points stop at 0, which ends the bout, so the row shows only without them.
-                Setting(name = "Scores go below 0", on = draft.belowZero, onSwitch = { edit(draft.withBelowZero(it)) })
+                Setting(name = BELOW_ZERO_NAME, on = draft.belowZero, onSwitch = { edit(draft.withBelowZero(it)) })
                 // Only scores that go below 0 can reach a losing score.
                 if (draft.belowZero) {
                     Setting(
@@ -1841,9 +1920,9 @@ private fun RulesetEditor(
             val problem = bout.rulesetNameProblem(draft.label, replacing)
             if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Control("Cancel", "Close the ruleset editor without saving", onClick = onClose)
-                if (replacing != null) Control("Delete", "Delete the ruleset ${replacing.label}") { askDelete = true }
-                Control("Save", "Save the ruleset", enabled = problem == null) {
+                Control("Cancel", CANCEL_RULESET, onClick = onClose)
+                if (replacing != null) Control("Delete", replacing.deleteDescription()) { askDelete = true }
+                Control("Save", SAVE_RULESET, enabled = problem == null) {
                     onAction(RefereeAction.SaveRuleset(draft, replacing))
                     onClose()
                 }
@@ -1954,17 +2033,17 @@ private fun TableOrderEditor(editing: TableOrderEditing, control: PoolControl, v
 }
 
 /**
- * Add shared ruleset, in place of the settings, or Add shared pool, in place of the pool, as [what] names: a field for the
+ * Add shared ruleset, in place of the settings, or Add shared pool, in place of the pool, in their [words]: a field for the
  * pasted text, the line [read] makes of it, and Add, available while [read] says the text holds one to add. Cancel, a tap
  * outside and back return without adding.
  */
 @Composable
-private fun AddShared(what: String, read: (String) -> Pair<String, Boolean>, volumeButtonsScore: Boolean, onAdd: (String) -> Unit, onClose: () -> Unit) {
+private fun AddShared(words: AddSharedText, read: (String) -> Pair<String, Boolean>, volumeButtonsScore: Boolean, onAdd: (String) -> Unit, onClose: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val (line, adds) = read(text)
     ScoreboardDialog(volumeButtonsScore, onClose) {
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            BasicText(text = "Add shared $what", style = dialogTitle)
+            BasicText(text = words.title, style = dialogTitle)
             BasicTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -1974,19 +2053,19 @@ private fun AddShared(what: String, read: (String) -> Pair<String, Boolean>, vol
                     .background(palette.background)
                     .border(1.dp, palette.disabled)
                     .padding(horizontal = 8.dp, vertical = 12.dp)
-                    .semantics { contentDescription = "The shared $what" },
+                    .semantics { contentDescription = words.field },
                 textStyle = dialogText.copy(fontSize = 14.sp),
                 minLines = 3,
                 cursorBrush = SolidColor(palette.text),
             )
             BasicText(
-                text = if (text.isBlank()) "Paste the text of a shared $what" else line,
+                text = if (text.isBlank()) words.prompt else line,
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogNote,
             )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Control("Cancel", "Close without adding a $what", onClick = onClose)
-                Control("Add", "Add the $what", enabled = adds) {
+                Control("Cancel", words.cancel, onClick = onClose)
+                Control("Add", words.add, enabled = adds) {
                     onAdd(text)
                     onClose()
                 }
@@ -2002,8 +2081,8 @@ private fun ConfirmDeleteRuleset(ruleset: Ruleset, volumeButtonsScore: Boolean, 
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = "Delete ${isolatedName(ruleset.label)}?", style = dialogTitle)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Control("Cancel", "Keep the ruleset", onClick = onDismiss)
-                Control("Delete", "Delete the ruleset", onClick = onConfirm)
+                Control("Cancel", KEEP_RULESET, onClick = onDismiss)
+                Control("Delete", DELETE_RULESET, onClick = onConfirm)
             }
         }
     }
@@ -2057,7 +2136,7 @@ private fun Setting(
         }
     }
     // Hidden while off, where a step would change a value the referee cannot see. The value is kept while off.
-    if (on && step != null) Steps(value, "−$step", "Lower the $stepName by $step", "+$step", "Raise the $stepName by $step", enabled, enabled && canLower, enabled && canRaise, onStep)
+    if (on && step != null) Steps(value, "−$step", stepControlName(stepName, step, up = false), "+$step", stepControlName(stepName, step, up = true), enabled, enabled && canLower, enabled && canRaise, onStep)
 }
 
 /**
@@ -2066,8 +2145,16 @@ private fun Setting(
  */
 @Composable
 private fun HitPoints(hitPoints: Int, enabled: Boolean = true, onStep: (Int) -> Unit) {
-    BasicText(text = "Hit points", modifier = Modifier.padding(top = 16.dp), style = if (enabled) dialogText else dialogText.copy(color = palette.disabled))
-    Steps(hitPoints.toString(), "−$POINT_CAP_STEP_TEXT", "Lower the hit points by $POINT_CAP_STEP_TEXT", "+$POINT_CAP_STEP_TEXT", "Raise the hit points by $POINT_CAP_STEP_TEXT", enabled, onStep = onStep)
+    BasicText(text = HIT_POINTS_NAME, modifier = Modifier.padding(top = 16.dp), style = if (enabled) dialogText else dialogText.copy(color = palette.disabled))
+    Steps(
+        hitPoints.toString(),
+        "−$POINT_CAP_STEP_TEXT",
+        stepControlName(HIT_POINTS_STEP_NAME, POINT_CAP_STEP_TEXT, up = false),
+        "+$POINT_CAP_STEP_TEXT",
+        stepControlName(HIT_POINTS_STEP_NAME, POINT_CAP_STEP_TEXT, up = true),
+        enabled,
+        onStep = onStep,
+    )
 }
 
 /** A row of a step down, the [value] and a step up, at its end. The value is at least as wide as a bout length, and apart from the steps. */
@@ -2133,16 +2220,13 @@ private fun Heading(text: String) {
 private fun ConfirmNewBout(begun: Boolean, volumeButtonsScore: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
-            BasicText(text = "Start a new bout?", style = dialogTitle)
-            BasicText(
-                text = "This clears the score, the point log, the bout timer and the fencers' names.",
-                modifier = Modifier.padding(top = 12.dp),
-                style = dialogText,
-            )
-            if (begun) BasicText(text = "The result is kept in Results.", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+            val words = NEW_BOUT_QUESTION
+            BasicText(text = words.title, style = dialogTitle)
+            BasicText(text = words.body.orEmpty(), modifier = Modifier.padding(top = 12.dp), style = dialogText)
+            if (begun) BasicText(text = RESULT_KEPT_NOTE, modifier = Modifier.padding(top = 12.dp), style = dialogText)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Control("Cancel", "Keep the current bout", onClick = onDismiss)
-                Control("New bout", "Clear the current bout", onClick = onConfirm)
+                Control("Cancel", words.cancel, onClick = onDismiss)
+                Control(words.confirm, words.confirmName, onClick = onConfirm)
             }
         }
     }
@@ -2187,10 +2271,7 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (Re
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         // Only the entries scroll, so the deduct controls and Share stay in reach under a long point log.
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
-            BasicText(
-                text = if (log.isEmpty()) "No points yet" else "Point log",
-                style = dialogTitle,
-            )
+            BasicText(text = bout.pointLogTitle, style = dialogTitle)
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
                 log.forEach { point ->
                     // Two short texts rather than one line, which would wrap on a narrow phone. The score sits beside the
@@ -2221,15 +2302,15 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (Re
             // Each takes half the row, at the height of the taller, and a label too long for its half wraps inside it.
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 12.dp)) {
                 Fencer.entries.forEach { fencer ->
-                    val name = "Deduct a point from ${fencer.label}"
-                    Control("Deduct from ${fencer.label}", name, modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = name }) {
+                    val name = fencer.deductName
+                    Control(fencer.deductText, name, modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = name }) {
                         onAction(RefereeAction.DeductPoint(fencer))
                     }
                 }
             }
             if (log.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Control("Share", "Share the point log as text") {
+                    Control("Share", SHARE_POINT_LOG_NAME) {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, bout.shareText())
                         context.startActivity(Intent.createChooser(send, null))
                     }
@@ -2257,14 +2338,14 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
         // Inside the timer's tap target, so it adds no dead strip between the halves and the timer.
         if (bout.inLastExchange) {
             BasicText(
-                text = "Last exchange",
+                text = LAST_EXCHANGE_NAME,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = TextStyle(color = palette.lastExchange, fontSize = 24.sp, fontWeight = FontWeight.Bold),
             )
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (corrects) {
-                Control("−5", "Take 5 seconds off", enabled = bout.timerCanBeCorrected(add = false), modifier = Modifier.semantics { contentDescription = "Take 5 seconds off the bout timer" }) {
+                Control("−5", "Take 5 seconds off", enabled = bout.timerCanBeCorrected(add = false), modifier = Modifier.semantics { contentDescription = TIMER_DOWN_NAME }) {
                     onAction(RefereeAction.CorrectTimer(add = false))
                 }
             }
@@ -2272,7 +2353,7 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
                 text = reading,
                 // Live only while paused, where the reading changes by a correction alone, so a running one is not read out every second.
                 modifier = Modifier.weight(1f).semantics {
-                    contentDescription = "Bout timer $reading"
+                    contentDescription = bout.timerName
                     if (corrects) liveRegion = LiveRegionMode.Polite
                 },
                 // Dimmed while paused: the reading alone takes up to a second to show a start.
@@ -2285,7 +2366,7 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
                 ),
             )
             if (corrects) {
-                Control("+5", "Add 5 seconds", enabled = bout.timerCanBeCorrected(add = true), modifier = Modifier.semantics { contentDescription = "Add 5 seconds to the bout timer" }) {
+                Control("+5", "Add 5 seconds", enabled = bout.timerCanBeCorrected(add = true), modifier = Modifier.semantics { contentDescription = TIMER_UP_NAME }) {
                     onAction(RefereeAction.CorrectTimer(add = true))
                 }
             }
@@ -2295,7 +2376,7 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
 
 /** A tap starts and pauses the bout timer. Once the bout has ended at the point cap a paused bout timer offers no start, and is announced as unavailable. */
 private fun Modifier.togglesTimer(bout: BoutState, judging: Boolean, onAction: (RefereeAction) -> Unit): Modifier =
-    clickable(enabled = !judging && (bout.timerRunning || bout.timerCanBeStarted), onClickLabel = if (bout.timerRunning) "Pause the bout timer" else "Start the bout timer") {
+    clickable(enabled = !judging && (bout.timerRunning || bout.timerCanBeStarted), onClickLabel = if (bout.timerRunning) PAUSE_TIMER_NAME else "Start the bout timer") {
         onAction(RefereeAction.ToggleTimer)
     }
 
@@ -2361,7 +2442,7 @@ private fun RowScope.Half(
     val (startRoom, endRoom) = if (outside == WindowInsetsSides.Start) outerRoom to dividerRoom else dividerRoom to outerRoom
     val palette = palette
     // Under hit points a deduction takes a hit point.
-    val deduct = "Deduct ${if (bout.settings.ruleset.hitPoints) "a hit point" else "a point"} from ${fencer.label}"
+    val deduct = "Deduct ${bout.settings.ruleset.deductedName} from ${fencer.label}"
     Column(Modifier.weight(1f).fillMaxHeight().background(palette.half(fencer)).flash(palette.lit(fencer).takeIf { flash?.fencer == fencer })) {
         // The tap and hold are outside the padding so the whole score area is their target.
         TapAndHold(

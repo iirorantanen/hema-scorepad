@@ -1,8 +1,8 @@
 // The browser version: a screen in plain HTML and CSS and two adapters. It holds no scoring or timing rule (ADR 0002).
 import java.security.MessageDigest
 
-// The release line in the settings of index.html, as the source has it.
-val testBuild = "Test build"
+// The release line in the settings of index.html, as the source has it: empty, so Screen.kt says "Test build" there.
+val releaseLine = """<p class="note" id="release"></p>"""
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -57,15 +57,15 @@ tasks.named<ProcessResources>("jsProcessResources") {
 tasks.named<Sync>("jsBrowserDistribution") {
     val worker = file("src/jsMain/sw.js")
     inputs.file(worker)
-    // The release number, as .github/workflows/release.yml hands it in as -Prelease. A local build keeps index.html's text.
+    // The release number, as .github/workflows/release.yml hands it in as -Prelease. A local build keeps index.html's empty line.
     val release = providers.gradleProperty("release").orNull
     inputs.property("release", release ?: "")
     doLast {
         if (release != null) {
             val page = destinationDir.resolve("index.html")
             val text = page.readText()
-            check(testBuild in text) { "index.html has no \"$testBuild\" to put the release number in" }
-            page.writeText(text.replace(testBuild, "Release $release"))
+            check(releaseLine in text) { "index.html has no $releaseLine to put the release number in" }
+            page.writeText(text.replace(releaseLine, releaseLine.replace("></p>", ">Release $release</p>")))
         }
         // The source map is for the browser's developer tools; the scoreboard does not need it.
         val files = destinationDir.walk().filter { it.isFile && it.extension != "map" }.sorted().toList()

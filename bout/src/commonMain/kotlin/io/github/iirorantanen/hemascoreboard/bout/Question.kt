@@ -43,13 +43,13 @@ private fun Scoreboard.changeablePoolOf(name: String): Pool? =
  */
 fun Scoreboard.text(question: Question): QuestionText? = when (question) {
     Question.End -> pools.takeIf { it.isNotEmpty() }?.let {
-        val what = if (tournament != null) "tournament" else "pool"
-        val body = if (tournament != null) {
+        val open = tournament != null
+        val body = if (open) {
             "This clears the pools, their scores and pool tables, the ranking and the elimination. The bout on the scoreboard stays."
         } else {
             "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays."
         }
-        QuestionText("End the $what?", body, "Keep the $what", "End $what", "End the $what")
+        QuestionText("${endPoolName(open)}?", body, "Keep the ${poolWord(open)}", endPoolText(open), endPoolName(open))
     }
     Question.RecordScore -> if (canRecordScore) QuestionText("Record the score?", bout.recordText(), "Leave the score unrecorded", "Record", "Record the score") else null
     Question.NextBout -> nextBoutText()
@@ -68,10 +68,22 @@ fun Scoreboard.text(question: Question): QuestionText? = when (question) {
                 "Pool scores can no longer be recorded.",
             "Do not start the elimination",
             "Start",
-            "Start the elimination",
+            START_ELIMINATION_NAME,
         )
     }
 }
+
+/** The control in the elimination that asks to start it. */
+const val START_ELIMINATION = "Start elimination"
+
+/** The same control, and the confirm of its question, as a screen reader names it. */
+const val START_ELIMINATION_NAME = "Start the elimination"
+
+/** Next bout, in the control bar and as the confirm of its question. */
+const val NEXT_BOUT_TEXT = "Next bout"
+
+/** Record score, in the control bar and under the bout on the scoreboard in the pool and the elimination. */
+const val RECORD_SCORE_TEXT = "Record score"
 
 private const val NEXT_BOUT_NAME = "Record the score and open the next bout"
 
@@ -90,7 +102,7 @@ private fun Scoreboard.nextBoutText(): QuestionText? {
         "$NEXT_BOUT_NAME?",
         bout.recordText() + "\nNext: " + where + Fencer.entries.joinToString(" – ") { names.getValue(it) },
         "Leave the score unrecorded",
-        "Next bout",
+        NEXT_BOUT_TEXT,
         NEXT_BOUT_NAME,
     )
 }
@@ -116,8 +128,11 @@ fun Scoreboard.recordScoreName(): String? {
     if (!recordScoreInControlBar) return null
     val pool = pools.firstOrNull { it.onScoreboard != null }
     val pair = if (pool != null) pool.pairText(pool.onScoreboard!!) else tournament!!.elimination!!.let { it.pairText(it.onScoreboard!!) }
-    return "Record the score of $pair"
+    return recordScoreName(pair)
 }
+
+/** Record score's screen reader name, with the [pair] of the bout on the scoreboard: "Record the score of Anna against Bertil". */
+fun recordScoreName(pair: String): String = "Record the score of $pair"
 
 /**
  * The withdraw list of [pool], in the order the names were entered: a return for each withdrawn fencer, and a withdrawal
