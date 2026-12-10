@@ -89,6 +89,16 @@ fun PoolRow.differenceText(): String = (scored - received).let { if (it > 0) "+$
 fun PoolRow.countTexts(ranked: Boolean = false): List<String> =
     (listOfNotNull(fenced.takeIf { ranked }, won, tied, lost, scored, received).map(::scoreText) + differenceText()).map { if (counted) it else "–" }
 
+/** Whether the pool table shows the column TP, table points, before W: under a custom table order. */
+val Pool.showsTablePoints: Boolean get() = tableOrder != TableOrder.WINS
+
+/** The counts of [row] of the pool table as [countTexts] gives them, with its table points first where [showsTablePoints]. */
+fun Pool.countTexts(row: PoolRow): List<String> =
+    listOfNotNull(scoreText(tableOrder.tablePoints(row)).takeIf { showsTablePoints }?.let { if (row.counted) it else "–" }) + row.countTexts()
+
+/** What a screen reader says of [row]'s table points before its counts: "3 table points, ", or nothing where TP does not show or the row is not counted. */
+fun Pool.tablePointsSaid(row: PoolRow): String = if (showsTablePoints && row.counted) "${tablePointsText(tableOrder.tablePoints(row))}, " else ""
+
 /** The name of a row of the pool table, as a screen reader says it: "Anna", "Anna, withdrawn", "Anna, withdrawn, 2 warnings". */
 fun PoolRow.nameText(): String = listOfNotNull(name, noteText()?.lowercase()).joinToString(", ")
 

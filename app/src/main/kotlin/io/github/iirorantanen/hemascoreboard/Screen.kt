@@ -124,13 +124,17 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.location.LocationManagerCompat
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.DELETE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
+import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
+import io.github.iirorantanen.hemascoreboard.bout.KEEP_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
@@ -140,6 +144,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
+import io.github.iirorantanen.hemascoreboard.bout.NEW_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Pool
@@ -149,10 +154,18 @@ import io.github.iirorantanen.hemascoreboard.bout.QuestionText
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
+import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
 import io.github.iirorantanen.hemascoreboard.bout.Signal
+import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME_FIELD
+import io.github.iirorantanen.hemascoreboard.bout.TABLE_POINTS
+import io.github.iirorantanen.hemascoreboard.bout.THEN_BY_NAME
+import io.github.iirorantanen.hemascoreboard.bout.TableKey
+import io.github.iirorantanen.hemascoreboard.bout.TableOrder
+import io.github.iirorantanen.hemascoreboard.bout.TableOutcome
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
@@ -163,11 +176,13 @@ import io.github.iirorantanen.hemascoreboard.bout.WithdrawEntry
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.canAdd
 import io.github.iirorantanen.hemascoreboard.bout.countTexts
+import io.github.iirorantanen.hemascoreboard.bout.deleteDescription
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.differenceText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
+import io.github.iirorantanen.hemascoreboard.bout.editDescription
 import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
@@ -179,23 +194,32 @@ import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreDescription
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
+import io.github.iirorantanen.hemascoreboard.bout.newDescription
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.placingText
+import io.github.iirorantanen.hemascoreboard.bout.points
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.renameProblem
+import io.github.iirorantanen.hemascoreboard.bout.rowName
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.seededText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
+import io.github.iirorantanen.hemascoreboard.bout.showsTablePoints
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
+import io.github.iirorantanen.hemascoreboard.bout.stepName
 import io.github.iirorantanen.hemascoreboard.bout.stepped
+import io.github.iirorantanen.hemascoreboard.bout.steppedPoints
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
+import io.github.iirorantanen.hemascoreboard.bout.tablePointsSaid
+import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
+import io.github.iirorantanen.hemascoreboard.bout.thenByDescription
 import io.github.iirorantanen.hemascoreboard.bout.volumeButtonsScore
 import io.github.iirorantanen.hemascoreboard.bout.waitText
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
@@ -205,6 +229,7 @@ import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withBelowZero
+import io.github.iirorantanen.hemascoreboard.bout.withThenBy
 import io.github.iirorantanen.hemascoreboard.bout.withWay
 import io.github.iirorantanen.hemascoreboard.bout.withdrawList
 import kotlin.math.floor
@@ -931,7 +956,9 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
  * bout asks whether to withdraw after the warning limit disqualified them, and its answer; handing a pool of the tournament
  * to another scoreboard, which gives its shared pool text, taking it back, and adding a shared pool from its text, or taking
- * a pool of the tournament handed back, as the Scoreboard reads the text; and handing a shared pool back, which gives its text.
+ * a pool of the tournament handed back, as the Scoreboard reads the text; handing a shared pool back, which gives its text;
+ * and the table orders to choose from, the one of the pool open or chosen, the custom ones, choosing, saving and deleting
+ * one, and why a name cannot be saved.
  */
 class PoolControl(
     val pools: List<Pool>,
@@ -957,6 +984,13 @@ class PoolControl(
     val onAddShared: (text: String) -> Unit,
     val onReadShared: (text: String) -> SharedPoolReading,
     val onHandBack: () -> String?,
+    val tableOrders: List<TableOrder>,
+    val tableOrder: TableOrder,
+    val customTableOrders: List<TableOrder>,
+    val onChooseTableOrder: (TableOrder) -> Unit,
+    val onSaveTableOrder: (order: TableOrder, replacing: TableOrder?) -> Unit,
+    val onDeleteTableOrder: (TableOrder) -> Unit,
+    val tableOrderNameProblem: (name: String, editing: TableOrder?) -> String?,
 )
 
 // What the pool asks about besides its questions and the bout at a place in the order.
@@ -1058,6 +1092,8 @@ private fun PoolDialog(
     val handedOver = pool?.handedOver == true
     // Add shared pool opens in place of the pool, with no pool open, or in a tournament until the elimination starts.
     var addingShared by rememberSaveable { mutableStateOf(false) }
+    // The table order editor opens in place of the pool, with no pool open.
+    var tableOrderEditing by rememberSaveable(stateSaver = tableOrderEditingSaver) { mutableStateOf<TableOrderEditing?>(null) }
     if (addingShared && (pools.isEmpty() || tournament != null && elimination == null)) {
         AddShared(
             "pool",
@@ -1072,6 +1108,10 @@ private fun PoolDialog(
                 control.onAddShared(it)
             },
         ) { addingShared = false }
+        return
+    }
+    tableOrderEditing?.takeIf { pools.isEmpty() }?.let { editing ->
+        TableOrderEditor(editing, control, volumeButtonsScore, { tableOrderEditing = it }) { tableOrderEditing = null }
         return
     }
     question?.let { open ->
@@ -1140,6 +1180,16 @@ private fun PoolDialog(
                     BasicText(text = "Pools", modifier = Modifier.padding(top = 12.dp), style = dialogText)
                     FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                         (1..MOST_POOLS).forEach { Choice("$it", selected = it == count) { onCount(it) } }
+                    }
+                    // A tournament's pools are under Wins.
+                    if (count == 1) {
+                        BasicText(text = TABLE_ORDER_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                        TableOrderChoice(control)
+                        val chosen = control.tableOrder
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            if (chosen in control.customTableOrders) Control("Edit", chosen.editDescription()) { tableOrderEditing = TableOrderEditing(chosen, chosen) }
+                            Control(NEW_TABLE_ORDER, chosen.newDescription()) { tableOrderEditing = TableOrderEditing(chosen.copy(label = ""), replacing = null) }
+                        }
                     }
                     entered.forEachIndexed { index, _ ->
                         PoolNameField(entered, index, onEnter) {
@@ -1296,12 +1346,17 @@ private fun PoolDialog(
                         }
                     }
                     Heading("Pool table")
-                    val heads = listOf("W", "T", "L", "+", "−", "±")
-                    val widths = columnWidths(listOf(heads) + pool.table.map { it.countTexts() })
+                    val heads = listOfNotNull("TP".takeIf { pool.showsTablePoints }) + listOf("W", "T", "L", "+", "−", "±")
+                    val widths = columnWidths(listOf(heads) + pool.table.map { pool.countTexts(it) })
                     PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
                     pool.table.forEach { row ->
-                        val description = "${row.nameText()}: ${row.said()}"
-                        PoolTableRow(row.name, row.countTexts(), widths, Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
+                        val description = "${row.nameText()}: ${pool.tablePointsSaid(row)}${row.said()}"
+                        PoolTableRow(row.name, pool.countTexts(row), widths, Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
+                    }
+                    // A pool alone shows its table order, fixed until it ends.
+                    if (tournament == null) {
+                        BasicText(text = TABLE_ORDER_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                        TableOrderChoice(control, enabled = false)
                     }
                 }
             }
@@ -1356,6 +1411,14 @@ private fun Modifier.holdOpensNothing() = pointerInput(Unit) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             event.changes.filter { it.changedToUp() && it.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis }.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
+    }
+}
+
+/** The table orders to choose from, the chosen one, or the pool's, selected; dimmed, and changing nothing, unless [enabled]. */
+@Composable
+private fun TableOrderChoice(control: PoolControl, enabled: Boolean = true) {
+    FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+        control.tableOrders.forEach { order -> Choice(order.label, selected = order == control.tableOrder, enabled = enabled) { control.onChooseTableOrder(order) } }
     }
 }
 
@@ -1742,6 +1805,107 @@ private fun RulesetEditor(
                 if (replacing != null) Control("Delete", "Delete the ruleset ${replacing.label}") { askDelete = true }
                 Control("Save", "Save the ruleset", enabled = problem == null) {
                     onAction(RefereeAction.SaveRuleset(draft, replacing))
+                    onClose()
+                }
+            }
+        }
+    }
+}
+
+/** What the table order editor holds: the [draft] as the referee changes it, and the custom table order it edits, null for a new one. */
+private data class TableOrderEditing(val draft: TableOrder, val replacing: TableOrder?)
+
+private const val TABLE_ORDER_VALUES = 5
+
+// The editor keeps what the referee entered across a rotation, as the ruleset editor does.
+private val tableOrderEditingSaver = listSaver<TableOrderEditing?, Any>(
+    save = { editing ->
+        listOfNotNull(editing?.draft, editing?.replacing).flatMap { listOf(it.label, it.win, it.tie, it.loss, ArrayList(it.thenBy.map(TableKey::name))) }
+    },
+    restore = { values ->
+        @Suppress("UNCHECKED_CAST")
+        val orders = values.chunked(TABLE_ORDER_VALUES) { TableOrder(it[0] as String, it[1] as Int, it[2] as Int, it[3] as Int, (it[4] as List<String>).map(TableKey::valueOf)) }
+        orders.firstOrNull()?.let { TableOrderEditing(it, orders.getOrNull(1)) }
+    },
+)
+
+/**
+ * The table order editor, in place of the pool: a new table order, or an edit of a custom one. Save is unavailable, with
+ * a line saying why, while the name cannot be saved. Cancel, a tap outside and back return to the pool without saving.
+ */
+@Composable
+private fun TableOrderEditor(editing: TableOrderEditing, control: PoolControl, volumeButtonsScore: Boolean, onEdit: (TableOrderEditing) -> Unit, onClose: () -> Unit) {
+    val draft = editing.draft
+    val replacing = editing.replacing
+    val edit = { changed: TableOrder -> onEdit(editing.copy(draft = changed)) }
+    var askDelete by rememberSaveable { mutableStateOf(false) }
+    if (askDelete && replacing != null) {
+        Question(
+            "Delete ${isolatedName(replacing.label)}?",
+            null,
+            cancel = KEEP_TABLE_ORDER,
+            confirm = "Delete",
+            confirmLabel = DELETE_TABLE_ORDER,
+            volumeButtonsScore,
+            onConfirm = {
+                control.onDeleteTableOrder(replacing)
+                onClose()
+            },
+            onDismiss = { askDelete = false },
+        )
+        return
+    }
+    ScoreboardDialog(volumeButtonsScore, onClose) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            BasicText(text = if (replacing == null) NEW_TABLE_ORDER else EDIT_TABLE_ORDER, style = dialogTitle)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(text = "Name", modifier = Modifier.width(64.dp), style = dialogText)
+                BasicTextField(
+                    value = draft.label,
+                    // As a ruleset's name.
+                    onValueChange = { edit(draft.copy(label = typedName(it, draft.label))) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(palette.background)
+                        .border(1.dp, palette.disabled)
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
+                        .semantics { contentDescription = TABLE_ORDER_NAME_FIELD },
+                    textStyle = dialogText,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    singleLine = true,
+                    cursorBrush = SolidColor(palette.text),
+                )
+            }
+            TableOutcome.entries.forEach { outcome ->
+                val points = draft.points(outcome)
+                val value = tablePointsText(points)
+                BasicText(text = outcome.rowName, modifier = Modifier.padding(top = 8.dp).semantics { contentDescription = "${outcome.rowName}, $value" }, style = dialogText)
+                Steps(
+                    value,
+                    "−1",
+                    outcome.stepName(up = false),
+                    "+1",
+                    outcome.stepName(up = true),
+                    downEnabled = points > TABLE_POINTS.first,
+                    upEnabled = points < TABLE_POINTS.last,
+                ) { edit(draft.steppedPoints(outcome, it)) }
+            }
+            BasicText(text = THEN_BY_NAME, modifier = Modifier.padding(top = 16.dp), style = dialogText)
+            draft.thenBy.forEachIndexed { index, chosen ->
+                FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(), verticalArrangement = Arrangement.Center) {
+                    BasicText(text = "${index + 1}", modifier = Modifier.width(24.dp).align(Alignment.CenterVertically), style = dialogText)
+                    TableKey.entries.forEach { key ->
+                        Choice(key.label, selected = key == chosen, description = thenByDescription(index, key)) { edit(draft.withThenBy(index, key)) }
+                    }
+                }
+            }
+            val problem = control.tableOrderNameProblem(draft.label, replacing)
+            if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Control("Cancel", CANCEL_TABLE_ORDER, onClick = onClose)
+                if (replacing != null) Control("Delete", replacing.deleteDescription()) { askDelete = true }
+                Control("Save", SAVE_TABLE_ORDER, enabled = problem == null) {
+                    control.onSaveTableOrder(draft, replacing)
                     onClose()
                 }
             }

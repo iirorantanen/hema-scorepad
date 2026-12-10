@@ -2,13 +2,17 @@ package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
+import io.github.iirorantanen.hemascoreboard.bout.DELETE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
+import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
+import io.github.iirorantanen.hemascoreboard.bout.KEEP_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
@@ -18,6 +22,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
+import io.github.iirorantanen.hemascoreboard.bout.NEW_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
@@ -26,10 +31,19 @@ import io.github.iirorantanen.hemascoreboard.bout.QuestionText
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
+import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
+import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME
+import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME_FIELD
+import io.github.iirorantanen.hemascoreboard.bout.TABLE_POINTS
+import io.github.iirorantanen.hemascoreboard.bout.THEN_BY_KEYS
+import io.github.iirorantanen.hemascoreboard.bout.THEN_BY_NAME
+import io.github.iirorantanen.hemascoreboard.bout.TableKey
+import io.github.iirorantanen.hemascoreboard.bout.TableOrder
+import io.github.iirorantanen.hemascoreboard.bout.TableOutcome
 import io.github.iirorantanen.hemascoreboard.bout.Theme
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAMES
@@ -39,10 +53,12 @@ import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.canAdd
 import io.github.iirorantanen.hemascoreboard.bout.countTexts
+import io.github.iirorantanen.hemascoreboard.bout.deleteDescription
 import io.github.iirorantanen.hemascoreboard.bout.deleteText
 import io.github.iirorantanen.hemascoreboard.bout.doubleLimitText
 import io.github.iirorantanen.hemascoreboard.bout.doublePointsText
 import io.github.iirorantanen.hemascoreboard.bout.doublesText
+import io.github.iirorantanen.hemascoreboard.bout.editDescription
 import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
@@ -55,25 +71,32 @@ import io.github.iirorantanen.hemascoreboard.bout.losingScoreDescription
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
+import io.github.iirorantanen.hemascoreboard.bout.newDescription
 import io.github.iirorantanen.hemascoreboard.bout.nextBoutName
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.placingText
+import io.github.iirorantanen.hemascoreboard.bout.points
 import io.github.iirorantanen.hemascoreboard.bout.poolNamesProblem
 import io.github.iirorantanen.hemascoreboard.bout.readSharedRuleset
 import io.github.iirorantanen.hemascoreboard.bout.reading
 import io.github.iirorantanen.hemascoreboard.bout.recordScoreName
 import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.renameProblem
+import io.github.iirorantanen.hemascoreboard.bout.rowName
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.seededText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
+import io.github.iirorantanen.hemascoreboard.bout.showsTablePoints
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
+import io.github.iirorantanen.hemascoreboard.bout.stepName
 import io.github.iirorantanen.hemascoreboard.bout.stepped
+import io.github.iirorantanen.hemascoreboard.bout.steppedPoints
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
+import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
 import io.github.iirorantanen.hemascoreboard.bout.text
 import io.github.iirorantanen.hemascoreboard.bout.waitText
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
@@ -82,6 +105,7 @@ import io.github.iirorantanen.hemascoreboard.bout.warningLimitText
 import io.github.iirorantanen.hemascoreboard.bout.warningsText
 import io.github.iirorantanen.hemascoreboard.bout.way
 import io.github.iirorantanen.hemascoreboard.bout.withBelowZero
+import io.github.iirorantanen.hemascoreboard.bout.withThenBy
 import io.github.iirorantanen.hemascoreboard.bout.withWay
 import io.github.iirorantanen.hemascoreboard.bout.withdrawList
 import kotlinx.browser.document
@@ -782,6 +806,45 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         }
         (element("start-pool") as HTMLButtonElement).disabled = problem != null
     }
+
+    // The table orders in [group], the chosen one, or the pool's, checked; each choice unavailable unless [enabled]. Rebuilt
+    // only when the table orders change, so a choice keeps the focus.
+    fun drawTableOrderChoice(group: HTMLElement, name: String, enabled: Boolean, onChoose: () -> Unit) {
+        val orders = scoreboard.tableOrders
+        if ((0 until group.children.length).map { group.children.item(it)!!.textContent } != orders.map { it.label }) {
+            group.clear()
+            orders.forEachIndexed { index, order ->
+                // By its place, as an edit that keeps the name leaves the choice as it was.
+                choice(group, name, order.label, typed = order != TableOrder.WINS).onchange = {
+                    scoreboard.tableOrders.getOrNull(index)?.let(scoreboard::chooseTableOrder)
+                    onChoose()
+                }
+            }
+        }
+        val chosen = scoreboard.tableOrder
+        orders.forEachIndexed { index, order ->
+            (group.children.item(index)!!.firstElementChild as HTMLInputElement).apply {
+                checked = order == chosen
+                disabled = !enabled
+            }
+        }
+    }
+
+    // With "Pools" at 1, the table order choice, Edit while a custom one is chosen, and New table order.
+    fun drawTableOrderEntry() {
+        element("table-order-entry").hidden = count != 1
+        element("table-order-label").textContent = TABLE_ORDER_NAME
+        drawTableOrderChoice(element("table-orders"), "table-order", enabled = true) { drawTableOrderEntry() }
+        val chosen = scoreboard.tableOrder
+        element("edit-table-order").apply {
+            hidden = chosen !in scoreboard.customTableOrders
+            setAttribute("aria-label", chosen.editDescription())
+        }
+        element("new-table-order").apply {
+            textContent = NEW_TABLE_ORDER
+            setAttribute("aria-label", chosen.newDescription())
+        }
+    }
     fun drawNames() {
         val names = element("pool-names")
         names.clear()
@@ -810,6 +873,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             setAttribute("aria-label", "Start the $started")
         }
         drawProblem()
+        drawTableOrderEntry()
     }
     (1..MOST_POOLS).forEach { pools ->
         choice(element("pool-count"), "pool-count", "$pools").apply {
@@ -820,9 +884,10 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
     }
-    // The counts of a row of the pool table, with the bouts fenced first in the ranking, said once, in the name, when not counted.
-    fun Element.appendCounts(row: PoolRow, ranked: Boolean = false) =
-        row.countTexts(ranked).forEach {
+    // The counts of a row of the pool table, with the bouts fenced first in the ranking, or the [texts] given, said once, in
+    // the name, when not counted.
+    fun Element.appendCounts(row: PoolRow, ranked: Boolean = false, texts: List<String> = row.countTexts(ranked)) =
+        texts.forEach {
             appendElement("td") {
                 textContent = it
                 if (!row.counted) setAttribute("aria-hidden", "true")
@@ -1115,11 +1180,20 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                         }
                     }
                 }
-                appendCounts(row)
+                appendCounts(row, texts = open.countTexts(row))
             }
         }
+        element("table-points-head").hidden = !open.showsTablePoints
+        // A pool alone shows its table order, fixed until it ends.
+        element("pool-table-order").hidden = tournament != null
+        element("pool-table-order-label").textContent = TABLE_ORDER_NAME
+        drawTableOrderChoice(element("pool-table-orders"), "pool-table-order", enabled = false) {}
     }
     redraw = { draw() }
+    showTableOrderEditor(scoreboard) {
+        draw()
+        onChange()
+    }
     val editNames = dialog("edit-names-dialog")
     // The pool's names as the referee changes them, and the pool shown when Edit names opened, with its names then.
     val editing = mutableListOf<String>()
@@ -1292,6 +1366,98 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         if (pool.open && !pool.contains(document.activeElement)) element("pool-title").focus()
         if (!pool.open && question.contains(document.activeElement)) element("new-bout").focus()
     })
+}
+
+/**
+ * Wires the table order editor of index.html, which New table order and Edit open over the pool: a new table order starts
+ * as a copy of the chosen one with no name. The editor holds its draft until Save. [onChange] follows each save and deletion.
+ */
+private fun showTableOrderEditor(scoreboard: Scoreboard, onChange: () -> Unit) {
+    val editor = dialog("table-order-editor")
+    val name = element("table-order-name") as HTMLInputElement
+    var draft = TableOrder.WINS
+    var replacing: TableOrder? = null
+    fun draw() {
+        TableOutcome.entries.forEachIndexed { index, outcome ->
+            val (lower, value, raise) = element("table-points-$index").children.let { row -> (0..2).map { row.item(it) as HTMLElement } }
+            val points = draft.points(outcome)
+            element("table-points-$index-label").textContent = outcome.rowName
+            value.textContent = tablePointsText(points)
+            lower.setAttribute("aria-label", outcome.stepName(up = false))
+            raise.setAttribute("aria-label", outcome.stepName(up = true))
+            (lower as HTMLButtonElement).disabled = points == TABLE_POINTS.first
+            (raise as HTMLButtonElement).disabled = points == TABLE_POINTS.last
+        }
+        draft.thenBy.forEachIndexed { index, chosen ->
+            val group = element("then-by-$index")
+            // After the row's number.
+            TableKey.entries.forEachIndexed { at, key -> (group.children.item(at + 1)!!.firstElementChild as HTMLInputElement).checked = key == chosen }
+        }
+        val problem = scoreboard.tableOrderNameProblem(draft.label, replacing)
+        element("table-order-problem").apply {
+            hidden = problem == null
+            textContent = problem.orEmpty()
+        }
+        (element("save-table-order") as HTMLButtonElement).disabled = problem != null
+        element("delete-table-order").apply {
+            hidden = replacing == null
+            setAttribute("aria-label", replacing?.deleteDescription().orEmpty())
+        }
+    }
+    fun edit(changed: TableOrder) {
+        draft = changed
+        draw()
+    }
+    TableOutcome.entries.forEachIndexed { index, outcome ->
+        val (lower, _, raise) = element("table-points-$index").children.let { row -> (0..2).map { row.item(it) as HTMLElement } }
+        lower.onclick = { edit(draft.steppedPoints(outcome, -1)) }
+        raise.onclick = { edit(draft.steppedPoints(outcome, 1)) }
+    }
+    element("then-by-label").textContent = THEN_BY_NAME
+    (0 until THEN_BY_KEYS).forEach { index ->
+        val group = element("then-by-$index")
+        group.setAttribute("aria-label", "$THEN_BY_NAME ${index + 1}")
+        TableKey.entries.forEach { key -> choice(group, "then-by-$index", key.label).onchange = { edit(draft.withThenBy(index, key)) } }
+    }
+    name.maxLength = LONGEST_NAME
+    name.setAttribute("aria-label", TABLE_ORDER_NAME_FIELD)
+    name.oninput = { edit(draft.copy(label = name.value)) }
+    fun open(order: TableOrder, editing: TableOrder?) {
+        replacing = editing
+        name.value = order.label
+        element("table-order-editor-title").textContent = if (editing == null) NEW_TABLE_ORDER else EDIT_TABLE_ORDER
+        edit(order)
+        editor.showModal()
+    }
+    element("new-table-order").onclick = { open(scoreboard.tableOrder.copy(label = ""), null) }
+    element("edit-table-order").onclick = { open(scoreboard.tableOrder, scoreboard.tableOrder) }
+    element("cancel-table-order").setAttribute("aria-label", CANCEL_TABLE_ORDER)
+    element("save-table-order").setAttribute("aria-label", SAVE_TABLE_ORDER)
+    // Save, in the editor's form, closes the editor after this.
+    element("save-table-order").onclick = {
+        scoreboard.saveTableOrder(draft, replacing)
+        onChange()
+    }
+    val deleteConfirmation = dialog("delete-table-order-confirmation")
+    element("keep-table-order").setAttribute("aria-label", KEEP_TABLE_ORDER)
+    element("confirm-delete-table-order").setAttribute("aria-label", DELETE_TABLE_ORDER)
+    element("delete-table-order").onclick = {
+        // The title names the dialog, so the name is kept apart by its element, which adds no characters.
+        element("delete-table-order-title").apply {
+            textContent = "Delete "
+            appendElement("span") {
+                typedName()
+                textContent = replacing?.label
+            }
+            append("?")
+        }
+        deleteConfirmation.showModal()
+    }
+    element("confirm-delete-table-order").onclick = {
+        replacing?.let(scoreboard::deleteTableOrder)
+        editor.close()
+        onChange()
+    }
 }
 
 // The scoreboard's own ruleset names, English like its other words; a custom ruleset cannot take one.

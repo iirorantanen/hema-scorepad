@@ -7,8 +7,9 @@ import io.github.iirorantanen.hemascoreboard.bout.BoutStore
 private const val BOUT = "bout"
 private const val RESULTS = "results"
 private const val POOL = "pool"
+private const val TABLE_ORDERS = "table orders"
 
-/** The Scoreboard's bout text, results text and pool text, kept in this device's key-value storage. */
+/** The Scoreboard's bout text, results text, pool text and table orders text, kept in this device's key-value storage. */
 class BoutStorage(private val preferences: SharedPreferences) : BoutStore {
     override fun read(): String? = preferences.getString(BOUT, null)
 
@@ -21,4 +22,8 @@ class BoutStorage(private val preferences: SharedPreferences) : BoutStore {
     override fun readPool(): String? = preferences.getString(POOL, null)
 
     override fun writePool(text: String) = preferences.edit { putString(POOL, text) }
+
+    override fun readTableOrders(): String? = preferences.getString(TABLE_ORDERS, null)
+
+    override fun writeTableOrders(text: String) = preferences.edit { putString(TABLE_ORDERS, text) }
 }

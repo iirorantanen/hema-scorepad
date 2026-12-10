@@ -337,6 +337,16 @@
       <div id="pool-entry">
         <p id="pool-count-label">Pools</p>
         <div id="pool-count" class="row wrap" role="radiogroup" aria-labelledby="pool-count-label"></div>
+        <!-- With "Pools" at 1: the table order choice, Edit while a custom one is chosen, and New table order, which open the
+             table order editor over the pool. Screen.kt words them from the bout module and puts a choice per table order here. -->
+        <div id="table-order-entry">
+          <p id="table-order-label"></p>
+          <div id="table-orders" class="row wrap" role="radiogroup" aria-labelledby="table-order-label"></div>
+          <div class="row wrap">
+            <button type="button" id="edit-table-order" hidden>Edit</button>
+            <button type="button" id="new-table-order"></button>
+          </div>
+        </div>
         <div id="pool-names"></div>
         <div><button id="add-fencer" aria-label="Add a fencer">Add a fencer</button></div>
         <!-- Why Start pool is unavailable, while it is. -->
@@ -348,9 +358,15 @@
         <ol id="pool-bouts"></ol>
         <h2>Pool table</h2>
         <table id="pool-table">
-          <thead><tr><th aria-label="fencer"></th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th><th aria-label="difference">±</th></tr></thead>
+          <!-- TP, table points, shows only under a custom table order. -->
+          <thead><tr><th aria-label="fencer"></th><th id="table-points-head" aria-label="table points" hidden>TP</th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th><th aria-label="difference">±</th></tr></thead>
           <tbody></tbody>
         </table>
+        <!-- A pool alone shows its table order, fixed until it ends. Screen.kt fills it as the choice above. -->
+        <div id="pool-table-order">
+          <p id="pool-table-order-label"></p>
+          <div id="pool-table-orders" class="row wrap" role="radiogroup" aria-labelledby="pool-table-order-label"></div>
+        </div>
       </div>
       <div id="ranking" hidden>
         <h2>Ranking</h2>
@@ -383,6 +399,40 @@
       <button type="button" id="add-shared-pool">Add shared pool</button>
       <button type="button" id="end-pool" aria-label="End the pool">End pool</button>
       <button aria-label="Close the pool">Close</button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the pool with no pool open, as the ruleset editor opens over the settings. Screen.kt words it from the bout
+     module and fills it from the table order being edited. -->
+<dialog id="table-order-editor" aria-labelledby="table-order-editor-title">
+  <div>
+    <h1 id="table-order-editor-title" tabindex="-1" autofocus></h1>
+    <p><label for="table-order-name">Name</label><input id="table-order-name" dir="auto" lang="" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+    <!-- A win, a tie and a loss: each named, then its table points stepped. -->
+    <p id="table-points-0-label"></p><div id="table-points-0" class="row steps" role="group" aria-labelledby="table-points-0-label"><button>−1</button><output></output><button>+1</button></div>
+    <p id="table-points-1-label"></p><div id="table-points-1" class="row steps" role="group" aria-labelledby="table-points-1-label"><button>−1</button><output></output><button>+1</button></div>
+    <p id="table-points-2-label"></p><div id="table-points-2" class="row steps" role="group" aria-labelledby="table-points-2-label"><button>−1</button><output></output><button>+1</button></div>
+    <!-- Then by: three numbered choices of a key each. Screen.kt puts the keys in them after the number. -->
+    <p id="then-by-label"></p>
+    <div id="then-by-0" class="row wrap" role="radiogroup"><span aria-hidden="true">1</span></div>
+    <div id="then-by-1" class="row wrap" role="radiogroup"><span aria-hidden="true">2</span></div>
+    <div id="then-by-2" class="row wrap" role="radiogroup"><span aria-hidden="true">3</span></div>
+    <!-- Why Save is unavailable, while it is. -->
+    <p id="table-order-problem" class="note"></p>
+    <form method="dialog">
+      <button id="cancel-table-order">Cancel</button>
+      <button type="button" id="delete-table-order">Delete</button>
+      <button id="save-table-order">Save</button>
+    </form>
+  </div>
+</dialog>
+<!-- Asks before a custom table order is deleted, as before a custom ruleset is. -->
+<dialog id="delete-table-order-confirmation" aria-labelledby="delete-table-order-title">
+  <div>
+    <h1 id="delete-table-order-title"></h1>
+    <form method="dialog">
+      <button id="keep-table-order">Cancel</button>
+      <button id="confirm-delete-table-order">Delete</button>
     </form>
   </div>
 </dialog>

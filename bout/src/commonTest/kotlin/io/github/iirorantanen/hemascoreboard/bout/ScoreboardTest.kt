@@ -23,6 +23,11 @@ internal class InMemoryBoutStore(var text: String? = null, var results: String? 
     override fun writePool(text: String) {
         pool = text
     }
+    var tableOrders: String? = null
+    override fun readTableOrders(): String? = tableOrders
+    override fun writeTableOrders(text: String) {
+        tableOrders = text
+    }
 }
 
 /** The store of a scoreboard whose settings were saved with simple mode off, so every setting the referee changes applies. */
