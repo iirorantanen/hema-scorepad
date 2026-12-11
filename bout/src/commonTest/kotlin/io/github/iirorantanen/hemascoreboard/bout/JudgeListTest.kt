@@ -3,6 +3,7 @@ package io.github.iirorantanen.hemascoreboard.bout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The referee's judge list, with the link stood in for: each judge's device by a name in capitals, and the identifier
@@ -93,5 +94,136 @@ class JudgeListTest {
     @Test
     fun `a device that is no judge drops nothing`() {
         assertEquals(joined("A", "B"), joined("A", "B").drop("E"))
+    }
+
+    private fun asked(list: JudgeList<String>, vararg devices: String): JudgeList<String> =
+        devices.fold(list) { judges, device -> checkNotNull(judges.ask(device.lowercase(), device)) }
+
+    private fun JudgeList<String>.codeOf(device: String): Int = waiting.single { it.device == device }.code
+
+    @Test
+    fun `a judge asking to join holds no number until accepted, and waits in the order they asked`() {
+        val judges = asked(JudgeList(), "A", "B")
+
+        assertEquals(emptyMap(), judges.places)
+        assertEquals(listOf("A", "B"), judges.waiting.map { it.device })
+        assertTrue(judges.waiting.all { it.code in 10..99 })
+    }
+
+    @Test
+    fun `Accept gives the lowest free number`() {
+        val list = JudgeList(joined("A", "B", "C") - 2)
+        val judges = asked(list, "E")
+
+        val accepted = judges.accept(judges.codeOf("E"))
+
+        assertEquals(JudgePlace("e", "E"), accepted.places[2])
+        assertEquals(emptyList(), accepted.waiting)
+        assertEquals(setOf(1, 2, 3), accepted.places.connected)
+    }
+
+    @Test
+    fun `Refuse leaves the list as it was`() {
+        val list = JudgeList(joined("A"))
+        val judges = asked(list, "E")
+
+        assertEquals(list, judges.refuse(judges.codeOf("E")))
+    }
+
+    @Test
+    fun `Refuse lets only that judge go, and the others wait on`() {
+        val list = JudgeList(joined("A"))
+        val judges = asked(list, "E", "F")
+
+        val refused = judges.refuse(judges.codeOf("E"))
+
+        assertEquals(list.places, refused.places)
+        assertEquals(judges.waiting.drop(1), refused.waiting)
+    }
+
+    @Test
+    fun `Accept of a code no judge waits under changes nothing`() {
+        val judges = asked(JudgeList(joined("A")), "E")
+        val other = (10..99).first { it != judges.codeOf("E") }
+
+        assertEquals(judges, judges.accept(other))
+        assertEquals(judges.accept(judges.codeOf("E")), judges.accept(judges.codeOf("E")).accept(judges.codeOf("E")))
+    }
+
+    @Test
+    fun `Accept with every number held changes nothing`() {
+        val judges = JudgeList(joined("A", "B", "C", "D"), listOf(WaitingJudge("e", "E", 37)))
+
+        assertEquals(judges, judges.accept(37))
+    }
+
+    @Test
+    fun `a device asking again while it waits keeps its one request and its code`() {
+        val judges = asked(JudgeList(), "E")
+
+        assertEquals(judges, judges.ask("e", "E"))
+    }
+
+    @Test
+    fun `a waiting judge asking again from a new link keeps their one request and its code, on the new link`() {
+        val judges = asked(JudgeList(), "E", "F")
+
+        val again = checkNotNull(judges.ask("e", "E2"))
+
+        assertEquals(listOf(WaitingJudge("e", "E2", judges.codeOf("E")), judges.waiting[1]), again.waiting)
+    }
+
+    @Test
+    fun `a waiting judge whose link drops is no longer listed`() {
+        val list = JudgeList(joined("A"))
+
+        assertEquals(list, asked(list, "E").drop("E"))
+    }
+
+    @Test
+    fun `two waiting judges never share a code`() {
+        // 90 codes from 10 to 99 for 90 judges, so the last takes the one code left.
+        val judges = asked(JudgeList(), *Array(90) { "D$it" })
+
+        assertEquals((10..99).toSet(), judges.waiting.map { it.code }.toSet())
+        assertNull(judges.ask("x", "X"))
+    }
+
+    @Test
+    fun `with four places held, gone ones included, every waiting judge is let go`() {
+        val judges = asked(JudgeList(joined("A", "B", "C").drop("B")), "E", "F")
+
+        val full = judges.accept(judges.codeOf("E"))
+
+        assertEquals(listOf(1, 2, 3, 4), full.places.keys.toList())
+        assertEquals(emptyList(), full.waiting)
+        assertNull(full.ask("g", "G"))
+    }
+
+    @Test
+    fun `a judge joining with the identifier of a held place gets that number back with no acceptance`() {
+        val judges = asked(JudgeList(joined("A", "B", "C", "D").drop("B")), "B")
+
+        assertEquals(JudgePlace("b", "B"), judges.places[2])
+        assertEquals(emptyList(), judges.waiting)
+    }
+
+    @Test
+    fun `a removed judge joining again waits for acceptance`() {
+        val judges = asked(JudgeList(joined("A", "B")).remove(1), "A")
+
+        assertEquals(listOf(2), judges.places.keys.toList())
+        assertEquals(listOf("A"), judges.waiting.map { it.device })
+    }
+
+    @Test
+    fun `the code a waiting device is told reads back, and is no bout`() {
+        assertEquals(37, waitingCode(waitingText(37)))
+        assertNull(judgedBout(waitingText(37)))
+        assertNull(waitingCode(BoutState(Settings()).judgeText()))
+        assertNull(waitingCode("${JUDGE_LINK_VERSION + 1} wait 37"))
+        assertNull(waitingCode("$JUDGE_LINK_VERSION full 37"))
+        assertNull(waitingCode("$JUDGE_LINK_VERSION wait x"))
+        assertNull(waitingCode(JUDGES_FULL_TEXT))
     }
 }

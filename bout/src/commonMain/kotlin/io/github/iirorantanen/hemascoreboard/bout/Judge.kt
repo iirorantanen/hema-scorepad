@@ -1,5 +1,6 @@
 package io.github.iirorantanen.hemascoreboard.bout
 
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -30,6 +31,56 @@ fun <D> Map<Int, JudgePlace<D>>.drop(device: D): Map<Int, JudgePlace<D>> = mapVa
 
 /** The numbers of the judges connected, whose calls count. */
 val <D> Map<Int, JudgePlace<D>>.connected: Set<Int> get() = filterValues { it.device != null }.keys
+
+/** A judge asking to join: the identifier their device sent, that device, and the code both devices show, 10 to 99. */
+data class WaitingJudge<D>(val id: String, val device: D, val code: Int)
+
+/**
+ * The referee's judge list: the judges holding a place, by number in number order, and the judges asking to join, in the
+ * order they asked. A waiting judge holds no number and counts toward no place until the referee accepts them.
+ */
+data class JudgeList<D>(val places: Map<Int, JudgePlace<D>> = emptyMap(), val waiting: List<WaitingJudge<D>> = emptyList()) {
+    /**
+     * The list with [device] joining with [id]: back in the place [id] holds with no acceptance, still waiting under the
+     * code [id] waits under, or else waiting under a code no waiting judge has. Null when every number is held, or every code.
+     */
+    fun ask(id: String, device: D, random: Random = Random): JudgeList<D>? {
+        places.entries.firstOrNull { it.value.id == id }?.let { return copy(places = places + (it.key to JudgePlace(id, device))) }
+        // A waiting judge asking again, over a new link before the old one is known to be gone, keeps their one code.
+        if (waiting.any { it.id == id }) return copy(waiting = waiting.map { if (it.id == id) it.copy(device = device) else it })
+        if (places.size >= MAX_JUDGES) return null
+        val code = ((10..99) - waiting.map { it.code }.toSet()).randomOrNull(random) ?: return null
+        return copy(waiting = waiting + WaitingJudge(id, device, code))
+    }
+
+    /** The list with the judge waiting under [code] given the lowest free number. Once every number is held, every other waiting judge is let go. */
+    fun accept(code: Int): JudgeList<D> {
+        val judge = waiting.firstOrNull { it.code == code } ?: return this
+        val joined = places.join(judge.id, judge.device) ?: return this
+        return JudgeList(joined, if (joined.size >= MAX_JUDGES) emptyList() else waiting - judge)
+    }
+
+    /** The list without the judge waiting under [code]. */
+    fun refuse(code: Int): JudgeList<D> = copy(waiting = waiting.filterNot { it.code == code })
+
+    /** The list with the judge of [device] gone: holding their place, or no longer waiting. */
+    fun drop(device: D): JudgeList<D> = JudgeList(places.drop(device), waiting.filterNot { it.device == device })
+
+    /** The list with the place of [number] free. */
+    fun remove(number: Int): JudgeList<D> = copy(places = places - number)
+}
+
+/** What the scoreboard sends a waiting judge's device: the code it shows. */
+fun waitingText(code: Int): String = "$JUDGE_LINK_VERSION wait $code"
+
+/** The code of a text [waitingText] wrote, or null when the text is not one. */
+fun waitingCode(text: String): Int? {
+    val words = text.split(' ')
+    return if (words.size == 3 && words[0] == "$JUDGE_LINK_VERSION" && words[1] == "wait") words[2].toIntOrNull() else null
+}
+
+/** What the scoreboard sends a waiting judge's device it lets go because every number is held. */
+const val JUDGES_FULL_TEXT = "$JUDGE_LINK_VERSION full"
 
 /** The words of the first line of [judgeText], the version first. */
 private const val JUDGE_WORDS = 12
