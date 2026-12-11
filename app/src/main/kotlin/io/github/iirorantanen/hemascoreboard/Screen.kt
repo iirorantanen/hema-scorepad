@@ -451,6 +451,18 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout, onAction)
+        // One line, so a long one is cut rather than taking height from the halves.
+        if (judging == null) {
+            pool.onDeckText?.let {
+                BasicText(
+                    text = it,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    style = dialogText.copy(textAlign = TextAlign.Center),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         if (judging == null && judges.judges.isNotEmpty() && bout.judgesCall) JudgesLine(bout, judges.judges, onAction)
         if (judging != null) {
             Row(
@@ -981,7 +993,7 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
 /**
  * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; whether Record score
  * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, and deleting the recorded
- * score at a place in a pool's order; Next bout's screen reader name, or null while it does not show; Record score's in the control bar, or null while it does not show there; the words of a question of the pool,
+ * score at a place in a pool's order; Next bout's screen reader name, or null while it does not show; Record score's in the control bar, or null while it does not show there; the line naming the bout on deck, or null; the words of a question of the pool,
  * or null once it no longer applies, and confirming it; renaming a pool's fencers;
  * the line saying the elimination bout on the scoreboard needs a winner, or null; opening a bout of the elimination;
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
@@ -1000,6 +1012,7 @@ class PoolControl(
     val onDeleteScore: (place: Int, pool: Int) -> Unit,
     val nextBoutName: String?,
     val recordScoreName: String?,
+    val onDeckText: String?,
     val questionText: (Question) -> QuestionText?,
     val onConfirm: (Question) -> Unit,
     val onRename: (from: List<String>, names: List<String>) -> Unit,

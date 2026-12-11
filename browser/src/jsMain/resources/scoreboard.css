@@ -177,6 +177,8 @@ button {
 .timer-step { margin: 4px; border: 1px solid var(--disabled); font-size: 1.125rem; }
 .timer-step:disabled { color: var(--disabled); }
 #last-exchange { color: var(--last-exchange); font-size: 1.5rem; }
+/* One line, so a long one is cut rather than taking height from the halves. */
+#on-deck { margin: 0; padding: 0 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* On the page for a screen reader only. */
 #announcement { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 /* The display set above would show a hidden element. */

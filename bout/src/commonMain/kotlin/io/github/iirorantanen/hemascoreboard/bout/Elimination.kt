@@ -167,6 +167,17 @@ data class Elimination internal constructor(
         sources[other].toList().any { it is From.Bout && it.place == place } || double && place == final && other == final + 1
     }
 
+    /**
+     * The bout that follows the one at [place]: the first other bout, in [places] order, with no recorded score whose
+     * fencers are known once that one is recorded, whoever wins it. The final's second bout only while it is needed, as the
+     * recorded scores stand.
+     */
+    internal fun following(place: Int): Int? = places.firstOrNull { other ->
+        other != place &&
+            other !in scores &&
+            if (double && other == final + 1) secondFinalNeeded else sources[other].toList().all { it !is From.Bout || it.place == place || it.place in scores }
+    }
+
     /** Whether the bout at [place] opens and records: its two fencers are known and the bouts they go on to have no recorded score. */
     fun opens(place: Int): Boolean = bout(place) != null && next(place).none { it in scores }
 
