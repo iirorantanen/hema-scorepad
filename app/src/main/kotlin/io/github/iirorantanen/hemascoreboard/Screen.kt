@@ -413,10 +413,13 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             // Each score area's width in pixels. Both scores fit the narrower, so they stay level: the row gives one half a
             // pixel more where its width is odd, and in portrait that pixel can decide the score's size (#117).
             val scoreWidths = remember { mutableStateMapOf<Fencer, Int>() }
-            Row(Modifier.fillMaxSize()) {
-                Half(left, WindowInsetsSides.Start, bout, flash, scoreWidths, onAction)
-                Box(Modifier.width(2.dp).fillMaxHeight().background(palette.divider))
-                Half(right, WindowInsetsSides.End, bout, flash, scoreWidths, onAction)
+            // While a judge waits for the referee no bout shows, and the halves' space stays empty.
+            if (judging?.code == null) {
+                Row(Modifier.fillMaxSize()) {
+                    Half(left, WindowInsetsSides.Start, bout, flash, scoreWidths, onAction)
+                    Box(Modifier.width(2.dp).fillMaxHeight().background(palette.divider))
+                    Half(right, WindowInsetsSides.End, bout, flash, scoreWidths, onAction)
+                }
             }
             // Between the halves, on the line between the scores and the zones, so it covers no zone. A judge's shows also
             // with no hit entered, so a judge who saw nothing can say so.
