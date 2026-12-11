@@ -140,7 +140,7 @@ import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
-import io.github.iirorantanen.hemascoreboard.bout.JudgePlace
+import io.github.iirorantanen.hemascoreboard.bout.JudgeList
 import io.github.iirorantanen.hemascoreboard.bout.KEEP_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_EARLIER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_LATER_NAME
@@ -463,7 +463,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 )
             }
         }
-        if (judging == null && judges.judges.isNotEmpty() && bout.judgesCall) JudgesLine(bout, judges.judges, onAction)
+        if (judging == null && (judges.judges.places.isNotEmpty() || judges.judges.waiting.isNotEmpty()) && bout.judgesCall) JudgesLine(bout, judges.judges, onAction)
         if (judging != null) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
@@ -471,7 +471,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicText(
-                    text = judging.away ?: "Judging scoreboard ${judging.number}",
+                    text = judging.away ?: judging.code?.let { "Waiting for the referee · Code $it" } ?: "Judging scoreboard ${judging.number}",
                     modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = dialogText,
                 )
@@ -745,7 +745,10 @@ private fun rememberBluetooth(
     return { if (adapter == null) onProblem(noBluetooth) else ask.launch(permissions) }
 }
 
-/** The Judges switch, the scoreboard's number while it is on, the judges holding a place by number, each with Remove, and why it could not be switched on. */
+/**
+ * The Judges switch, the scoreboard's number while it is on, the judges holding a place by number, each with Remove, the
+ * judges asking to join by their code, each with Accept and Refuse, and why it could not be switched on.
+ */
 @Composable
 private fun Judges(bout: BoutState, judges: JudgeLink) {
     var problem by remember { mutableStateOf<String?>(null) }
@@ -759,12 +762,20 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
     Setting(name = "Judges", on = number != null, onSwitch = { if (it) start() else judges.stopHosting() })
     if (number != null) {
         BasicText(text = "Scoreboard $number", style = dialogText)
-        if (judges.judges.isEmpty()) BasicText(text = "No judge yet", modifier = Modifier.padding(top = 4.dp), style = dialogNote)
-        // Remove asks nothing: it changes nothing in the bout, and a removed judge can join again with one tap.
-        judges.judges.forEach { (judge, place) ->
+        if (judges.judges.places.isEmpty()) BasicText(text = "No judge yet", modifier = Modifier.padding(top = 4.dp), style = dialogNote)
+        // Remove asks nothing: it changes nothing in the bout, and a removed judge can ask to join again.
+        judges.judges.places.forEach { (judge, place) ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 BasicText(text = if (place.device == null) "Judge $judge gone" else "Judge $judge", style = dialogNote)
                 Control("Remove", "Remove Judge $judge") { judges.remove(judge) }
+            }
+        }
+        // Refuse asks nothing either: the judge can ask again.
+        judges.judges.waiting.forEach { judge ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                BasicText(text = "Asking to join: ${judge.code}", modifier = Modifier.weight(1f), style = dialogNote)
+                Control("Accept", "Accept the judge of code ${judge.code}") { judges.accept(judge) }
+                Control("Refuse", "Refuse the judge of code ${judge.code}") { judges.refuse(judge) }
             }
         }
     }
@@ -2314,18 +2325,22 @@ private fun Modifier.togglesTimer(bout: BoutState, judging: Boolean, onAction: (
 
 /**
  * The line under the bout timer: each judge holding a place, by number, a gone one as "Judge 2 gone" in the "Last
- * exchange" colour, then, with a judge connected, the calls the connected judges sent for the exchange in progress. The
+ * exchange" colour, each judge asking to join by their code, then, with a judge connected, the calls the connected judges sent for the exchange in progress. The
  * judges' hits stay hidden until Confirm: the referee's call breaks a tie, and is the referee's own. Below the bout timer
  * and part of its tap target, so it adds no dead strip; with the bout timer off it takes no tap.
  */
 @Composable
-private fun JudgesLine(bout: BoutState, judges: Map<Int, JudgePlace<*>>, onAction: (RefereeAction) -> Unit) {
+private fun JudgesLine(bout: BoutState, judges: JudgeList<*>, onAction: (RefereeAction) -> Unit) {
     val connected = bout.judges.size
     val gone = SpanStyle(color = palette.lastExchange)
     val text = buildAnnotatedString {
-        judges.forEach { (number, place) ->
+        judges.places.forEach { (number, place) ->
             if (length > 0) append(" · ")
             if (place.device == null) withStyle(gone) { append("Judge $number gone") } else append("Judge $number")
+        }
+        judges.waiting.forEach {
+            if (length > 0) append(" · ")
+            append("Asking to join: ${it.code}")
         }
         if (connected > 0) append(" · Calls: ${bout.calls.size} of $connected ${if (connected == 1) "judge" else "judges"}")
     }
