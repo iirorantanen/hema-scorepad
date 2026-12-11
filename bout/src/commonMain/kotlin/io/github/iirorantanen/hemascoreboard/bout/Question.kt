@@ -78,6 +78,9 @@ private const val NEXT_BOUT_NAME = "Record the score and open the next bout"
 // "Pool B, " where the [pool]th pool is another than the one of the bout on the scoreboard, else "".
 private fun Scoreboard.otherPoolText(pool: Int) = if (pools[pool].onScoreboard == null) "Pool ${'A' + pool}, " else ""
 
+// A bout's names plainly, Red first: "Anna – Bertil".
+private fun plainPair(names: Map<Fencer, String>) = Fencer.entries.joinToString(" – ") { names.getValue(it) }
+
 // Next bout's question: "Next:" names the bout it opens plainly, Red first, after its pool's letter where it is in another
 // pool, or after its elimination round.
 private fun Scoreboard.nextBoutText(): QuestionText? {
@@ -88,11 +91,23 @@ private fun Scoreboard.nextBoutText(): QuestionText? {
     }
     return QuestionText(
         "$NEXT_BOUT_NAME?",
-        bout.recordText() + "\nNext: " + where + Fencer.entries.joinToString(" – ") { names.getValue(it) },
+        bout.recordText() + "\nNext: " + where + plainPair(names),
         "Leave the score unrecorded",
         "Next bout",
         NEXT_BOUT_NAME,
     )
+}
+
+/**
+ * The line below the bout timer naming the bout [Scoreboard.onDeck]: "On deck: Anna – Bertil", with its pool's letter
+ * where it is in another pool, "On deck: Pool B, Anna – Bertil", or its round in the elimination, "On deck: Semifinals,
+ * Anna – Ben", the round alone while its fencers are not known from the recorded scores, "On deck: Bronze match". Null
+ * with nothing on deck.
+ */
+fun Scoreboard.onDeckText(): String? = "On deck: " + when (val at = onDeck) {
+    null -> return null
+    is NextBoutAt.InPool -> otherPoolText(at.pool) + plainPair(pools[at.pool].order[at.place])
+    is NextBoutAt.InElimination -> tournament!!.elimination!!.let { it.heading(at.place) + it.bout(at.place)?.let { names -> ", " + plainPair(names) }.orEmpty() }
 }
 
 /**

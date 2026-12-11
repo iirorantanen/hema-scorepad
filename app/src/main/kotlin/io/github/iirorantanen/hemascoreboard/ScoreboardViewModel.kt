@@ -18,6 +18,7 @@ import io.github.iirorantanen.hemascoreboard.bout.SignalQueue
 import io.github.iirorantanen.hemascoreboard.bout.TableOrder
 import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
 import io.github.iirorantanen.hemascoreboard.bout.nextBoutName
+import io.github.iirorantanen.hemascoreboard.bout.onDeckText
 import io.github.iirorantanen.hemascoreboard.bout.recordScoreName
 import io.github.iirorantanen.hemascoreboard.bout.text
 import kotlinx.coroutines.channels.Channel
@@ -91,6 +92,10 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     var recordScoreName by mutableStateOf(scoreboard.recordScoreName())
         private set
 
+    /** The line naming the bout on deck below the bout timer, or null with nothing on deck, as Compose state. */
+    var onDeckText by mutableStateOf(scoreboard.onDeckText())
+        private set
+
     /** The table orders the referee can choose, as Compose state. */
     var tableOrders by mutableStateOf(scoreboard.tableOrders)
         private set
@@ -109,6 +114,7 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         customTableOrders = scoreboard.customTableOrders
         nextBoutName = scoreboard.nextBoutName()
         recordScoreName = scoreboard.recordScoreName()
+        onDeckText = scoreboard.onDeckText()
         pools = scoreboard.pools
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore

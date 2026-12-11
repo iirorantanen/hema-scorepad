@@ -284,6 +284,10 @@ _Avoid_: Save result, submit
 Recording the score of the pool bout on the scoreboard and opening the first bout of the bout order with no recorded score, once the referee confirms. In a tournament, when the bout's pool has none left, it opens the first such bout of the first pool, from Pool A, that has one. In the control bar while that bout has begun and another bout has no recorded score. During the elimination it records the elimination bout on the scoreboard and opens the first bout of the elimination, round by round, then the bronze match, then the final, or in a double elimination each unbeaten round and the second chance it feeds, then the finals, whose two fencers are known and that has no recorded score; it can be pressed only once the bout has a winner.
 _Avoid_: Next match, continue
 
+**On deck**:
+The bout that follows the pool or elimination bout on the scoreboard: the one Next bout would open. Shown on the scoreboard below the bout timer.
+_Avoid_: Next up, in the hole
+
 **Pool table**:
 A row per fencer of a pool, with the bouts won, tied and lost and the points scored and received and their difference, from the recorded scores that count only (see Withdrawal), its rows following the pool's table order: under Wins, ordered by wins, then points scored minus received, then points scored, then the order the names were entered. Under a custom table order each row also shows its table points. Under a table order with "Fewest doubles", in a pool started with the doubles switch on, each row also counts the fencer's doubles: each recorded bout's one count of doubles, added to both its fencers. A bout recorded after it ended at the double limit is lost by both fencers; its points still count as scored and received. A bout recorded after one fencer reached the warning limit is lost by that fencer and won by the other; where both did, it is lost by both. A withdrawn fencer keeps their row; while their bouts do not count, it goes after every other row.
 _Avoid_: Standings, ranking (the ranking is across a tournament's pools), leaderboard

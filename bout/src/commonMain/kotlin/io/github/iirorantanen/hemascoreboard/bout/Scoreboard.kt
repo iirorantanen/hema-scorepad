@@ -598,10 +598,21 @@ class Scoreboard(
      */
     val nextBoutAt: NextBoutAt?
         get() {
-            // The first bout with no recorded score has both fencers known: the bouts that feed it come before it and are
-            // recorded. Only the final's second bout, while not needed, has none.
-            eliminationRecorded?.let { after -> return after.places.firstOrNull { it !in after.scores && after.bout(it) != null }?.let(NextBoutAt::InElimination) }
-            val index = pools.indexOfFirst { it.onScoreboard != null }.takeIf { it >= 0 && bout.begun } ?: return null
+            // With the live score recorded, the final's second bout follows as that score has it.
+            eliminationRecorded?.let { after -> return after.following(after.onScoreboard!!)?.let(NextBoutAt::InElimination) }
+            return onDeck.takeIf { bout.begun }
+        }
+
+    /**
+     * The bout on deck, which the scoreboard names below the bout timer ([onDeckText]): the bout [nextBoutAt] gives for
+     * the pool or elimination bout on the scoreboard, from the moment it is opened, by the recorded scores alone and not
+     * the live score. So on a double elimination's final, the second bout only once the first is recorded won by the
+     * fencer from the second chance. Null with no such bout on the scoreboard, or none following it.
+     */
+    val onDeck: NextBoutAt?
+        get() {
+            elimination?.let { open -> open.onScoreboard?.let { return open.following(it)?.let(NextBoutAt::InElimination) } }
+            val index = pools.indexOfFirst { it.onScoreboard != null }.takeIf { it >= 0 } ?: return null
             return nextFrom(index, pools[index].onScoreboard)?.let { (pool, place) -> NextBoutAt.InPool(pool, place) }
         }
 

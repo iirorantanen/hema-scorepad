@@ -99,6 +99,7 @@ import io.github.iirorantanen.hemascoreboard.bout.newDescription
 import io.github.iirorantanen.hemascoreboard.bout.nextBoutName
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
+import io.github.iirorantanen.hemascoreboard.bout.onDeckText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
 import io.github.iirorantanen.hemascoreboard.bout.placingText
@@ -534,6 +535,11 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         }
     }
     drawTimer(bout)
+    val onDeck = scoreboard.onDeckText()
+    element("on-deck").apply {
+        hidden = onDeck == null
+        textContent = onDeck.orEmpty()
+    }
     // Next bout, and Record score in its place, each with its screen reader name, dimmed while the elimination bout on the
     // scoreboard needs a winner.
     mapOf("next-bout" to scoreboard.nextBoutName(), "record-score" to scoreboard.recordScoreName()).forEach { (id, name) ->
