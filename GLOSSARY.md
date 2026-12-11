@@ -128,6 +128,10 @@ _Avoid_: User, scorekeeper
 An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth once the referee accepts them, and enters a call for each exchange. A judge does not run the bout: the referee's device holds it. Under a ruleset with hits. A judge whose device drops out keeps their number until they join again or the referee removes them.
 _Avoid_: Assistant referee, corner judge, second display as a name for a judge's device
 
+**Waiting judge**:
+A judge whose device has asked to join the referee's scoreboard and whom the referee has not yet accepted or refused. A waiting judge holds no number and no place, and gets no bout. The scoreboard gives them a two-digit code, 10 to 99, that both devices show, so the referee can tell which phone is asking: "Asking to join: 37" on the referee's device, "Waiting for the referee · Code 37" on the judge's. The code is not a Deluxe code, and it lasts only while the judge waits.
+_Avoid_: Pending judge, join request as a name for the judge, PIN or pairing code for the code
+
 **Call**:
 The hits one person enters for an exchange, the referee's or a judge's: each fencer's hit, or no hit. With judges connected, the scoreboard combines the calls when the referee confirms the exchange: each fencer's hit is the one more than half of the calls give, and the referee's where no hit does.
 _Avoid_: Vote, verdict, entry (an entry is in the point log)
