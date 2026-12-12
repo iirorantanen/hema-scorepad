@@ -11,19 +11,26 @@ const val JUDGE_LINK_VERSION = 4
 const val MAX_JUDGES = 4
 
 /**
- * A judge's place on the referee's judge list: the identifier the judge's device sent on joining, and that device while
- * connected, or null while the judge is gone. A gone judge keeps their number until they join again or the referee
- * removes them, which is the list without that number.
+ * A judge's place on the referee's judge list: the identifier the judge's device sent on joining, that device while
+ * connected, or null while the judge is gone, and the name under My name the device sent, or null for none. A gone judge
+ * keeps their number and name until they join again or the referee removes them, which is the list without that number.
+ * The name is held in memory only, and goes into nothing the scoreboard saves or shares.
  */
-data class JudgePlace<D>(val id: String, val device: D?)
+data class JudgePlace<D>(val id: String, val device: D?, val name: String? = null)
+
+/** The judge of [number] as the settings list them: "Anna (Judge 1)" with a name, "Judge 1" without. */
+fun JudgePlace<*>.listedAs(number: Int): String = if (name == null) "Judge $number" else "$name (Judge $number)"
+
+/** The judge of [number] as the line under the bout timer names them: the name alone, or "Judge 1" without one. */
+fun JudgePlace<*>.shownAs(number: Int): String = name ?: "Judge $number"
 
 /**
  * The judge list with [device] joined: in the place [id] holds, connected again, or else as the judge of the lowest
  * number, 1 to [MAX_JUDGES], that no judge holds, gone or not, in number order. Null when every number is held.
  */
-fun <D> Map<Int, JudgePlace<D>>.join(id: String, device: D): Map<Int, JudgePlace<D>>? {
+fun <D> Map<Int, JudgePlace<D>>.join(id: String, device: D, name: String? = null): Map<Int, JudgePlace<D>>? {
     val number = entries.firstOrNull { it.value.id == id }?.key ?: (1..MAX_JUDGES).firstOrNull { it !in this } ?: return null
-    return (this + (number to JudgePlace(id, device))).entries.sortedBy { it.key }.associate { it.toPair() }
+    return (this + (number to JudgePlace(id, device, name))).entries.sortedBy { it.key }.associate { it.toPair() }
 }
 
 /** The judge list with the judge of [device] gone: they keep their number and place. */
@@ -32,8 +39,11 @@ fun <D> Map<Int, JudgePlace<D>>.drop(device: D): Map<Int, JudgePlace<D>> = mapVa
 /** The numbers of the judges connected, whose calls count. */
 val <D> Map<Int, JudgePlace<D>>.connected: Set<Int> get() = filterValues { it.device != null }.keys
 
-/** A judge asking to join: the identifier their device sent, that device, and the code both devices show, 10 to 99. */
-data class WaitingJudge<D>(val id: String, val device: D, val code: Int)
+/** A judge asking to join: the identifier their device sent, that device, the code both devices show, 10 to 99, and the name under My name the device sent, or null for none. */
+data class WaitingJudge<D>(val id: String, val device: D, val code: Int, val name: String? = null)
+
+/** A judge asking to join as the settings and the line under the bout timer show them: "Asking to join: Anna (37)" with a name, "Asking to join: 37" without. */
+val WaitingJudge<*>.asking: String get() = "Asking to join: " + if (name == null) "$code" else "$name ($code)"
 
 /**
  * The referee's judge list: the judges holding a place, by number in number order, and the judges asking to join, in the
@@ -41,22 +51,23 @@ data class WaitingJudge<D>(val id: String, val device: D, val code: Int)
  */
 data class JudgeList<D>(val places: Map<Int, JudgePlace<D>> = emptyMap(), val waiting: List<WaitingJudge<D>> = emptyList()) {
     /**
-     * The list with [device] joining with [id]: back in the place [id] holds with no acceptance, still waiting under the
-     * code [id] waits under, or else waiting under a code no waiting judge has. Null when every number is held, or every code.
+     * The list with [device] joining with [id] and [name]: back in the place [id] holds with no acceptance, still waiting
+     * under the code [id] waits under, or else waiting under a code no waiting judge has, each with the name sent this
+     * time. Null when every number is held, or every code.
      */
-    fun ask(id: String, device: D, random: Random = Random): JudgeList<D>? {
-        places.entries.firstOrNull { it.value.id == id }?.let { return copy(places = places + (it.key to JudgePlace(id, device))) }
+    fun ask(id: String, device: D, name: String? = null, random: Random = Random): JudgeList<D>? {
+        places.entries.firstOrNull { it.value.id == id }?.let { return copy(places = places + (it.key to JudgePlace(id, device, name))) }
         // A waiting judge asking again, over a new link before the old one is known to be gone, keeps their one code.
-        if (waiting.any { it.id == id }) return copy(waiting = waiting.map { if (it.id == id) it.copy(device = device) else it })
+        if (waiting.any { it.id == id }) return copy(waiting = waiting.map { if (it.id == id) it.copy(device = device, name = name) else it })
         if (places.size >= MAX_JUDGES) return null
         val code = ((10..99) - waiting.map { it.code }.toSet()).randomOrNull(random) ?: return null
-        return copy(waiting = waiting + WaitingJudge(id, device, code))
+        return copy(waiting = waiting + WaitingJudge(id, device, code, name))
     }
 
     /** The list with the judge waiting under [code] given the lowest free number. Once every number is held, every other waiting judge is let go. */
     fun accept(code: Int): JudgeList<D> {
         val judge = waiting.firstOrNull { it.code == code } ?: return this
-        val joined = places.join(judge.id, judge.device) ?: return this
+        val joined = places.join(judge.id, judge.device, judge.name) ?: return this
         return JudgeList(joined, if (joined.size >= MAX_JUDGES) emptyList() else waiting - judge)
     }
 
@@ -69,6 +80,19 @@ data class JudgeList<D>(val places: Map<Int, JudgePlace<D>> = emptyMap(), val wa
     /** The list with the place of [number] free. */
     fun remove(number: Int): JudgeList<D> = copy(places = places - number)
 }
+
+/** The most characters of the name under My name: four judges' names share the line under the bout timer. */
+const val LONGEST_MY_NAME = 16
+
+/** What a judge's device writes on joining: its identifier, then, where the phone has a name under My name, a line with that name. */
+fun joinText(id: String, myName: String): String = if (myName.isEmpty()) id else "$id\n$myName"
+
+/**
+ * The identifier and the name of a text [joinText] wrote, the name kept as My name keeps it, or null for none. Any phone
+ * nearby can write one, so the name loses its format characters, which could hide it or turn the line it shows on around.
+ */
+fun readJoin(text: String): Pair<String, String?> =
+    text.substringBefore('\n') to cutName(text.substringAfter('\n', "").filterNot { it.category == CharCategory.FORMAT }, LONGEST_MY_NAME).ifEmpty { null }
 
 /** What the scoreboard sends a waiting judge's device: the code it shows. */
 fun waitingText(code: Int): String = "$JUDGE_LINK_VERSION wait $code"
