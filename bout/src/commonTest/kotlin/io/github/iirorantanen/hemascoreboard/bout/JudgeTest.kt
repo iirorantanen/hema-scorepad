@@ -6,6 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private val nordic = BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, doublesOn = true, warningsOn = true))
@@ -45,19 +46,52 @@ class JudgeTest {
     }
 
     @Test
-    fun `a judge sees no fencers' names and no hits entered and not confirmed`() {
+    fun `a judge sees the fencers' names and no hits entered and not confirmed`() {
         val referee = nordic.then(
-            RefereeAction.NameFencer(Fencer.RED, "Anna"),
+            RefereeAction.NameFencer(Fencer.RED, "Anna Maria van der Berg"),
             RefereeAction.NameFencer(Fencer.BLUE, "Bea"),
             RefereeAction.EnterHit(Fencer.BLUE, 2),
         )
 
         val judge = judged(referee)
 
-        assertEquals(emptyMap(), judge.names)
+        assertEquals(mapOf(Fencer.RED to "Anna Maria van der Berg", Fencer.BLUE to "Bea"), judge.names)
         assertEquals(emptyMap(), judge.hits)
-        assertFalse(referee.judgeText().contains("Anna"))
         assertEquals(0, judge.score(Fencer.BLUE))
+    }
+
+    @Test
+    fun `a judge sees a name of the longest length, and no name where the referee entered none`() {
+        val longest = "A".repeat(LONGEST_NAME)
+
+        assertEquals(mapOf(Fencer.BLUE to longest), judged(nordic.then(RefereeAction.NameFencer(Fencer.BLUE, longest))).names)
+        assertEquals(mapOf(Fencer.RED to "Anna"), judged(nordic.then(RefereeAction.NameFencer(Fencer.RED, "Anna"))).names)
+        assertEquals(emptyMap(), judged(nordic).names)
+    }
+
+    @Test
+    fun `a bout under a custom ruleset with the longest names fits in one notification of the link`() {
+        // Three bytes a character, the most a character written in one takes: a character in two is two of the name's characters.
+        val longest = "語".repeat(LONGEST_NAME)
+        val referee = BoutState().then(
+            RefereeAction.SaveRuleset(Ruleset(longest, hits = listOf(9, 8, 7), boutLength = 99.minutes, pointCap = 99, losingScore = -9)),
+            RefereeAction.NameFencer(Fencer.RED, longest),
+            RefereeAction.NameFencer(Fencer.BLUE, longest),
+        )
+
+        assertEquals(longest, referee.settings.ruleset.label)
+        // The judge's device asks for an MTU of 517, which leaves 514 bytes for a notification.
+        assertTrue(referee.judgeText().encodeToByteArray().size <= 514, "${referee.judgeText().encodeToByteArray().size} bytes")
+        assertEquals(referee.names, judged(referee).names)
+    }
+
+    @Test
+    fun `a name changed or cleared, and a new bout clearing the names, reach the judge`() {
+        val referee = nordic.then(RefereeAction.NameFencer(Fencer.RED, "Anna"), RefereeAction.NameFencer(Fencer.BLUE, "Bea"))
+
+        assertEquals("Anja", judged(referee.then(RefereeAction.NameFencer(Fencer.RED, "Anja"))).names[Fencer.RED])
+        assertEquals(mapOf(Fencer.RED to "Anna"), judged(referee.then(RefereeAction.NameFencer(Fencer.BLUE, ""))).names)
+        assertEquals(emptyMap(), judged(referee.then(RefereeAction.NewBout)).names)
     }
 
     @Test
@@ -92,10 +126,16 @@ class JudgeTest {
 
     @Test
     fun `text of another link version, or cut short, is no bout`() {
-        val text = nordic.judgeText()
+        val text = nordic.then(RefereeAction.NameFencer(Fencer.RED, "Anna"), RefereeAction.NameFencer(Fencer.BLUE, "Bea")).judgeText()
+        // As the referee's device wrote the bout before the names were sent: the first line and the settings.
+        val unnamed = text.lines().let { "${it.first()}\n${it.last()}" }
 
         assertNull(judgedBout(text.replaceFirst("$JUDGE_LINK_VERSION ", "${JUDGE_LINK_VERSION + 1} ")))
+        assertNull(judgedBout(unnamed))
         assertNull(judgedBout(text.dropLast(3)))
+        assertNull(judgedBout(text.substringBeforeLast('\n')))
+        assertNull(judgedBout(text.substringBeforeLast('\n').dropLast(1)))
+        assertNull(judgedBout(text.substringBefore('\n')))
         assertNull(judgedBout(text.substringAfter(' ')))
         assertNull(judgedBout(""))
     }

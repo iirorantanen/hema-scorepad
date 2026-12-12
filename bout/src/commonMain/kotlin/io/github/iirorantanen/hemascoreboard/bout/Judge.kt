@@ -112,19 +112,23 @@ private const val JUDGE_WORDS = 12
 /**
  * The bout as the referee's device sends it to a judge's: the settings, the score, the counts of doubles and warnings, the
  * bout timer reading in whole seconds, "Last exchange", the side arrangement, the count of exchanges ended and whether the
- * bout has ended, which the counts alone do not tell, as at the exchange limit. Without the fencers' names, the hits not
- * confirmed, the calls, the point log's entries and the custom rulesets. The reading is rounded up as [reading] rounds it,
- * so the text changes once a second while the bout timer runs, not at every frame.
+ * bout has ended, which the counts alone do not tell, as at the exchange limit, then a line with each fencer's name, Red
+ * first, empty for no name, then the settings. Without the hits not confirmed, the calls, the point log's entries and the
+ * custom rulesets. The reading is rounded up as [reading] rounds it, so the text changes once a second while the bout timer
+ * runs, not at every frame.
  */
 fun BoutState.judgeText(): String = "$JUDGE_LINK_VERSION ${timeRemaining.secondsUp.seconds.inWholeNanoseconds} $timerRunning $inLastExchange $sidesSwapped " +
-    "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange ${!hitsCanBeEntered}\n${settings.toText()}"
+    "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange ${!hitsCanBeEntered}\n" +
+    // The settings last, as a text cut short inside a name would still read as a bout.
+    Fencer.entries.joinToString("") { names[it].orEmpty() + "\n" } + settings.toText()
 
 /**
  * The bout a judge's device shows for [text] that [judgeText] wrote, or null when the text is not such a bout: another
- * link version, or cut short. Its point log holds no entries of the referee's, only what keeps the score and the counts.
+ * link version, or cut short, as a text written before the names were sent is. Its point log holds no entries of the
+ * referee's, only what keeps the score and the counts.
  */
 fun judgedBout(text: String): BoutState? = readOrNull {
-    val (first, settingsLine) = text.lines().also { require(it.size == 2) }
+    val (first, redName, blueName, settingsLine) = text.lines().also { require(it.size == 4) }
     val words = first.split(' ')
     require(words.size == JUDGE_WORDS && words[0] == "$JUDGE_LINK_VERSION")
     val settings = readSettings(settingsLine)
@@ -135,6 +139,8 @@ fun judgedBout(text: String): BoutState? = readOrNull {
     val score = LoggedPoint(null, time, red, blue, points = 0)
     BoutState(
         settings = settings,
+        // Kept as the referee's device keeps a name: the text comes over Bluetooth.
+        names = Fencer.entries.zip(listOf(redName, blueName)).mapNotNull { (fencer, name) -> cleanedName(name)?.let { fencer to it } }.toMap(),
         log = List(doubles) { score.copy(double = true) } +
             warnings.flatMap { (fencer, count) -> List(count) { score.copy(fencer = fencer, warning = true) } } +
             listOfNotNull(score.takeIf { red != start || blue != start }),
