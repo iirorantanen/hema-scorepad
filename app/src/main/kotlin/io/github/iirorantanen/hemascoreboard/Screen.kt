@@ -146,6 +146,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_EARLIER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_LATER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
+import io.github.iirorantanen.hemascoreboard.bout.LONGEST_MY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_NAME
@@ -192,6 +193,7 @@ import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Way
 import io.github.iirorantanen.hemascoreboard.bout.WithdrawEntry
 import io.github.iirorantanen.hemascoreboard.bout.addHit
+import io.github.iirorantanen.hemascoreboard.bout.asking
 import io.github.iirorantanen.hemascoreboard.bout.canAdd
 import io.github.iirorantanen.hemascoreboard.bout.countTexts
 import io.github.iirorantanen.hemascoreboard.bout.deleteDescription
@@ -216,6 +218,7 @@ import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeDescription
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
+import io.github.iirorantanen.hemascoreboard.bout.listedAs
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreDescription
 import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
 import io.github.iirorantanen.hemascoreboard.bout.nameText
@@ -236,6 +239,7 @@ import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.seededText
 import io.github.iirorantanen.hemascoreboard.bout.shareText
 import io.github.iirorantanen.hemascoreboard.bout.sharedText
+import io.github.iirorantanen.hemascoreboard.bout.shownAs
 import io.github.iirorantanen.hemascoreboard.bout.showsTablePoints
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepName
@@ -533,7 +537,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 onAdd = { onAction(RefereeAction.AddSharedRuleset(it)) },
             ) { addingSharedRuleset = false }
             // Joining shows the scoreboard joined, in place of this device's bout.
-            judgeABout -> JudgeABout(judges, volumeButtonsScore, onJoined = {
+            judgeABout -> JudgeABout(judges, bout.nextSettings.myName, volumeButtonsScore, onJoined = {
                 judgeABout = false
                 showSettings = false
             }) { judgeABout = false }
@@ -685,6 +689,10 @@ private fun SettingsDialog(
             if (full) {
                 Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
                 Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
+                // Not fixed by a pool, as the warnings switch is not.
+                BasicText(text = "My name", modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                NameBox(settings.myName, LONGEST_MY_NAME, "My name", enabled = true, Modifier.fillMaxWidth().padding(top = 4.dp)) { onChange(settings.copy(myName = it)) }
+                BasicText(text = "Sent to the scoreboard you judge.", style = dialogNote)
                 if (bout.judgesCanConnect) Judges(bout, judges)
                 // Opens in place of the settings, as Licences does.
                 Control("Judge a bout", "Find a scoreboard to judge", onClick = onJudgeABout)
@@ -749,8 +757,8 @@ private fun rememberBluetooth(
 }
 
 /**
- * The Judges switch, the scoreboard's number while it is on, the judges holding a place by number, each with Remove, the
- * judges asking to join by their code, each with Accept and Refuse, and why it could not be switched on.
+ * The Judges switch, the scoreboard's number while it is on, the judges holding a place by name and number, each with
+ * Remove, the judges asking to join by name and code, each with Accept and Refuse, and why it could not be switched on.
  */
 @Composable
 private fun Judges(bout: BoutState, judges: JudgeLink) {
@@ -768,17 +776,20 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
         if (judges.judges.places.isEmpty()) BasicText(text = "No judge yet", modifier = Modifier.padding(top = 4.dp), style = dialogNote)
         // Remove asks nothing: it changes nothing in the bout, and a removed judge can ask to join again.
         judges.judges.places.forEach { (judge, place) ->
+            val listed = place.listedAs(judge)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                BasicText(text = if (place.device == null) "Judge $judge gone" else "Judge $judge", style = dialogNote)
-                Control("Remove", "Remove Judge $judge") { judges.remove(judge) }
+                // Weighted, so a long name wraps rather than push Remove off the row.
+                BasicText(text = if (place.device == null) "$listed gone" else listed, modifier = Modifier.weight(1f), style = dialogNote)
+                Control("Remove", "Remove $listed") { judges.remove(judge) }
             }
         }
         // Refuse asks nothing either: the judge can ask again.
         judges.judges.waiting.forEach { judge ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                BasicText(text = "Asking to join: ${judge.code}", modifier = Modifier.weight(1f), style = dialogNote)
-                Control("Accept", "Accept the judge of code ${judge.code}") { judges.accept(judge) }
-                Control("Refuse", "Refuse the judge of code ${judge.code}") { judges.refuse(judge) }
+                BasicText(text = judge.asking, modifier = Modifier.weight(1f), style = dialogNote)
+                val who = judge.name?.let { "$it, code ${judge.code}" } ?: "the judge of code ${judge.code}"
+                Control("Accept", "Accept $who") { judges.accept(judge) }
+                Control("Refuse", "Refuse $who") { judges.refuse(judge) }
             }
         }
     }
@@ -787,10 +798,10 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
 
 /**
  * Judge a bout, in place of the settings: the scoreboards with Judges on nearby, each by its number. One that is full or
- * speaks another link version shows why, and cannot be joined. A tap on another joins it, and [onJoined] follows.
+ * speaks another link version shows why, and cannot be joined. A tap on another joins it, sending [myName], and [onJoined] follows.
  */
 @Composable
-private fun JudgeABout(judges: JudgeLink, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
+private fun JudgeABout(judges: JudgeLink, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
     // Before Android 12 a Bluetooth LE scan needs the location permission, and finds nothing with Location off.
@@ -827,7 +838,7 @@ private fun JudgeABout(judges: JudgeLink, volumeButtonsScore: Boolean, onJoined:
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Control("Scoreboard ${scoreboard.number}", "Judge scoreboard ${scoreboard.number}", enabled = why == null) {
-                        judges.join(scoreboard)
+                        judges.join(scoreboard, myName)
                         onJoined()
                     }
                     why?.let { BasicText(text = it, style = dialogNote) }
@@ -858,35 +869,43 @@ private fun rememberLocationOn(): Boolean {
 /** The field where the referee enters the fencer's name. Each change reaches the bout at once. Dimmed and unchangeable unless [enabled]. */
 @Composable
 private fun NameField(fencer: Fencer, name: String, enabled: Boolean, onAction: (RefereeAction) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(text = fencer.label, modifier = Modifier.width(64.dp), style = dialogText.copy(color = palette.colour(fencer)))
+        NameBox(name, LONGEST_NAME, "${fencer.label}'s name", enabled, Modifier.weight(1f)) { onAction(RefereeAction.NameFencer(fencer, it)) }
+    }
+}
+
+/**
+ * The box a name is typed in, of at most [longest] characters, read out as [description]. Each change goes to [onChange]
+ * at once. Dimmed and unchangeable unless [enabled].
+ */
+@Composable
+private fun NameBox(name: String, longest: Int, description: String, enabled: Boolean, modifier: Modifier, onChange: (String) -> Unit) {
     // The text as typed: the bout drops a space at the end, which the referee may be about to follow with a word.
     // A name changed elsewhere, as New bout clearing it, shows instead.
     var text by remember { mutableStateOf(name) }
     val shown = if (text.trim() == name) text else name
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(text = fencer.label, modifier = Modifier.width(64.dp), style = dialogText.copy(color = palette.colour(fencer)))
-        BasicTextField(
-            value = shown,
-            onValueChange = {
-                text = typedName(it, shown)
-                onAction(RefereeAction.NameFencer(fencer, text))
-            },
-            enabled = enabled,
-            modifier = Modifier
-                .weight(1f)
-                .background(palette.background)
-                .border(1.dp, palette.disabled)
-                .padding(horizontal = 8.dp, vertical = 12.dp)
-                .semantics { contentDescription = "${fencer.label}'s name" },
-            textStyle = if (enabled) dialogText else dialogText.copy(color = palette.disabled),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-            singleLine = true,
-            cursorBrush = SolidColor(palette.text),
-        )
-    }
+    BasicTextField(
+        value = shown,
+        onValueChange = {
+            text = typedName(it, shown, longest)
+            onChange(text)
+        },
+        enabled = enabled,
+        modifier = modifier
+            .background(palette.background)
+            .border(1.dp, palette.disabled)
+            .padding(horizontal = 8.dp, vertical = 12.dp)
+            .semantics { contentDescription = description },
+        textStyle = if (enabled) dialogText else dialogText.copy(color = palette.disabled),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        singleLine = true,
+        cursorBrush = SolidColor(palette.text),
+    )
 }
 
-/** [typed] as a name field keeps it in place of [shown]: a full name takes no further character; a longer paste into a shorter one is cut. */
-private fun typedName(typed: String, shown: String) = if (typed.length <= LONGEST_NAME || shown.length < LONGEST_NAME) typed.take(LONGEST_NAME) else shown
+/** [typed] as a name box of at most [longest] characters keeps it in place of [shown]: a full name takes no further character; a longer paste into a shorter one is cut. */
+private fun typedName(typed: String, shown: String, longest: Int = LONGEST_NAME) = if (typed.length <= longest || shown.length < longest) typed.take(longest) else shown
 
 /** A text the settings open in place of themselves: app/build.gradle.kts writes its [asset]. */
 private enum class SettingsText(val title: String, val what: String, val asset: String) {
@@ -2327,8 +2346,8 @@ private fun Modifier.togglesTimer(bout: BoutState, judging: Boolean, onAction: (
     }
 
 /**
- * The line under the bout timer: each judge holding a place, by number, a gone one as "Judge 2 gone" in the "Last
- * exchange" colour, each judge asking to join by their code, then, with a judge connected, the calls the connected judges sent for the exchange in progress. The
+ * The line under the bout timer: each judge holding a place, by name, or else by number, a gone one as "Judge 2 gone" in
+ * the "Last exchange" colour, each judge asking to join by their name and code, then, with a judge connected, the calls the connected judges sent for the exchange in progress. The
  * judges' hits stay hidden until Confirm: the referee's call breaks a tie, and is the referee's own. Below the bout timer
  * and part of its tap target, so it adds no dead strip; with the bout timer off it takes no tap.
  */
@@ -2339,11 +2358,11 @@ private fun JudgesLine(bout: BoutState, judges: JudgeList<*>, onAction: (Referee
     val text = buildAnnotatedString {
         judges.places.forEach { (number, place) ->
             if (length > 0) append(" · ")
-            if (place.device == null) withStyle(gone) { append("Judge $number gone") } else append("Judge $number")
+            if (place.device == null) withStyle(gone) { append("${place.shownAs(number)} gone") } else append(place.shownAs(number))
         }
         judges.waiting.forEach {
             if (length > 0) append(" · ")
-            append("Asking to join: ${it.code}")
+            append(it.asking)
         }
         if (connected > 0) append(" · Calls: ${bout.calls.size} of $connected ${if (connected == 1) "judge" else "judges"}")
     }

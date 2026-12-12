@@ -36,8 +36,10 @@ import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.WaitingJudge
 import io.github.iirorantanen.hemascoreboard.bout.callText
 import io.github.iirorantanen.hemascoreboard.bout.connected
+import io.github.iirorantanen.hemascoreboard.bout.joinText
 import io.github.iirorantanen.hemascoreboard.bout.judgeText
 import io.github.iirorantanen.hemascoreboard.bout.judgedBout
+import io.github.iirorantanen.hemascoreboard.bout.readJoin
 import io.github.iirorantanen.hemascoreboard.bout.waitingCode
 import io.github.iirorantanen.hemascoreboard.bout.waitingText
 import java.util.UUID
@@ -52,7 +54,7 @@ private val BOUT = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d47")
 /** A judge's call as [callText] writes it: written by the judge's device. */
 private val CALL = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d48")
 
-/** The identifier a judge's device writes before it subscribes to [BOUT], so the scoreboard knows a judge who joins again. */
+/** The identifier a judge's device writes before it subscribes to [BOUT], so the scoreboard knows a judge who joins again, with My name as [joinText] writes them. */
 private val JUDGE = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d49")
 
 /** The descriptor a client writes to receive notifications, Bluetooth's own. */
@@ -67,10 +69,12 @@ class NearbyScoreboard(val device: BluetoothDevice, val number: Int, val full: B
  * The scoreboard a judge's device follows: its [number], the identifier this device joins it with, held in memory only
  * until Leave, its bout once one arrived, the judge's own side arrangement, the line that shows in place of "Judging
  * scoreboard <number>" while the device does not follow it, the hits the judge entered for the exchange in progress,
- * whether the judge sent them as the call, and the [code] the scoreboard gave while the judge waits for the referee.
+ * whether the judge sent them as the call, the [code] the scoreboard gave while the judge waits for the referee, and
+ * My name as it was on joining, which the settings, closed while joined, cannot change.
  */
 data class Judging(
     val number: Int,
+    val myName: String = "",
     val id: String = UUID.randomUUID().toString(),
     val bout: BoutState? = null,
     val sidesSwapped: Boolean? = null,
@@ -118,8 +122,8 @@ class JudgeLink(private val context: Context) {
 
     private val connected get() = judges.places.values.mapNotNull { it.device }
 
-    /** The identifier each device wrote, until its link drops. */
-    private val ids = mutableMapOf<BluetoothDevice, String>()
+    /** The identifier and the name each device wrote, until its link drops. */
+    private val ids = mutableMapOf<BluetoothDevice, Pair<String, String?>>()
 
     /** Why Judges could not be switched on, or null. */
     var hostProblem by mutableStateOf<String?>(null)
@@ -336,12 +340,12 @@ class JudgeLink(private val context: Context) {
         ) {
             if (responseNeeded) server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
             main.post {
-                val id = ids[device]
+                val joining = ids[device]
                 // A request that reached the server closed on leaving the foreground joins nothing.
-                if (server == null || numberOf(device) != null || id == null) return@post
+                if (server == null || numberOf(device) != null || joining == null) return@post
                 // Back in a place held with no acceptance, or else waiting for the referee. With every number held the
                 // judge is let go, and finds the scoreboard full.
-                val asked = judges.ask(id, device)
+                val asked = judges.ask(joining.first, device, joining.second)
                 if (asked == null) {
                     server?.cancelConnection(device)
                     return@post
@@ -366,7 +370,7 @@ class JudgeLink(private val context: Context) {
             main.post {
                 when (characteristic.uuid) {
                     CALL -> numberOf(device)?.let { onCall(it, text) }
-                    JUDGE -> if (server != null) ids[device] = text
+                    JUDGE -> if (server != null) ids[device] = readJoin(text)
                 }
             }
         }
@@ -416,11 +420,11 @@ class JudgeLink(private val context: Context) {
         }
     }
 
-    /** Joins [scoreboard] as its judge. Switches Judges off here, as one device either holds a bout or follows one. */
-    fun join(scoreboard: NearbyScoreboard) {
+    /** Joins [scoreboard] as its judge, sending [myName]. Switches Judges off here, as one device either holds a bout or follows one. */
+    fun join(scoreboard: NearbyScoreboard, myName: String) {
         stopScan()
         stopHosting()
-        judging = Judging(scoreboard.number)
+        judging = Judging(scoreboard.number, myName)
         follow(scoreboard)
     }
 
@@ -461,12 +465,12 @@ class JudgeLink(private val context: Context) {
     private fun follow(scoreboard: NearbyScoreboard) {
         full = scoreboard.full
         subscribed = false
-        id = judging?.id ?: return
+        joining = judging?.let { joinText(it.id, it.myName) } ?: return
         gatt = scoreboard.device.connectGatt(context, false, client, BluetoothDevice.TRANSPORT_LE)
     }
 
-    /** The identifier of [judging], for the Bluetooth thread. */
-    @Volatile private var id = ""
+    /** The identifier and My name of [judging] as [joinText] writes them, for the Bluetooth thread. */
+    @Volatile private var joining = ""
 
     /** Swaps the sides of the judge's display only. */
     fun swap() {
@@ -553,7 +557,7 @@ class JudgeLink(private val context: Context) {
         @Suppress("DEPRECATION") // writeCharacteristic with the value needs API 33, and judges start at 26.
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
             val judge = gatt.getService(SERVICE.uuid)?.getCharacteristic(JUDGE) ?: return gatt.disconnect()
-            judge.value = id.encodeToByteArray()
+            judge.value = joining.encodeToByteArray()
             if (!gatt.writeCharacteristic(judge)) gatt.disconnect()
         }
 

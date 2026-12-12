@@ -93,7 +93,7 @@ The score below 0, from −1 to −9, set by a custom ruleset whose scores go be
 _Avoid_: Minus limit, floor, minimum score
 
 **Settings**:
-The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch.
+The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges switch shows in the settings too, and is not remembered: it is off at every app launch. My name, the name a judge's phone sends the scoreboard it judges, is a setting too, remembered between app launches and shown only in the Android app.
 _Avoid_: Preferences, options
 
 **Simple mode**:
@@ -125,7 +125,7 @@ The person operating the scoreboard from the sideline while watching the fencers
 _Avoid_: User, scorekeeper
 
 **Judge**:
-An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth once the referee accepts them, and enters a call for each exchange. A judge does not run the bout: the referee's device holds it. Under a ruleset with hits. A judge whose device drops out keeps their number until they join again or the referee removes them.
+An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth once the referee accepts them, and enters a call for each exchange. A judge does not run the bout: the referee's device holds it. Under a ruleset with hits. A judge is known by a number, and by the name under My name when their phone has one. A judge whose device drops out keeps their number until they join again or the referee removes them.
 _Avoid_: Assistant referee, corner judge, second display as a name for a judge's device
 
 **Waiting judge**:

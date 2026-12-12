@@ -159,6 +159,11 @@ data class Settings(
     val countUpOn: Boolean = false,
     /** Whether the clicker keys score. Like the flash switch, a change takes effect at once, also during a bout. */
     val clickerOn: Boolean = false,
+    /**
+     * The phone's own name, which a judge's device sends the scoreboard it judges, or empty for none. Saved with the bout as
+     * a line of its own, and not in [toText], so it goes into nothing else a scoreboard writes or sends.
+     */
+    val myName: String = "",
 ) {
     /**
      * The settings a bout is fenced under, as [BoutState.settings] holds them: these, or with simple mode on Points only,
@@ -239,6 +244,12 @@ internal fun readSettings(text: String): Settings {
         // No version writes values below the lowest, and a point cap of 0 would block every point.
         .also { require(it.boutLength >= LOWEST_BOUT_LENGTH && it.pointCap >= LOWEST_POINT_CAP) }
 }
+
+/** What starts the line of a written-out bout that holds My name. */
+private const val MY_NAME_WORDS = "my name "
+
+/** My name as the line among [lines] that holds it gives it, or empty for none. */
+private fun readMyName(lines: List<String>): String = lines.lastOrNull { it.startsWith(MY_NAME_WORDS) }?.let { cutName(it.removePrefix(MY_NAME_WORDS), LONGEST_MY_NAME) }.orEmpty()
 
 /** How far one correction moves the bout timer's reading. */
 val TIMER_STEP = 5.seconds
@@ -461,7 +472,9 @@ data class BoutState(
             } +
             // After the point log, as v1.7 and earlier wrote no names.
             names.map { (fencer, name) -> "name $fencer $name" } +
-            customRulesets.map { "ruleset ${it.toWords()}" }
+            customRulesets.map { "ruleset ${it.toWords()}" } +
+            // Last, as v1.8 wrote none.
+            listOfNotNull(nextSettings.myName.ifEmpty { null }?.let { "$MY_NAME_WORDS$it" })
         ).joinToString("\n")
 
     companion object {
@@ -470,12 +483,13 @@ data class BoutState(
             val lines = text.lines()
             val (timeRemaining, inLastExchange, sidesSwapped) = lines[2].split(' ')
             val settings = readSettings(lines[0])
-            // v1.7 and earlier wrote no names: those bouts have none. Only this release and later write custom rulesets.
-            val (nameLines, otherLines) = lines.drop(3).partition { it.startsWith("name ") }
+            // v1.7 and earlier wrote no names: those bouts have none. Only this release and later write custom rulesets, and My name.
+            val (myNameLines, boutLines) = lines.drop(3).partition { it.startsWith(MY_NAME_WORDS) }
+            val (nameLines, otherLines) = boutLines.partition { it.startsWith("name ") }
             val (rulesetLines, logLines) = otherLines.partition { it.startsWith("ruleset ") }
             BoutState(
                 settings = settings,
-                nextSettings = readSettings(lines[1]),
+                nextSettings = readSettings(lines[1]).copy(myName = readMyName(myNameLines)),
                 names = nameLines.associate { line ->
                     val (_, fencer, name) = line.split(' ', limit = 3)
                     Fencer.valueOf(fencer) to name
@@ -540,7 +554,7 @@ data class BoutState(
             val settings = readOrNull { readSettings(lines[0]) } ?: return null
             return BoutState(
                 settings = settings,
-                nextSettings = readOrNull { readSettings(lines[1]) } ?: settings,
+                nextSettings = (readOrNull { readSettings(lines[1]) } ?: settings).copy(myName = readMyName(lines)),
                 sidesSwapped = readOrNull { lines[2].split(' ')[2].toBooleanStrict() } ?: false,
                 customRulesets = lines.filter { it.startsWith("ruleset ") }.mapNotNull { readOrNull { readRuleset(it.split(' ').drop(1)) } },
             )
@@ -881,6 +895,7 @@ data class BoutState(
         val chosen = settings.copy(
             boutLength = settings.boutLength.coerceAtLeast(LOWEST_BOUT_LENGTH),
             pointCap = settings.pointCap.coerceAtLeast(LOWEST_POINT_CAP),
+            myName = cutName(settings.myName, LONGEST_MY_NAME),
         )
         // The flash switch, the sound switch, the volume buttons switch, the clicker switch, the theme and the pause switch
         // are not held back: they change how signals are given, how points are entered, how the display looks and how the
