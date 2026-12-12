@@ -110,10 +110,10 @@ const val JUDGES_FULL_TEXT = "$JUDGE_LINK_VERSION full"
 private const val JUDGE_WORDS = 12
 
 /**
- * The bout as the referee's device sends it to a judge's: the settings, the score, the counts of doubles and warnings, the
- * bout timer reading in whole seconds, "Last exchange", the side arrangement, the count of exchanges ended and whether the
- * bout has ended, which the counts alone do not tell, as at the exchange limit, then a line with each fencer's name, Red
- * first, empty for no name, then the settings. Without the hits not confirmed, the calls, the point log's entries and the
+ * The bout as the referee's device sends it to a judge's: the score, the counts of doubles and warnings, the bout timer
+ * reading in whole seconds, "Last exchange", the side arrangement, the count of exchanges ended and whether the bout has
+ * ended, which the counts alone do not tell, as at the exchange limit, then a line for each fencer's name, Red first,
+ * empty for no name, then the settings. Without the hits not confirmed, the calls, the point log's entries and the
  * custom rulesets. The reading is rounded up as [reading] rounds it, so the text changes once a second while the bout timer
  * runs, not at every frame.
  */
