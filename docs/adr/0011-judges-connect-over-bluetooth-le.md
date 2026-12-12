@@ -10,6 +10,8 @@ The link is Bluetooth LE with no Android pairing: the referee's device advertise
 
 The fencers' names are not sent to a judge: the snapshot holds the score, the point log, the bout timer reading, the counts of doubles and warnings, "Last exchange" and the side arrangement. ADR 0009's "Names are personal data on the device" still holds.
 
+- ADR 0035 supersedes this paragraph: the snapshot holds the fencers' names, and a judge's device shows them (#278).
+
 ## Considered Options
 
 - **Android pairing, or Bluetooth Classic**: Android's pairing dialog on both phones before every session, for a link that holds a few bytes.
