@@ -8,6 +8,7 @@ enum class TableKey(val label: String) {
     FEWEST_RECEIVED("Fewest received"),
     FEWEST_LOSSES("Fewest losses"),
     FEWEST_DOUBLES("Fewest doubles"),
+    HEAD_TO_HEAD("Head to head"),
     NOTHING("Nothing"),
 }
 
@@ -66,21 +67,26 @@ private fun TableKey.value(row: PoolRow): Int = when (this) {
     TableKey.FEWEST_RECEIVED -> -row.received
     TableKey.FEWEST_LOSSES -> -row.lost
     TableKey.FEWEST_DOUBLES -> -row.doubles
-    TableKey.NOTHING -> 0
+    // "Nothing"; "Head to head" needs the level group, so [sorted] counts it in place of this.
+    else -> 0
 }
 
-// The rows whose bouts are counted first, then by table points, then by each key, each count as [measure] makes it.
-private fun TableOrder.comparator(measure: PoolRow.(Int) -> Double): Comparator<PoolRow> =
-    thenBy.fold(compareBy<PoolRow> { !it.counted }.thenByDescending { it.measure(tablePoints(it)) }) { order, key -> order.thenByDescending { it.measure(key.value(it)) } }
-
-/** The rows whose bouts are counted first, then by table points, then by each key; a stable sort keeps the order entered after them. */
-internal val TableOrder.comparator: Comparator<PoolRow> get() = comparator { it.toDouble() }
-
 /**
- * As [comparator], each count per bout fenced, as the pools of a tournament can differ in size by one; a fencer with no
- * bout fenced counts 0 on each. Equal quotients of whole numbers are equal doubles, so a tie on a ratio stays a tie.
+ * [items] in the table order, by their [row]: the rows whose bouts are counted first, then by table points, then by each
+ * key, each count as [measure] makes it; a stable sort keeps the order given after them. [TableKey.HEAD_TO_HEAD] gives
+ * each item of a group still level the value [headToHead] makes of it among that group, the group included.
  */
-internal val TableOrder.perBoutComparator: Comparator<PoolRow> get() = comparator { if (fenced == 0) 0.0 else it.toDouble() / fenced }
+internal fun <T> TableOrder.sorted(items: List<T>, row: (T) -> PoolRow, measure: PoolRow.(Int) -> Double, headToHead: (T, List<T>) -> Double): List<T> {
+    val steps = listOf<(T, List<T>) -> Double>({ it, _ -> if (row(it).counted) 1.0 else 0.0 }, { it, _ -> row(it).measure(tablePoints(row(it))) }) +
+        thenBy.map { key -> if (key == TableKey.HEAD_TO_HEAD) headToHead else { it, _ -> row(it).measure(key.value(row(it))) } }
+    // Each step orders each level group, the higher first, and splits it where the value changes.
+    return steps.fold(listOf(items)) { groups, step ->
+        groups.flatMap { group -> group.map { it to step(it, group) }.sortedByDescending { it.second }.groupBy({ it.second }, { it.first }).values }
+    }.flatten()
+}
+
+/** A count per bout fenced, as the pools of a tournament can differ in size by one; 0 with no bout fenced. Equal quotients of whole numbers are equal doubles, so a tie on a ratio stays a tie. */
+internal fun perBout(count: Int, fenced: Int): Double = if (fenced == 0) 0.0 else count.toDouble() / fenced
 
 /** Whether a custom table order is one the scoreboard keeps: a name as [cleanedName] leaves it, and values the editor allows. */
 internal val TableOrder.valid: Boolean

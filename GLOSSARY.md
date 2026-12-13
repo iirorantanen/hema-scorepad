@@ -301,7 +301,7 @@ A row per fencer of a pool, with the bouts won, tied and lost and the points sco
 _Avoid_: Standings, ranking (the ranking is across a tournament's pools), leaderboard
 
 **Table order**:
-The way a pool's table is ordered: the table points a win, a tie and a loss give, then up to three keys, then the order the names were entered. The keys are "Wins", "Difference", "Points scored", "Fewest received", "Fewest losses", "Fewest doubles" and "Nothing". The built-in one is "Wins". A pool takes a copy of the chosen table order at its start, and each pool of a tournament the same copy.
+The way a pool's table is ordered: the table points a win, a tie and a loss give, then up to three keys, then the order the names were entered. The keys are "Wins", "Difference", "Points scored", "Fewest received", "Fewest losses", "Fewest doubles", "Head to head" and "Nothing". "Head to head" counts, among the fencers still level when the order reaches it, each one's head-to-head wins: their recorded bouts that count against another of those fencers, and won. The built-in one is "Wins". A pool takes a copy of the chosen table order at its start, and each pool of a tournament the same copy.
 _Avoid_: Standings rules, tiebreakers, scoring system
 
 **Table points**:
@@ -361,7 +361,7 @@ The order of a tournament's fencers once the final and the bronze match are reco
 _Avoid_: Results, final standings
 
 **Ranking**:
-A row per fencer of a tournament, from the recorded bouts of all its pools, each with the letter of the fencer's pool, the bouts fenced, and their counts from its pool table with the difference, its rows following the tournament's table order with each count per bout fenced: table points per bout fenced, then each key per bout fenced, then the order the names were entered. Under Wins that is bouts won per bout fenced, then points scored minus received per bout fenced, then points scored per bout fenced. A fencer with no bout fenced counts 0 on each. Under a custom table order each row also shows its total table points.
+A row per fencer of a tournament, from the recorded bouts of all its pools, each with the letter of the fencer's pool, the bouts fenced, and their counts from its pool table with the difference, its rows following the tournament's table order with each count per bout fenced: table points per bout fenced, then each key per bout fenced, then the order the names were entered. Under Wins that is bouts won per bout fenced, then points scored minus received per bout fenced, then points scored per bout fenced. A fencer with no bout fenced counts 0 on each. "Head to head" is the head-to-head wins against the fencers still level per bout fenced against them, 0 for a fencer who fenced none of them. Under a custom table order each row also shows its total table points.
 _Avoid_: Standings, leaderboard, seeding
 
 **Privacy**:
