@@ -20,4 +20,4 @@ No release holds tournaments yet, so no released text changes.
 
 - This supersedes ADR 0016's order of the ranking.
 - Editing or deleting a custom table order changes no open tournament, and a browser tab that does not hold the tournament's custom table order still orders its pool tables and ranking by the pools' copy and lists it as chosen, without saving it.
-- A table order key added later, such as doubles (#244), orders the ranking per bout fenced too.
+- A table order key added later, such as doubles (#244), orders the ranking per bout fenced too. "Head to head", which compares fencers by their bouts against each other, counts per bout fenced among the fencers still level (ADR 0037).

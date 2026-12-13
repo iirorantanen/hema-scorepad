@@ -170,31 +170,43 @@ data class Pool internal constructor(
      * rows whose bouts are not counted go last, in the order entered.
      */
     val table: List<PoolRow>
-        get() = names.map { name ->
-            val fenced = scores.filterKeys(::counts).mapNotNull { (place, score) ->
-                val bout = order[place]
-                val fencer = Fencer.entries.firstOrNull { bout[it] == name } ?: return@mapNotNull null
-                // The outcome: below 0 lost, 0 tied, above 0 won.
-                val outcome = when {
-                    place in lostByBoth -> -1
-                    place in lostBy -> if (lostBy[place] == fencer) -1 else 1
-                    else -> score.getValue(fencer).compareTo(score.getValue(Fencer.entries.first { it != fencer }))
-                }
-                Triple(score.getValue(fencer), score.getValue(Fencer.entries.first { it != fencer }), outcome.coerceIn(-1, 1))
+        get() {
+            val rows = names.map { name ->
+                val fenced = fenced(name)
+                PoolRow(
+                    name,
+                    won = fenced.count { it.outcome > 0 },
+                    tied = fenced.count { it.outcome == 0 },
+                    lost = fenced.count { it.outcome < 0 },
+                    scored = fenced.sumOf { it.scored },
+                    received = fenced.sumOf { it.received },
+                    withdrawn = name in withdrawn,
+                    counted = name !in withdrawn || allRecorded(name),
+                    warnings = if (settings.ruleset.warningLimitAcrossBoutsOn) countAcrossBouts(name) else 0,
+                    doubles = if (countsDoubles) doubles.filterKeys { counts(it) && name in order[it].values }.values.sum() else 0,
+                )
             }
-            PoolRow(
-                name,
-                won = fenced.count { it.third > 0 },
-                tied = fenced.count { it.third == 0 },
-                lost = fenced.count { it.third < 0 },
-                scored = fenced.sumOf { it.first },
-                received = fenced.sumOf { it.second },
-                withdrawn = name in withdrawn,
-                counted = name !in withdrawn || allRecorded(name),
-                warnings = if (settings.ruleset.warningLimitAcrossBoutsOn) countAcrossBouts(name) else 0,
-                doubles = if (countsDoubles) doubles.filterKeys { counts(it) && name in order[it].values }.values.sum() else 0,
-            )
-        }.sortedWith(tableOrder.comparator)
+            return tableOrder.sorted(rows, { it }, { it.toDouble() }) { row, level -> headToHead(row.name, level.map { it.name }).first.toDouble() }
+        }
+
+    // A recorded bout that counts, for one of its fencers: the [other] fencer, the scores, and the outcome, below 0 lost, 0 tied, above 0 won.
+    private class Fenced(val other: String, val scored: Int, val received: Int, val outcome: Int)
+
+    // [name]'s recorded bouts that count, as the [table] counts them.
+    private fun fenced(name: String): List<Fenced> = scores.filterKeys(::counts).mapNotNull { (place, score) ->
+        val fencer = sideOf(name, place) ?: return@mapNotNull null
+        val opponent = Fencer.entries.first { it != fencer }
+        val outcome = when {
+            place in lostByBoth -> -1
+            place in lostBy -> if (lostBy[place] == fencer) -1 else 1
+            else -> score.getValue(fencer).compareTo(score.getValue(opponent))
+        }
+        Fenced(order[place].getValue(opponent), score.getValue(fencer), score.getValue(opponent), outcome.coerceIn(-1, 1))
+    }
+
+    /** [name]'s head-to-head wins and bouts fenced against [level]: their recorded bouts that count against one of them, and those won. */
+    internal fun headToHead(name: String, level: List<String>): Pair<Int, Int> =
+        fenced(name).filter { it.other in level }.let { bouts -> bouts.count { it.outcome > 0 } to bouts.size }
 }
 
 // The settings of the pool's start on the first line, then the place of the bout on the scoreboard or "-", a line

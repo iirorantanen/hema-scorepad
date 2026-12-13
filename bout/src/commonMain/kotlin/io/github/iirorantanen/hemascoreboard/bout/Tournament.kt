@@ -40,11 +40,15 @@ data class Tournament internal constructor(
      * A row per fencer, from the recorded scores each pool table counts, ordered by the [tableOrder] with each count per
      * bout fenced, as pools can differ in size by one: table points, then each of its keys, then the order the names were
      * entered. Under Wins that is bouts won, then points scored minus received, then points scored. A fencer with no bout
-     * fenced counts 0 on each. The rows whose bouts are not counted go last, as in the pool table.
+     * fenced counts 0 on each. "Head to head" counts a fencer's wins against the others still level per bout fenced against
+     * them, 0 with none (ADR 0037). The rows whose bouts are not counted go last, as in the pool table.
      */
     val ranking: List<RankingRow>
-        get() = pools.indices.flatMap { index -> pools[index].table.map { RankingRow('A' + index, it) } }
-            .sortedWith(compareBy(tableOrder.perBoutComparator) { it: RankingRow -> it.row }.thenBy { names.indexOf(it.row.name) })
+        get() = tableOrder.sorted(
+            pools.indices.flatMap { index -> pools[index].table.map { RankingRow('A' + index, it) } }.sortedBy { names.indexOf(it.row.name) },
+            RankingRow::row,
+            { perBout(it, fenced) },
+        ) { ranked, level -> pools[ranked.pool - 'A'].headToHead(ranked.row.name, level.map { it.row.name }).let { (won, fenced) -> perBout(won, fenced) } }
 
     /** Whether every pool bout that [Pool.counts] has a recorded score, so the elimination can start. */
     val poolsRecorded: Boolean get() = pools.all { pool -> pool.order.indices.all { it in pool.scores || !pool.counts(it) } }
