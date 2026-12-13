@@ -9,25 +9,33 @@ class HeadToHeadTest {
     // No table points for anything, so every fencer is level when the order reaches the keys.
     private fun order(vararg keys: TableKey) = TableOrder("Club", win = 0, thenBy = keys.toList() + List(THEN_BY_KEYS - keys.size) { TableKey.NOTHING })
 
-    // The table of a stored pool of Anna, Bertil and Cecilia, whose bouts are Anna–Bertil, Bertil–Cecilia and Anna–Cecilia,
-    // with [lines] such as "score 0 3 1", ordered by [keys].
-    private fun table(vararg lines: String, keys: List<TableKey> = listOf(TableKey.HEAD_TO_HEAD), entered: List<String> = names): List<String> {
-        val text = "180000000000 true 10 true POINTS_ONLY false false false false STANDARD false false false false false\n-\n" +
-            (entered.map { "name $it" } + lines + "order ${order(*keys.toTypedArray()).toWords()}").joinToString("\n")
-        return Scoreboard(InMemoryBoutStore(pool = text)) {}.pool!!.table.map { it.name }
+    // The warning limit and the double limit, each at 3.
+    private val limits = Ruleset("Limits", warningLimitOn = true, doubleLimit = 3, doubleLimitOn = true)
+
+    // A scoreboard with a pool of [entered] open under [keys], fenced under [limits] with warnings and doubles on.
+    private fun pool(vararg keys: TableKey, entered: List<String> = names) = Scoreboard(InMemoryBoutStore()) {}.apply {
+        handle(RefereeAction.SaveRuleset(limits))
+        handle(RefereeAction.ChangeSettings(bout.nextSettings.copy(warningsOn = true, doublesOn = true, simpleModeOn = false)))
+        saveTableOrder(order(*keys))
+        startPool(entered)
     }
+
+    private val Scoreboard.table get() = pool!!.table.map { it.name }
 
     private fun Scoreboard.award(fencer: Fencer, points: Int) = repeat(points) { handle(RefereeAction.AwardPoint(fencer)) }
 
-    // Fences the pool bout of [red] and [blue] in the open pool or tournament to their scores and records it.
-    private fun Scoreboard.fence(red: String, blue: String, redScore: Int, blueScore: Int) {
+    // Fences the pool bout of [red] and [blue] in the open pool or tournament to their scores, with [redWarnings] given to
+    // [red] and [doubles] doubles, and records it.
+    private fun Scoreboard.fence(red: String, blue: String, redScore: Int, blueScore: Int, redWarnings: Int = 0, doubles: Int = 0) {
         val pool = pools.indexOfFirst { red in it.names }
         val order = pools[pool].order
         val place = order.indices.single { order[it].values.toSet() == setOf(red, blue) }
         openPoolBout(place, pool)
-        val first = order[place].getValue(Fencer.RED) == red
-        award(Fencer.RED, if (first) redScore else blueScore)
-        award(Fencer.BLUE, if (first) blueScore else redScore)
+        val side = if (order[place].getValue(Fencer.RED) == red) Fencer.RED else Fencer.BLUE
+        award(side, redScore)
+        award(Fencer.entries.first { it != side }, blueScore)
+        repeat(redWarnings) { handle(RefereeAction.RecordWarning(side)) }
+        repeat(doubles) { handle(RefereeAction.RecordDouble) }
         recordScore()
     }
 
@@ -38,39 +46,69 @@ class HeadToHeadTest {
 
     @Test
     fun `the winner of the bout between two level fencers goes first, even where the names were entered the other way`() {
-        assertEquals(listOf("Bertil", "Anna", "Cecilia"), table("score 0 1 3"))
+        assertEquals(listOf("Bertil", "Anna", "Cecilia"), pool(TableKey.HEAD_TO_HEAD).apply { fence("Anna", "Bertil", 1, 3) }.table)
     }
 
     @Test
     fun `a tie, a bout lost by both and a bout with no recorded score leave the fencers to the next key, then to the order entered`() {
-        val keys = listOf(TableKey.HEAD_TO_HEAD, TableKey.SCORED)
+        val keys = arrayOf(TableKey.HEAD_TO_HEAD, TableKey.SCORED)
         // Bertil and Cecilia tie 5–5, so Bertil scores the most unless Anna's bout gives her a win.
-        assertEquals(listOf("Bertil", "Cecilia", "Anna"), table("score 0 3 1 lost", "score 1 5 5", keys = keys))
-        assertEquals(listOf("Bertil", "Anna", "Cecilia"), table("score 0 2 2", "score 1 1 1", keys = keys))
-        assertEquals(listOf("Bertil", "Cecilia", "Anna"), table("score 1 5 5", keys = keys))
-        assertEquals(names, table("score 0 2 2"))
+        val lostByBoth = pool(*keys).apply {
+            fence("Anna", "Bertil", 3, 1, doubles = 3)
+            fence("Bertil", "Cecilia", 5, 5)
+        }
+        assertEquals(listOf("Bertil", "Cecilia", "Anna"), lostByBoth.table)
+        val tie = pool(*keys).apply {
+            fence("Anna", "Bertil", 2, 2)
+            fence("Bertil", "Cecilia", 1, 1)
+        }
+        assertEquals(listOf("Bertil", "Anna", "Cecilia"), tie.table)
+        assertEquals(listOf("Bertil", "Cecilia", "Anna"), pool(*keys).apply { fence("Bertil", "Cecilia", 5, 5) }.table)
+        assertEquals(names, pool(TableKey.HEAD_TO_HEAD).apply { fence("Anna", "Bertil", 2, 2) }.table)
         // Anna and Bertil withdrawn with bouts not recorded: Bertil's win over Anna does not count, and both go last in the order entered.
-        val four = names + "David"
-        assertEquals(listOf("Cecilia", "David", "Anna", "Bertil"), table("score 5 1 3", "withdrawn Anna", "withdrawn Bertil", entered = four))
+        val withdrawn = pool(TableKey.HEAD_TO_HEAD, entered = names + "David").apply {
+            fence("Anna", "Bertil", 1, 3)
+            withdraw("Anna")
+            withdraw("Bertil")
+        }
+        assertEquals(listOf("Cecilia", "David", "Anna", "Bertil"), withdrawn.table)
     }
 
     @Test
-    fun `a bout lost by one fencer at the warning limit puts the other first, whatever the score`() {
-        assertEquals(listOf("Bertil", "Anna", "Cecilia"), table("score 0 3 1 red"))
+    fun `a bout lost by one fencer at the warning limit puts the other first, whatever the score, and undone below it counts by its score`() {
+        val scoreboard = pool(TableKey.HEAD_TO_HEAD).apply { fence("Anna", "Bertil", 3, 1, redWarnings = 3) }
+        assertEquals(listOf("Bertil", "Anna", "Cecilia"), scoreboard.table)
+
+        scoreboard.handle(RefereeAction.Undo)
+        scoreboard.recordScore()
+        assertEquals(names, scoreboard.table)
     }
 
     @Test
     fun `of three level fencers the one who beat both goes first, and a cycle leaves all three to the next key`() {
-        assertEquals(listOf("Cecilia", "Anna", "Bertil"), table("score 0 2 2", "score 1 1 3", "score 2 1 3"))
+        val one = pool(TableKey.HEAD_TO_HEAD).apply {
+            fence("Anna", "Bertil", 2, 2)
+            fence("Bertil", "Cecilia", 1, 3)
+            fence("Anna", "Cecilia", 1, 3)
+        }
+        assertEquals(listOf("Cecilia", "Anna", "Bertil"), one.table)
         // Anna beat Bertil, Bertil beat Cecilia, Cecilia beat Anna; Cecilia scored 7, Bertil 6 and Anna 3.
-        val cycle = arrayOf("score 0 2 1", "score 1 5 1", "score 2 1 6")
-        assertEquals(listOf("Cecilia", "Bertil", "Anna"), table(*cycle, keys = listOf(TableKey.HEAD_TO_HEAD, TableKey.SCORED)))
+        val cycle = pool(TableKey.HEAD_TO_HEAD, TableKey.SCORED).apply {
+            fence("Anna", "Bertil", 2, 1)
+            fence("Bertil", "Cecilia", 5, 1)
+            fence("Anna", "Cecilia", 1, 6)
+        }
+        assertEquals(listOf("Cecilia", "Bertil", "Anna"), cycle.table)
     }
 
     @Test
     fun `Head to head after another key compares only the fencers still level after it`() {
         // Anna and Cecilia scored 4, Bertil 2. Anna beat Bertil and Cecilia beat Anna: among all three they would be level.
-        assertEquals(listOf("Cecilia", "Anna", "Bertil"), table("score 0 3 2", "score 2 1 4", keys = listOf(TableKey.SCORED, TableKey.HEAD_TO_HEAD)))
+        val scoreboard = pool(TableKey.SCORED, TableKey.HEAD_TO_HEAD).apply {
+            fence("Anna", "Bertil", 3, 2)
+            fence("Anna", "Cecilia", 1, 4)
+        }
+        assertEquals(listOf("Cecilia", "Anna", "Bertil"), scoreboard.table)
     }
 
     @Test
