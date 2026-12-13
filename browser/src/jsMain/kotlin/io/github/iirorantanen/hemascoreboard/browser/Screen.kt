@@ -70,6 +70,7 @@ import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_CHOICE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Way
+import io.github.iirorantanen.hemascoreboard.bout.actionFor
 import io.github.iirorantanen.hemascoreboard.bout.addHit
 import io.github.iirorantanen.hemascoreboard.bout.canAdd
 import io.github.iirorantanen.hemascoreboard.bout.countTexts
@@ -125,7 +126,6 @@ import io.github.iirorantanen.hemascoreboard.bout.steppedPoints
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
 import io.github.iirorantanen.hemascoreboard.bout.text
-import io.github.iirorantanen.hemascoreboard.bout.timerKeyWorks
 import io.github.iirorantanen.hemascoreboard.bout.waitText
 import io.github.iirorantanen.hemascoreboard.bout.warningCostDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
@@ -284,10 +284,10 @@ private fun onTimerKeys(scoreboard: Scoreboard, handle: (RefereeAction) -> Unit)
             else -> null
         }
         if (key == null || document.querySelector("dialog[open]") != null) return@addEventListener
-        if (!scoreboard.bout.timerKeyWorks(event.ctrlKey || event.altKey || event.metaKey)) return@addEventListener
+        val action = scoreboard.bout.actionFor(key, event.ctrlKey || event.altKey || event.metaKey) ?: return@addEventListener
         event.preventDefault()
         // A key held down repeats its keydown. Only the first acts.
-        if (!event.repeat) handle(RefereeAction.ToggleTimer)
+        if (!event.repeat) handle(action)
     })
 }
 
