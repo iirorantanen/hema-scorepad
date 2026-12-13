@@ -3,6 +3,7 @@ package io.github.iirorantanen.hemascoreboard.bout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private fun Scoreboard.change(changed: Settings.() -> Settings) = handle(RefereeAction.ChangeSettings(bout.nextSettings.changed()))
@@ -127,30 +128,30 @@ class ClickerTimerKeyTest {
 
     private fun BoutState.then(vararg actions: RefereeAction) = actions.fold(this) { bout, action -> bout.handle(action).state }
 
-    @Test
-    fun `the timer keys are F5, Escape, B and the full stop`() {
-        assertEquals(listOf("F5", "ESCAPE", "B", "FULL_STOP"), TimerKey.entries.map { it.name })
-    }
+    /** The bout after a press of [key], or null while the key keeps its usual meaning. */
+    private fun BoutState.press(key: TimerKey, ctrlAltOrMeta: Boolean = false) = actionFor(key, ctrlAltOrMeta)?.let { handle(it) }
 
     @Test
-    fun `with the switch on a timer key starts a paused bout timer and pauses a running one, under every ruleset and with sides swapped`() {
+    fun `with the switch on F5, Escape, B and the full stop each start a paused bout timer and pause a running one, under every ruleset and with sides swapped`() {
         val counter = Ruleset("Counter", hits = listOf(2, 1))
         listOf(on, on.copy(ruleset = Ruleset.NORDIC_3_2), on.copy(ruleset = counter)).forEach { settings ->
             listOf(BoutState(settings), BoutState(settings).then(RefereeAction.SwapSides)).forEach { bout ->
-                assertTrue(bout.timerKeyWorks(ctrlAltOrMeta = false), "$settings")
-                val started = bout.handle(RefereeAction.ToggleTimer).state
-                assertTrue(started.timerRunning, "$settings")
-                assertFalse(started.handle(RefereeAction.ToggleTimer).state.timerRunning, "$settings")
+                TimerKey.entries.forEach { key ->
+                    val started = bout.press(key)!!
+                    assertTrue(started.state.timerRunning, "$key $settings")
+                    assertEquals(emptyList(), started.signals, "$key $settings")
+                    assertFalse(started.state.press(key)!!.state.timerRunning, "$key $settings")
+                }
             }
         }
     }
 
     @Test
-    fun `with the switch off, in simple mode or with Ctrl, Alt or Meta held a timer key does not work`() {
+    fun `with the switch off, in simple mode or with Ctrl, Alt or Meta held a timer key keeps its usual meaning`() {
         listOf(Settings(), Settings(volumeButtonsOn = true), on.copy(simpleModeOn = true).inEffect).forEach { settings ->
-            assertFalse(BoutState(settings).timerKeyWorks(ctrlAltOrMeta = false), "$settings")
+            TimerKey.entries.forEach { assertNull(BoutState(settings).press(it), "$it $settings") }
         }
-        assertFalse(BoutState(on).timerKeyWorks(ctrlAltOrMeta = true))
+        TimerKey.entries.forEach { assertNull(BoutState(on).press(it, ctrlAltOrMeta = true), "$it") }
     }
 
     @Test
@@ -169,13 +170,7 @@ class ClickerTimerKeyTest {
         ).forEach { (where, bout) ->
             assertFalse(bout.timerRunning, where)
             assertFalse(bout.timerCanBeStarted, where)
-            assertTrue(bout.timerKeyWorks(ctrlAltOrMeta = false), where)
-            assertEquals(BoutUpdate(bout, emptyList()), bout.handle(RefereeAction.ToggleTimer), where)
+            TimerKey.entries.forEach { assertEquals(BoutUpdate(bout, emptyList()), bout.press(it), "$it $where") }
         }
-    }
-
-    @Test
-    fun `a timer key gives no signal`() {
-        assertEquals(emptyList(), BoutState(on).handle(RefereeAction.ToggleTimer).signals)
     }
 }
