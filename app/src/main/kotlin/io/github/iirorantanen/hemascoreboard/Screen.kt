@@ -12,6 +12,7 @@ import android.os.Build
 import android.text.format.DateFormat
 import android.view.KeyEvent
 import android.view.WindowInsetsController
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.LocalIndication
@@ -345,10 +346,14 @@ private fun Modifier.flash(colour: Color?) = drawWithContent {
 /** True on a judge's device while it follows a scoreboard: a half, the bout timer, Double and Warning take no tap. */
 private val LocalJudging = staticCompositionLocalOf { false }
 
+/** True on a spectator's device while it follows a scoreboard, beside [LocalJudging]: no zone shows either. */
+private val LocalSpectating = staticCompositionLocalOf { false }
+
 /**
  * Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. While this device
  * judges a scoreboard, it draws that scoreboard's bout instead, with no flash and no settings, where only the zones and
- * Confirm, which make the judge's call, and Swap take a tap.
+ * Confirm, which make the judge's call, and Swap take a tap. While it follows one as a spectator, nothing takes a tap but
+ * Join again and Leave once disconnected, and Back leaves.
  */
 @Composable
 fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
@@ -364,19 +369,21 @@ fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (Ref
         }
     }
     val judging = judges.judging
-    CompositionLocalProvider(LocalPalette provides theme.palette, LocalJudging provides (judging != null)) {
+    // A spectator's display has no Leave while connected: Back leaves.
+    BackHandler(enabled = judging?.spectating == true, onBack = judges::leave)
+    CompositionLocalProvider(LocalPalette provides theme.palette, LocalJudging provides (judging != null), LocalSpectating provides (judging?.spectating == true)) {
         if (judging == null) {
             ThemedScreen(bout, flash, announcement, onAction, results, pool, judges)
         } else {
             // A placeholder of 0–0 under Nordic 3–2 until the scoreboard's bout, with its own ruleset, arrives within a second of joining.
             val judged = judging.shown ?: BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
-            // The judge's zones and Confirm make the judge's call; the rest of the bout is the referee's.
+            // The judge's zones and Confirm make the judge's call; the rest of the bout is the referee's. A spectator makes none.
             val onJudgeAction = { action: RefereeAction ->
-                when (action) {
-                    RefereeAction.SwapSides -> judges.swap()
-                    is RefereeAction.EnterHit -> judges.enterHit(action.fencer, action.hit)
-                    RefereeAction.ConfirmExchange -> judges.sendCall()
-                    else -> Unit
+                when {
+                    judging.spectating -> Unit
+                    action == RefereeAction.SwapSides -> judges.swap()
+                    action is RefereeAction.EnterHit -> judges.enterHit(action.fencer, action.hit)
+                    action == RefereeAction.ConfirmExchange -> judges.sendCall()
                 }
             }
             ThemedScreen(judged, null, "", onJudgeAction, results, pool, judges)
@@ -402,7 +409,8 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var doubleElimination by rememberSaveable { mutableStateOf(FORMAT_CHOICES.first()) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
-    var judgeABout by rememberSaveable { mutableStateOf(false) }
+    // While open: Judge a bout, false, or Follow a bout, true.
+    var judgeABout by rememberSaveable { mutableStateOf<Boolean?>(null) }
     // The question of Next bout or of Record score in the control bar, while it is open.
     var askingNext by rememberSaveable(stateSaver = questionSaver) { mutableStateOf<Question?>(null) }
     // Next bout and Record score in the control bar are dimmed while the elimination bout on the scoreboard needs a winner.
@@ -417,8 +425,8 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             // Each score area's width in pixels. Both scores fit the narrower, so they stay level: the row gives one half a
             // pixel more where its width is odd, and in portrait that pixel can decide the score's size (#117).
             val scoreWidths = remember { mutableStateMapOf<Fencer, Int>() }
-            // While a judge waits for the referee no bout shows, and the halves' space stays empty.
-            if (judging?.code == null) {
+            // While a judge waits for the referee no bout shows, nor on a spectator's device before the bout arrives, and the halves' space stays empty.
+            if (judging?.code == null && !(judging?.spectating == true && judging.bout == null)) {
                 Row(Modifier.fillMaxSize()) {
                     Half(left, WindowInsetsSides.Start, bout, flash, scoreWidths, onAction)
                     Box(Modifier.width(2.dp).fillMaxHeight().background(palette.divider))
@@ -427,7 +435,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             }
             // Between the halves, on the line between the scores and the zones, so it covers no zone. A judge's shows also
             // with no hit entered, so a judge who saw nothing can say so.
-            val judgeCalls = judging != null && judging.bout != null && !judging.disconnected && bout.judgesCall && bout.hitsCanBeEntered
+            val judgeCalls = judging != null && !judging.spectating && judging.bout != null && !judging.disconnected && bout.judgesCall && bout.hitsCanBeEntered
             if (bout.hits.isNotEmpty() || judgeCalls) {
                 ConfirmExchange(bout.hits, judging?.sent == true, onAction, Modifier.align(Alignment.Center).semantics { traversalIndex = 2f })
             }
@@ -471,7 +479,8 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             }
         }
         if (judging == null && (judges.judges.places.isNotEmpty() || judges.judges.waiting.isNotEmpty()) && bout.judgesCall) JudgesLine(bout, judges.judges, onAction)
-        if (judging != null) {
+        // A spectator's display shows the line only while it does not follow the scoreboard.
+        if (judging != null && (!judging.spectating || judging.disconnected)) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -498,12 +507,12 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 ),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // A judge's device holds Swap alone, which swaps only its own display.
+            // A judge's device holds Swap alone, which swaps only its own display, and a spectator's nothing.
             if (judging == null) {
                 Control("Undo", "Undo the most recent entry", outlined = false) { onAction(RefereeAction.Undo) }
                 Control("Log", "Show the point log", outlined = false) { showLog = true }
             }
-            Control("Swap", "Swap sides", outlined = false) { onAction(RefereeAction.SwapSides) }
+            if (judging?.spectating != true) Control("Swap", "Swap sides", outlined = false) { onAction(RefereeAction.SwapSides) }
             if (judging == null) {
                 Control("New bout", "Start a new bout", outlined = false) { showNewBoutConfirmation = true }
                 pool.nextBoutName?.let { Control("Next bout", it, enabled = winnerKnown, outlined = false) { askingNext = Question.NextBout } }
@@ -521,6 +530,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
         // The licences, the privacy text, the manual, Results, the pool, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
         val text = settingsText
         val editing = rulesetEditing
+        val following = judgeABout
         when {
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
@@ -537,11 +547,11 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 onAdd = { onAction(RefereeAction.AddSharedRuleset(it)) },
             ) { addingSharedRuleset = false }
             // Joining shows the scoreboard joined, in place of this device's bout.
-            judgeABout -> JudgeABout(judges, bout.nextSettings.myName, volumeButtonsScore, onJoined = {
-                judgeABout = false
+            following != null -> JudgeABout(judges, following, bout.nextSettings.myName, volumeButtonsScore, onJoined = {
+                judgeABout = null
                 showSettings = false
-            }) { judgeABout = false }
-            else -> SettingsDialog(bout, pool.settingsFixed, pool.settingsNote, pool.namesFixed, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = true }) {
+            }) { judgeABout = null }
+            else -> SettingsDialog(bout, pool.settingsFixed, pool.settingsNote, pool.namesFixed, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = it }) {
                 showSettings = false
             }
         }
@@ -612,7 +622,7 @@ private fun SettingsDialog(
     onEditRuleset: (RulesetEditing) -> Unit,
     onAddSharedRuleset: () -> Unit,
     judges: JudgeLink,
-    onJudgeABout: () -> Unit,
+    onJudgeABout: (following: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val settings = bout.nextSettings
@@ -694,8 +704,10 @@ private fun SettingsDialog(
                 NameBox(settings.myName, LONGEST_MY_NAME, "My name", enabled = true, Modifier.fillMaxWidth().padding(top = 4.dp)) { onChange(settings.copy(myName = it)) }
                 BasicText(text = "Sent to the scoreboard you judge.", style = dialogNote)
                 if (bout.judgesCanConnect) Judges(bout, judges)
-                // Opens in place of the settings, as Licences does.
-                Control("Judge a bout", "Find a scoreboard to judge", onClick = onJudgeABout)
+                Spectators(bout, judges)
+                // Each opens in place of the settings, as Licences does.
+                Control("Judge a bout", "Find a scoreboard to judge", onClick = { onJudgeABout(false) })
+                Control("Follow a bout", "Find a scoreboard to follow", onClick = { onJudgeABout(true) })
                 // Each opens in place of the settings, as Licences does.
                 Control("Results", "Show the results", onClick = onShowResults)
                 Control("Pool", "Open the pool", onClick = onShowPool)
@@ -770,8 +782,8 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
         judges.host(bout)
     }
     val number = judges.number
-    Setting(name = "Judges", on = number != null, onSwitch = { if (it) start() else judges.stopHosting() })
-    if (number != null) {
+    Setting(name = "Judges", on = judges.judgesOn, onSwitch = { if (it) start() else judges.stopHosting() })
+    if (judges.judgesOn && number != null) {
         BasicText(text = "Scoreboard $number", style = dialogText)
         if (judges.judges.places.isEmpty()) BasicText(text = "No judge yet", modifier = Modifier.padding(top = 4.dp), style = dialogNote)
         // Remove asks nothing: it changes nothing in the bout, and a removed judge can ask to join again.
@@ -793,15 +805,44 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
             }
         }
     }
-    (problem ?: judges.hostProblem)?.let { BasicText(text = it, style = dialogNote) }
+    (problem ?: CANNOT_HOST.takeIf { judges.cannotHost })?.let { BasicText(text = it, style = dialogNote) }
+}
+
+/** The Spectators switch, the scoreboard's number while it is on, the count of spectators connected, and why it could not be switched on. */
+@Composable
+private fun Spectators(bout: BoutState, judges: JudgeLink) {
+    var problem by remember { mutableStateOf<String?>(null) }
+    // The permissions of Judges: advertising and connecting.
+    val permissions = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT) else emptyArray()
+    val start = rememberBluetooth(permissions, CANNOT_HOST_SPECTATORS, { problem = it }) {
+        problem = null
+        judges.hostSpectators(bout)
+    }
+    val number = judges.number
+    Setting(name = "Spectators", on = judges.spectatorsOn, onSwitch = { if (it) start() else judges.stopSpectators() })
+    if (judges.spectatorsOn && number != null) {
+        BasicText(text = "Scoreboard $number", style = dialogText)
+        val count = judges.spectators.size
+        BasicText(
+            text = when (count) {
+                0 -> "No spectators"
+                1 -> "1 spectator"
+                else -> "$count spectators"
+            },
+            modifier = Modifier.padding(top = 4.dp),
+            style = dialogNote,
+        )
+    }
+    (problem ?: CANNOT_HOST_SPECTATORS.takeIf { judges.cannotHost })?.let { BasicText(text = it, style = dialogNote) }
 }
 
 /**
  * Judge a bout, in place of the settings: the scoreboards with Judges on nearby, each by its number. One that is full or
  * speaks another link version shows why, and cannot be joined. A tap on another joins it, sending [myName], and [onJoined] follows.
+ * While [following], Follow a bout instead: the scoreboards with Spectators on, never full, and a tap follows one as a spectator.
  */
 @Composable
-private fun JudgeABout(judges: JudgeLink, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
+private fun JudgeABout(judges: JudgeLink, following: Boolean, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
     // Before Android 12 a Bluetooth LE scan needs the location permission, and finds nothing with Location off.
@@ -823,22 +864,24 @@ private fun JudgeABout(judges: JudgeLink, myName: String, volumeButtonsScore: Bo
     DisposableEffect(Unit) { onDispose { judges.stopScan() } }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            BasicText(text = "Judge a bout", style = dialogTitle)
+            BasicText(text = if (following) "Follow a bout" else "Judge a bout", style = dialogTitle)
             problem?.let { BasicText(text = it, modifier = Modifier.padding(top = 12.dp), style = dialogNote) }
             // With Location off its line takes the place of the list.
             val noLocation = ready && !locationOn
-            val nearby = if (noLocation) emptyList() else judges.nearby.values.sortedBy { it.number }
+            val nearby = if (noLocation) emptyList() else judges.nearby.values.filter { if (following) it.spectators else it.judges }.sortedBy { it.number }
             if (noLocation) BasicText(text = "Switch on Location to find scoreboards", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
-            if (problem == null && !noLocation && nearby.isEmpty()) BasicText(text = "Looking for scoreboards with Judges on", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+            if (problem == null && !noLocation && nearby.isEmpty()) {
+                BasicText(text = "Looking for scoreboards with ${if (following) "Spectators" else "Judges"} on", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+            }
             nearby.forEach { scoreboard ->
                 val why = when {
                     !scoreboard.sameRelease -> "Different release"
-                    scoreboard.full -> "Full: four judges"
+                    scoreboard.full && !following -> "Full: four judges"
                     else -> null
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Control("Scoreboard ${scoreboard.number}", "Judge scoreboard ${scoreboard.number}", enabled = why == null) {
-                        judges.join(scoreboard, myName)
+                    Control("Scoreboard ${scoreboard.number}", "${if (following) "Follow" else "Judge"} scoreboard ${scoreboard.number}", enabled = why == null) {
+                        if (following) judges.spectate(scoreboard) else judges.join(scoreboard, myName)
                         onJoined()
                     }
                     why?.let { BasicText(text = it, style = dialogNote) }
@@ -2393,8 +2436,8 @@ private fun RowScope.Half(
     val score = scoreText(bout.score(fencer))
     val measurer = rememberTextMeasurer()
     val judging = LocalJudging.current
-    // A judge's device shows zones only where the judge's call counts.
-    val hits = if (judging && !bout.judgesCall) emptyList() else bout.settings.ruleset.hits
+    // A judge's device shows zones only where the judge's call counts, and a spectator's none.
+    val hits = if (judging && !bout.judgesCall || LocalSpectating.current) emptyList() else bout.settings.ruleset.hits
     val name = bout.names[fencer]
     // The height of the double control, from its padding, minimum height and text in DoubleControl, at the referee's font size.
     val doubleControlHeight = 8.dp + maxOf(40.dp, with(LocalDensity.current) { 24.sp.toDp() })

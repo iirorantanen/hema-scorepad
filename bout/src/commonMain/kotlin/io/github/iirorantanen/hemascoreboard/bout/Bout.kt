@@ -660,6 +660,9 @@ data class BoutState(
      */
     val judgesCanConnect: Boolean get() = nextSettings.inEffect.ruleset.hits.isNotEmpty()
 
+    /** Spectators can connect under every ruleset, and not in simple mode, which hides their switch and disconnects them at once. */
+    val spectatorsCanConnect: Boolean get() = !nextSettings.simpleModeOn
+
     /** The doubles in the point log. */
     val doubles: Int get() = log.count { it.double }
 

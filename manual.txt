@@ -62,13 +62,13 @@ The settings and Simple mode
 ⚙ opens the settings. A new scoreboard opens them in Simple mode, which shows only the bout length, the point cap and About, and fences every bout under Points only. Switch Simple mode off to reach every setting:
 
 - Fencers: the Red and Blue fencers' names.
-- Bout: the ruleset, the bout length, "Count up", the point cap, Doubles, Warnings, My name, Judges, Judge a bout, Results and Pool.
+- Bout: the ruleset, the bout length, "Count up", the point cap, Doubles, Warnings, My name, Judges, Spectators, Judge a bout, Follow a bout, Results and Pool.
 - Device: Flash, Sound, Volume buttons, Clicker and "Pause the bout timer".
 - About: the release, Licences, Privacy and this Manual.
 
 Switching Simple mode on again keeps your own settings behind it, and they come back when it is switched off.
 
-A change under Bout made once the bout has begun applies from the next new bout, and "Applies from the next new bout." shows under Bout. The fencers' names, My name, Judges, Flash, Sound, Volume buttons, Clicker and "Pause the bout timer" change at once.
+A change under Bout made once the bout has begun applies from the next new bout, and "Applies from the next new bout." shows under Bout. The fencers' names, My name, Judges, Spectators, Flash, Sound, Volume buttons, Clicker and "Pause the bout timer" change at once.
 
 With Clicker switched on, a presentation clicker, a page turner or a keyboard scores under a ruleset without hits: Page Up or the left arrow key for the half on the left, Page Down or the right arrow key for the half on the right. A press awards a point, and a hold deducts one.
 
@@ -117,13 +117,15 @@ For a double elimination, choose Double under "Format" before Start elimination.
 
 The tournament, its elimination included, is kept on the device until End tournament, and comes back as it was after the scoreboard is closed and opened again. The names entered and the count of pools before Start tournament last only while the scoreboard is open. End tournament clears the tournament.
 
-Judges and the volume buttons (Android app only)
+Judges, spectators and the volume buttons (Android app only)
 
 With Volume buttons switched on in the settings, the phone's volume buttons score under a ruleset without hits, and no longer change the volume. In portrait, volume up stands for the half on the left and volume down for the half on the right; in landscape, the button nearer the left end of the display stands for the half on the left. A press awards a point, and a hold deducts one.
 
 Under a ruleset with hits, Nordic 3–2 or one of your own, up to four judges can follow the bout on their own phones, connected over Bluetooth with no pairing. Switch Judges on in the settings: the settings show a four-digit number for this scoreboard. On each judge's phone, switch Simple mode off, enter the judge's name under My name, up to 16 characters, tap Judge a bout and tap the scoreboard with that number. Your settings and the line under the bout timer then show the judge by that name, as "Anna (Judge 1)" in the settings and "Anna" on the line; a judge with no name shows as "Judge 1". The judge's phone shows "Waiting for the referee" and a two-digit code. In your settings the same code shows as "Asking to join" with Accept and Refuse: accept each judge whose phone shows that code, and refuse a code you do not know. The line under the bout timer shows "Asking to join" too while a judge waits. Once accepted, the judge sees the bout with the fencers' names, enters the hits they saw and taps Confirm to send their call.
 
 When you confirm an exchange, each fencer's hit is the one that more than half of the calls give, yours and each connected judge's, and yours where no hit does. Remove, beside a judge in the settings, frees that judge's place. On the judge's phone, Leave returns to its own bout.
+
+Under any ruleset, anyone nearby can follow the bout on their own Android phone or tablet, as a spectator, with no controls: on a phone held up in the hall, or on a tablet facing the fencers as a second display. Switch Spectators on in the settings: the settings show the scoreboard's four-digit number, the same as under Judges, and count the spectators connected. On the spectator's phone, switch Simple mode off, tap Follow a bout and tap the scoreboard with that number. There is nothing to accept: the phone shows the bout at once, with the fencers' names, the scores, the bout timer, doubles and warnings, and follows every change. A spectator takes no judge's place. A tap on the spectator's display does nothing; Back returns to its own bout. When the link drops, the spectator's phone shows "Disconnected" with Join again and Leave. Switching Spectators off disconnects every spectator.
 
 Where the browser version differs
 
@@ -135,7 +137,7 @@ It follows the same bout rules and has the same display and controls. It differs
 - No vibration on an iPhone. Switch on Flash to see each signal on the display, and Sound to hear the last exchange and the end of the bout. In Chrome on an Android phone, the signals are the same vibrations as in the Android app, though a phone on silent or in Do Not Disturb may not give them.
 - The sound starts with a tap. A signal given before the first tap since the page opened plays no sound.
 - No volume buttons. The buttons change the volume, and the Clicker's keys still score.
-- No judges. The settings show neither My name, Judges nor Judge a bout.
+- No judges and no spectators. The settings show none of My name, Judges, Spectators, Judge a bout and Follow a bout.
 - Full screen only from the home screen. Opened in a browser tab, the scoreboard shares the screen with the address bar.
 - The screen may lock in a browser that cannot keep it awake.
 - Safari clears a site that is not on the home screen. After seven days of Safari use without a visit to the scoreboard, Safari on an iPhone deletes what it stored: the bout, the settings, the results and the pool or tournament. Add the scoreboard to the home screen to keep them.

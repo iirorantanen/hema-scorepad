@@ -4,8 +4,8 @@ import kotlin.random.Random
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
-/** The version of what a scoreboard and its judges send each other. A judge's release that speaks another shows the scoreboard as "Different release". */
-const val JUDGE_LINK_VERSION = 4
+/** The version of what a scoreboard and its judges and spectators send each other. A release that speaks another shows the scoreboard as "Different release". */
+const val JUDGE_LINK_VERSION = 5
 
 /** The most judges one scoreboard takes. */
 const val MAX_JUDGES = 4

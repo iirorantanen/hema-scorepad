@@ -86,7 +86,7 @@ class Probe : Instrumentation() {
 
     /**
      * Advertises for [TIMEOUT_SECONDS] what the app's scoreboard 4444 with four judges advertises, so a judge's device in
-     * Judge a bout lists it as full. Its fields are the app's JudgeLink's: link version 3, the count of judges, the number.
+     * Judge a bout lists it as full. Its fields are the app's JudgeLink's: link version 5, the count of judges, the number, and Judges on.
      */
     private fun full(bluetooth: BluetoothManager) {
         val link = ParcelUuid.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46")
@@ -99,7 +99,7 @@ class Probe : Instrumentation() {
         advertiser.startAdvertising(
             AdvertiseSettings.Builder().setConnectable(true).build(),
             AdvertiseData.Builder().addServiceUuid(link).build(),
-            AdvertiseData.Builder().addServiceData(link, byteArrayOf(3, 4, (4444 shr 8).toByte(), 4444.toByte())).build(),
+            AdvertiseData.Builder().addServiceData(link, byteArrayOf(5, 4, (4444 shr 8).toByte(), 4444.toByte(), 1)).build(),
             callback,
         )
         Thread.sleep(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
