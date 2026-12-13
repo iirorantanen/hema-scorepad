@@ -310,7 +310,7 @@ class JudgeLink(private val context: Context) {
         (judges.waiting - judge - accepted.waiting.toSet()).forEach { letGo(it.device, JUDGES_FULL_TEXT) }
         place(accepted)
         advertise()
-        notifyJudge(judge.device)
+        sendBout(judge.device)
     }
 
     /** Lets [judge], while still waiting, go, holding no place. Nothing in the bout changes. */
@@ -331,7 +331,7 @@ class JudgeLink(private val context: Context) {
         }
         chosen = ruleset
         text = bout.judgeText().encodeToByteArray()
-        (connected + spectators).forEach(::notifyJudge)
+        (connected + spectators).forEach(::sendBout)
     }
 
     /**
@@ -364,9 +364,9 @@ class JudgeLink(private val context: Context) {
         }
     }
 
-    // One notification at a time to each judge: the next goes once the last is sent, with the bout as it is then.
+    // One notification at a time to each judge or spectator: the next goes once the last is sent, with the bout as it is then.
     @Suppress("DEPRECATION") // notifyCharacteristicChanged with the value needs API 33, and judges start at 26.
-    private fun notifyJudge(device: BluetoothDevice) {
+    private fun sendBout(device: BluetoothDevice) {
         val characteristic = characteristic ?: return
         val text = textFor(device) ?: return
         if (device in notifying || sent[device].contentEquals(text)) return
@@ -430,7 +430,7 @@ class JudgeLink(private val context: Context) {
                         spectators += device
                         sent -= device
                         notifying -= device
-                        notifyJudge(device)
+                        sendBout(device)
                     } else {
                         server?.cancelConnection(device)
                     }
@@ -452,7 +452,7 @@ class JudgeLink(private val context: Context) {
                 }
                 place(asked)
                 advertise()
-                notifyJudge(device)
+                sendBout(device)
             }
         }
 
@@ -481,7 +481,7 @@ class JudgeLink(private val context: Context) {
                 notifying -= device
                 // A bout that did not arrive goes again.
                 if (status != BluetoothGatt.GATT_SUCCESS) sent -= device
-                notifyJudge(device)
+                sendBout(device)
             }
         }
     }

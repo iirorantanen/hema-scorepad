@@ -547,7 +547,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 onAdd = { onAction(RefereeAction.AddSharedRuleset(it)) },
             ) { addingSharedRuleset = false }
             // Joining shows the scoreboard joined, in place of this device's bout.
-            following != null -> JudgeABout(judges, following, bout.nextSettings.myName, volumeButtonsScore, onJoined = {
+            following != null -> FindScoreboard(judges, following, bout.nextSettings.myName, volumeButtonsScore, onJoined = {
                 judgeABout = null
                 showSettings = false
             }) { judgeABout = null }
@@ -622,7 +622,7 @@ private fun SettingsDialog(
     onEditRuleset: (RulesetEditing) -> Unit,
     onAddSharedRuleset: () -> Unit,
     judges: JudgeLink,
-    onJudgeABout: (following: Boolean) -> Unit,
+    onFindScoreboard: (following: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val settings = bout.nextSettings
@@ -706,8 +706,8 @@ private fun SettingsDialog(
                 if (bout.judgesCanConnect) Judges(bout, judges)
                 Spectators(bout, judges)
                 // Each opens in place of the settings, as Licences does.
-                Control("Judge a bout", "Find a scoreboard to judge", onClick = { onJudgeABout(false) })
-                Control("Follow a bout", "Find a scoreboard to follow", onClick = { onJudgeABout(true) })
+                Control("Judge a bout", "Find a scoreboard to judge", onClick = { onFindScoreboard(false) })
+                Control("Follow a bout", "Find a scoreboard to follow", onClick = { onFindScoreboard(true) })
                 // Each opens in place of the settings, as Licences does.
                 Control("Results", "Show the results", onClick = onShowResults)
                 Control("Pool", "Open the pool", onClick = onShowPool)
@@ -842,7 +842,7 @@ private fun Spectators(bout: BoutState, judges: JudgeLink) {
  * While [following], Follow a bout instead: the scoreboards with Spectators on, never full, and a tap follows one as a spectator.
  */
 @Composable
-private fun JudgeABout(judges: JudgeLink, following: Boolean, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
+private fun FindScoreboard(judges: JudgeLink, following: Boolean, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
     // Before Android 12 a Bluetooth LE scan needs the location permission, and finds nothing with Location off.
