@@ -121,7 +121,7 @@ The two fencer identities. A fencer keeps their colour for the whole bout, which
 _Avoid_: Left/right, fencer 1/fencer 2
 
 **Referee**:
-The person operating the scoreboard from the sideline while watching the fencers.
+The person operating the scoreboard from the sideline while watching the fencers, shown to the judges by the name under My name when their phone has one.
 _Avoid_: User, scorekeeper
 
 **Judge**:

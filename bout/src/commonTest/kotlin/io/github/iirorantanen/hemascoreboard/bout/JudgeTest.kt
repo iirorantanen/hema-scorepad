@@ -78,11 +78,14 @@ class JudgeTest {
             RefereeAction.NameFencer(Fencer.RED, longest),
             RefereeAction.NameFencer(Fencer.BLUE, longest),
         )
+        val refereeName = "語".repeat(LONGEST_MY_NAME)
+        val text = referee.judgeText(refereeName)
 
         assertEquals(longest, referee.settings.ruleset.label)
         // The judge's device asks for an MTU of 517, which leaves 514 bytes for a notification.
-        assertTrue(referee.judgeText().encodeToByteArray().size <= 514, "${referee.judgeText().encodeToByteArray().size} bytes")
-        assertEquals(referee.names, judged(referee).names)
+        assertTrue(text.encodeToByteArray().size <= 514, "${text.encodeToByteArray().size} bytes")
+        assertEquals(referee.names, judgedBout(text)?.names)
+        assertEquals(refereeName, refereeName(text))
     }
 
     @Test
@@ -92,6 +95,21 @@ class JudgeTest {
         assertEquals("Anja", judged(referee.then(RefereeAction.NameFencer(Fencer.RED, "Anja"))).names[Fencer.RED])
         assertEquals(mapOf(Fencer.RED to "Anna"), judged(referee.then(RefereeAction.NameFencer(Fencer.BLUE, ""))).names)
         assertEquals(emptyMap(), judged(referee.then(RefereeAction.NewBout)).names)
+    }
+
+    @Test
+    fun `a judge reads the referee's name, a name with spaces inside, and none where the referee has none`() {
+        assertEquals("Anna", refereeName(nordic.judgeText("Anna")))
+        assertEquals("Anna Maria Berg", refereeName(nordic.judgeText("Anna Maria Berg")))
+        assertNull(refereeName(nordic.judgeText("")))
+        assertNull(refereeName(nordic.judgeText()))
+        assertEquals(nordic.judgeText().let(::judgedBout), judgedBout(nordic.judgeText("Anna")))
+    }
+
+    @Test
+    fun `a referee's name with format characters reads without them`() {
+        assertEquals("Anna", refereeName(nordic.judgeText("An‮na​")))
+        assertNull(refereeName(nordic.judgeText("​")))
     }
 
     @Test
@@ -126,12 +144,22 @@ class JudgeTest {
 
     @Test
     fun `text of another link version, or cut short, is no bout`() {
-        val text = nordic.then(RefereeAction.NameFencer(Fencer.RED, "Anna"), RefereeAction.NameFencer(Fencer.BLUE, "Bea")).judgeText()
+        val text = nordic.then(RefereeAction.NameFencer(Fencer.RED, "Anna"), RefereeAction.NameFencer(Fencer.BLUE, "Bea")).judgeText("Cat")
         // As the referee's device wrote the bout before the names were sent: the first line and the settings.
         val unnamed = text.lines().let { "${it.first()}\n${it.last()}" }
+        // As it wrote the bout before the referee's name was sent: without the line after Blue's name.
+        val noReferee = text.lines().filterIndexed { line, _ -> line != 3 }.joinToString("\n")
 
         assertNull(judgedBout(text.replaceFirst("$JUDGE_LINK_VERSION ", "${JUDGE_LINK_VERSION + 1} ")))
         assertNull(judgedBout(unnamed))
+        assertNull(judgedBout(noReferee))
+        // Each yes or no as 1 or 0, not as the words an earlier test build wrote.
+        val (version, time, running) = text.split(' ')
+        assertEquals("0", running)
+        assertNull(judgedBout(text.replaceFirst("$version $time 0 ", "$version $time false ")))
+        assertNull(judgedBout(text.replaceFirst("$version $time 0 ", "$version $time 2 ")))
+        assertNull(refereeName(noReferee))
+        assertNull(refereeName(text.dropLast(3)))
         assertNull(judgedBout(text.dropLast(3)))
         assertNull(judgedBout(text.substringBeforeLast('\n')))
         assertNull(judgedBout(text.substringBeforeLast('\n').dropLast(1)))
