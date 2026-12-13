@@ -6,6 +6,8 @@ A judge was known on the referee's phone by a number only, "Judge 1" to "Judge 4
 
 **Over the link.** A judge's device writes My name, as it is at that join, on a second line after its identifier, at each join and each Join again, and writes the identifier alone when it has no name. The scoreboard cleans the name as My name is cleaned before it shows it. `JUDGE_LINK_VERSION` is unchanged: no release speaks a judge link yet.
 
+**To the judges.** A referee's phone with Judges on sends My name, as it is then, to the judges holding a place, in the bout it sends them, on a line of its own after the fencers' names (#283). It sends a spectator the bout without it, and a waiting judge only its code. A change under My name reaches the judges with the next bout sent. The name goes nowhere else: not in the advertisement nor Judge a bout's list. A judge's phone shows it on its line, "Judging scoreboard 1234, refereed by Anna", holds it in memory only until the link drops, and saves it nowhere. To keep the longest names in one notification, the bout's first line gives the bout timer reading in seconds and each yes or no as 1 or 0. `JUDGE_LINK_VERSION` is unchanged: no release speaks a judge link yet.
+
 **On the referee's phone.** A judge's name is held in memory with their place on the judge list, and only while the place is held. It shows in the settings and on the line under the bout timer. The point log, the shared text, the saved bout and the kept results name each call by the judge's number, as before: no judge's name is saved on the referee's phone.
 
 ADR 0009's "Names are personal data on the device" holds: My name is saved only on the device whose owner entered it. ADR 0011's "Nothing of the link is stored" holds: the referee's phone remembers no judge, and the judge's phone stores a setting, not the link. The privacy text names My name and where it goes.
@@ -20,4 +22,4 @@ ADR 0009's "Names are personal data on the device" holds: My name is saved only 
 
 - A device that goes back to v1.8 or earlier with a name under My name cannot read its saved bout, as for any line those releases do not know, and starts with an empty point log and the settings as saved, without My name.
 - The browser version has no judges, shows no My name, and never writes the line.
-- #283, the referee's name shown to the judges, uses the same setting and decides for itself how the name reaches the judges.
+- The same setting names a phone as a judge and as a referee: the line under it says "Shown to your judges, and sent to the scoreboard you judge."

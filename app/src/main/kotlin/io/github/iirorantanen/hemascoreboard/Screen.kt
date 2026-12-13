@@ -487,7 +487,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicText(
-                    text = judging.away ?: judging.code?.let { "Waiting for the referee · Code $it" } ?: "Judging scoreboard ${judging.number}",
+                    text = judging.away ?: judging.code?.let { "Waiting for the referee · Code $it" } ?: "Judging scoreboard ${judging.number}" + judging.refereeName?.let { ", refereed by $it" }.orEmpty(),
                     modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = dialogText,
                 )
@@ -702,7 +702,7 @@ private fun SettingsDialog(
                 // Not fixed by a pool, as the warnings switch is not.
                 BasicText(text = "My name", modifier = Modifier.padding(top = 12.dp), style = dialogText)
                 NameBox(settings.myName, LONGEST_MY_NAME, "My name", enabled = true, Modifier.fillMaxWidth().padding(top = 4.dp)) { onChange(settings.copy(myName = it)) }
-                BasicText(text = "Sent to the scoreboard you judge.", style = dialogNote)
+                BasicText(text = "Shown to your judges, and sent to the scoreboard you judge.", style = dialogNote)
                 if (bout.judgesCanConnect) Judges(bout, judges)
                 Spectators(bout, judges)
                 // Each opens in place of the settings, as Licences does.

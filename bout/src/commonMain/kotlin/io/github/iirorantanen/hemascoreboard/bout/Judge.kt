@@ -1,7 +1,6 @@
 package io.github.iirorantanen.hemascoreboard.bout
 
 import kotlin.random.Random
-import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** The version of what a scoreboard and its judges and spectators send each other. A release that speaks another shows the scoreboard as "Different release". */
@@ -91,8 +90,10 @@ fun joinText(id: String, myName: String): String = if (myName.isEmpty()) id else
  * The identifier and the name of a text [joinText] wrote, the name kept as My name keeps it, or null for none. Any phone
  * nearby can write one, so the name loses its format characters, which could hide it or turn the line it shows on around.
  */
-fun readJoin(text: String): Pair<String, String?> =
-    text.substringBefore('\n') to cutName(text.substringAfter('\n', "").filterNot { it.category == CharCategory.FORMAT }, LONGEST_MY_NAME).ifEmpty { null }
+fun readJoin(text: String): Pair<String, String?> = text.substringBefore('\n') to sentName(text.substringAfter('\n', ""))
+
+/** A name under My name another phone sent, kept as My name keeps it, or null for none. */
+private fun sentName(name: String): String? = cutName(name.filterNot { it.category == CharCategory.FORMAT }, LONGEST_MY_NAME).ifEmpty { null }
 
 /** What the scoreboard sends a waiting judge's device: the code it shows. */
 fun waitingText(code: Int): String = "$JUDGE_LINK_VERSION wait $code"
@@ -113,14 +114,18 @@ private const val JUDGE_WORDS = 12
  * The bout as the referee's device sends it to a judge's: the score, the counts of doubles and warnings, the bout timer
  * reading in whole seconds, "Last exchange", the side arrangement, the count of exchanges ended and whether the bout has
  * ended, which the counts alone do not tell, as at the exchange limit, then a line for each fencer's name, Red first,
- * empty for no name, then the settings. Without the hits not confirmed, the calls, the point log's entries and the
- * custom rulesets. The reading is rounded up as [reading] rounds it, so the text changes once a second while the bout timer
- * runs, not at every frame.
+ * empty for no name, then a line for [refereeName], the referee's My name, which only a judge is sent, then the settings.
+ * Without the hits not confirmed, the calls, the point log's entries and the custom rulesets. The reading is rounded up as
+ * [reading] rounds it, so the text changes once a second while the bout timer runs, not at every frame.
  */
-fun BoutState.judgeText(): String = "$JUDGE_LINK_VERSION ${timeRemaining.secondsUp.seconds.inWholeNanoseconds} $timerRunning $inLastExchange $sidesSwapped " +
-    "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange ${!hitsCanBeEntered}\n" +
+// Seconds, and 1 or 0 for each yes or no, so the longest names of every kind still fit in one notification.
+fun BoutState.judgeText(refereeName: String = ""): String = "$JUDGE_LINK_VERSION ${timeRemaining.secondsUp} ${timerRunning.bit} ${inLastExchange.bit} ${sidesSwapped.bit} " +
+    "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange ${(!hitsCanBeEntered).bit}\n" +
     // The settings last, as a text cut short inside a name would still read as a bout.
-    Fencer.entries.joinToString("") { names[it].orEmpty() + "\n" } + settings.toText()
+    Fencer.entries.joinToString("") { names[it].orEmpty() + "\n" } + refereeName + "\n" + settings.toText()
+
+/** The referee's name in a text [judgeText] wrote, kept as My name keeps it, or null for none or a text that is no bout. */
+fun refereeName(text: String): String? = if (judgedBout(text) == null) null else sentName(text.lines()[3])
 
 /**
  * The bout a judge's device shows for [text] that [judgeText] wrote, or null when the text is not such a bout: another
@@ -128,11 +133,11 @@ fun BoutState.judgeText(): String = "$JUDGE_LINK_VERSION ${timeRemaining.seconds
  * referee's, only what keeps the score and the counts.
  */
 fun judgedBout(text: String): BoutState? = readOrNull {
-    val (first, redName, blueName, settingsLine) = text.lines().also { require(it.size == 4) }
+    val (first, redName, blueName, _, settingsLine) = text.lines().also { require(it.size == 5) }
     val words = first.split(' ')
     require(words.size == JUDGE_WORDS && words[0] == "$JUDGE_LINK_VERSION")
     val settings = readSettings(settingsLine)
-    val time = words[1].toLong().nanoseconds
+    val time = words[1].toLong().seconds
     val (red, blue, doubles) = words.subList(5, 8).map(String::toInt)
     val warnings = Fencer.entries.zip(words.subList(8, 10).map(String::toInt))
     val start = if (settings.ruleset.hitPoints) settings.pointCap else 0
@@ -145,12 +150,20 @@ fun judgedBout(text: String): BoutState? = readOrNull {
             warnings.flatMap { (fencer, count) -> List(count) { score.copy(fencer = fencer, warning = true) } } +
             listOfNotNull(score.takeIf { red != start || blue != start }),
         timeRemaining = time,
-        timerRunning = words[2].toBooleanStrict(),
-        inLastExchange = words[3].toBooleanStrict(),
-        sidesSwapped = words[4].toBooleanStrict(),
+        timerRunning = readBit(words[2]),
+        inLastExchange = readBit(words[3]),
+        sidesSwapped = readBit(words[4]),
         exchange = words[10].toInt(),
-        endedForJudge = words[11].toBooleanStrict(),
+        endedForJudge = readBit(words[11]),
     )
+}
+
+private val Boolean.bit: Int get() = if (this) 1 else 0
+
+private fun readBit(word: String): Boolean = when (word) {
+    "1" -> true
+    "0" -> false
+    else -> error("Not 1 or 0: $word")
 }
 
 /** The call a judge's device sends for the hits entered on the bout [judgedBout] read: the exchange it is for, then the hits. */

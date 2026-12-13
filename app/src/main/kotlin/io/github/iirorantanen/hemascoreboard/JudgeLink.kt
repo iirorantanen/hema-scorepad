@@ -40,6 +40,7 @@ import io.github.iirorantanen.hemascoreboard.bout.joinText
 import io.github.iirorantanen.hemascoreboard.bout.judgeText
 import io.github.iirorantanen.hemascoreboard.bout.judgedBout
 import io.github.iirorantanen.hemascoreboard.bout.readJoin
+import io.github.iirorantanen.hemascoreboard.bout.refereeName
 import io.github.iirorantanen.hemascoreboard.bout.waitingCode
 import io.github.iirorantanen.hemascoreboard.bout.waitingText
 import java.util.UUID
@@ -81,8 +82,9 @@ class NearbyScoreboard(val device: BluetoothDevice, val number: Int, val full: B
  * until Leave, its bout once one arrived, the judge's own side arrangement, the line that shows in place of "Judging
  * scoreboard <number>" while the device does not follow it, the hits the judge entered for the exchange in progress,
  * whether the judge sent them as the call, the [code] the scoreboard gave while the judge waits for the referee, and
- * My name as it was on joining, which the settings, closed while joined, cannot change. A [spectating] device follows the
- * bout in the referee's side arrangement, and enters nothing.
+ * My name as it was on joining, which the settings, closed while joined, cannot change. The [refereeName] came with the
+ * bout, held in memory only, until the link drops. A [spectating] device follows the bout in the referee's side arrangement,
+ * and enters nothing.
  */
 data class Judging(
     val number: Int,
@@ -90,6 +92,7 @@ data class Judging(
     val spectating: Boolean = false,
     val id: String = UUID.randomUUID().toString(),
     val bout: BoutState? = null,
+    val refereeName: String? = null,
     val sidesSwapped: Boolean? = null,
     val away: String? = null,
     val hits: Map<Fencer, Int> = emptyMap(),
@@ -166,7 +169,15 @@ class JudgeLink(private val context: Context) {
 
     private var server: BluetoothGattServer? = null
     private var characteristic: BluetoothGattCharacteristic? = null
+
+    /** The bout as a spectator's device is sent it, and as a judge's is, with the referee's My name. */
     private var text = ByteArray(0)
+    private var textForJudges = ByteArray(0)
+
+    private fun write(bout: BoutState) {
+        text = bout.judgeText().encodeToByteArray()
+        textForJudges = bout.judgeText(bout.nextSettings.myName).encodeToByteArray()
+    }
 
     /** The ruleset chosen when the bout was last sent to the judges. */
     private var chosen: Ruleset? = null
@@ -202,7 +213,7 @@ class JudgeLink(private val context: Context) {
         }
         cannotHost = false
         chosen = bout.nextSettings.inEffect.ruleset
-        text = bout.judgeText().encodeToByteArray()
+        write(bout)
         number = Random.nextInt(1000, 10000)
         open()
         return true
@@ -330,7 +341,7 @@ class JudgeLink(private val context: Context) {
             place(judges.copy(waiting = emptyList()))
         }
         chosen = ruleset
-        text = bout.judgeText().encodeToByteArray()
+        write(bout)
         (connected + spectators).forEach(::sendBout)
     }
 
@@ -379,12 +390,19 @@ class JudgeLink(private val context: Context) {
     /** The judge's number of [device], or null for a device that is no judge. */
     private fun numberOf(device: BluetoothDevice): Int? = judges.places.entries.firstOrNull { it.value.device == device }?.key
 
+    /** The bout [device] is sent: with the referee's name for a judge holding a place, without for a spectator, or null for any other device. */
+    private fun boutFor(device: BluetoothDevice): ByteArray? = when {
+        numberOf(device) != null -> textForJudges
+        device in spectators -> text
+        else -> null
+    }
+
     /** Whether [device] is sent the bout: a judge holding a place, or a spectator. */
-    private fun follows(device: BluetoothDevice): Boolean = numberOf(device) != null || device in spectators
+    private fun follows(device: BluetoothDevice): Boolean = boutFor(device) != null
 
     /** What [device] is sent: the bout for a judge or spectator, the code for a waiting judge, and nothing for any other device. */
     private fun textFor(device: BluetoothDevice): ByteArray? =
-        if (follows(device)) text else judges.waiting.firstOrNull { it.device == device }?.let { waitingText(it.code).encodeToByteArray() }
+        boutFor(device) ?: judges.waiting.firstOrNull { it.device == device }?.let { waitingText(it.code).encodeToByteArray() }
 
     private val serverCallback = object : BluetoothGattServerCallback() {
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
@@ -403,7 +421,7 @@ class JudgeLink(private val context: Context) {
 
         override fun onCharacteristicReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic) {
             // A device the referee has not accepted, and no spectator, reads no bout.
-            val value = if (follows(device)) text else ByteArray(0)
+            val value = boutFor(device) ?: ByteArray(0)
             server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value.copyOfRange(offset.coerceAtMost(value.size), value.size))
         }
 
@@ -624,7 +642,7 @@ class JudgeLink(private val context: Context) {
     private fun drop(why: String? = null) {
         gatt?.close()
         gatt = null
-        judging = judging?.let { it.copy(away = why ?: if (full && subscribed && it.disconnected) "Full: four judges" else "Disconnected", code = null) }
+        judging = judging?.let { it.copy(away = why ?: if (full && subscribed && it.disconnected) "Full: four judges" else "Disconnected", code = null, refereeName = null) }
         full = false
     }
 
@@ -718,7 +736,7 @@ class JudgeLink(private val context: Context) {
             // Waiting for the referee: no bout shows until the referee accepts.
             waitingCode(text)?.let { code ->
                 main.post {
-                    if (gatt == this@JudgeLink.gatt) judging = judging?.copy(bout = null, away = null, hits = emptyMap(), sent = false, code = code)
+                    if (gatt == this@JudgeLink.gatt) judging = judging?.copy(bout = null, refereeName = null, away = null, hits = emptyMap(), sent = false, code = code)
                 }
                 return
             }
@@ -732,6 +750,7 @@ class JudgeLink(private val context: Context) {
                 val sameExchange = bout.exchange == judging.bout?.exchange
                 this@JudgeLink.judging = judging.copy(
                     bout = bout,
+                    refereeName = refereeName(text),
                     away = null,
                     sidesSwapped = if (judging.spectating) null else judging.sidesSwapped ?: bout.sidesSwapped,
                     hits = if (sameExchange) judging.hits else emptyMap(),

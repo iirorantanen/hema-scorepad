@@ -53,7 +53,7 @@ class MyNameTest {
     }
 
     @Test
-    fun `My name goes nowhere in the bout a judge's device is sent, the stored pool or the kept results`() {
+    fun `My name goes nowhere in the bout a spectator's device is sent, the stored pool or the kept results`() {
         val store = InMemoryBoutStore()
         val scoreboard = Scoreboard(store) {}
         scoreboard.change { copy(myName = "Anna", simpleModeOn = false, ruleset = Ruleset.NORDIC_3_2) }
