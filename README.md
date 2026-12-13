@@ -19,6 +19,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
 - Warnings, switched on in the settings, are recorded for a fencer with one tap and counted on that fencer's half.
 - Judges: under a ruleset with hits, Nordic 3–2 or one of the referee's own, up to four judges follow the bout with the fencers' names on their own phones, connected over Bluetooth, and enter the hits they saw; each fencer's hit is the one most of the referee and the judges call, and the referee's otherwise.
+- Spectators: under every ruleset, anyone nearby can follow the bout, with the fencers' names, the scores and the bout timer, on their own Android phone or tablet, connected over Bluetooth, with no controls; a tablet so serves as a second display.
 - Undo takes back the most recent entry, and the point log lists every point, deduction, exchange, double and warning that stands, and can be shared as text.
 - Results keeps the final score of each bout, with the fencers' names, to look up after the session. One result or all of them can be deleted.
 - A pool of three to eight fencers: the scoreboard sets the bout order, opens each bout with the two names, and totals the recorded scores in the pool table. A tournament runs up to four pools, up to 32 fencers, ranks every fencer across them, and ends in an elimination of the top 4, 8 or 16 with a final and a bronze match, or a double elimination, in which a fencer goes out only at their second lost bout. A pool of a tournament can be handed to another scoreboard as text, run there and handed back with its scores.
@@ -79,7 +80,7 @@ On an Android phone, in Chrome:
 
 Open the scoreboard once from the home screen while the phone still has a network connection. A phone can keep the files for the home screen apart from those of the browser.
 
-An iPhone gives no vibration, so a signal shows there only with the flash switched on, and the last exchange and the end of the bout are heard there with the sound switched on. No judges: they connect only in the Android app. The behaviour reference lists [the other differences](docs/behaviour.md#browser-version).
+An iPhone gives no vibration, so a signal shows there only with the flash switched on, and the last exchange and the end of the bout are heard there with the sound switched on. No judges or spectators: they connect only in the Android app. The behaviour reference lists [the other differences](docs/behaviour.md#browser-version).
 
 ## Development
 

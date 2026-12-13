@@ -131,10 +131,13 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     init {
         viewModelScope.launch { play(signals, wake, vibrator, { bout.settings.flashOn }, { bout.settings.soundOn }) { flash = it } }
-        // Judges only under a ruleset with hits: choosing one without, or simple mode, switches Judges off at once, also during a bout.
+        // Judges only under a ruleset with hits: choosing one without, or simple mode, switches Judges off at once, also during
+        // a bout. Simple mode switches Spectators off too.
         viewModelScope.launch {
             snapshotFlow { bout }.collect {
-                if (it.judgesCanConnect) judges.publish(it) else judges.stopHosting()
+                if (!it.judgesCanConnect) judges.stopHosting()
+                if (!it.spectatorsCanConnect) judges.stopSpectators()
+                judges.publish(it)
             }
         }
         judges.onJudges = { handle(RefereeAction.ConnectJudges(it)) }
