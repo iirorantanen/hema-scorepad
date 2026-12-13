@@ -70,7 +70,7 @@ Switching Simple mode on again keeps your own settings behind it, and they come 
 
 A change under Bout made once the bout has begun applies from the next new bout, and "Applies from the next new bout." shows under Bout. The fencers' names, My name, Judges, Spectators, Flash, Sound, Volume buttons, Clicker and "Pause the bout timer" change at once.
 
-With Clicker switched on, a presentation clicker, a page turner or a keyboard scores under a ruleset without hits: Page Up or the left arrow key for the half on the left, Page Down or the right arrow key for the half on the right. A press awards a point, and a hold deducts one.
+With Clicker switched on, a presentation clicker, a page turner or a keyboard scores under a ruleset without hits: Page Up or the left arrow key for the half on the left, Page Down or the right arrow key for the half on the right. A press awards a point, and a hold deducts one. Under every ruleset, F5, Escape, B or the full stop starts and pauses the bout timer, as a tap on it does.
 
 Custom rulesets and sharing them
 

@@ -121,3 +121,61 @@ class ClickerTest {
         }
     }
 }
+
+class ClickerTimerKeyTest {
+    private val on = Settings(clickerOn = true)
+
+    private fun BoutState.then(vararg actions: RefereeAction) = actions.fold(this) { bout, action -> bout.handle(action).state }
+
+    @Test
+    fun `the timer keys are F5, Escape, B and the full stop`() {
+        assertEquals(listOf("F5", "ESCAPE", "B", "FULL_STOP"), TimerKey.entries.map { it.name })
+    }
+
+    @Test
+    fun `with the switch on a timer key starts a paused bout timer and pauses a running one, under every ruleset and with sides swapped`() {
+        val counter = Ruleset("Counter", hits = listOf(2, 1))
+        listOf(on, on.copy(ruleset = Ruleset.NORDIC_3_2), on.copy(ruleset = counter)).forEach { settings ->
+            listOf(BoutState(settings), BoutState(settings).then(RefereeAction.SwapSides)).forEach { bout ->
+                assertTrue(bout.timerKeyWorks(ctrlAltOrMeta = false), "$settings")
+                val started = bout.handle(RefereeAction.ToggleTimer).state
+                assertTrue(started.timerRunning, "$settings")
+                assertFalse(started.handle(RefereeAction.ToggleTimer).state.timerRunning, "$settings")
+            }
+        }
+    }
+
+    @Test
+    fun `with the switch off, in simple mode or with Ctrl, Alt or Meta held a timer key does not work`() {
+        listOf(Settings(), Settings(volumeButtonsOn = true), on.copy(simpleModeOn = true).inEffect).forEach { settings ->
+            assertFalse(BoutState(settings).timerKeyWorks(ctrlAltOrMeta = false), "$settings")
+        }
+        assertFalse(BoutState(on).timerKeyWorks(ctrlAltOrMeta = true))
+    }
+
+    @Test
+    fun `where a tap on the bout timer does nothing the timer keys still work, so the scoreboard takes them, and change nothing`() {
+        val red = RefereeAction.AwardPoint(Fencer.RED)
+        val limits = Ruleset("Limits", doubleLimit = 1, doubleLimitOn = true, warningLimit = 1, warningLimitOn = true)
+        listOf(
+            "point cap" to BoutState(on.copy(pointCap = 1)).then(red),
+            "losing score" to BoutState(on.copy(ruleset = Ruleset("Losing", belowZero = true, losingScore = -1, losingScoreOn = true))).then(RefereeAction.DeductPoint(Fencer.RED)),
+            "double limit" to BoutState(on.copy(ruleset = limits, doublesOn = true)).then(RefereeAction.RecordDouble),
+            "warning limit" to BoutState(on.copy(ruleset = limits, warningsOn = true)).then(RefereeAction.RecordWarning(Fencer.RED)),
+            "exchange limit" to BoutState(on.copy(ruleset = Ruleset("Exchanges", hits = listOf(3, 2), exchangeLimit = 1, exchangeLimitOn = true))).then(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.ConfirmExchange),
+            "no hit points left" to BoutState(on).then(RefereeAction.SaveRuleset(Ruleset("Health", hits = listOf(3), hitPoints = true, pointCap = 3)), RefereeAction.EnterHit(Fencer.BLUE, 3), RefereeAction.ConfirmExchange),
+            "0:00" to BoutState(on).then(RefereeAction.ToggleTimer).elapse(on.boutLength).state,
+            "bout timer off" to BoutState(on.copy(timerOn = false)),
+        ).forEach { (where, bout) ->
+            assertFalse(bout.timerRunning, where)
+            assertFalse(bout.timerCanBeStarted, where)
+            assertTrue(bout.timerKeyWorks(ctrlAltOrMeta = false), where)
+            assertEquals(BoutUpdate(bout, emptyList()), bout.handle(RefereeAction.ToggleTimer), where)
+        }
+    }
+
+    @Test
+    fun `a timer key gives no signal`() {
+        assertEquals(emptyList(), BoutState(on).handle(RefereeAction.ToggleTimer).signals)
+    }
+}

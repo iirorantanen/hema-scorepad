@@ -126,6 +126,7 @@ import androidx.core.location.LocationManagerCompat
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.CLICKER_LINE
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLES_COUNT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NAME
@@ -717,7 +718,7 @@ private fun SettingsDialog(
                 Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
                 BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
                 Setting(name = "Clicker", on = settings.clickerOn, onSwitch = { onChange(settings.copy(clickerOn = it)) })
-                BasicText(text = "Page Up and Page Down, or the arrow keys, score under a ruleset without hits.", style = dialogNote)
+                BasicText(text = CLICKER_LINE, style = dialogNote)
                 Setting(name = "Pause the bout timer", on = settings.pauseOn, onSwitch = { onChange(settings.copy(pauseOn = it)) })
                 BasicText(text = "Each point, hit, deduction, double and warning pauses the bout timer.", style = dialogNote)
             }
