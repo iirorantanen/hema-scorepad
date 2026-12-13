@@ -39,3 +39,16 @@ fun BoutState.fencerFor(key: ClickerKey): Fencer? {
     if (!clickerScores) return null
     return if ((key == ClickerKey.LEFT) != sidesSwapped) Fencer.RED else Fencer.BLUE
 }
+
+/** A key of a clicker or keyboard that starts and pauses the bout timer, named as on the keyboard. Space is none. */
+enum class TimerKey { F5, ESCAPE, B, FULL_STOP }
+
+/**
+ * Whether a timer key works at the moment: with the clicker switch on, under every ruleset, and with or without Shift held.
+ * Pressed with Ctrl, Alt or Meta held ([ctrlAltOrMeta]) it keeps its usual meaning. A press acts once, when the key goes
+ * down, as a tap on the bout timer ([RefereeAction.ToggleTimer]), and the scoreboard takes the key also where that tap does nothing.
+ */
+fun BoutState.timerKeyWorks(ctrlAltOrMeta: Boolean): Boolean = settings.clickerOn && !ctrlAltOrMeta
+
+/** The Clicker switch's line in the settings. */
+const val CLICKER_LINE = "Page Up and Page Down, or the arrow keys, score under a ruleset without hits. F5, Escape, B or the full stop starts and pauses the bout timer."

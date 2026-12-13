@@ -17,8 +17,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.TimerKey
 import io.github.iirorantanen.hemascoreboard.bout.VolumeButton
 import io.github.iirorantanen.hemascoreboard.bout.fencerFor
+import io.github.iirorantanen.hemascoreboard.bout.timerKeyWorks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -96,7 +98,27 @@ class MainActivity : ComponentActivity() {
     // The keys reach the bout before the views, so that while the clicker keys score Compose does not also move the focus.
     // Activity.dispatchKeyEvent is public; lint flags it only because androidx.core's ComponentActivity restricts its override.
     @SuppressLint("RestrictedApi")
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = score(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = (timerKey(event.keyCode)?.let { time(event) } ?: score(event)) || super.dispatchKeyEvent(event)
+
+    private fun timerKey(keyCode: Int) = when (keyCode) {
+        KeyEvent.KEYCODE_F5 -> TimerKey.F5
+        KeyEvent.KEYCODE_ESCAPE -> TimerKey.ESCAPE
+        KeyEvent.KEYCODE_B -> TimerKey.B
+        KeyEvent.KEYCODE_PERIOD -> TimerKey.FULL_STOP
+        else -> null
+    }
+
+    /**
+     * Starts and pauses the bout timer with a timer key as a tap on it does, once, when the key goes down, and says whether
+     * it took the key: while the bout rules have it work and this device does not judge, its repeats and release too.
+     * Unhandled, Escape goes back. Android keeps no event of these keys on leaving touch mode, as they move no focus.
+     */
+    private fun time(event: KeyEvent): Boolean {
+        val ctrlAltOrMeta = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
+        if (!viewModel.bout.timerKeyWorks(ctrlAltOrMeta) || viewModel.judges.judging != null) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) viewModel.handle(RefereeAction.ToggleTimer)
+        return true
+    }
 
     /**
      * Scores with a volume button or clicker key as with its half, and says whether it took the key. Unhandled, a volume

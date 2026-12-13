@@ -3,6 +3,7 @@ package io.github.iirorantanen.hemascoreboard.browser
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.CLICKER_LINE
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLES_COUNT_NOTE
@@ -56,6 +57,7 @@ import io.github.iirorantanen.hemascoreboard.bout.TableKey
 import io.github.iirorantanen.hemascoreboard.bout.TableOrder
 import io.github.iirorantanen.hemascoreboard.bout.TableOutcome
 import io.github.iirorantanen.hemascoreboard.bout.Theme
+import io.github.iirorantanen.hemascoreboard.bout.TimerKey
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.WARNINGS_COUNT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.WARNING_COST_NAME
@@ -123,6 +125,7 @@ import io.github.iirorantanen.hemascoreboard.bout.steppedPoints
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
 import io.github.iirorantanen.hemascoreboard.bout.text
+import io.github.iirorantanen.hemascoreboard.bout.timerKeyWorks
 import io.github.iirorantanen.hemascoreboard.bout.waitText
 import io.github.iirorantanen.hemascoreboard.bout.warningCostDescription
 import io.github.iirorantanen.hemascoreboard.bout.warningCostText
@@ -261,6 +264,30 @@ private fun onClickerKeys(scoreboard: Scoreboard, handle: (RefereeAction) -> Uni
     window.addEventListener("blur", {
         holds.values.filterNotNull().forEach(window::clearTimeout)
         holds.clear()
+    })
+}
+
+/**
+ * Has a timer key start and pause the bout timer as a tap on it does, once, when the key goes down, while the bout rules
+ * have it work. The scoreboard then takes the key and its repeats, so F5 does not reload the page. With a dialog open a
+ * key keeps its usual meaning.
+ */
+private fun onTimerKeys(scoreboard: Scoreboard, handle: (RefereeAction) -> Unit) {
+    document.addEventListener("keydown", { event ->
+        event as KeyboardEvent
+        // By the key's place, as a clicker sends it, so Shift and the keyboard layout do not change which key it is.
+        val key = when (event.code) {
+            "F5" -> TimerKey.F5
+            "Escape" -> TimerKey.ESCAPE
+            "KeyB" -> TimerKey.B
+            "Period" -> TimerKey.FULL_STOP
+            else -> null
+        }
+        if (key == null || document.querySelector("dialog[open]") != null) return@addEventListener
+        if (!scoreboard.bout.timerKeyWorks(event.ctrlKey || event.altKey || event.metaKey)) return@addEventListener
+        event.preventDefault()
+        // A key held down repeats its keydown. Only the first acts.
+        if (!event.repeat) handle(RefereeAction.ToggleTimer)
     })
 }
 
@@ -418,6 +445,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("sound-switch") { copy(soundOn = !soundOn) }
     element("no-vibration-note").hidden = canVibrate
     change("clicker-switch") { copy(clickerOn = !clickerOn) }
+    element("clicker-line").textContent = CLICKER_LINE
     change("pause-switch") { copy(pauseOn = !pauseOn) }
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
     change("warnings-switch") { copy(warningsOn = !warningsOn) }
@@ -433,6 +461,7 @@ fun showScreen(scoreboard: Scoreboard) {
         if ((it.target as? HTMLInputElement)?.type != "text" && it.target !is HTMLTextAreaElement) it.preventDefault()
     })
     onClickerKeys(scoreboard, ::handle)
+    onTimerKeys(scoreboard, ::handle)
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     document.addEventListener("visibilitychange", {

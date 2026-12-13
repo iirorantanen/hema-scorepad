@@ -55,7 +55,6 @@ No results yet.
 Off shows every setting.
 Open the pool
 Open the settings
-Page Up and Page Down, or the arrow keys, score under a ruleset without hits.
 Pause the bout timer
 Point cap
 Point log
