@@ -169,7 +169,7 @@ Something the scoreboard gives to tell the referee what happened without them re
 _Avoid_: Alert, notification, haptic
 
 **Announcement**:
-What the scoreboard tells a screen reader, in words, after a change to the bout: a point, a deduction, an exchange, a double, undo or the end of the bout, with the score after it, as "Red gains a point. Red 3, Blue 2". It is not a signal: it adds no vibration, flash or sound.
+What the scoreboard tells a screen reader, in words, after a change to the bout: a point, a deduction, an exchange, a double, undo or the end of the bout, with the score after it, as "Red gains a point. Red 3, Blue 2"; and when an injury break runs out, "Injury break over", with no score. It is not a signal: it adds no vibration, flash or sound.
 _Avoid_: Notification, alert, signal
 
 **Pulse**:
