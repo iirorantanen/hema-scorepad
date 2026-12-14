@@ -22,4 +22,4 @@ The browser version had no Bluetooth: a spectator needed an Android phone or tab
 - The browser version hosts nothing: a browser cannot advertise or accept a connection, so it shows no Spectators switch, nor Judges.
 - Nothing of the link is stored, as ADR 0011 and ADR 0036 say: no scoreboard is remembered after a reload.
 - While following, the page does not reload onto a new release, which would drop the link mid-bout.
-- Tried only in Chromium without Bluetooth, with Web Bluetooth stood in by a script. The maintainer's try in Chrome against a phone covers the chooser, the number step, following, Back, a drop and Join again.
+- Checked only in Chromium without Bluetooth, with Web Bluetooth stood in by a script. The try in Chrome against a phone with this change, covering the chooser, the number step, following, Back, a drop and Join again, is still to come: it is an acceptance criterion of #285.
