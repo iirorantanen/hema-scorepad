@@ -6,6 +6,37 @@ import kotlin.time.Duration.Companion.seconds
 /** The version of what a scoreboard and its judges and spectators send each other. A release that speaks another shows the scoreboard as "Different release". */
 const val JUDGE_LINK_VERSION = 5
 
+// The scoreboard's GATT service and its characteristics, as the Android app opens them and a judge's or spectator's
+// device, in the Android app or in Chrome, finds them. Every release keeps the service, so "Different release" can show.
+
+/** What a scoreboard with Judges or Spectators on advertises, and a judge's or spectator's device looks for. */
+const val LINK_SERVICE = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46"
+
+/** The bout as [judgeText] writes it, to an accepted judge and to a spectator: read, and notified at each change. A waiting judge is notified [waitingText] instead. */
+const val LINK_BOUT = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d47"
+
+/** A judge's call as [callText] writes it: written by the judge's device. */
+const val LINK_CALL = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d48"
+
+/** The identifier a judge's device writes before it subscribes to [LINK_BOUT], so the scoreboard knows a judge who joins again, with My name as [joinText] writes them. */
+const val LINK_JUDGE = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d49"
+
+/** What a spectator's device writes, the link version, before it subscribes to [LINK_BOUT]: it then follows with no place and no call. */
+const val LINK_SPECTATOR = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4a"
+
+/** What the scoreboard tells of itself, as [advertisedBytes] writes it, readable by any device: the same five bytes as the scan response's service data, which a web page cannot read. */
+const val LINK_ROLES = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4b"
+
+/** The settings' control that finds a scoreboard to follow as a spectator, and its name for a screen reader. */
+const val FOLLOW_A_BOUT = "Follow a bout"
+const val FOLLOW_A_BOUT_NAME = "Find a scoreboard to follow"
+
+/** A scoreboard as a device that joins it names it, by its [number]. */
+fun scoreboardText(number: Int) = "Scoreboard $number"
+
+/** The name for a screen reader of the control that joins the scoreboard of [number] as its [verb] says: Judge, Follow or Film. */
+fun joinScoreboardName(verb: String, number: Int) = "$verb scoreboard $number"
+
 /** The most judges one scoreboard takes. */
 const val MAX_JUDGES = 4
 
@@ -129,6 +160,9 @@ fun readAdvertised(bytes: ByteArray): Advertised? {
     val roles = bytes.getOrNull(4)?.toInt() ?: 0
     return Advertised(bytes[0].toInt(), bytes[1].toInt() and 0xff, (bytes[2].toInt() and 0xff shl 8) or (bytes[3].toInt() and 0xff), roles and JUDGES_BIT != 0, roles and SPECTATORS_BIT != 0)
 }
+
+/** The scoreboard [bytes] tell of when it is of this release, or null for [DIFFERENT_RELEASE_TEXT]: fewer than the five bytes this release writes, or another link version. */
+fun readSameRelease(bytes: ByteArray): Advertised? = readAdvertised(bytes)?.takeIf { bytes.size >= 5 && it.version == JUDGE_LINK_VERSION }
 
 /** The line a scoreboard of another link version shows by, on a judge's or spectator's device. */
 const val DIFFERENT_RELEASE_TEXT = "Different release"

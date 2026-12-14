@@ -3,6 +3,7 @@ package io.github.iirorantanen.hemascoreboard.bout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SpectatorTest {
@@ -45,5 +46,24 @@ class SpectatorTest {
         assertEquals(scoreboard.bout.timeRemaining.reading(), spectator.timeRemaining.reading())
         assertTrue(spectator.sidesSwapped)
         assertEquals(scoreboard.bout.settings, spectator.settings)
+    }
+
+    @Test
+    fun `a spectator's lines while not following name the scoreboard's number`() {
+        assertEquals("Looking for scoreboard 4821", lookingText(4821))
+        assertEquals("Scoreboard 4821 not found", notFoundText(4821))
+        assertEquals("Join scoreboard 4821 again", joinAgainName(4821))
+        assertEquals("Scoreboard 4821", scoreboardText(4821))
+        assertEquals("Follow scoreboard 4821", joinScoreboardName("Follow", 4821))
+    }
+
+    @Test
+    fun `a short value, or one of another link version, reads as a different release`() {
+        val bytes = advertisedBytes(judges = 2, number = 4821, judgesOn = false, spectatorsOn = true)
+
+        assertEquals(Advertised(JUDGE_LINK_VERSION, judges = 2, number = 4821, judgesOn = false, spectatorsOn = true), readSameRelease(bytes))
+        assertNull(readSameRelease(bytes.copyOf(4)))
+        assertNull(readSameRelease(ByteArray(0)))
+        assertNull(readSameRelease(bytes.copyOf().also { it[0] = (JUDGE_LINK_VERSION + 1).toByte() }))
     }
 }

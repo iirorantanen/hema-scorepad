@@ -175,6 +175,8 @@ import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT
 import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.FOLLOW_A_BOUT
+import io.github.iirorantanen.hemascoreboard.bout.FOLLOW_A_BOUT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_CHOICES
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
@@ -320,6 +322,7 @@ import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.injuryBreakCanBeStarted
 import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.joinAgainName
+import io.github.iirorantanen.hemascoreboard.bout.joinScoreboardName
 import io.github.iirorantanen.hemascoreboard.bout.joinedText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeDescription
@@ -350,6 +353,7 @@ import io.github.iirorantanen.hemascoreboard.bout.reportFileName
 import io.github.iirorantanen.hemascoreboard.bout.reportText
 import io.github.iirorantanen.hemascoreboard.bout.rowName
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
+import io.github.iirorantanen.hemascoreboard.bout.scoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.seededText
 import io.github.iirorantanen.hemascoreboard.bout.shareDescription
 import io.github.iirorantanen.hemascoreboard.bout.shareText
@@ -915,7 +919,7 @@ private fun SettingsDialog(
                 Spectators(bout, judges)
                 // Each opens in place of the settings, as Licences does.
                 Control(Joining.JUDGE.title, JUDGE_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.JUDGE) })
-                Control(Joining.FOLLOW.title, "Find a scoreboard to follow", onClick = { onFindScoreboard(Joining.FOLLOW) })
+                Control(Joining.FOLLOW.title, FOLLOW_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FOLLOW) })
                 // Only on a device with a rear camera.
                 if (LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)) {
                     Control(Joining.FILM.title, "Find a scoreboard to film", onClick = { onFindScoreboard(Joining.FILM) })
@@ -997,7 +1001,7 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
     val number = judges.number
     Setting(name = "Judges", on = judges.judgesOn, onSwitch = { if (it) start() else judges.stopHosting() })
     if (judges.judgesOn && number != null) {
-        BasicText(text = "Scoreboard $number", style = dialogText)
+        BasicText(text = scoreboardText(number), style = dialogText)
         if (judges.judges.places.isEmpty()) BasicText(text = "No judge yet", modifier = Modifier.padding(top = 4.dp), style = dialogNote)
         // Remove asks nothing: it changes nothing in the bout, and a removed judge can ask to join again.
         judges.judges.places.forEach { (judge, place) ->
@@ -1034,7 +1038,7 @@ private fun Spectators(bout: BoutState, judges: JudgeLink) {
     val number = judges.number
     Setting(name = "Spectators", on = judges.spectatorsOn, onSwitch = { if (it) start() else judges.stopSpectators() })
     if (judges.spectatorsOn && number != null) {
-        BasicText(text = "Scoreboard $number", style = dialogText)
+        BasicText(text = scoreboardText(number), style = dialogText)
         val count = judges.spectators.size
         BasicText(
             text = when (count) {
@@ -1050,7 +1054,7 @@ private fun Spectators(bout: BoutState, judges: JudgeLink) {
 }
 
 /** What a device joins a scoreboard as, by the [title] of its list of scoreboards: a judge's, a spectator's, or the phone that films the bout, which joins as a spectator's does. */
-private enum class Joining(val title: String, val verb: String) { JUDGE(JUDGE_A_BOUT, "Judge"), FOLLOW("Follow a bout", "Follow"), FILM("Film a bout", "Film") }
+private enum class Joining(val title: String, val verb: String) { JUDGE(JUDGE_A_BOUT, "Judge"), FOLLOW(FOLLOW_A_BOUT, "Follow"), FILM("Film a bout", "Film") }
 
 /** The permissions Film a bout asks for after those of Follow a bout, each as its refusal names it: storage only on Android 8 and 9, where the Movies folder needs it. */
 private val filmingPermissions = listOfNotNull(
@@ -1111,7 +1115,7 @@ private fun FindScoreboard(judges: JudgeLink, joining: Joining, myName: String, 
                     else -> null
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Control("Scoreboard ${scoreboard.number}", "${joining.verb} scoreboard ${scoreboard.number}", enabled = why == null) {
+                    Control(scoreboardText(scoreboard.number), joinScoreboardName(joining.verb, scoreboard.number), enabled = why == null) {
                         if (following) judges.spectate(scoreboard, filming = joining == Joining.FILM) else judges.join(scoreboard, myName)
                         onJoined()
                     }

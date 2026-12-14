@@ -4,6 +4,10 @@ import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.LINK_BOUT
+import io.github.iirorantanen.hemascoreboard.bout.LINK_JUDGE
+import io.github.iirorantanen.hemascoreboard.bout.LINK_ROLES
+import io.github.iirorantanen.hemascoreboard.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascoreboard.bout.MAX_JUDGES
 import io.github.iirorantanen.hemascoreboard.bout.joinText
 import io.github.iirorantanen.hemascoreboard.bout.judgeProblem
@@ -60,11 +64,11 @@ abstract external class BluetoothRemoteGATTCharacteristic : EventTarget {
 /** The browser's Web Bluetooth, or null in a browser without it: Judge a bout shows only with it. */
 val webBluetooth: Bluetooth? get() = window.navigator.asDynamic().bluetooth.unsafeCast<Bluetooth?>()
 
-// The scoreboard's service and characteristics, as the Android app's JudgeLink.kt has them.
-private const val SERVICE = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46"
-private const val BOUT = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d47"
-private const val JUDGE = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d49"
-private const val ADVERTISED = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4b"
+// The scoreboard's service and characteristics, each described where the bout module names it.
+private const val SERVICE = LINK_SERVICE
+private const val BOUT = LINK_BOUT
+private const val JUDGE = LINK_JUDGE
+private const val ADVERTISED = LINK_ROLES
 
 const val NO_BLUETOOTH = "Bluetooth is off or missing"
 

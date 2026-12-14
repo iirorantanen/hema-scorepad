@@ -50,7 +50,8 @@
   <p id="exchange-count" hidden></p>
   <!-- The bout on deck, while a pool or elimination bout is on the scoreboard and one follows it. Screen.kt writes it. -->
   <p id="on-deck" hidden></p>
-  <!-- While this page judges a scoreboard: which one, or why the page does not follow it, then Join again and Leave. Screen.kt writes them. -->
+  <!-- While this page judges a scoreboard: which one, or why the page does not follow it, then Join again and Leave. On a
+       spectator's display only while it does not follow the scoreboard: why, then Join again and Leave. Screen.kt writes them. -->
   <div id="joined" hidden>
     <p id="joined-text" aria-live="polite"></p>
     <button id="join-again" hidden></button>
@@ -172,6 +173,16 @@
         <div id="judge-a-bout-row" hidden>
           <div><button id="judge-a-bout"></button></div>
           <p id="judge-a-bout-problem" class="note" role="status"></p>
+        </div>
+        <!-- Only in a browser with Web Bluetooth. Follow a bout opens Chrome's chooser; the line under it, Follow and Choose
+             again show once a scoreboard is picked. Screen.kt words Follow a bout and writes the line. -->
+        <div id="follow" hidden>
+          <div><button id="follow-a-bout"></button></div>
+          <p id="follow-line" class="note" role="status"></p>
+          <div class="row">
+            <button id="follow-scoreboard" hidden>Follow</button>
+            <button id="choose-again" hidden>Choose again</button>
+          </div>
         </div>
         <!-- Results and the pool open over the settings, as the licences do. -->
         <div><button id="results">Results</button></div>

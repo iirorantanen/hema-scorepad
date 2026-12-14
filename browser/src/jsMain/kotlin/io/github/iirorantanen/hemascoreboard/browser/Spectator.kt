@@ -1,0 +1,277 @@
+package io.github.iirorantanen.hemascoreboard.browser
+
+import io.github.iirorantanen.hemascoreboard.bout.Advertised
+import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.JUDGE_LINK_VERSION
+import io.github.iirorantanen.hemascoreboard.bout.LINK_BOUT
+import io.github.iirorantanen.hemascoreboard.bout.LINK_ROLES
+import io.github.iirorantanen.hemascoreboard.bout.LINK_SERVICE
+import io.github.iirorantanen.hemascoreboard.bout.LINK_SPECTATOR
+import io.github.iirorantanen.hemascoreboard.bout.judgedBout
+import io.github.iirorantanen.hemascoreboard.bout.lookingText
+import io.github.iirorantanen.hemascoreboard.bout.notFoundText
+import io.github.iirorantanen.hemascoreboard.bout.readSameRelease
+import io.github.iirorantanen.hemascoreboard.bout.scoreboardText
+import kotlinx.browser.window
+import org.khronos.webgl.Int8Array
+import kotlin.js.json
+
+/** Web Bluetooth, or undefined in a browser without it: Safari, Firefox, and Chrome on Linux without its flag. */
+private val bluetooth: dynamic get() = window.navigator.asDynamic().bluetooth
+
+/** Whether this browser has Web Bluetooth, so Follow a bout shows in the settings. */
+val hasBluetooth: Boolean get() = bluetooth != undefined
+
+private const val DISCONNECTED = "Disconnected"
+
+/** The bytes of a value Web Bluetooth read or was notified: a ByteArray is an Int8Array in Kotlin/JS. */
+private fun bytesOf(view: dynamic): ByteArray = Int8Array(view.buffer, view.byteOffset, view.byteLength).unsafeCast<ByteArray>()
+
+/**
+ * The scoreboard followed: its [number], its bout once one arrived, and the line that shows while this browser does not
+ * follow it, with Join again unless [canJoinAgain] is false.
+ */
+data class Following(val number: Int, val bout: BoutState? = null, val away: String? = null, val canJoinAgain: Boolean = true)
+
+/**
+ * The browser version following a referee's scoreboard in the Android app as a spectator, over Web Bluetooth (ADR 0040).
+ * The scoreboard is chosen in Chrome's chooser, which cannot tell scoreboards apart, so its number shows once connected.
+ * Following adds a history entry, so Back leaves. Nothing is stored, and nothing reconnects by itself. Each change calls
+ * [onChange].
+ */
+class Spectator(private val onChange: () -> Unit) {
+    /** The line under Follow a bout in the settings, or null for none. */
+    var line: String? = null
+        private set
+
+    /** The number of the scoreboard chosen, connected and with Spectators on, while Follow shows. */
+    var number: Int? = null
+        private set
+
+    /** The device chosen in Chrome's chooser, until Leave or Choose again: Join again connects to it. */
+    private var device: dynamic = null
+
+    val chosen: Boolean get() = device != null
+
+    /** The scoreboard this browser follows, or null for its own bout. */
+    var following: Following? = null
+        private set
+
+    /** Counts each connection started and dropped: a reply to an earlier one changes nothing. */
+    private var attempt = 0
+
+    /** Whether the connection of the current [attempt] has subscribed to the bout. */
+    private var linked = false
+
+    init {
+        // Back, or Leave, which goes back, leaves the scoreboard and takes the entry following added with it.
+        window.addEventListener("popstate", { if (following != null) leave() })
+    }
+
+    /**
+     * Drops any link, then opens Chrome's chooser of the devices that offer the scoreboard's service, and reads the one
+     * picked. Closing the chooser with no pick leaves the line and Follow as they were: Follow connects again.
+     */
+    fun choose() {
+        drop()
+        bluetooth.requestDevice(json("filters" to arrayOf(json("services" to arrayOf(LINK_SERVICE))))).then({ picked: dynamic ->
+            device = picked
+            line = null
+            number = null
+            picked.addEventListener("gattserverdisconnected", { dropped(picked) })
+            val tried = ++attempt
+            onChange()
+            readRoles(picked).then({ roles: Advertised? ->
+                if (tried != attempt) return@then
+                line = when {
+                    roles == null -> DIFFERENT_RELEASE_TEXT
+                    !roles.spectatorsOn -> "${scoreboardText(roles.number)} has Spectators off"
+                    else -> scoreboardText(roles.number)
+                }
+                if (roles?.spectatorsOn == true) number = roles.number else picked.gatt.disconnect()
+                onChange()
+            }, {
+                if (tried != attempt) return@then
+                line = DISCONNECTED
+                onChange()
+            })
+        }, { error: dynamic ->
+            // Closing the chooser with no pick rejects too, and changes nothing.
+            bluetooth.getAvailability().then { available: Boolean ->
+                if (!available || error.name != "NotFoundError") {
+                    line = NO_BLUETOOTH
+                    onChange()
+                }
+            }
+        })
+    }
+
+    /** Follows the scoreboard chosen, with a history entry for Back to take. */
+    fun follow() {
+        val number = number ?: return
+        window.history.pushState(json("following" to number), "")
+        following = Following(number)
+        join(again = false)
+    }
+
+    /** Connects again to the device chosen, and follows it if it is the scoreboard of the number, with Spectators on. */
+    fun joinAgain() {
+        val following = following ?: return
+        this.following = following.copy(away = lookingText(following.number), canJoinAgain = false)
+        join(again = true)
+    }
+
+    /** Whether Leave has gone back and its popstate has not yet come: a second tap would go back past the scoreboard. */
+    private var leaving = false
+
+    /** Leaves the scoreboard: the history entry goes, and the popstate it gives calls [leave]. */
+    fun goBack() {
+        if (leaving) return
+        leaving = true
+        window.history.back()
+    }
+
+    /**
+     * The page hidden: as the Android spectator leaving the foreground, the link drops. Not following, the link of the step
+     * before Follow drops too, as it does when the settings close: it would hold one of the referee's few connections.
+     */
+    fun pageHidden() {
+        val following = following ?: return release()
+        drop()
+        this.following = following.copy(away = DISCONNECTED, canJoinAgain = true)
+        onChange()
+    }
+
+    /** Drops the link of the step before Follow, which Follow makes again. The line and Follow stay. */
+    fun release() {
+        if (following == null) drop()
+    }
+
+    /** Forgets a scoreboard picked and not followed, with its link, line and Follow: the page judges one instead. */
+    fun forget() {
+        if (following == null && device != null) leave()
+    }
+
+    /** Back to this browser's own bout: the link drops and no scoreboard is remembered. */
+    private fun leave() {
+        leaving = false
+        drop()
+        device = null
+        line = null
+        number = null
+        following = null
+        onChange()
+    }
+
+    private fun drop() {
+        attempt++
+        linked = false
+        device?.gatt?.disconnect()
+    }
+
+    /** A link up and following dropped: the scoreboard let this browser go, Spectators went off or the referee left the foreground. */
+    private fun dropped(device: dynamic) {
+        if (device != this.device || !linked) return
+        val following = following ?: return
+        linked = false
+        attempt++
+        this.following = following.copy(away = DISCONNECTED, canJoinAgain = true)
+        onChange()
+    }
+
+    /** What [device] says of itself once connected: null for another release, with no roles to read or other bytes. Rejects when the link fails. */
+    private fun readRoles(device: dynamic): dynamic = device.gatt.connect().then { server: dynamic -> server.getPrimaryService(LINK_SERVICE) }.then { service: dynamic ->
+        service.getCharacteristic(LINK_ROLES).then({ roles: dynamic ->
+            roles.readValue().then { value: dynamic -> readSameRelease(bytesOf(value)) }
+        }, { error: dynamic ->
+            // A release before the roles were readable has the service without them.
+            if (error.name == "NotFoundError") null else throw error.unsafeCast<Throwable>()
+        })
+    }
+
+    /**
+     * Connects to the device chosen, checks it is the scoreboard followed with Spectators on, writes the link version to
+     * [LINK_SPECTATOR] and subscribes to the bout. Join again ([again]) tries again each second where the connection fails,
+     * and gives up after ten seconds, as the Android app's looks for ten seconds.
+     */
+    private fun join(again: Boolean) {
+        val device = device ?: return
+        val number = following?.number ?: return
+        // The link of the step before Follow is used where it is up: gatt.connect() answers at once while connected.
+        val tried = ++attempt
+        linked = false
+        onChange()
+        fun away(why: String, canJoinAgain: Boolean = true) {
+            if (tried != attempt) return
+            drop()
+            following = following?.copy(away = why, canJoinAgain = canJoinAgain)
+            onChange()
+        }
+        val failed = if (again) notFoundText(number) else DISCONNECTED
+        window.setTimeout({ if (!linked) away(failed) }, 10_000)
+        fun connect() {
+            val retry = { _: dynamic -> if (again) window.setTimeout({ if (tried == attempt && !linked) connect() }, 1_000) else away(failed) }
+            readRoles(device).then({ roles: Advertised? ->
+                when {
+                    tried != attempt -> null
+                    roles == null -> away(DIFFERENT_RELEASE_TEXT, canJoinAgain = false)
+                    roles.number != number || !roles.spectatorsOn -> away(notFoundText(number))
+                    else -> subscribe(device, tried).catch(retry)
+                }
+            }, retry)
+        }
+        connect()
+    }
+
+    private fun subscribe(device: dynamic, tried: Int): dynamic = device.gatt.getPrimaryService(LINK_SERVICE).then { service: dynamic ->
+        service.getCharacteristic(LINK_SPECTATOR).then { spectator: dynamic ->
+            spectator.writeValue("$JUDGE_LINK_VERSION".encodeToByteArray())
+        }.then { service.getCharacteristic(LINK_BOUT) }
+    }.then { bout: dynamic ->
+        bout.addEventListener("characteristicvaluechanged", { event: dynamic -> if (tried == attempt) notified(bout, bytesOf(event.target.value), tried) })
+        bout.startNotifications()
+    }.then {
+        if (tried == attempt) linked = true
+    }
+
+    /** Counts the notifications, so a read that a newer notification overtook shows nothing. */
+    private var notifications = 0
+
+    /** Whether a read of the bout is on its way, and whether a notification cut short came while it was. */
+    private var reading = false
+    private var readAgain = false
+
+    private fun notified(characteristic: dynamic, value: ByteArray, tried: Int) {
+        notifications++
+        // An empty bout is the scoreboard letting this browser go: Spectators off.
+        if (value.isEmpty()) return dropped(device)
+        val bout = judgedBout(value.decodeToString())
+        if (bout != null) return show(bout)
+        // A bout too long for one notification arrives cut short: read whole, it is the bout.
+        if (reading) readAgain = true else readBout(characteristic, tried)
+    }
+
+    /** Reads the bout, one read at a time, as Web Bluetooth refuses a second while one runs, and once more for a notification cut short that came meanwhile. */
+    private fun readBout(characteristic: dynamic, tried: Int) {
+        reading = true
+        readAgain = false
+        val seen = notifications
+        characteristic.readValue().then({ read: dynamic ->
+            reading = false
+            when {
+                tried != attempt -> Unit
+                readAgain -> readBout(characteristic, tried)
+                notifications == seen -> judgedBout(bytesOf(read).decodeToString())?.let(::show)
+            }
+        }, {
+            reading = false
+            readAgain = false
+        })
+    }
+
+    private fun show(bout: BoutState) {
+        following = following?.copy(bout = bout, away = null)
+        onChange()
+    }
+}

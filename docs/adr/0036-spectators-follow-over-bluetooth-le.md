@@ -19,3 +19,4 @@ A spectator is a new role on the link of ADR 0011. The referee switches **Specta
 - How many spectators can follow is what the referee's phone accepts beside its judges, often a few. There is no list of spectators and no Remove.
 - Choosing another ruleset keeps the spectators connected; simple mode switches Spectators off, as it hides the switch.
 - The browser version following in Chrome (#285) builds on this link.
+  - Built: ADR 0040 records the browser version following in Chrome, and the readable roles it adds to the service.
