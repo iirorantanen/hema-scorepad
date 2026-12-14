@@ -426,7 +426,10 @@ data class BoutState(
     val otherBoutsWarnings: Map<Fencer, Int> = emptyMap(),
     /** On a judge's device, the referee's bout has ended, whichever way: [judgedBout] rebuilds only the counts. Not written out. */
     val endedForJudge: Boolean = false,
-    /** On a judge's device, the exchanges standing in the referee's point log: [judgedBout] rebuilds only the counts. Not written out. */
+    /**
+     * On a judge's device, the exchanges standing in the referee's point log, 0 while the exchange limit is off:
+     * [judgedBout] rebuilds only the counts. Not written out.
+     */
     val exchangesForJudge: Int? = null,
 ) {
     /**
@@ -594,7 +597,7 @@ data class BoutState(
      */
     val reachedExchangeLimit: Boolean get() = settings.ruleset.exchangeLimitOn && exchangesStanding >= settings.ruleset.exchangeLimit
 
-    /** The exchanges standing in the point log, as the exchange limit counts them; on a judge's device, the referee's. */
+    /** The exchanges standing in the point log, as the exchange limit counts them; on a judge's device the referee's, and 0 while the limit is off. */
     val exchangesStanding: Int get() = exchangesForJudge ?: log.count { it.double || it.hits.isNotEmpty() || it.calls.isNotEmpty() }
 
     /**
