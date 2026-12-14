@@ -1,5 +1,6 @@
 import org.w3c.dom.Node
 import org.w3c.dom.NodeList
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.xpath.XPath
@@ -80,12 +81,20 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.activity:activity-compose:1.13.0")
+    // Film a bout (ADR 0038): the camera, the video, and the effect that draws the strip into the frames.
+    val camera = "1.7.0"
+    implementation("androidx.camera:camera-camera2:$camera")
+    implementation("androidx.camera:camera-lifecycle:$camera")
+    implementation("androidx.camera:camera-video:$camera")
+    implementation("androidx.camera:camera-view:$camera")
+    implementation("androidx.camera:camera-effects:$camera")
 }
 
 // The Licences in the settings (GLOSSARY.md): the MIT licence of the scoreboard, the projects of the libraries in the release
 // build and the Apache-2.0 text those libraries are under, as the asset licences.txt of every build.
 // Fails, naming the library, when a library of the release build declares a licence other than Apache-2.0 or none, following
-// parent POMs, or holds a NOTICE file, which Apache-2.0 would have the app show as well. Run by `check` and by every build.
+// parent POMs, or holds a NOTICE file, which Apache-2.0 would have the app show as well, unless `otherTexts` names the text
+// the Licences show for it. Run by `check` and by every build.
 abstract class Licences : DefaultTask() {
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 }
@@ -98,6 +107,24 @@ val projectNames = linkedMapOf(
     "org.jetbrains.kotlinx" to "kotlinx",
     "org.jspecify" to "JSpecify",
     "com.google.guava" to "Guava",
+    "com.google.dagger" to "Dagger",
+    "com.google.auto.value" to "AutoValue",
+    "jakarta.inject" to "Jakarta Dependency Injection",
+    "javax.inject" to "JSR 330",
+    "com.google.code.findbugs" to "JSR 305",
+    "org.checkerframework" to "Checker Framework",
+    "com.google.errorprone" to "Error Prone",
+    "com.google.j2objc" to "J2ObjC",
+)
+
+// The libraries the Licences hold although they are under more than Apache-2.0 or hold a NOTICE, all brought by the camera
+// library (ADR 0038): each with the text the Licences show for it in full, a file of this repository or one inside the
+// library's archive. Read on 2026-12-14.
+// shortcut: a library named here passes whatever it declares later; read its licences again when its version changes.
+val otherTexts = mapOf(
+    "androidx.camera:camera-core" to "licences/libyuv-BSD-3-Clause.txt", // its native code holds libyuv, as its POM says
+    "org.checkerframework:checker-qual" to "META-INF/LICENSE.txt", // MIT
+    "jakarta.inject:jakarta.inject-api" to "META-INF/NOTICE.md",
 )
 val apacheLicence = Regex("""Apache.*2\.0|apache\.org/licenses/LICENSE-2\.0""", RegexOption.IGNORE_CASE)
 val xpath: XPath = XPathFactory.newInstance().newXPath()
@@ -124,15 +151,28 @@ val licences = tasks.register<Licences>("licences") {
     outputDir = layout.buildDirectory.dir("generated/licences")
     val mit = rootProject.file("LICENSE")
     val apache = rootProject.file("licences/Apache-2.0.txt")
-    inputs.files(mit, apache)
+    inputs.file(mit)
+    inputs.dir(rootProject.file("licences"))
     doLast {
         val found = mutableSetOf<String>()
+        val others = mutableListOf<String>()
         val libraries = checkNotNull(releaseLibraries) { "The Licences name the libraries of the release build, which has no variant" }
         val problems = libraries.artifacts.mapNotNull { library ->
             val id = library.id.componentIdentifier as ModuleComponentIdentifier
             val projectName = projectNames[id.group] ?: projectNames[id.group.substringBefore('.')]
             val declared = declaredLicences(id.displayName)
+            val module = "${id.group}:${id.module}"
+            val other = otherTexts[module]
             when {
+                other != null && projectName != null -> null.also {
+                    found += projectName
+                    val text = if (other.startsWith("licences/")) {
+                        rootProject.file(other).readText()
+                    } else {
+                        ZipFile(library.file).use { zip -> zip.getInputStream(checkNotNull(zip.getEntry(other)) { "$module holds no $other" }).reader().readText() }
+                    }
+                    others += "With $module:\n\n${text.trim()}"
+                }
                 declared.isEmpty() -> "${id.displayName} declares no licence"
                 declared.any { !apacheLicence.containsMatchIn(it) } -> "${id.displayName} declares ${declared.joinToString(" and ")}"
                 ZipInputStream(library.file.inputStream()).use(::holdsNotice) -> "${id.displayName} holds a NOTICE file"
@@ -145,7 +185,10 @@ val licences = tasks.register<Licences>("licences") {
         val namesInText = if (names.size == 1) names.single() else names.dropLast(1).joinToString(", ") + " and " + names.last()
         outputDir.file("licences.txt").get().asFile.writeText(
             "HEMA Scorepad is under the MIT licence.\n\n${mit.readText().trimEnd()}\n\n" +
-                "It contains libraries from $namesInText, under the Apache License, Version 2.0.\n\n${apache.readText().trimStart('\n')}",
+                "It contains libraries from $namesInText, under the Apache License, Version 2.0." +
+                (if (others.isEmpty()) "" else " The texts after that licence come with the libraries they name.") +
+                "\n\n${apache.readText().trimStart('\n')}" +
+                others.sorted().joinToString("") { "\n\n$it\n" },
         )
     }
 }

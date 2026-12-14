@@ -7,14 +7,18 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.text.format.DateFormat
 import android.view.KeyEvent
 import android.view.WindowInsetsController
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.view.PreviewView
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -120,9 +124,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.location.LocationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.iirorantanen.hemascoreboard.bout.ADD_FENCER
 import io.github.iirorantanen.hemascoreboard.bout.ADD_HIT_VALUE
 import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_POOL
@@ -230,6 +238,7 @@ import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION_NAME
 import io.github.iirorantanen.hemascoreboard.bout.START_INJURY_BREAK_NAME
+import io.github.iirorantanen.hemascoreboard.bout.STRIP_DISCONNECTED_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.SWAP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
@@ -341,6 +350,7 @@ import io.github.iirorantanen.hemascoreboard.bout.stepName
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedPoints
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
+import io.github.iirorantanen.hemascoreboard.bout.strip
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsSaid
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
 import io.github.iirorantanen.hemascoreboard.bout.takeBackName
@@ -466,11 +476,13 @@ fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (Ref
         }
     }
     val judging = judges.judging
-    // A spectator's display has no Leave while connected: Back leaves.
+    // A spectator's display has no Leave while connected, nor has Film a bout: Back leaves.
     BackHandler(enabled = judging?.spectating == true, onBack = judges::leave)
     CompositionLocalProvider(LocalPalette provides theme.palette, LocalJudging provides (judging != null), LocalSpectating provides (judging?.spectating == true)) {
         if (judging == null) {
             ThemedScreen(bout, flash, announcement, onAction, results, pool, judges, injuryBreak)
+        } else if (judging.filming) {
+            FilmABout(judging, judges)
         } else {
             // A placeholder of 0–0 under Nordic 3–2 until the scoreboard's bout, with its own ruleset, arrives within a second of joining.
             val judged = judging.shown ?: BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
@@ -506,8 +518,8 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var doubleElimination by rememberSaveable { mutableStateOf(FORMAT_CHOICES.first()) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
-    // While open: Judge a bout, false, or Follow a bout, true.
-    var judgeABout by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // While its list of scoreboards is open: Judge a bout, Follow a bout or Film a bout.
+    var findingAs by rememberSaveable { mutableStateOf<Joining?>(null) }
     // The question of Next bout or of Record score in the control bar, while it is open.
     var askingNext by rememberSaveable(stateSaver = questionSaver) { mutableStateOf<Question?>(null) }
     // Next bout and Record score in the control bar are dimmed while the elimination bout on the scoreboard needs a winner.
@@ -577,21 +589,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
         }
         if (judging == null && (judges.judges.places.isNotEmpty() || judges.judges.waiting.isNotEmpty()) && bout.judgesCall) JudgesLine(bout, judges.judges, onAction)
         // A spectator's display shows the line only while it does not follow the scoreboard.
-        if (judging != null && (!judging.spectating || judging.disconnected)) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(
-                    text = judging.away ?: judging.code?.let { "Waiting for the referee · Code $it" } ?: "Judging scoreboard ${judging.number}" + judging.refereeName?.let { ", refereed by $it" }.orEmpty(),
-                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                    style = dialogText,
-                )
-                if (judging.disconnected) Control("Join again", "Join scoreboard ${judging.number} again", onClick = judges::joinAgain)
-                Control("Leave", "Leave the scoreboard and return to this device's bout", onClick = judges::leave)
-            }
-        }
+        if (judging != null && (!judging.spectating || judging.disconnected)) JoinedLine(judging, judges)
         // Small controls in their own bar. The top padding is a dead strip, so a tap slightly high
         // on a control, or slightly low on the timer, lands on nothing. Controls that do not fit
         // one row at their full size wrap onto a second row of the control bar, and the halves give up its height.
@@ -633,7 +631,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
         // The licences, the privacy text, the manual, Results, the pool, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
         val text = settingsText
         val editing = rulesetEditing
-        val following = judgeABout
+        val joining = findingAs
         when {
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
@@ -650,11 +648,11 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 onAdd = { onAction(RefereeAction.AddSharedRuleset(it)) },
             ) { addingSharedRuleset = false }
             // Joining shows the scoreboard joined, in place of this device's bout.
-            following != null -> FindScoreboard(judges, following, bout.nextSettings.myName, volumeButtonsScore, onJoined = {
-                judgeABout = null
+            joining != null -> FindScoreboard(judges, joining, bout.nextSettings.myName, volumeButtonsScore, onJoined = {
+                findingAs = null
                 showSettings = false
-            }) { judgeABout = null }
-            else -> SettingsDialog(bout, pool.settingsFixed, pool.settingsNote, pool.namesFixed, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { judgeABout = it }) {
+            }) { findingAs = null }
+            else -> SettingsDialog(bout, pool.settingsFixed, pool.settingsNote, pool.namesFixed, volumeButtonsScore, onAction, { settingsText = it }, { showResults = true }, { showPool = true }, { rulesetEditing = it }, { addingSharedRuleset = true }, judges, { findingAs = it }) {
                 showSettings = false
             }
         }
@@ -677,6 +675,96 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     val withdrawingText = withdrawing?.let(pool.questionText)
     if (withdrawing != null && withdrawingText != null) {
         Question(withdrawingText, volumeButtonsScore, onConfirm = { pool.onConfirm(withdrawing) }, onDismiss = { pool.onAnswerWithdrawal(false) })
+    }
+}
+
+/**
+ * The line of the scoreboard joined: which one a judge's device judges, or why the device does not follow it, then with
+ * Join again, and Leave unless [leave] is false.
+ */
+@Composable
+private fun JoinedLine(judging: Judging, judges: JudgeLink, leave: Boolean = true) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text = judging.away ?: judging.code?.let { "Waiting for the referee · Code $it" } ?: "Judging scoreboard ${judging.number}" + judging.refereeName?.let { ", refereed by $it" }.orEmpty(),
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            style = dialogText,
+        )
+        if (judging.disconnected) Control("Join again", "Join scoreboard ${judging.number} again", onClick = judges::joinAgain)
+        if (leave) Control("Leave", "Leave the scoreboard and return to this device's bout", onClick = judges::leave)
+    }
+}
+
+/**
+ * Film a bout (ADR 0038), in place of this device's bout: the rear camera's picture with the strip of the scoreboard
+ * followed, as the video has it, and below it Start filming, which reads Stop filming while a video runs, and Swap, which
+ * flips the strip's sides on this phone only. "● REC" shows at the top edge while a video runs. A link that drops leaves
+ * the video running: the strip says so, and Join again shows, with Leave while no video runs. Back, and the app leaving
+ * the foreground, end the video and keep it. A tap on the picture does nothing.
+ */
+@Composable
+private fun FilmABout(judging: Judging, judges: JudgeLink) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val activity = LocalActivity.current
+    val view = LocalView.current
+    // shortcut: the video lives with this screen, so whatever recreates the activity mid-video, as a change of the dark theme
+    // or the font size, ends it, kept; hold it in the view model once that is seen to cost a video.
+    val film = remember { Film(context.applicationContext) }
+    SideEffect {
+        film.strip = judging.shown?.strip(judging.flipped)
+        film.line = STRIP_DISCONNECTED_TEXT.takeIf { judging.disconnected }
+    }
+    DisposableEffect(owner) {
+        val leavesForeground = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) film.stop() }
+        owner.lifecycle.addObserver(leavesForeground)
+        onDispose {
+            owner.lifecycle.removeObserver(leavesForeground)
+            film.close()
+        }
+    }
+    // A video keeps the orientation it began in, so the screen does not turn while it runs.
+    DisposableEffect(film.filming) {
+        if (film.filming) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            AndroidView(
+                factory = {
+                    // The whole picture, as the video has it, rather than one cut to fill the display: the strip's ends stay in view.
+                    PreviewView(it).apply {
+                        scaleType = PreviewView.ScaleType.FIT_CENTER
+                        // The view is attached while it composes, so it has a display.
+                        film.show(owner, this, view.display.rotation)
+                    }
+                },
+                modifier = Modifier.fillMaxSize().semantics { contentDescription = "The camera's picture" },
+            )
+            if (film.filming) {
+                BasicText(
+                    text = "● REC",
+                    modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(8.dp).semantics { contentDescription = "Filming" },
+                    style = TextStyle(color = Color.Red, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                )
+            }
+        }
+        if (judging.disconnected) JoinedLine(judging, judges, leave = !film.filming)
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 12.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            if (film.filming) {
+                Control("Stop filming", "Stop filming and keep the video", outlined = false, onClick = film::stop)
+            } else {
+                Control("Start filming", "Start filming the bout", outlined = false) { film.start(view.display.rotation) }
+            }
+            Control("Swap", "Swap the strip's sides", outlined = false, onClick = judges::swap)
+        }
     }
 }
 
@@ -725,7 +813,7 @@ private fun SettingsDialog(
     onEditRuleset: (RulesetEditing) -> Unit,
     onAddSharedRuleset: () -> Unit,
     judges: JudgeLink,
-    onFindScoreboard: (following: Boolean) -> Unit,
+    onFindScoreboard: (Joining) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val settings = bout.nextSettings
@@ -811,8 +899,13 @@ private fun SettingsDialog(
                 if (bout.judgesCanConnect) Judges(bout, judges)
                 Spectators(bout, judges)
                 // Each opens in place of the settings, as Licences does.
-                Control("Judge a bout", "Find a scoreboard to judge", onClick = { onFindScoreboard(false) })
-                Control("Follow a bout", "Find a scoreboard to follow", onClick = { onFindScoreboard(true) })
+                Control(Joining.JUDGE.title, "Find a scoreboard to judge", onClick = { onFindScoreboard(Joining.JUDGE) })
+                Control(Joining.FOLLOW.title, "Find a scoreboard to follow", onClick = { onFindScoreboard(Joining.FOLLOW) })
+                // Only on a device with a rear camera.
+                if (LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)) {
+                    Control(Joining.FILM.title, "Find a scoreboard to film", onClick = { onFindScoreboard(Joining.FILM) })
+                    BasicText(text = "Films the bout with the score.", style = dialogNote)
+                }
                 // Each opens in place of the settings, as Licences does.
                 Control("Results", SHOW_RESULTS_NAME, onClick = onShowResults)
                 Control("Pool", OPEN_POOL_NAME, onClick = onShowPool)
@@ -941,21 +1034,38 @@ private fun Spectators(bout: BoutState, judges: JudgeLink) {
     (problem ?: CANNOT_HOST_SPECTATORS.takeIf { judges.cannotHost })?.let { BasicText(text = it, style = dialogNote) }
 }
 
+/** What a device joins a scoreboard as, by the [title] of its list of scoreboards: a judge's, a spectator's, or the phone that films the bout, which joins as a spectator's does. */
+private enum class Joining(val title: String, val verb: String) { JUDGE("Judge a bout", "Judge"), FOLLOW("Follow a bout", "Follow"), FILM("Film a bout", "Film") }
+
+/** The permissions Film a bout asks for after those of Follow a bout, each as its refusal names it: storage only on Android 8 and 9, where the Movies folder needs it. */
+private val filmingPermissions = listOfNotNull(
+    Manifest.permission.CAMERA to "camera",
+    Manifest.permission.RECORD_AUDIO to "microphone",
+    (Manifest.permission.WRITE_EXTERNAL_STORAGE to "storage").takeIf { Build.VERSION.SDK_INT < 29 },
+)
+
 /**
  * Judge a bout, in place of the settings: the scoreboards with Judges on nearby, each by its number. One that is full or
  * speaks another link version shows why, and cannot be joined. A tap on another joins it, sending [myName], and [onJoined] follows.
- * While [following], Follow a bout instead: the scoreboards with Spectators on, never full, and a tap follows one as a spectator.
+ * Joining as a spectator, Follow a bout instead: the scoreboards with Spectators on, never full, and a tap follows one as a spectator.
+ * Film a bout is Follow a bout that first asks for the [filmingPermissions] too, and a refusal shows its line in place of the list.
  */
 @Composable
-private fun FindScoreboard(judges: JudgeLink, following: Boolean, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
+private fun FindScoreboard(judges: JudgeLink, joining: Joining, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
+    val following = joining != Joining.JUDGE
     var problem by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
+    val askToFilm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        problem = filmingPermissions.firstOrNull { granted[it.first] != true }?.let { "Filming needs the ${it.second} permission" }
+        ready = problem == null
+    }
+    val onBluetooth = { if (joining == Joining.FILM) askToFilm.launch(filmingPermissions.map { it.first }.toTypedArray()) else ready = true }
     // Before Android 12 a Bluetooth LE scan needs the location permission, and finds nothing with Location off.
     val beforeS = Build.VERSION.SDK_INT < 31
     val start = if (beforeS) {
-        rememberBluetooth(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), "This phone has no Bluetooth", { problem = it }, "Finding scoreboards needs the location permission") { ready = true }
+        rememberBluetooth(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), "This phone has no Bluetooth", { problem = it }, "Finding scoreboards needs the location permission", onBluetooth)
     } else {
-        rememberBluetooth(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), "This phone has no Bluetooth", { problem = it }) { ready = true }
+        rememberBluetooth(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), "This phone has no Bluetooth", { problem = it }, onReady = onBluetooth)
     }
     val locationOn = if (beforeS) rememberLocationOn() else true
     LaunchedEffect(Unit) { start() }
@@ -969,11 +1079,12 @@ private fun FindScoreboard(judges: JudgeLink, following: Boolean, myName: String
     DisposableEffect(Unit) { onDispose { judges.stopScan() } }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            BasicText(text = if (following) "Follow a bout" else "Judge a bout", style = dialogTitle)
+            BasicText(text = joining.title, style = dialogTitle)
             problem?.let { BasicText(text = it, modifier = Modifier.padding(top = 12.dp), style = dialogNote) }
             // With Location off its line takes the place of the list.
             val noLocation = ready && !locationOn
-            val nearby = if (noLocation) emptyList() else judges.nearby.values.filter { if (following) it.spectators else it.judges }.sortedBy { it.number }
+            // None before the permissions are given: a refusal leaves no scoreboard of an earlier look to tap.
+            val nearby = if (noLocation || !ready) emptyList() else judges.nearby.values.filter { if (following) it.spectators else it.judges }.sortedBy { it.number }
             if (noLocation) BasicText(text = "Switch on Location to find scoreboards", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             if (problem == null && !noLocation && nearby.isEmpty()) {
                 BasicText(text = "Looking for scoreboards with ${if (following) "Spectators" else "Judges"} on", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
@@ -985,8 +1096,8 @@ private fun FindScoreboard(judges: JudgeLink, following: Boolean, myName: String
                     else -> null
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Control("Scoreboard ${scoreboard.number}", "${if (following) "Follow" else "Judge"} scoreboard ${scoreboard.number}", enabled = why == null) {
-                        if (following) judges.spectate(scoreboard) else judges.join(scoreboard, myName)
+                    Control("Scoreboard ${scoreboard.number}", "${joining.verb} scoreboard ${scoreboard.number}", enabled = why == null) {
+                        if (following) judges.spectate(scoreboard, filming = joining == Joining.FILM) else judges.join(scoreboard, myName)
                         onJoined()
                     }
                     why?.let { BasicText(text = it, style = dialogNote) }

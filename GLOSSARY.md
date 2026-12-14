@@ -136,6 +136,18 @@ _Avoid_: Pending judge, join request as a name for the judge, PIN or pairing cod
 A person who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth, with no controls. A spectator does not hold a judge's place and enters nothing.
 _Avoid_: Viewer, audience, follower, score board view
 
+**Video**:
+The film of a bout that an Android phone makes under Film a bout, following the referee's scoreboard as a spectator's phone does, from its rear camera, with the microphone's sound and a strip with the names, the scores and the bout timer drawn in. It is kept in the phone's Movies folder.
+_Avoid_: Recording, clip, footage, stream
+
+**Strip**:
+The bar along the bottom edge of a video and of the filming phone's picture: each fencer's name, or the word Red or Blue, and score, around the bout timer's reading, in the side arrangement. While the filming phone does not follow the scoreboard it reads "Scoreboard disconnected".
+_Avoid_: Overlay, banner, ticker, score bug
+
+**Filming phone**:
+The Android phone that makes a video under Film a bout, on a tripod for example, apart from the referee's. Its screen shows the picture, the rear camera's view with the strip as the video has it, and below it Start filming and Swap.
+_Avoid_: Camera phone, recorder, camera operator
+
 **Call**:
 The hits one person enters for an exchange, the referee's or a judge's: each fencer's hit, or no hit. With judges connected, the scoreboard combines the calls when the referee confirms the exchange: each fencer's hit is the one more than half of the calls give, and the referee's where no hit does.
 _Avoid_: Vote, verdict, entry (an entry is in the point log)
@@ -273,7 +285,7 @@ Any build of the scoreboard that is not a release, for trying a change before it
 _Avoid_: Preview, nightly, beta, pre-release (the `test-build` pre-release is where GitHub lists the newest test build, not a name for a test build)
 
 **Licences**:
-The licence texts of the scoreboard and of the libraries it contains, opened from the settings beside the release number. The scoreboard is under the MIT licence; the libraries in the Android app and the browser version are under the Apache License, Version 2.0.
+The licence texts of the scoreboard and of the libraries it contains, opened from the settings beside the release number. The scoreboard is under the MIT licence; the libraries in the Android app and the browser version are under the Apache License, Version 2.0. The camera library of the Android app brings three more texts, which the Licences show in full after that licence: the BSD licence of libyuv, the MIT licence of the Checker Framework's annotations, and the notices of Jakarta Dependency Injection.
 _Avoid_: Credits, acknowledgements, open-source notices, about
 
 **Results**:

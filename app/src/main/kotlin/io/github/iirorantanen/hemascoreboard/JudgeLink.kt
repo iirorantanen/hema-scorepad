@@ -84,12 +84,15 @@ class NearbyScoreboard(val device: BluetoothDevice, val number: Int, val full: B
  * whether the judge sent them as the call, the [code] the scoreboard gave while the judge waits for the referee, and
  * My name as it was on joining, which the settings, closed while joined, cannot change. The [refereeName] came with the
  * bout, held in memory only, until the link drops. A [spectating] device follows the bout in the referee's side arrangement,
- * and enters nothing.
+ * and enters nothing. A [filming] one is a spectator's device under Film a bout (ADR 0038), whose Swap leaves the strip
+ * [flipped] against the referee's side arrangement.
  */
 data class Judging(
     val number: Int,
     val myName: String = "",
     val spectating: Boolean = false,
+    val filming: Boolean = false,
+    val flipped: Boolean = false,
     val id: String = UUID.randomUUID().toString(),
     val bout: BoutState? = null,
     val refereeName: String? = null,
@@ -554,11 +557,11 @@ class JudgeLink(private val context: Context) {
         follow(scoreboard)
     }
 
-    /** Follows [scoreboard] as a spectator. Switches Judges and Spectators off here, as [join] does. */
-    fun spectate(scoreboard: NearbyScoreboard) {
+    /** Follows [scoreboard] as a spectator, or with [filming] as the phone that films it. Switches Judges and Spectators off here, as [join] does. */
+    fun spectate(scoreboard: NearbyScoreboard, filming: Boolean = false) {
         stopScan()
         stopServer()
-        judging = Judging(scoreboard.number, spectating = true)
+        judging = Judging(scoreboard.number, spectating = true, filming = filming)
         follow(scoreboard)
     }
 
@@ -612,9 +615,9 @@ class JudgeLink(private val context: Context) {
     /** Whether this device follows as a spectator, for the Bluetooth thread. */
     @Volatile private var spectating = false
 
-    /** Swaps the sides of the judge's display only. */
+    /** Swaps the sides of the judge's display only, or of the filming phone's strip, which goes on following the referee's swaps. */
     fun swap() {
-        judging = judging?.let { it.copy(sidesSwapped = !(it.sidesSwapped ?: it.bout?.sidesSwapped ?: false)) }
+        judging = judging?.let { if (it.filming) it.copy(flipped = !it.flipped) else it.copy(sidesSwapped = !(it.sidesSwapped ?: it.bout?.sidesSwapped ?: false)) }
     }
 
     /** Enters, changes or clears the judge's hit for [fencer], as the referee's zones do, until the call is sent or the link drops. */
