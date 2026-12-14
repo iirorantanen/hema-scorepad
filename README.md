@@ -19,7 +19,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
 - Warnings, switched on in the settings, are recorded for a fencer with one tap and counted on that fencer's half.
 - Judges: under a ruleset with hits, Nordic 3–2 or one of the referee's own, up to four judges follow the bout with the fencers' names on their own phones, or in Chrome on a computer, connected over Bluetooth, and on a phone enter the hits they saw; each fencer's hit is the one most of the referee and the judges call, and the referee's otherwise.
-- Spectators: under every ruleset, anyone nearby can follow the bout, with the fencers' names, the scores and the bout timer, on their own Android phone or tablet, connected over Bluetooth, with no controls; a tablet so serves as a second display.
+- Spectators: under every ruleset, anyone nearby can follow the bout, with the fencers' names, the scores and the bout timer, on their own Android phone or tablet, or in Chrome on a computer, connected over Bluetooth, with no controls; a tablet so serves as a second display.
 - Video: a second Android phone, on a tripod, joins the bout as a spectator's phone does and films it, with the fencers' names, the scores and the bout timer drawn into the video.
 - Undo takes back the most recent entry, and the point log lists every point, deduction, exchange, double and warning that stands, and can be shared as text.
 - An injury break, started from the point log while the bout timer is not running, counts down 5:00 for a hurt fencer, apart from the bout, and gives its own signal when it runs out.
@@ -82,7 +82,7 @@ On an Android phone, in Chrome:
 
 Open the scoreboard once from the home screen while the phone still has a network connection. A phone can keep the files for the home screen apart from those of the browser.
 
-An iPhone gives no vibration, so a signal shows there only with the flash switched on, and the last exchange, the end of the bout and the end of an injury break are heard there with the sound switched on. It hosts no judges or spectators and films no video: those are only in the Android app. In Chrome, on a computer or an Android phone, it can judge a scoreboard of the Android app: Judge a bout follows the referee's bout, and enters no hits yet. The behaviour reference lists [the other differences](docs/behaviour.md#browser-version).
+An iPhone gives no vibration, so a signal shows there only with the flash switched on, and the last exchange, the end of the bout and the end of an injury break are heard there with the sound switched on. It hosts no judges or spectators and films no video: those are only in the Android app. In Chrome, on a computer or an Android phone, it can judge a scoreboard of the Android app, or follow one as a spectator: Judge a bout follows the referee's bout, and enters no hits yet, and Follow a bout shows the spectator's display. The behaviour reference lists [the other differences](docs/behaviour.md#browser-version).
 
 ## Development
 

@@ -185,6 +185,10 @@ button {
 /* The line of the scoreboard judged, wrapping where long, with Join again and Leave at its end. */
 #joined { display: flex; align-items: center; padding-inline-start: 16px; }
 #joined-text { flex: 1; margin: 0; }
+/* A spectator's line, as the Android app's: Join again and Leave outlined as a dialog's controls are. */
+#joined.followed { padding-top: 12px; }
+#joined.followed button { margin: 4px; border: 1px solid var(--disabled); }
+#follow-line:empty { padding: 0; }
 /* On the page for a screen reader only. */
 #announcement { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 /* The display set above would show a hidden element. */

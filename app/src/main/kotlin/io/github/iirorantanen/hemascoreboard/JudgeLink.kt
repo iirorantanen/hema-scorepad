@@ -32,6 +32,12 @@ import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascoreboard.bout.JudgeList
+import io.github.iirorantanen.hemascoreboard.bout.LINK_BOUT
+import io.github.iirorantanen.hemascoreboard.bout.LINK_CALL
+import io.github.iirorantanen.hemascoreboard.bout.LINK_JUDGE
+import io.github.iirorantanen.hemascoreboard.bout.LINK_ROLES
+import io.github.iirorantanen.hemascoreboard.bout.LINK_SERVICE
+import io.github.iirorantanen.hemascoreboard.bout.LINK_SPECTATOR
 import io.github.iirorantanen.hemascoreboard.bout.MAX_JUDGES
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
@@ -52,23 +58,15 @@ import io.github.iirorantanen.hemascoreboard.bout.waitingText
 import java.util.UUID
 import kotlin.random.Random
 
-/** What a scoreboard with Judges or Spectators on advertises, and a judge's or spectator's device scans for. Every release keeps it, so "Different release" can show. */
-private val SERVICE = ParcelUuid.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46")
-
-/** The bout as [judgeText] writes it, to an accepted judge and to a spectator: read, and notified at each change. A waiting judge is notified [waitingText] instead. */
-private val BOUT = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d47")
-
-/** A judge's call as [callText] writes it: written by the judge's device. */
-private val CALL = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d48")
-
-/** The identifier a judge's device writes before it subscribes to [BOUT], so the scoreboard knows a judge who joins again, with My name as [joinText] writes them. */
-private val JUDGE = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d49")
-
-/** What a spectator's device writes, the link version, before it subscribes to [BOUT]: it then follows with no place and no call. */
-private val SPECTATOR = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4a")
+// The service and its characteristics, each described where the bout module names it.
+private val SERVICE = ParcelUuid.fromString(LINK_SERVICE)
+private val BOUT = UUID.fromString(LINK_BOUT)
+private val CALL = UUID.fromString(LINK_CALL)
+private val JUDGE = UUID.fromString(LINK_JUDGE)
+private val SPECTATOR = UUID.fromString(LINK_SPECTATOR)
 
 /** What the scoreboard advertises, as [advertisedBytes] writes it, for any device to read: a browser cannot read a scan response. */
-private val ADVERTISED = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4b")
+private val ADVERTISED = UUID.fromString(LINK_ROLES)
 
 /** The descriptor a client writes to receive notifications, Bluetooth's own. */
 private val NOTIFICATIONS = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
