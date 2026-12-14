@@ -165,7 +165,7 @@ Taking back the most recent entry in the point log, whole, as if it had never be
 _Avoid_: Revert, correction, remove point
 
 **Signal**:
-Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap or the losing score, the doubles reach the double limit or the exchanges reach the exchange limit. Under a ruleset with hit points, a Red point means Red's hit took hit points from Blue, and the end of the bout comes when a fencer has none left. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
+Something the scoreboard gives to tell the referee what happened without them reading the display. There are seven: a Red point, a Blue point, a deduction, a double, the last exchange, the end of the bout when a fencer reaches the point cap or the losing score, the doubles reach the double limit or the exchanges reach the exchange limit, and the end of the injury break. Under a ruleset with hit points, a Red point means Red's hit took hit points from Blue, and the end of the bout comes when a fencer has none left. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange, the end of the bout and the end of the injury break are also given as a sound.
 _Avoid_: Alert, notification, haptic
 
 **Announcement**:
@@ -173,7 +173,7 @@ What the scoreboard tells a screen reader, in words, after a change to the bout:
 _Avoid_: Notification, alert, signal
 
 **Pulse**:
-One vibration within a signal. A Red point is one pulse, a Blue point two, a deduction three, a double two medium pulses, the last exchange one long pulse and the end of the bout three medium ones. The pulses and the gaps between them are the signal's rhythm, and a flash and a sound follow it: a point flashes its first pulse only.
+One vibration within a signal. A Red point is one pulse, a Blue point two, a deduction three, a double two medium pulses, the last exchange one long pulse, the end of the bout three medium ones and the end of the injury break two long ones. The pulses and the gaps between them are the signal's rhythm, and a flash and a sound follow it: a point flashes its first pulse only.
 _Avoid_: Buzz, beat, tick
 
 **Signal queue**:
@@ -185,12 +185,16 @@ The form of a signal on the display: the fencer's half or the whole display ligh
 _Avoid_: Blink, highlight, visual signal
 
 **Sound**:
-The form of a signal the fencers can hear, from the phone's speaker: one tone per pulse, for the last exchange and the end of the bout only. It is off until the referee switches it on.
+The form of a signal the fencers can hear, from the phone's speaker: one tone per pulse, for the last exchange, the end of the bout and the end of the injury break only. It is off until the referee switches it on.
 _Avoid_: Buzzer, beep, alert
 
 **Bout timer**:
 A countdown from the bout length, or with the count-up switch a count from 0:00 that runs on past the bout length and pauses at each point, exchange or double entered during the last exchange. It keeps running while points are awarded otherwise, until the referee pauses it or the scoreboard leaves the foreground, unless the pause switch is on, which pauses it at each entry in the point log and each hit entered. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length; a count-up reading past the bout length can only be stepped down. Once a score has reached the point cap or the losing score, or under hit points a fencer has none left, or the doubles have reached the double limit, it cannot be started, until a deduction or an undo opens the bout again: every score back below the point cap and above the losing score, or under hit points every fencer with some left, and the doubles below the double limit. A bout brought back at the next app launch has it paused.
 _Avoid_: Clock, stopwatch
+
+**Injury break**:
+A countdown of 5:00, apart from the bout timer, that the referee starts from the point log while the bout timer is not running, to time a hurt fencer's recovery. It changes nothing in the bout, is no entry in the point log, and gives its own signal when it runs out.
+_Avoid_: Medical time-out, injury time, blood time, timeout
 
 **Timer correction**:
 Moving the reading of the paused bout timer by 5 seconds with the steps either side of it, "−5" and "+5", shown while the bout timer is paused. It stops at 0:00 and at the bout length, is not an entry in the point log, and undo does not take it back.

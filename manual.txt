@@ -25,11 +25,11 @@ The fencer with the higher hit gets the higher minus the lower: 3 against 2 give
 
 The signals
 
-The scoreboard gives a signal for each point, so you can keep watching the fencers: one vibration for Red, two for Blue, three for a deduction and two medium ones for a double. One long vibration signals the last exchange, and three medium ones the end of the bout.
+The scoreboard gives a signal for each point, so you can keep watching the fencers: one vibration for Red, two for Blue, three for a deduction and two medium ones for a double. One long vibration signals the last exchange, three medium ones the end of the bout, and two long ones the end of an injury break.
 
 With Flash switched on in the settings, each signal also shows on the display: a point lights that fencer's half, and every other signal lights the whole display.
 
-With Sound switched on, the fencers hear the last exchange and the end of the bout as tones from the phone's speaker. No other signal plays a sound.
+With Sound switched on, the fencers hear the last exchange, the end of the bout and the end of an injury break as tones from the phone's speaker. No other signal plays a sound.
 
 The bout timer, Last exchange and the point cap
 
@@ -56,6 +56,10 @@ Undo, the point log and sharing it
 Undo takes back the most recent entry: a point, a deduction, an exchange, a double or a warning. With hits entered and not confirmed, it clears them instead. Tap it again to go further back.
 
 Log opens the point log: every entry that stands, with the bout timer reading and the score after it. Share, under the entries, sends the bout as plain text to an app you choose.
+
+Timing an injury break
+
+When a fencer is hurt, pause the bout timer, open Log and tap Injury break, below the deduct controls. A dialog counts down from 5:00. Nothing in the bout changes while it runs, and the bout timer stays paused. Tap End break to end it early, with no signal. At 0:00 the scoreboard gives two long vibrations, with the flash and the sound where they are on, and the dialog closes. Resume the bout timer as usual. The break keeps counting while the scoreboard is out of sight, but a relaunch or a reload ends it.
 
 The settings and Simple mode
 

@@ -11,6 +11,8 @@ import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.END_INJURY_BREAK_LABEL
+import io.github.iirorantanen.hemascoreboard.bout.END_INJURY_BREAK_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
@@ -20,6 +22,7 @@ import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HIT_VALUES
+import io.github.iirorantanen.hemascoreboard.bout.INJURY_BREAK_TITLE
 import io.github.iirorantanen.hemascoreboard.bout.KEEP_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_EARLIER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_LATER_NAME
@@ -44,6 +47,7 @@ import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.START_INJURY_BREAK_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
@@ -91,6 +95,7 @@ import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.fencerFor
 import io.github.iirorantanen.hemascoreboard.bout.formatText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
+import io.github.iirorantanen.hemascoreboard.bout.injuryBreakCanBeStarted
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeDescription
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
@@ -356,6 +361,31 @@ fun showScreen(scoreboard: Scoreboard) {
             deduct.scrollIntoView(json("block" to "nearest"))
         }
     }
+    val injuryBreak = element("injury-break") as HTMLDialogElement
+    // Escape leaves it open, as a tap outside does: only End break, or the break running out, closes it. Chromium lets a
+    // page refuse a second Escape only after a tap, so a close while the break runs opens it again.
+    injuryBreak.oncancel = { it.preventDefault() }
+    injuryBreak.addEventListener("close", { if (scoreboard.injuryBreak != null) injuryBreak.showModal() })
+    val injuryBreakLeft = element("injury-break-left")
+    element("injury-break-title").textContent = INJURY_BREAK_TITLE
+    val startInjuryBreak = element("start-injury-break")
+    startInjuryBreak.textContent = INJURY_BREAK_TITLE
+    startInjuryBreak.setAttribute("aria-label", START_INJURY_BREAK_NAME)
+    startInjuryBreak.onclick = {
+        scoreboard.startInjuryBreak()
+        scoreboard.injuryBreak?.let { left ->
+            pointLog.close()
+            injuryBreakLeft.textContent = left.reading()
+            injuryBreak.showModal()
+        }
+    }
+    val endInjuryBreak = element("end-injury-break")
+    endInjuryBreak.textContent = END_INJURY_BREAK_LABEL
+    endInjuryBreak.setAttribute("aria-label", END_INJURY_BREAK_NAME)
+    endInjuryBreak.onclick = {
+        scoreboard.endInjuryBreak()
+        injuryBreak.close()
+    }
     val pointLogCopied = element("point-log-copied")
     element("share-point-log").onclick = {
         val text = scoreboard.bout.shareText()
@@ -418,7 +448,7 @@ fun showScreen(scoreboard: Scoreboard) {
     element("manual").onclick = { manual.showModal() }
     showResults(scoreboard)
     // The pool's question also asks Next bout from the control bar, with the settings closed.
-    listOf(pointLog, confirmation, settings, element("pool-question")).forEach { it.addEventListener("close", { switchRelease() }) }
+    listOf(pointLog, injuryBreak, confirmation, settings, element("pool-question")).forEach { it.addEventListener("close", { switchRelease() }) }
     // The bout rules set the bout length and point cap to the defaults of a different ruleset.
     // A switch and a choice change on their change event, which arrow keys in a choice give as well as a tap.
     fun change(id: String, changed: Settings.() -> Settings) {
@@ -476,10 +506,34 @@ fun showScreen(scoreboard: Scoreboard) {
         observe(page)
     }
     draw(scoreboard.bout, scoreboard)
+    // The countdown of the injury break, or the dialog closed once the break has run out.
+    fun drawInjuryBreak() {
+        val left = scoreboard.injuryBreak
+        if (left == null) injuryBreak.close() else injuryBreakLeft.textContent = left.reading()
+    }
     // Frame times are the clock: each frame tells the Scoreboard how long the last one took.
     var last = window.performance.now()
+    // When the page was hidden during an injury break, or null. A hidden page gets no frames, and the frames' clock can stop
+    // while the device sleeps, so the time away counts by the wall clock, as the hurt fencer's time passes.
+    var awayFrom: Double? = null
+    document.addEventListener("visibilitychange", {
+        if (document.asDynamic().visibilityState == "hidden") {
+            awayFrom = Date.now().takeIf { scoreboard.injuryBreak != null }
+        } else {
+            awayFrom?.let {
+                scoreboard.elapse((Date.now() - it).milliseconds)
+                drawInjuryBreak()
+            }
+            awayFrom = null
+            last = window.performance.now()
+        }
+    })
     fun frame(now: Double) {
-        if (scoreboard.bout.timerRunning) drawTimer(scoreboard.elapse((now - last).milliseconds))
+        val breaking = scoreboard.injuryBreak != null
+        if (awayFrom == null && (scoreboard.bout.timerRunning || breaking)) {
+            drawTimer(scoreboard.elapse((now - last).milliseconds))
+            if (breaking) drawInjuryBreak()
+        }
         last = now
         window.requestAnimationFrame(::frame)
     }
@@ -1736,6 +1790,7 @@ private fun drawTimer(bout: BoutState) {
         step.hidden = !bout.timerCorrectionOffered
         step.disabled = !bout.timerCanBeCorrected(add)
     }
+    (element("start-injury-break") as HTMLButtonElement).disabled = !bout.injuryBreakCanBeStarted
     val reading = bout.reading(bout.timeRemaining)
     val name = "Bout timer $reading" + (if (bout.inLastExchange) ", last exchange" else "") +
         when {

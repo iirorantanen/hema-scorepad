@@ -133,6 +133,8 @@ import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.END_INJURY_BREAK_LABEL
+import io.github.iirorantanen.hemascoreboard.bout.END_INJURY_BREAK_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
@@ -142,6 +144,7 @@ import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.GOING_ON_LABEL
 import io.github.iirorantanen.hemascoreboard.bout.HANDED_OVER_NOTE
+import io.github.iirorantanen.hemascoreboard.bout.INJURY_BREAK_TITLE
 import io.github.iirorantanen.hemascoreboard.bout.JudgeList
 import io.github.iirorantanen.hemascoreboard.bout.KEEP_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_EARLIER_NAME
@@ -169,6 +172,7 @@ import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Result
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.START_INJURY_BREAK_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
@@ -216,6 +220,7 @@ import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.formatText
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
+import io.github.iirorantanen.hemascoreboard.bout.injuryBreakCanBeStarted
 import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeDescription
@@ -268,6 +273,7 @@ import io.github.iirorantanen.hemascoreboard.bout.withThenBy
 import io.github.iirorantanen.hemascoreboard.bout.withWay
 import io.github.iirorantanen.hemascoreboard.bout.withdrawList
 import kotlin.math.floor
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -357,7 +363,7 @@ private val LocalSpectating = staticCompositionLocalOf { false }
  * Join again and Leave once disconnected, and Back leaves.
  */
 @Composable
-fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
+fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink, injuryBreak: InjuryBreak) {
     // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
     val theme = Theme.STANDARD
     val view = LocalView.current
@@ -374,7 +380,7 @@ fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (Ref
     BackHandler(enabled = judging?.spectating == true, onBack = judges::leave)
     CompositionLocalProvider(LocalPalette provides theme.palette, LocalJudging provides (judging != null), LocalSpectating provides (judging?.spectating == true)) {
         if (judging == null) {
-            ThemedScreen(bout, flash, announcement, onAction, results, pool, judges)
+            ThemedScreen(bout, flash, announcement, onAction, results, pool, judges, injuryBreak)
         } else {
             // A placeholder of 0–0 under Nordic 3–2 until the scoreboard's bout, with its own ruleset, arrives within a second of joining.
             val judged = judging.shown ?: BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
@@ -387,13 +393,13 @@ fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (Ref
                     action == RefereeAction.ConfirmExchange -> judges.sendCall()
                 }
             }
-            ThemedScreen(judged, null, "", onJudgeAction, results, pool, judges)
+            ThemedScreen(judged, null, "", onJudgeAction, results, pool, judges, injuryBreak)
         }
     }
 }
 
 @Composable
-private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink) {
+private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink, injuryBreak: InjuryBreak) {
     val palette = palette
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -526,7 +532,13 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     }
     if (judging != null) return
     val volumeButtonsScore = bout.volumeButtonsScore
-    if (showLog) PointLog(bout, volumeButtonsScore, onAction) { showLog = false }
+    if (showLog) {
+        PointLog(bout, volumeButtonsScore, onAction, onInjuryBreak = {
+            showLog = false
+            injuryBreak.onStart()
+        }) { showLog = false }
+    }
+    injuryBreak.left?.let { InjuryBreakDialog(it, volumeButtonsScore, injuryBreak.onEnd) }
     if (showSettings) {
         // The licences, the privacy text, the manual, Results, the pool, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
         val text = settingsText
@@ -2257,12 +2269,34 @@ private fun Control(label: String, onClickLabel: String, enabled: Boolean = true
     )
 }
 
+/** The time [left] of the injury break, or null while none runs, and starting and ending one. */
+class InjuryBreak(val left: Duration?, val onStart: () -> Unit, val onEnd: () -> Unit)
+
 /**
- * Every entry still standing, oldest first, a deduct control per fencer, and Share once there is an entry. Closes on a
- * tap outside or back.
+ * The injury break's countdown in large digits, in the bout timer's form, and End break. A tap outside and back leave it
+ * open: only End break, or the break running out, closes it.
  */
 @Composable
-private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (RefereeAction) -> Unit, onDismiss: () -> Unit) {
+private fun InjuryBreakDialog(left: Duration, volumeButtonsScore: Boolean, onEnd: () -> Unit) {
+    ScoreboardDialog(volumeButtonsScore, onDismiss = {}) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText(text = INJURY_BREAK_TITLE, modifier = Modifier.fillMaxWidth(), style = dialogTitle)
+            BasicText(
+                text = left.reading(),
+                modifier = Modifier.padding(vertical = 12.dp),
+                style = TextStyle(color = palette.text, fontSize = 56.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            )
+            Control(END_INJURY_BREAK_LABEL, END_INJURY_BREAK_NAME, modifier = Modifier.semantics { contentDescription = END_INJURY_BREAK_NAME }, onClick = onEnd)
+        }
+    }
+}
+
+/**
+ * Every entry still standing, oldest first, a deduct control per fencer, Injury break, and Share once there is an entry.
+ * Closes on a tap outside or back.
+ */
+@Composable
+private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (RefereeAction) -> Unit, onInjuryBreak: () -> Unit, onDismiss: () -> Unit) {
     val log = bout.log
     val context = LocalContext.current
     val scroll = rememberScrollState()
@@ -2317,6 +2351,8 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (Re
                     }
                 }
             }
+            // Unavailable while the bout timer runs: an injury halts the bout first.
+            Control(INJURY_BREAK_TITLE, START_INJURY_BREAK_NAME, enabled = bout.injuryBreakCanBeStarted, modifier = Modifier.fillMaxWidth().semantics { contentDescription = START_INJURY_BREAK_NAME }, onClick = onInjuryBreak)
             if (log.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Control("Share", "Share the point log as text") {

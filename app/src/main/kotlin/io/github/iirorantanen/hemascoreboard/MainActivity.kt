@@ -44,8 +44,8 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             val bout = viewModel.bout
-            // While judging, this device's own bout waits untouched, its bout timer with it.
-            val running = bout.timerRunning && viewModel.judges.judging == null
+            // While judging, this device's own bout waits untouched, its bout timer with it. An injury break counts on frames too.
+            val running = (bout.timerRunning || viewModel.injuryBreak != null) && viewModel.judges.judging == null
             LaunchedEffect(running) {
                 if (!running) {
                     viewModel.stopFrames()
@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
                 KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
                 PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem),
                 viewModel.judges,
+                InjuryBreak(viewModel.injuryBreak, viewModel::startInjuryBreak, viewModel::endInjuryBreak),
             )
         }
     }
@@ -171,6 +172,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.judges.returnToForeground()
+        viewModel.returnToForeground()
     }
 
     override fun onStop() {
