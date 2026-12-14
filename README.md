@@ -81,7 +81,7 @@ On an Android phone, in Chrome:
 
 Open the scoreboard once from the home screen while the phone still has a network connection. A phone can keep the files for the home screen apart from those of the browser.
 
-An iPhone gives no vibration, so a signal shows there only with the flash switched on, and the last exchange and the end of the bout are heard there with the sound switched on. No judges or spectators: they connect only in the Android app. The behaviour reference lists [the other differences](docs/behaviour.md#browser-version).
+An iPhone gives no vibration, so a signal shows there only with the flash switched on, and the last exchange, the end of the bout and the end of an injury break are heard there with the sound switched on. No judges or spectators: they connect only in the Android app. The behaviour reference lists [the other differences](docs/behaviour.md#browser-version).
 
 ## Development
 

@@ -140,7 +140,7 @@ https://iirorantanen.github.io/hema-scorepad/
 
 It follows the same bout rules and has the same display and controls. It differs in these ways:
 
-- No vibration on an iPhone. Switch on Flash to see each signal on the display, and Sound to hear the last exchange and the end of the bout. In Chrome on an Android phone, the signals are the same vibrations as in the Android app, though a phone on silent or in Do Not Disturb may not give them.
+- No vibration on an iPhone. Switch on Flash to see each signal on the display, and Sound to hear the last exchange, the end of the bout and the end of an injury break. In Chrome on an Android phone, the signals are the same vibrations as in the Android app, though a phone on silent or in Do Not Disturb may not give them.
 - The sound starts with a tap. A signal given before the first tap since the page opened plays no sound.
 - No volume buttons. The buttons change the volume, and the Clicker's keys still score.
 - No judges and no spectators. The settings show none of My name, Judges, Spectators, Judge a bout and Follow a bout.
