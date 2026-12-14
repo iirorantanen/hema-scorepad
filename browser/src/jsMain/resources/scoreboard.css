@@ -182,6 +182,9 @@ button {
 #exchange-count.toggles-timer { cursor: pointer; }
 /* One line, so a long one is cut rather than taking height from the halves. */
 #on-deck { margin: 0; padding: 0 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The line of the scoreboard judged, wrapping where long, with Join again and Leave at its end. */
+#joined { display: flex; align-items: center; padding-inline-start: 16px; }
+#joined-text { flex: 1; margin: 0; }
 /* On the page for a screen reader only. */
 #announcement { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 /* The display set above would show a hidden element. */
@@ -251,7 +254,7 @@ dialog button { margin: 4px; border: 1px solid var(--disabled); }
 dialog p, #points li { display: flex; justify-content: space-between; margin: 0; padding-top: 12px; }
 .note { color: var(--dim); }
 /* Empty until Share copies, and then taking no room. */
-#ruleset-copied:empty, #point-log-copied:empty { padding: 0; }
+#ruleset-copied:empty, #point-log-copied:empty, #judge-a-bout-problem:empty { padding: 0; }
 /* Level with a name field beside it. */
 dialog label { align-self: center; }
 /* A fencer's name field, and the ruleset's: a text field has no type. Its text can be selected and edited, which the body forbids elsewhere. */

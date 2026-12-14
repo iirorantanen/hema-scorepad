@@ -157,6 +157,7 @@ import io.github.iirorantanen.hemascoreboard.bout.DELETE_ALL_RESULTS_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_SCORE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLES_COUNT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.DOUBLE_LIMIT_STEP_NAME
@@ -186,6 +187,10 @@ import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_NAME
 import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_WAY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.INJURY_BREAK_TITLE
+import io.github.iirorantanen.hemascoreboard.bout.JOIN_AGAIN
+import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_LINE
+import io.github.iirorantanen.hemascoreboard.bout.JUDGE_A_BOUT
+import io.github.iirorantanen.hemascoreboard.bout.JUDGE_A_BOUT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.JudgeList
 import io.github.iirorantanen.hemascoreboard.bout.KEEP_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.KEEP_RULESET
@@ -194,6 +199,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_EARLIER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_LATER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
+import io.github.iirorantanen.hemascoreboard.bout.LEAVE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_MY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
@@ -313,6 +319,8 @@ import io.github.iirorantanen.hemascoreboard.bout.hitStepName
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
 import io.github.iirorantanen.hemascoreboard.bout.injuryBreakCanBeStarted
 import io.github.iirorantanen.hemascoreboard.bout.isolatedName
+import io.github.iirorantanen.hemascoreboard.bout.joinAgainName
+import io.github.iirorantanen.hemascoreboard.bout.joinedText
 import io.github.iirorantanen.hemascoreboard.bout.label
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeDescription
 import io.github.iirorantanen.hemascoreboard.bout.lastExchangeText
@@ -697,12 +705,12 @@ private fun JoinedLine(judging: Judging, judges: JudgeLink, leave: Boolean = tru
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(
-            text = judging.away ?: judging.code?.let { "Waiting for the referee · Code $it" } ?: "Judging scoreboard ${judging.number}" + judging.refereeName?.let { ", refereed by $it" }.orEmpty(),
+            text = joinedText(judging.number, judging.away, judging.code, judging.refereeName),
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             style = dialogText,
         )
-        if (judging.disconnected) Control("Join again", "Join scoreboard ${judging.number} again", onClick = judges::joinAgain)
-        if (leave) Control("Leave", "Leave the scoreboard and return to this device's bout", onClick = judges::leave)
+        if (judging.disconnected) Control(JOIN_AGAIN, joinAgainName(judging.number), onClick = judges::joinAgain)
+        if (leave) Control("Leave", LEAVE_NAME, onClick = judges::leave)
     }
 }
 
@@ -906,7 +914,7 @@ private fun SettingsDialog(
                 if (bout.judgesCanConnect) Judges(bout, judges)
                 Spectators(bout, judges)
                 // Each opens in place of the settings, as Licences does.
-                Control(Joining.JUDGE.title, "Find a scoreboard to judge", onClick = { onFindScoreboard(Joining.JUDGE) })
+                Control(Joining.JUDGE.title, JUDGE_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.JUDGE) })
                 Control(Joining.FOLLOW.title, "Find a scoreboard to follow", onClick = { onFindScoreboard(Joining.FOLLOW) })
                 // Only on a device with a rear camera.
                 if (LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)) {
@@ -1042,7 +1050,7 @@ private fun Spectators(bout: BoutState, judges: JudgeLink) {
 }
 
 /** What a device joins a scoreboard as, by the [title] of its list of scoreboards: a judge's, a spectator's, or the phone that films the bout, which joins as a spectator's does. */
-private enum class Joining(val title: String, val verb: String) { JUDGE("Judge a bout", "Judge"), FOLLOW("Follow a bout", "Follow"), FILM("Film a bout", "Film") }
+private enum class Joining(val title: String, val verb: String) { JUDGE(JUDGE_A_BOUT, "Judge"), FOLLOW("Follow a bout", "Follow"), FILM("Film a bout", "Film") }
 
 /** The permissions Film a bout asks for after those of Follow a bout, each as its refusal names it: storage only on Android 8 and 9, where the Movies folder needs it. */
 private val filmingPermissions = listOfNotNull(
@@ -1098,8 +1106,8 @@ private fun FindScoreboard(judges: JudgeLink, joining: Joining, myName: String, 
             }
             nearby.forEach { scoreboard ->
                 val why = when {
-                    !scoreboard.sameRelease -> "Different release"
-                    scoreboard.full && !following -> "Full: four judges"
+                    !scoreboard.sameRelease -> DIFFERENT_RELEASE_TEXT
+                    scoreboard.full && !following -> JUDGES_FULL_LINE
                     else -> null
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

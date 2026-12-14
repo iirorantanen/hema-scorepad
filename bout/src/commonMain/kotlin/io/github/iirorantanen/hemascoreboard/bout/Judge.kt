@@ -107,6 +107,71 @@ fun waitingCode(text: String): Int? {
 /** What the scoreboard sends a waiting judge's device it lets go because every number is held. */
 const val JUDGES_FULL_TEXT = "$JUDGE_LINK_VERSION full"
 
+/**
+ * What a scoreboard with Judges or Spectators on tells a judge's or spectator's device before it joins: in its scan
+ * response, and in a characteristic a browser reads, which cannot read a scan response. The link version, the count of
+ * judges holding a place, gone ones included, the number, which the device shows the scoreboard by, and which of Judges
+ * and Spectators is on.
+ */
+data class Advertised(val version: Int, val judges: Int, val number: Int, val judgesOn: Boolean, val spectatorsOn: Boolean)
+
+// The bits of the roles byte.
+private const val JUDGES_BIT = 1
+private const val SPECTATORS_BIT = 2
+
+/** The five bytes of [Advertised], as this release writes them: the version first, as every release keeps it. */
+fun advertisedBytes(judges: Int, number: Int, judgesOn: Boolean, spectatorsOn: Boolean): ByteArray =
+    byteArrayOf(JUDGE_LINK_VERSION.toByte(), judges.toByte(), (number shr 8).toByte(), number.toByte(), ((if (judgesOn) JUDGES_BIT else 0) or (if (spectatorsOn) SPECTATORS_BIT else 0)).toByte())
+
+/** The scoreboard [bytes] tell of, read as this release writes them, or null when they are too short to hold its number. A missing roles byte has neither on. */
+fun readAdvertised(bytes: ByteArray): Advertised? {
+    if (bytes.size < 4) return null
+    val roles = bytes.getOrNull(4)?.toInt() ?: 0
+    return Advertised(bytes[0].toInt(), bytes[1].toInt() and 0xff, (bytes[2].toInt() and 0xff shl 8) or (bytes[3].toInt() and 0xff), roles and JUDGES_BIT != 0, roles and SPECTATORS_BIT != 0)
+}
+
+/** The line a scoreboard of another link version shows by, on a judge's or spectator's device. */
+const val DIFFERENT_RELEASE_TEXT = "Different release"
+
+/** The line a judge's device shows once the scoreboard has every number held. */
+const val JUDGES_FULL_LINE = "Full: four judges"
+
+/**
+ * Why a judge's device that reads [bytes] after connecting cannot join that scoreboard, as the line it shows, or null
+ * when it can. A scoreboard with every number held can still hold this judge's place when the judge is [rejoining].
+ */
+fun judgeProblem(bytes: ByteArray, rejoining: Boolean): String? {
+    val scoreboard = readAdvertised(bytes)
+    return when {
+        scoreboard == null || scoreboard.version != JUDGE_LINK_VERSION -> DIFFERENT_RELEASE_TEXT
+        !scoreboard.judgesOn -> "Scoreboard ${scoreboard.number} has Judges off"
+        !rejoining && scoreboard.judges >= MAX_JUDGES -> JUDGES_FULL_LINE
+        else -> null
+    }
+}
+
+/** The line of the scoreboard a judge's device joined: [away], why it does not follow the scoreboard, or the code it waits under, or the scoreboard and its referee's name. */
+fun joinedText(number: Int, away: String?, code: Int?, refereeName: String?): String =
+    away ?: code?.let { "Waiting for the referee · Code $it" } ?: ("Judging scoreboard $number" + refereeName?.let { ", refereed by $it" }.orEmpty())
+
+/** The line while Join again looks for the scoreboard of [number]. */
+fun lookingText(number: Int): String = "Looking for scoreboard $number"
+
+/** The line once Join again has not found the scoreboard of [number]. */
+fun notFoundText(number: Int): String = "Scoreboard $number not found"
+
+/** The control in the settings that finds a scoreboard to judge, and its screen reader name. */
+const val JUDGE_A_BOUT = "Judge a bout"
+const val JUDGE_A_BOUT_NAME = "Find a scoreboard to judge"
+
+const val JOIN_AGAIN = "Join again"
+
+/** The screen reader name of Join again. */
+fun joinAgainName(number: Int): String = "Join scoreboard $number again"
+
+/** The screen reader name of Leave. */
+const val LEAVE_NAME = "Leave the scoreboard and return to this device's bout"
+
 /** The words of the first line of [judgeText], the version first. */
 private const val JUDGE_WORDS = 13
 

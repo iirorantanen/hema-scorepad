@@ -26,7 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascoreboard.bout.JudgeList
@@ -34,11 +36,15 @@ import io.github.iirorantanen.hemascoreboard.bout.MAX_JUDGES
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.WaitingJudge
+import io.github.iirorantanen.hemascoreboard.bout.advertisedBytes
 import io.github.iirorantanen.hemascoreboard.bout.callText
 import io.github.iirorantanen.hemascoreboard.bout.connected
 import io.github.iirorantanen.hemascoreboard.bout.joinText
 import io.github.iirorantanen.hemascoreboard.bout.judgeText
 import io.github.iirorantanen.hemascoreboard.bout.judgedBout
+import io.github.iirorantanen.hemascoreboard.bout.lookingText
+import io.github.iirorantanen.hemascoreboard.bout.notFoundText
+import io.github.iirorantanen.hemascoreboard.bout.readAdvertised
 import io.github.iirorantanen.hemascoreboard.bout.readJoin
 import io.github.iirorantanen.hemascoreboard.bout.refereeName
 import io.github.iirorantanen.hemascoreboard.bout.waitingCode
@@ -61,12 +67,11 @@ private val JUDGE = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d49")
 /** What a spectator's device writes, the link version, before it subscribes to [BOUT]: it then follows with no place and no call. */
 private val SPECTATOR = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4a")
 
+/** What the scoreboard advertises, as [advertisedBytes] writes it, for any device to read: a browser cannot read a scan response. */
+private val ADVERTISED = UUID.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4b")
+
 /** The descriptor a client writes to receive notifications, Bluetooth's own. */
 private val NOTIFICATIONS = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
-
-// The bits of the advertisement's roles byte: which of Judges and Spectators is on.
-private const val JUDGES_BIT = 1
-private const val SPECTATORS_BIT = 2
 
 const val CANNOT_HOST = "This phone cannot host judges"
 const val CANNOT_HOST_SPECTATORS = "This phone cannot host spectators"
@@ -112,7 +117,7 @@ data class Judging(
  * The Bluetooth LE link between a referee's scoreboard and up to [MAX_JUDGES] judges' devices (ADR 0011), and the
  * spectators' devices beside them (ADR 0036). Hosting: a GATT server whose one characteristic holds the bout and another
  * takes each judge's call, and advertising with the link version, the count of judges holding a place, the scoreboard's
- * number and which of Judges and Spectators is on. Judging and following: scanning, and a GATT client that follows the bout. Nothing is stored, and nothing reconnects by itself.
+ * number and which of Judges and Spectators is on, which a third characteristic also holds for a browser to read (ADR 0039). Judging and following: scanning, and a GATT client that follows the bout. Nothing is stored, and nothing reconnects by itself.
  * Every Bluetooth callback comes back to the main thread before it changes anything.
  */
 // The screen asks for the permissions of each role before starting it, and a refusal starts none.
@@ -176,6 +181,9 @@ class JudgeLink(private val context: Context) {
     private var server: BluetoothGattServer? = null
     private var characteristic: BluetoothGattCharacteristic? = null
 
+    /** What [advertise] last advertised, which a read of [ADVERTISED] answers with. */
+    private var advertised = ByteArray(0)
+
     /** The bout as a spectator's device is sent it, and as a judge's is, with the referee's My name. */
     private var text = ByteArray(0)
     private var textForJudges = ByteArray(0)
@@ -237,6 +245,7 @@ class JudgeLink(private val context: Context) {
         val call = BluetoothGattCharacteristic(CALL, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE)
         val judge = BluetoothGattCharacteristic(JUDGE, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE)
         val spectator = BluetoothGattCharacteristic(SPECTATOR, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE)
+        val advertised = BluetoothGattCharacteristic(ADVERTISED, BluetoothGattCharacteristic.PROPERTY_READ, BluetoothGattCharacteristic.PERMISSION_READ)
         server = bluetooth.openGattServer(context, serverCallback)?.apply {
             addService(
                 BluetoothGattService(SERVICE.uuid, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
@@ -244,6 +253,7 @@ class JudgeLink(private val context: Context) {
                     addCharacteristic(call)
                     addCharacteristic(judge)
                     addCharacteristic(spectator)
+                    addCharacteristic(advertised)
                 },
             )
         }
@@ -353,19 +363,20 @@ class JudgeLink(private val context: Context) {
 
     /**
      * Advertises the link version, the count of judges holding a place, gone ones included, the number, which a judge's or
-     * spectator's device lists the scoreboard by, and which of Judges and Spectators is on.
+     * spectator's device lists the scoreboard by, and which of Judges and Spectators is on. A read of [ADVERTISED] answers
+     * the same from then on.
      */
     private fun advertise() {
-        val advertiser = bluetooth?.adapter?.bluetoothLeAdvertiser ?: return
         val number = number ?: return
         if (server == null) return
-        val roles = (if (judgesOn) JUDGES_BIT else 0) or (if (spectatorsOn) SPECTATORS_BIT else 0)
+        advertised = advertisedBytes(judges.places.size, number, judgesOn, spectatorsOn)
+        val advertiser = bluetooth?.adapter?.bluetoothLeAdvertiser ?: return
         advertiser.stopAdvertising(advertising)
         advertiser.startAdvertising(
             AdvertiseSettings.Builder().setConnectable(true).setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY).build(),
             AdvertiseData.Builder().addServiceUuid(SERVICE).build(),
             // In the scan response: with the service's 128-bit UUID the advertisement has no room left for it.
-            AdvertiseData.Builder().addServiceData(SERVICE, byteArrayOf(JUDGE_LINK_VERSION.toByte(), judges.places.size.toByte(), (number shr 8).toByte(), number.toByte(), roles.toByte())).build(),
+            AdvertiseData.Builder().addServiceData(SERVICE, advertised).build(),
             advertising,
         )
     }
@@ -426,8 +437,9 @@ class JudgeLink(private val context: Context) {
         }
 
         override fun onCharacteristicReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic) {
-            // A device the referee has not accepted, and no spectator, reads no bout.
-            val value = boutFor(device) ?: ByteArray(0)
+            // What the scoreboard advertises reads the same for every device. A device the referee has not accepted, and no
+            // spectator, reads no bout.
+            val value = if (characteristic.uuid == ADVERTISED) advertised else boutFor(device) ?: ByteArray(0)
             server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value.copyOfRange(offset.coerceAtMost(value.size), value.size))
         }
 
@@ -527,18 +539,17 @@ class JudgeLink(private val context: Context) {
 
     private val scanning = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
-            val data = result.scanRecord?.getServiceData(SERVICE)?.takeIf { it.size >= 4 } ?: return
+            val data = readAdvertised(result.scanRecord?.getServiceData(SERVICE) ?: return) ?: return
             // The version comes first in every release; the rest is read as this release writes it.
-            val sameRelease = data[0].toInt() == JUDGE_LINK_VERSION
+            val sameRelease = data.version == JUDGE_LINK_VERSION
             // A scoreboard of another release shows in both lists, as Different release.
-            val roles = if (sameRelease) data.getOrNull(4)?.toInt() ?: 0 else JUDGES_BIT or SPECTATORS_BIT
             val found = NearbyScoreboard(
                 result.device,
-                number = (data[2].toInt() and 0xff shl 8) or (data[3].toInt() and 0xff),
-                full = data[1] >= MAX_JUDGES,
+                number = data.number,
+                full = data.judges >= MAX_JUDGES,
                 sameRelease = sameRelease,
-                judges = roles and JUDGES_BIT != 0,
-                spectators = roles and SPECTATORS_BIT != 0,
+                judges = !sameRelease || data.judgesOn,
+                spectators = !sameRelease || data.spectatorsOn,
             )
             main.post {
                 nearby = nearby + (result.device.address to found)
@@ -547,7 +558,7 @@ class JudgeLink(private val context: Context) {
                 // Join again looks on while the scoreboard of that number has the role off.
                 if (found.sameRelease && !(if (judging.spectating) found.spectators else found.judges)) return@post
                 stopLooking()
-                if (found.sameRelease) follow(found) else this@JudgeLink.judging = judging.copy(away = "Different release")
+                if (found.sameRelease) follow(found) else this@JudgeLink.judging = judging.copy(away = DIFFERENT_RELEASE_TEXT)
             }
         }
     }
@@ -576,7 +587,7 @@ class JudgeLink(private val context: Context) {
 
     private val notFound = Runnable {
         stopLooking()
-        judging = judging?.let { it.copy(away = "Scoreboard ${it.number} not found") }
+        judging = judging?.let { it.copy(away = notFoundText(it.number)) }
     }
 
     private fun stopLooking() {
@@ -592,7 +603,7 @@ class JudgeLink(private val context: Context) {
     fun joinAgain() {
         val judging = judging ?: return
         drop()
-        this.judging = judging.copy(away = "Looking for scoreboard ${judging.number}", hits = emptyMap(), sent = false)
+        this.judging = judging.copy(away = lookingText(judging.number), hits = emptyMap(), sent = false)
         full = false
         rejoining = true
         scan()
@@ -648,7 +659,7 @@ class JudgeLink(private val context: Context) {
     private fun drop(why: String? = null) {
         gatt?.close()
         gatt = null
-        judging = judging?.let { it.copy(away = why ?: if (full && subscribed && it.disconnected) "Full: four judges" else "Disconnected", code = null, refereeName = null) }
+        judging = judging?.let { it.copy(away = why ?: if (full && subscribed && it.disconnected) JUDGES_FULL_LINE else "Disconnected", code = null, refereeName = null) }
         full = false
     }
 
@@ -736,7 +747,7 @@ class JudgeLink(private val context: Context) {
             // An empty bout is the scoreboard letting this device go: Judges or Spectators off, Remove or Refuse. A waiting judge let go
             // because every number is held finds the scoreboard full.
             if (value.isEmpty() || text == JUDGES_FULL_TEXT) {
-                main.post { if (gatt == this@JudgeLink.gatt) drop("Full: four judges".takeIf { value.isNotEmpty() }) }
+                main.post { if (gatt == this@JudgeLink.gatt) drop(JUDGES_FULL_LINE.takeIf { value.isNotEmpty() }) }
                 return
             }
             // Waiting for the referee: no bout shows until the referee accepts.

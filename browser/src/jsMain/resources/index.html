@@ -50,6 +50,12 @@
   <p id="exchange-count" hidden></p>
   <!-- The bout on deck, while a pool or elimination bout is on the scoreboard and one follows it. Screen.kt writes it. -->
   <p id="on-deck" hidden></p>
+  <!-- While this page judges a scoreboard: which one, or why the page does not follow it, then Join again and Leave. Screen.kt writes them. -->
+  <div id="joined" hidden>
+    <p id="joined-text" aria-live="polite"></p>
+    <button id="join-again" hidden></button>
+    <button id="leave">Leave</button>
+  </div>
   <!-- A screen reader says what Screen.kt writes here. It reads the accessible name of the bout timer only on focus. -->
   <p id="announcement" aria-live="polite"></p>
   <div id="controls">
@@ -162,6 +168,11 @@
       <div class="full">
         <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
         <label class="switch">Warnings<input type="checkbox" role="switch" id="warnings-switch"></label>
+        <!-- Where the browser has Web Bluetooth: opens the browser's chooser of scoreboards to judge. -->
+        <div id="judge-a-bout-row" hidden>
+          <div><button id="judge-a-bout"></button></div>
+          <p id="judge-a-bout-problem" class="note" role="status"></p>
+        </div>
         <!-- Results and the pool open over the settings, as the licences do. -->
         <div><button id="results">Results</button></div>
         <div><button id="pool">Pool</button></div>
