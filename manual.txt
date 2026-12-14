@@ -85,6 +85,8 @@ New ruleset, below the ruleset choice, opens the ruleset editor with a copy of t
 - What each warning costs, and a warning limit, in the bout or across a pool's bouts, at which a fencer loses the bout or is disqualified.
 - The bout length, when the last exchange is called, the point cap, and whether scores go below 0, and if so, "A fencer loses at": a score from −1 to −9 that ends the bout when a fencer reaches it.
 
+Under an exchange limit, a line below the bout timer's reading, or in its place with the bout timer off, shows the exchanges so far against the limit, such as "Exchanges 3 of 8".
+
 Save stores the ruleset and chooses it. Edit, beside New ruleset while a custom ruleset is chosen, opens it again, and Delete in the editor deletes it. A change applies from the next new bout.
 
 Share, beside Edit, sends the chosen custom ruleset to another device as text. On that device, Add shared ruleset takes the pasted text and adds the ruleset.
