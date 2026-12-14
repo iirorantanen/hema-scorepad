@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.w3c.dom.Element
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -15,6 +16,11 @@ kotlin {
         compilerOptions { jvmTarget = JvmTarget.JVM_11 }
     }
     js { nodejs() } // the bout tests run in Node.js
+
+    // Kotlin 2.5 compiles the else of an exhaustive when, which no test can run, in a form that Kover 0.9.11 counts as a
+    // branch not run (https://github.com/Kotlin/kotlinx-kover/issues/845), and boutCoverage then fails on every such when.
+    // shortcut: language version 2.4 keeps every Kotlin 2.5 language feature out of this module, remove it with the Kover release that fixes the issue.
+    compilerOptions { languageVersion = KotlinVersion.KOTLIN_2_4 }
 
     sourceSets {
         commonTest.dependencies { implementation(kotlin("test")) }
