@@ -1,5 +1,6 @@
 package io.github.iirorantanen.hemascoreboard
 
+import android.os.SystemClock
 import android.os.Vibrator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -144,9 +145,24 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         judges.onCall = { judge, text -> handle(RefereeAction.SendCall(judge, text)) }
     }
 
+    /** The time left of the injury break, or null while none runs, as Compose state. */
+    var injuryBreak by mutableStateOf(scoreboard.injuryBreak)
+        private set
+
+    fun startInjuryBreak() {
+        scoreboard.startInjuryBreak()
+        injuryBreak = scoreboard.injuryBreak
+    }
+
+    fun endInjuryBreak() {
+        scoreboard.endInjuryBreak()
+        injuryBreak = null
+        if (!bout.timerRunning) stopFrames()
+    }
+
     fun handle(action: RefereeAction) {
         bout = scoreboard.handle(action)
-        if (!bout.timerRunning) stopFrames()
+        if (!bout.timerRunning && injuryBreak == null) stopFrames()
         if (action == RefereeAction.NewBout) results = scoreboard.results
         drawPools()
     }
@@ -246,16 +262,33 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         drawPools()
         judges.leaveForeground()
         stopFrames()
+        if (injuryBreak != null) awayFrom = SystemClock.elapsedRealtimeNanos()
     }
 
-    // The time of the bout timer's last frame, kept here so that the time a rotation takes to recreate the activity
-    // is counted. Null while the bout timer does not run, so a paused stretch is never counted.
+    // When the scoreboard left the foreground during an injury break, or null. On the clock that counts deep sleep too,
+    // since frames stop while away and the hurt fencer's time passes.
+    private var awayFrom: Long? = null
+
+    /** The scoreboard is in front again: the time away counts for an injury break, which may run out now. */
+    fun returnToForeground() {
+        awayFrom?.let {
+            bout = scoreboard.elapse((SystemClock.elapsedRealtimeNanos() - it).nanoseconds)
+            injuryBreak = scoreboard.injuryBreak
+        }
+        awayFrom = null
+    }
+
+    // The time of the last frame of the bout timer or the injury break, kept here so that the time a rotation takes to
+    // recreate the activity is counted. Null while neither runs, so a paused stretch is never counted.
     private var lastFrame: Long? = null
 
-    /** Tells the Scoreboard how long has passed since the last frame the bout timer ran in. Frame times come from a monotonic clock. */
+    /** Tells the Scoreboard how long has passed since the last frame the bout timer or the injury break ran in. Frame times come from a monotonic clock. */
     fun frame(nanos: Long) {
-        lastFrame?.let { bout = scoreboard.elapse((nanos - it).nanoseconds) }
-        lastFrame = nanos.takeIf { bout.timerRunning }
+        lastFrame?.let {
+            bout = scoreboard.elapse((nanos - it).nanoseconds)
+            injuryBreak = scoreboard.injuryBreak
+        }
+        lastFrame = nanos.takeIf { bout.timerRunning || injuryBreak != null }
     }
 
     fun stopFrames() {

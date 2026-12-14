@@ -19,11 +19,11 @@ private fun flashStarts(signals: List<Signal>): List<Duration> {
 
 class SignalTest {
     @Test
-    fun `a Red point is one pulse, a Blue point two, a deduction three, the last exchange one, the end of the bout three and a double two`() {
+    fun `a Red point is one pulse, a Blue point two, a deduction three, the last exchange one, the end of the bout three, a double two and the end of the injury break two`() {
         val pulses = Signal.entries.associateWith { (it.rhythm.size + 1) / 2 }
 
         assertEquals(
-            mapOf(Signal.RED_POINT to 1, Signal.BLUE_POINT to 2, Signal.DEDUCTION to 3, Signal.LAST_EXCHANGE to 1, Signal.END_OF_BOUT to 3, Signal.DOUBLE to 2),
+            mapOf(Signal.RED_POINT to 1, Signal.BLUE_POINT to 2, Signal.DEDUCTION to 3, Signal.LAST_EXCHANGE to 1, Signal.END_OF_BOUT to 3, Signal.DOUBLE to 2, Signal.END_OF_INJURY_BREAK to 2),
             pulses,
         )
     }
@@ -40,16 +40,16 @@ class SignalTest {
         val flashes = Signal.entries.associateWith { it.flashedPulses }
 
         assertEquals(
-            mapOf(Signal.RED_POINT to 1, Signal.BLUE_POINT to 1, Signal.DEDUCTION to 3, Signal.LAST_EXCHANGE to 1, Signal.END_OF_BOUT to 3, Signal.DOUBLE to 2),
+            mapOf(Signal.RED_POINT to 1, Signal.BLUE_POINT to 1, Signal.DEDUCTION to 3, Signal.LAST_EXCHANGE to 1, Signal.END_OF_BOUT to 3, Signal.DOUBLE to 2, Signal.END_OF_INJURY_BREAK to 2),
             flashes,
         )
     }
 
     @Test
-    fun `only the last exchange and the end of the bout carry a sound`() {
+    fun `only the last exchange, the end of the bout and the end of the injury break carry a sound`() {
         val sounded = Signal.entries.filter { it.sounded }
 
-        assertEquals(listOf(Signal.LAST_EXCHANGE, Signal.END_OF_BOUT), sounded)
+        assertEquals(listOf(Signal.LAST_EXCHANGE, Signal.END_OF_BOUT, Signal.END_OF_INJURY_BREAK), sounded)
     }
 
     @Test

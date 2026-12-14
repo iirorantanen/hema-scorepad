@@ -2,6 +2,7 @@ package io.github.iirorantanen.hemascoreboard.bout
 
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Where a device keeps the bout, and the settings with it, between launches, and the results, the pool or tournament and
@@ -29,6 +30,21 @@ interface BoutStore {
 
     fun writeTableOrders(text: String)
 }
+
+/** The length of an injury break ([Scoreboard.injuryBreak]). */
+val INJURY_BREAK_LENGTH = 5.minutes
+
+/** Whether an injury break can be started ([Scoreboard.startInjuryBreak]): while the bout timer is not running. */
+val BoutState.injuryBreakCanBeStarted: Boolean get() = !timerRunning
+
+/** The injury break's control in the point log and the title of its dialog. */
+const val INJURY_BREAK_TITLE = "Injury break"
+const val START_INJURY_BREAK_NAME = "Start an injury break"
+const val END_INJURY_BREAK_LABEL = "End break"
+const val END_INJURY_BREAK_NAME = "End the injury break"
+
+/** What a screen reader hears when an injury break runs out. */
+const val INJURY_BREAK_OVER = "Injury break over"
 
 /** The bout Next bout opens ([Scoreboard.nextBoutAt]): a bout of a pool, or of the elimination. */
 sealed interface NextBoutAt {
@@ -738,16 +754,47 @@ class Scoreboard(
 
     fun deleteAllResults() = store.writeResults("")
 
-    /** Time has passed. The Scoreboard never reads a clock; the caller says how much. */
-    fun elapse(elapsed: Duration): BoutState = bout.elapse(elapsed).let { update ->
+    /**
+     * The time left of the injury break, or null while none runs. Kept apart from the bout and never stored, so it changes
+     * nothing in the bout, and a next launch has none.
+     */
+    var injuryBreak: Duration? = null
+        private set
+
+    /** Starts an injury break of [INJURY_BREAK_LENGTH], while [BoutState.injuryBreakCanBeStarted] and none runs. */
+    fun startInjuryBreak() {
+        if (bout.injuryBreakCanBeStarted && injuryBreak == null) injuryBreak = INJURY_BREAK_LENGTH
+    }
+
+    /** Ends the injury break early, with no signal and no announcement. */
+    fun endInjuryBreak() {
+        injuryBreak = null
+    }
+
+    /**
+     * Time has passed. The Scoreboard never reads a clock; the caller says how much, also of the time out of the foreground
+     * while an injury break runs. A break that runs out gives the end-of-injury-break signal and says [INJURY_BREAK_OVER].
+     */
+    fun elapse(elapsed: Duration): BoutState {
+        injuryBreak?.let { left ->
+            injuryBreak = (left - elapsed).takeIf { it > Duration.ZERO }
+            if (injuryBreak == null) {
+                giveSignal(Signal.END_OF_INJURY_BREAK)
+                announce(INJURY_BREAK_OVER)
+            }
+        }
+        val update = bout.elapse(elapsed)
         // A running bout timer changes the bout every frame. Saving it once a second is enough:
         // a scoreboard that dies without leaving the foreground brings the bout back at most a second behind.
         val countingWithinASecond = update.state.timerRunning &&
             update.state.timeRemaining.secondsUp == bout.timeRemaining.secondsUp
-        keep(update, save = !countingWithinASecond)
+        return keep(update, save = !countingWithinASecond)
     }
 
-    /** The scoreboard is no longer in front of the referee: the bout timer pauses, so the time away is not counted. */
+    /**
+     * The scoreboard is no longer in front of the referee: the bout timer pauses, so the time away is not counted. An injury
+     * break runs on: the hurt fencer's time passes.
+     */
     fun leaveForeground(): BoutState = if (bout.timerRunning) handle(RefereeAction.ToggleTimer) else bout
 
     private fun keep(update: BoutUpdate, save: Boolean = true): BoutState {

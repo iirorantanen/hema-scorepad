@@ -70,6 +70,8 @@
       <button id="deduct-red" aria-label="Deduct a point from Red">Deduct from Red</button>
       <button id="deduct-blue" aria-label="Deduct a point from Blue">Deduct from Blue</button>
     </div>
+    <!-- Unavailable while the bout timer runs. Screen.kt writes its label and name. -->
+    <button id="start-injury-break"></button>
     <!-- Where the browser has no share sheet, Share copies the point log and Screen.kt says so here. Never hidden, so a
          screen reader announces the text. -->
     <p id="point-log-copied" class="note" role="status"></p>
@@ -78,6 +80,14 @@
       <button type="button" id="share-point-log" aria-label="Share the point log as text">Share</button>
       <button aria-label="Close the point log">Close</button>
     </form>
+  </div>
+</dialog>
+<!-- The injury break: its countdown, which Screen.kt writes each frame, and End break. A tap outside and Escape leave it open. -->
+<dialog id="injury-break" aria-labelledby="injury-break-title">
+  <div>
+    <h1 id="injury-break-title"></h1>
+    <p id="injury-break-left"></p>
+    <button id="end-injury-break"></button>
   </div>
 </dialog>
 <dialog id="new-bout-confirmation" aria-labelledby="new-bout-title">
