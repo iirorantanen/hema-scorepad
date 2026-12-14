@@ -17,6 +17,7 @@ class NearbyScoreboardTest {
     fun `a short value or another link version is a different release`() {
         assertEquals(DIFFERENT_RELEASE_TEXT, judgeProblem(byteArrayOf(), rejoining = false))
         assertEquals(DIFFERENT_RELEASE_TEXT, judgeProblem(byteArrayOf(JUDGE_LINK_VERSION.toByte(), 0, 18), rejoining = false))
+        assertEquals(DIFFERENT_RELEASE_TEXT, judgeProblem(advertisedBytes(1, 4821, judgesOn = true, spectatorsOn = true).copyOf(4), rejoining = false))
         val other = advertisedBytes(judges = 0, number = 4821, judgesOn = true, spectatorsOn = true).also { it[0] = (JUDGE_LINK_VERSION + 1).toByte() }
         assertEquals(DIFFERENT_RELEASE_TEXT, judgeProblem(other, rejoining = true))
     }
