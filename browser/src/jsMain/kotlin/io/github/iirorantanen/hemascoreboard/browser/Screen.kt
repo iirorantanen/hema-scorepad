@@ -162,6 +162,7 @@ import io.github.iirorantanen.hemascoreboard.bout.endPoolText
 import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
+import io.github.iirorantanen.hemascoreboard.bout.exchangeCountText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.fencerFor
@@ -527,6 +528,8 @@ fun showScreen(scoreboard: Scoreboard) {
     element("confirm-exchange").onclick = { handle(RefereeAction.ConfirmExchange) }
     element("double").onclick = { handle(RefereeAction.RecordDouble) }
     element("timer").onclick = { handle(RefereeAction.ToggleTimer) }
+    // Part of the bout timer's tap target for a pointer; the keyboard and a screen reader start it from the bout timer.
+    element("exchange-count").onclick = { if (scoreboard.bout.settings.timerOn) element("timer").click() }
     listOf("timer-down" to false, "timer-up" to true).forEach { (id, add) ->
         element(id).onclick = {
             handle(RefereeAction.CorrectTimer(add))
@@ -808,6 +811,11 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard) {
         }
     }
     drawTimer(bout)
+    element("exchange-count").apply {
+        hidden = bout.exchangeCountText == null
+        textContent = bout.exchangeCountText.orEmpty()
+        classList.toggle("toggles-timer", bout.settings.timerOn)
+    }
     val onDeck = scoreboard.onDeckText()
     element("on-deck").apply {
         hidden = onDeck == null

@@ -289,6 +289,7 @@ import io.github.iirorantanen.hemascoreboard.bout.endPoolText
 import io.github.iirorantanen.hemascoreboard.bout.enteringHits
 import io.github.iirorantanen.hemascoreboard.bout.enteringPoints
 import io.github.iirorantanen.hemascoreboard.bout.entryText
+import io.github.iirorantanen.hemascoreboard.bout.exchangeCountText
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascoreboard.bout.exchangeLimitText
 import io.github.iirorantanen.hemascoreboard.bout.fencerNameFieldName
@@ -561,7 +562,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
             )
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
-        if (bout.settings.timerOn) Timer(bout, onAction)
+        if (bout.settings.timerOn) Timer(bout, onAction) else bout.exchangeCountText?.let { ExchangeCount(it, Modifier.padding(8.dp)) }
         // One line, so a long one is cut rather than taking height from the halves.
         if (judging == null) {
             pool.onDeckText?.let {
@@ -2496,7 +2497,21 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
                 }
             }
         }
+        bout.exchangeCountText?.let { ExchangeCount(it) }
     }
+}
+
+/**
+ * "Exchanges 3 of 8" under an exchange limit: read on focus only, as each exchange is already announced with the score.
+ * A node of its own, so the bout timer's name does not hide it and the paused reading's live region does not say it.
+ */
+@Composable
+private fun ExchangeCount(text: String, modifier: Modifier = Modifier) {
+    BasicText(
+        text,
+        modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).semantics(mergeDescendants = true) {},
+        style = dialogText.copy(textAlign = TextAlign.Center),
+    )
 }
 
 /** A tap starts and pauses the bout timer. Once the bout has ended at the point cap a paused bout timer offers no start, and is announced as unavailable. */

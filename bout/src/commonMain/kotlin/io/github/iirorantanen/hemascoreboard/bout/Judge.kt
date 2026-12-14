@@ -108,19 +108,19 @@ fun waitingCode(text: String): Int? {
 const val JUDGES_FULL_TEXT = "$JUDGE_LINK_VERSION full"
 
 /** The words of the first line of [judgeText], the version first. */
-private const val JUDGE_WORDS = 12
+private const val JUDGE_WORDS = 13
 
 /**
  * The bout as the referee's device sends it to a judge's: the score, the counts of doubles and warnings, the bout timer
- * reading in whole seconds, "Last exchange", the side arrangement, the count of exchanges ended and whether the bout has
- * ended, which the counts alone do not tell, as at the exchange limit, then a line for each fencer's name, Red first,
+ * reading in whole seconds, "Last exchange", the side arrangement, the count of exchanges ended, whether the bout has
+ * ended, which the counts alone do not tell, as at the exchange limit, and the count of exchanges standing in the point log, 0 with the exchange limit off, so the word stays as short as the limit, then a line for each fencer's name, Red first,
  * empty for no name, then a line for [refereeName], the referee's My name, which only a judge is sent, then the settings.
  * Without the hits not confirmed, the calls, the point log's entries and the custom rulesets. The reading is rounded up as
  * [reading] rounds it, so the text changes once a second while the bout timer runs, not at every frame.
  */
 // Seconds, and 1 or 0 for each yes or no, so the longest names of every kind still fit in one notification.
 fun BoutState.judgeText(refereeName: String = ""): String = "$JUDGE_LINK_VERSION ${timeRemaining.secondsUp} ${timerRunning.bit} ${inLastExchange.bit} ${sidesSwapped.bit} " +
-    "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange ${(!hitsCanBeEntered).bit}\n" +
+    "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange ${(!hitsCanBeEntered).bit} ${if (settings.ruleset.exchangeLimitOn) exchangesStanding else 0}\n" +
     // The settings last, as a text cut short inside a name would still read as a bout.
     Fencer.entries.joinToString("") { names[it].orEmpty() + "\n" } + refereeName + "\n" + settings.toText()
 
@@ -155,6 +155,7 @@ fun judgedBout(text: String): BoutState? = readOrNull {
         sidesSwapped = readBit(words[4]),
         exchange = words[10].toInt(),
         endedForJudge = readBit(words[11]),
+        exchangesForJudge = words[12].toInt(),
     )
 }
 

@@ -29,6 +29,10 @@ const val TIMER_UP_NAME = "Add 5 seconds to the bout timer"
 /** The bout timer as a screen reader names it, with its reading: "Bout timer 2:59". */
 val BoutState.timerName: String get() = "Bout timer ${reading(timeRemaining)}"
 
+/** The line below the bout timer's reading under an exchange limit, "Exchanges 3 of 8", or null where the limit is off. */
+val BoutState.exchangeCountText: String? get() =
+    if (settings.ruleset.exchangeLimitOn) "Exchanges $exchangesStanding of ${settings.ruleset.exchangeLimit}" else null
+
 /** The question before New bout clears the bout. */
 val NEW_BOUT_QUESTION = QuestionText(
     "Start a new bout?",

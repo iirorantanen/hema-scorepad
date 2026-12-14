@@ -177,6 +177,9 @@ button {
 .timer-step { margin: 4px; border: 1px solid var(--disabled); font-size: 1.125rem; }
 .timer-step:disabled { color: var(--disabled); }
 #last-exchange { color: var(--last-exchange); font-size: 1.5rem; }
+/* Directly below the reading, with no dead strip: the bout timer's padding is the gap. */
+#exchange-count { margin: 0; padding: 0 16px 8px; text-align: center; }
+#exchange-count.toggles-timer { cursor: pointer; }
 /* One line, so a long one is cut rather than taking height from the halves. */
 #on-deck { margin: 0; padding: 0 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* On the page for a screen reader only. */
