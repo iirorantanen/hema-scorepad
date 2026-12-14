@@ -1,0 +1,308 @@
+package io.github.iirorantanen.hemascoreboard.browser
+
+import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_LINE
+import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.MAX_JUDGES
+import io.github.iirorantanen.hemascoreboard.bout.joinText
+import io.github.iirorantanen.hemascoreboard.bout.judgeProblem
+import io.github.iirorantanen.hemascoreboard.bout.judgedBout
+import io.github.iirorantanen.hemascoreboard.bout.lookingText
+import io.github.iirorantanen.hemascoreboard.bout.notFoundText
+import io.github.iirorantanen.hemascoreboard.bout.readAdvertised
+import io.github.iirorantanen.hemascoreboard.bout.refereeName
+import io.github.iirorantanen.hemascoreboard.bout.waitingCode
+import kotlinx.browser.window
+import org.khronos.webgl.DataView
+import org.khronos.webgl.Int8Array
+import org.w3c.dom.events.Event
+import org.w3c.dom.events.EventTarget
+import kotlin.js.Promise
+import kotlin.js.json
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+// Web Bluetooth, as much of it as a judge's page uses. Chrome has it; Safari and Firefox do not.
+
+external interface Bluetooth {
+    fun getAvailability(): Promise<Boolean>
+
+    fun requestDevice(options: dynamic): Promise<BluetoothDevice>
+}
+
+abstract external class BluetoothDevice : EventTarget {
+    val gatt: BluetoothRemoteGATTServer
+}
+
+external interface BluetoothRemoteGATTServer {
+    fun connect(): Promise<BluetoothRemoteGATTServer>
+
+    fun disconnect()
+
+    fun getPrimaryService(service: String): Promise<BluetoothRemoteGATTService>
+}
+
+external interface BluetoothRemoteGATTService {
+    fun getCharacteristic(characteristic: String): Promise<BluetoothRemoteGATTCharacteristic>
+}
+
+abstract external class BluetoothRemoteGATTCharacteristic : EventTarget {
+    val value: DataView?
+
+    fun readValue(): Promise<DataView>
+
+    fun writeValueWithResponse(value: ByteArray): Promise<Unit>
+
+    fun startNotifications(): Promise<BluetoothRemoteGATTCharacteristic>
+}
+
+/** The browser's Web Bluetooth, or null in a browser without it: Judge a bout shows only with it. */
+val webBluetooth: Bluetooth? get() = window.navigator.asDynamic().bluetooth.unsafeCast<Bluetooth?>()
+
+// The scoreboard's service and characteristics, as the Android app's JudgeLink.kt has them.
+private const val SERVICE = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46"
+private const val BOUT = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d47"
+private const val JUDGE = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d49"
+private const val ADVERTISED = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4b"
+
+const val NO_BLUETOOTH = "Bluetooth is off or missing"
+
+private val DataView.bytes: ByteArray get() = Int8Array(buffer, byteOffset, byteLength).unsafeCast<ByteArray>()
+
+/** Calls [onDone] with what the promise gives, or [onFail] when it, or [onDone], fails. */
+private fun <T> Promise<T>.next(onFail: () -> Unit, onDone: (T) -> Unit) {
+    then(onDone).catch { onFail() }
+}
+
+/**
+ * The scoreboard this page judges (ADR 0039): the [device] chosen in the browser's chooser, its [number] once read, the
+ * identifier this page joins it with, held in memory only until Leave, the bout once one arrived, the judge's own side
+ * arrangement, the line that shows in place of "Judging scoreboard <number>" while the page does not follow it, and the
+ * [code] the scoreboard gave while the judge waits for the referee. The [refereeName] came with the bout, held in memory
+ * only, until the link drops. Once the scoreboard [took] this judge, Join again shows while the page does not follow it.
+ */
+data class Judging(
+    val device: BluetoothDevice,
+    val id: String,
+    val number: Int,
+    val took: Boolean = false,
+    val bout: BoutState? = null,
+    val refereeName: String? = null,
+    val sidesSwapped: Boolean? = null,
+    val away: String? = null,
+    val code: Int? = null,
+) {
+    /** The bout as the judge's display shows it, or null before the first arrived. */
+    val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped)
+}
+
+/**
+ * The Web Bluetooth link of a judge's page to a referee's scoreboard in the Android app (ADR 0039): the browser's chooser,
+ * then a GATT client that reads what the scoreboard advertises, joins it with no name and follows the bout. Nothing is
+ * stored, and nothing reconnects by itself. [onChange] follows each change of [judging] and [problem].
+ */
+class JudgeLink(private val onChange: () -> Unit) {
+    /** The scoreboard this page judges, or null for its own bout. */
+    var judging: Judging? = null
+        private set
+
+    /** The line under Judge a bout, or null for none. */
+    var problem: String? = null
+        private set
+
+    // Each connection counts up, so the answers of one dropped or left come to nothing.
+    private var attempt = 0
+
+    /** Whether a link is up or being made, which a drop then ends. */
+    private var linked = false
+
+    /** Whether Join again found the scoreboard with every number held, so that a link it drops before the bout arrives held no place for this judge. */
+    private var full = false
+
+    private var notFound = 0
+
+    /** Whether a read of the bout is on its way. */
+    private var reading = false
+
+    /** The device of the link being made or up. */
+    private var device: BluetoothDevice? = null
+
+    private fun change(judging: Judging?) {
+        this.judging = judging
+        onChange()
+    }
+
+    /** Opens the browser's chooser for a scoreboard, and joins the one picked. Closing it with no pick changes nothing. */
+    @OptIn(ExperimentalUuidApi::class)
+    fun choose() {
+        val bluetooth = webBluetooth ?: return
+        val noBluetooth = {
+            problem = NO_BLUETOOTH
+            onChange()
+        }
+        bluetooth.getAvailability().next(noBluetooth) { available ->
+            if (!available) return@next noBluetooth()
+            // The chooser closed with no pick rejects as cancelled; any other refusal is Chrome finding no Bluetooth to use.
+            bluetooth.requestDevice(json("filters" to arrayOf(json("services" to arrayOf(SERVICE))))).then({ device ->
+                problem = null
+                onChange()
+                // Only the device of the link being made or up: one left a moment ago can still report its drop.
+                device.addEventListener("gattserverdisconnected", { if (device == this.device) dropped() })
+                connect(device, Uuid.random().toString(), number = null)
+            }, { error -> if ("cancel" !in error.message.orEmpty()) noBluetooth() })
+        }
+    }
+
+    /**
+     * Connects to [device] and reads what it advertises. With [number] known this is Join again, which shows "Scoreboard
+     * <number> not found" when the device answers with another number, or cannot be reached. A scoreboard that takes the
+     * judge is joined with [id].
+     */
+    private fun connect(device: BluetoothDevice, id: String, number: Int?) {
+        val attempt = ++attempt
+        linked = true
+        // A device picked while another was still connecting: the other's link would stay up.
+        this.device?.takeIf { it != device }?.gatt?.disconnect()
+        this.device = device
+        val current = { attempt == this.attempt }
+        val failed = { if (current()) dropped() }
+        // Before the scoreboard said what it is, Join again has not found it.
+        val unreached = { if (current()) if (number == null) dropped() else end(device, id, number, notFoundText(number)) }
+        device.gatt.connect().next(unreached) { gatt ->
+            gatt.getPrimaryService(SERVICE).next(unreached) { service ->
+                service.getCharacteristic(ADVERTISED).then({ advertised ->
+                    advertised.readValue().next(unreached) { view ->
+                        if (!current()) return@next
+                        window.clearTimeout(notFound)
+                        val read = readAdvertised(view.bytes)
+                        val problem = judgeProblem(view.bytes, rejoining = number != null)
+                        when {
+                            number != null && read != null && read.number != number -> end(device, id, number, notFoundText(number))
+                            problem != null -> end(device, id, number ?: read?.number, problem)
+                            else -> {
+                                // Read, as judgeProblem finds no problem.
+                                val scoreboard = checkNotNull(read)
+                                // Joining again, the last bout shows until the scoreboard sends one.
+                                change(judging?.copy(number = scoreboard.number, took = true, away = null) ?: Judging(device, id, scoreboard.number, took = true))
+                                follow(service, id, current, failed, full = number != null && scoreboard.judges >= MAX_JUDGES)
+                            }
+                        }
+                    }
+                }, { error ->
+                    // A release before the characteristic, whose scoreboard cannot say what it is. Any other error is the link.
+                    if (error.asDynamic().name == "NotFoundError") {
+                        if (current()) end(device, id, number, DIFFERENT_RELEASE_TEXT)
+                    } else {
+                        unreached()
+                    }
+                })
+            }
+        }
+    }
+
+    /** Writes the identifier, with no name, then subscribes to the bout. A scoreboard read as [full] can let the judge go once subscribed. */
+    private fun follow(service: BluetoothRemoteGATTService, id: String, current: () -> Boolean, failed: () -> Unit, full: Boolean) {
+        service.getCharacteristic(JUDGE).next(failed) { judge ->
+            judge.writeValueWithResponse(joinText(id, "").encodeToByteArray()).next(failed) {
+                service.getCharacteristic(BOUT).next(failed) { bout ->
+                    bout.addEventListener("characteristicvaluechanged", { event: Event ->
+                        if (current()) received(event.target.unsafeCast<BluetoothRemoteGATTCharacteristic>().value?.bytes ?: ByteArray(0), bout, current)
+                    })
+                    bout.startNotifications().next(failed) { if (current()) this.full = full }
+                }
+            }
+        }
+    }
+
+    /** What the scoreboard sent on [bout]: the bout, the code to wait under, or that it let this judge go. */
+    private fun received(value: ByteArray, bout: BluetoothRemoteGATTCharacteristic, current: () -> Boolean) {
+        val judging = judging ?: return
+        val text = value.decodeToString()
+        // An empty bout is the scoreboard letting this judge go: Judges off, Remove or Refuse. A waiting judge let go
+        // because every number is held finds the scoreboard full.
+        if (value.isEmpty() || text == JUDGES_FULL_TEXT) return drop(JUDGES_FULL_LINE.takeIf { value.isNotEmpty() })
+        waitingCode(text)?.let { code ->
+            full = false
+            return change(judging.copy(bout = null, refereeName = null, away = null, code = code))
+        }
+        val judged = judgedBout(text)
+        if (judged == null) {
+            // A bout too long for one notification: the read gives it whole. One this release cannot read leaves the last
+            // showing. A read also comes as a notification, so a value read starts no read of its own.
+            if (reading) return
+            reading = true
+            bout.readValue().next({ reading = false }) { view ->
+                reading = false
+                if (current() && judgedBout(view.bytes.decodeToString()) != null) received(view.bytes, bout, current)
+            }
+            return
+        }
+        full = false
+        // The side arrangement starts as the referee's, and the judge's own after that.
+        change(judging.copy(bout = judged, refereeName = refereeName(text), away = null, sidesSwapped = judging.sidesSwapped ?: judged.sidesSwapped, code = null))
+    }
+
+    /**
+     * Drops the link of a scoreboard that cannot take this judge, showing [why] with Leave, and with Join again once it
+     * took them. A scoreboard of another release may not say its number, which then never shows.
+     */
+    private fun end(device: BluetoothDevice, id: String, number: Int?, why: String) {
+        attempt++
+        linked = false
+        window.clearTimeout(notFound)
+        device.gatt.disconnect()
+        change(judging?.copy(away = why, code = null, refereeName = null) ?: Judging(device, id, number ?: 0, away = why))
+    }
+
+    /** The link dropped, or never came up. */
+    private fun dropped() {
+        if (linked) drop()
+    }
+
+    /**
+     * Drops the link and shows [why], or else "Disconnected", or "Full: four judges" when Join again found the scoreboard
+     * full and it let the judge go before the bout arrived. Before the scoreboard said what it is, the line shows under
+     * Judge a bout, and the page stays on its own bout.
+     */
+    private fun drop(why: String? = null) {
+        attempt++
+        linked = false
+        window.clearTimeout(notFound)
+        device?.gatt?.disconnect()
+        val judging = judging
+        if (judging == null) {
+            problem = "Disconnected"
+            onChange()
+        } else {
+            change(judging.copy(away = why ?: if (full) JUDGES_FULL_LINE else "Disconnected", code = null, refereeName = null))
+        }
+        full = false
+    }
+
+    /** The page hidden: the link drops, and the display shows "Disconnected", as the Android judge's app leaving the foreground does. */
+    fun hide() {
+        if (linked) drop()
+    }
+
+    /** Reconnects to the scoreboard chosen with the same identifier, giving up after ten seconds. */
+    fun joinAgain() {
+        val judging = judging ?: return
+        drop()
+        change(judging.copy(away = lookingText(judging.number), code = null, refereeName = null))
+        connect(judging.device, judging.id, judging.number)
+        notFound = window.setTimeout({ end(judging.device, judging.id, judging.number, notFoundText(judging.number)) }, 10_000)
+    }
+
+    /** Swaps the sides of the judge's display only. */
+    fun swap() {
+        val judging = judging ?: return
+        change(judging.copy(sidesSwapped = !(judging.sidesSwapped ?: judging.bout?.sidesSwapped ?: false)))
+    }
+
+    /** Drops the link and returns to the page's own bout, forgetting the identifier and the scoreboard. */
+    fun leave() {
+        drop()
+        change(null)
+    }
+}

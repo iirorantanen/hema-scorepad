@@ -22,4 +22,5 @@ ADR 0009's "Names are personal data on the device" holds: My name is saved only 
 
 - A device that goes back to v1.8 or earlier with a name under My name cannot read its saved bout, as for any line those releases do not know, and starts with an empty point log and the settings as saved, without My name.
 - The browser version has no judges, shows no My name, and never writes the line.
+  - Since ADR 0039 the browser version judges a scoreboard in Chrome, still with no My name: it joins with no name until #317.
 - The same setting names a phone as a judge and as a referee: the line under it says "Shown to your judges, and sent to the scoreboard you judge."
