@@ -125,6 +125,9 @@ class JudgeLink(private val context: Context) {
     var number by mutableStateOf<Int?>(null)
         private set
 
+    /** The number drawn the first time Judges or Spectators was switched on, in memory only: Join again finds the scoreboard after a switch goes off and on. */
+    private var kept: Int? = null
+
     var judgesOn by mutableStateOf(false)
         private set
 
@@ -192,21 +195,21 @@ class JudgeLink(private val context: Context) {
     private val notifying = mutableSetOf<BluetoothDevice>()
     private var gatt: BluetoothGatt? = null
 
-    /** Switches Judges on for [bout], under the number Spectators has, or else a new one. */
+    /** Switches Judges on for [bout], under the scoreboard's kept number, drawn the first time. */
     fun host(bout: BoutState) {
         if (judgesOn || !start(bout)) return
         judgesOn = true
         advertise()
     }
 
-    /** Switches Spectators on for [bout], under the number Judges has, or else a new one. */
+    /** Switches Spectators on for [bout], under the scoreboard's kept number, drawn the first time. */
     fun hostSpectators(bout: BoutState) {
         if (spectatorsOn || !start(bout)) return
         spectatorsOn = true
         advertise()
     }
 
-    /** Opens the server for [bout] under a new number, unless Judges or Spectators already holds one. False where this phone cannot advertise. */
+    /** Opens the server for [bout] under the kept number, drawn the first time, unless Judges or Spectators already holds one. False where this phone cannot advertise. */
     private fun start(bout: BoutState): Boolean {
         if (number != null) return true
         val adapter = bluetooth?.adapter
@@ -217,7 +220,7 @@ class JudgeLink(private val context: Context) {
         cannotHost = false
         chosen = bout.nextSettings.inEffect.ruleset
         write(bout)
-        number = Random.nextInt(1000, 10000)
+        number = kept ?: Random.nextInt(1000, 10000).also { kept = it }
         open()
         return true
     }
