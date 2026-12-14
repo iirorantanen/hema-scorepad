@@ -80,6 +80,19 @@ class ExchangeLimitTest {
     }
 
     @Test
+    fun `an exchange the judges' calls combine to no hit stands in the point log and counts toward the limit`() {
+        val bout = under(threeExchanges).exchanges(2).then(RefereeAction.ConnectJudges(setOf(1, 2)), RefereeAction.EnterHit(Fencer.RED, 3))
+        val noHit = checkNotNull(judgedBout(bout.judgeText())).callText()
+
+        val update = bout.then(RefereeAction.SendCall(1, noHit), RefereeAction.SendCall(2, noHit)).handle(RefereeAction.ConfirmExchange)
+
+        assertEquals("No points", update.state.log.last().label())
+        assertEquals(listOf(Signal.END_OF_BOUT), update.signals)
+        assertTrue(update.state.reachedExchangeLimit)
+        assertFalse(update.state.timerRunning)
+    }
+
+    @Test
     fun `reaching the exchange limit together with the point cap, the double limit or a fencer's last hit point gives one end-of-bout signal`() {
         val atCap = under(threeExchanges.copy(pointCap = 9)).exchanges(2).then(RefereeAction.EnterHit(Fencer.RED, 3))
         val atDoubleLimit = under(threeExchanges.copy(doubleLimit = 1, doubleLimitOn = true)).exchanges(2)

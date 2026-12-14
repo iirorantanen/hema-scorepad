@@ -290,6 +290,16 @@ class PoolTest {
     }
 
     @Test
+    fun `stored pool text with a name the bout would not keep as written gives no pool at the next launch`() {
+        val store = InMemoryBoutStore()
+        Scoreboard(store) {}.startPool(names.take(3))
+        val padded = store.pool!!.replace("name ${names[0]}", "name  ${names[0]}")
+
+        assertNotNull(Scoreboard(InMemoryBoutStore(pool = store.pool)) {}.pool)
+        assertNull(Scoreboard(InMemoryBoutStore(pool = padded)) {}.pool)
+    }
+
+    @Test
     fun `a stored pool that cannot be read is no pool, and the bout, the settings and the results come back as before`() {
         val store = InMemoryBoutStore()
         val scoreboard = Scoreboard(store) {}
