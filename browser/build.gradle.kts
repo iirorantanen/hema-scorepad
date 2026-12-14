@@ -1,4 +1,5 @@
 // The browser version: a screen in plain HTML and CSS and two adapters. It holds no scoring or timing rule (ADR 0002).
+import org.jetbrains.kotlin.gradle.ExperimentalJsTestDsl
 import java.security.MessageDigest
 
 // The release line in the settings of index.html, as the source has it: empty, so Screen.kt says "Test build" there.
@@ -11,16 +12,19 @@ plugins {
 
 kotlin {
     js {
-        // webpack.config.d/ adjusts the dev server. The module has no tests, and the Karma test task would add karma and karma-webpack
-        // to the npm lock (Dependabot alert 6).
-        // Karma is deprecated upstream. The first test of this module goes to the experimental test {} DSL (Kotlin 2.4.20, mocha and
-        // Playwright; webkit() runs Safari's engine), not back to Karma.
-        browser { testTask { enabled = false } }
+        // webpack.config.d/ adjusts the dev server. The one test of the module (src/jsTest) runs in mocha in Playwright's WebKit,
+        // Safari's engine, through the experimental test {} DSL. Karma, the default test task, is deprecated upstream and would
+        // add karma and karma-webpack to the npm lock (Dependabot alert 6).
+        browser {
+            @OptIn(ExperimentalJsTestDsl::class)
+            test { webkit() }
+        }
         binaries.executable()
     }
 
     sourceSets {
         jsMain.dependencies { implementation(project(":bout")) }
+        jsTest.dependencies { implementation(kotlin("test")) }
     }
 }
 
@@ -77,3 +81,12 @@ tasks.named<Sync>("jsBrowserDistribution") {
         destinationDir.resolve("sw.js").writeText("const VERSION = \"$version\", FILES = [$names];\n" + worker.readText())
     }
 }
+
+// The browser test opens the site as built, service worker included, in a frame of its test page: the site is served beside that page.
+val browserTestSite = tasks.register<Sync>("browserTestSite") {
+    from(tasks.named("jsBrowserDistribution"))
+    // The directory prepareWebpackBundleForKotlinJsTests writes the test page to. The test fails when the site is not there.
+    into(layout.buildDirectory.dir("kotlinJsTest/dist/site"))
+    mustRunAfter("prepareWebpackBundleForKotlinJsTests")
+}
+tasks.named("jsBrowserTest") { inputs.files(browserTestSite) }

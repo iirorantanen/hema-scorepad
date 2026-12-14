@@ -1,6 +1,6 @@
 # Pinning an npm package in the Kotlin lock
 
-The sequence for a Dependabot alert on an npm package. The packages are the Kotlin plugin's test tools (mocha and what it pulls in); no `package.json` is checked in, so Dependabot reports the alert and cannot open a pull request. The fix is an override plus a lock entry set by hand. Commands run from the repo root.
+The sequence for a Dependabot alert on an npm package. The packages are the Kotlin plugin's test tools (mocha, webpack, Playwright and what they pull in); no `package.json` is checked in, so Dependabot reports the alert and cannot open a pull request. The fix is an override plus a lock entry set by hand. Commands run from the repo root.
 
 `kotlin-js-store/package-lock.json` is the stored lock. Gradle writes the npm workspace to `build/js` (`package.json` with the overrides, `packages/`) and `check` fails when npm's lock there differs from the stored one. npm ignores an override while a lock exists, so `kotlinUpgradePackageLock` keeps the old version: the new entry is resolved without a lock in a scratch copy and moved over.
 

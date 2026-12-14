@@ -42,4 +42,4 @@ Done when each thing the ticket says a referee sees has been read from the page 
 
 ## What this check cannot show
 
-It runs Chromium. Safari on an iPhone, the home-screen install and vibration are not covered: issue #72 is the smoke test in Safari's engine. The check with no network connection is in `README.md`, under Development.
+It runs Chromium. Safari on an iPhone, the home-screen install and vibration are not covered. Safari's engine is covered by one test alone, the browser test of `./gradlew check` (`browser/src/jsTest`): in Playwright's WebKit on Linux it opens the site as built and finds Red's score at 1 after a tap on the Red half under Points only. The check with no network connection is in `README.md`, under Development.

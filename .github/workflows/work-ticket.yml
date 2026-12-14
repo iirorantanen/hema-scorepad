@@ -87,6 +87,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      # WebKit, which the browser test of `./gradlew check` runs in (browser/build.gradle.kts), needs system libraries the image lacks.
+      # The Playwright of the npm lock installs them with apt-get, so the list is the one for the WebKit the check downloads,
+      # and no package from outside the lock runs here.
+      - name: System libraries of WebKit
+        run: |
+          ./gradlew kotlinNpmInstall
+          node build/js/node_modules/playwright/cli.js install-deps webkit
+
       # The SDK path and the one directory of the virtual device, for scripts/emulator.sh. Its "boot" downloads the emulator
       # and creates the virtual device (steps 1 and 2 of docs/agents/emulator.md), so a run whose change needs no emulator
       # spends nothing on it.

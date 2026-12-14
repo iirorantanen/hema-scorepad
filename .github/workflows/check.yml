@@ -39,6 +39,14 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/development' }}
 
+      # WebKit, which the browser test of the check runs in (browser/build.gradle.kts), needs system libraries the image lacks.
+      # The Playwright of the npm lock installs them with apt-get, so the list is the one for the WebKit the check downloads,
+      # and no package from outside the lock runs here.
+      - name: System libraries of WebKit
+        run: |
+          ./gradlew kotlinNpmInstall
+          node build/js/node_modules/playwright/cli.js install-deps webkit
+
       - name: Bout tests, Kotlin format and Android lint
         run: ./gradlew check
 

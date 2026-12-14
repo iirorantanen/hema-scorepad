@@ -86,10 +86,16 @@ An iPhone gives no vibration, so a signal shows there only with the flash switch
 
 ## Development
 
-Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, the test of the release script, the comparison of the words the Android app, the browser version and the bout module each write, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `development`, on every pull request and before a release build.
+Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the browser test, which taps a half of the built browser version in WebKit, Safari's engine, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, the test of the release script, the comparison of the words the Android app, the browser version and the bout module each write, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `development`, on every pull request and before a release build.
 
 ```bash
 git config core.hooksPath .githooks
+```
+
+On a Linux development machine the WebKit that Gradle downloads for the browser test needs system libraries, and the check fails with "Host system is missing dependencies" until this command has installed them, with Node.js on the path and through `apt-get` with `sudo`:
+
+```bash
+./gradlew kotlinNpmInstall && node build/js/node_modules/playwright/cli.js install-deps webkit
 ```
 
 Format the Kotlin code. The check names the file and line of anything not in this format, import order included:
