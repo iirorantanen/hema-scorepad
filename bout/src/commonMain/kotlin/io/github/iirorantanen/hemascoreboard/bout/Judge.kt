@@ -139,11 +139,12 @@ const val JUDGES_FULL_LINE = "Full: four judges"
 /**
  * Why a judge's device that reads [bytes] after connecting cannot join that scoreboard, as the line it shows, or null
  * when it can. A scoreboard with every number held can still hold this judge's place when the judge is [rejoining].
+ * This release writes all five bytes, so fewer are another release's.
  */
 fun judgeProblem(bytes: ByteArray, rejoining: Boolean): String? {
     val scoreboard = readAdvertised(bytes)
     return when {
-        scoreboard == null || scoreboard.version != JUDGE_LINK_VERSION -> DIFFERENT_RELEASE_TEXT
+        scoreboard == null || bytes.size < 5 || scoreboard.version != JUDGE_LINK_VERSION -> DIFFERENT_RELEASE_TEXT
         !scoreboard.judgesOn -> "Scoreboard ${scoreboard.number} has Judges off"
         !rejoining && scoreboard.judges >= MAX_JUDGES -> JUDGES_FULL_LINE
         else -> null

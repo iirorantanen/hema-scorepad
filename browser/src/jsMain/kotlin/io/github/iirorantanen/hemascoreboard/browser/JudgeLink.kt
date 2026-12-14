@@ -294,10 +294,11 @@ class JudgeLink(private val onChange: () -> Unit) {
         notFound = window.setTimeout({ end(judging.device, judging.id, judging.number, notFoundText(judging.number)) }, 10_000)
     }
 
-    /** Swaps the sides of the judge's display only. */
+    /** Swaps the sides of the judge's display only. With no bout yet it does nothing: the display starts as the referee's. */
     fun swap() {
         val judging = judging ?: return
-        change(judging.copy(sidesSwapped = !(judging.sidesSwapped ?: judging.bout?.sidesSwapped ?: false)))
+        val bout = judging.bout ?: return
+        change(judging.copy(sidesSwapped = !(judging.sidesSwapped ?: bout.sidesSwapped)))
     }
 
     /** Drops the link and returns to the page's own bout, forgetting the identifier and the scoreboard. */
