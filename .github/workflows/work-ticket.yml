@@ -29,6 +29,7 @@ concurrency: work-ticket
 
 permissions:
   contents: read
+  pull-requests: read # a step after the run looks for the pull request it left open
   issues: write # the last step comments on the ticket when the run is cut off
   id-token: write # the Claude GitHub App's token is fetched with the run's OIDC token
 
@@ -71,7 +72,8 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.night.outputs.go == 'true') }}
     runs-on: ubuntu-24.04 # image ships the Android SDK and its command-line tools, not the emulator or a system image
     # The longest run before the Review workflow took 58 minutes. A run also waits for the review, which gets 30,
-    # and answers it.
+    # and answers it. The token the Claude GitHub App gives the run lasts one hour whatever this says: a run that
+    # still waits for a check then can no longer merge, and a step below fails it.
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -231,7 +233,24 @@ jobs:
             exit 1
           fi
 
-      # A timeout, a crash or the step above leaves the ticket claimed with nothing said on it.
+      # A run merges its own pull request, so one still open is a run that ended before the merge: on 2026-12-14 two
+      # runs waited for a check past the hour their token lasts, and ended as a success with nothing said anywhere.
+      # A draft passes: the skill leaves one where a check keeps failing, and says so on the ticket itself.
+      - name: Fail a run that left its pull request open
+        if: steps.ticket.outputs.number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TICKET: ${{ steps.ticket.outputs.number }}
+        run: |
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json headRefName,isDraft \
+            --jq "[.[] | select(.isDraft | not) | select(.headRefName | startswith(\"factory/$TICKET-\"))] | length")
+          echo "Open pull requests from factory/$TICKET-*, drafts left out: $open."
+          if [ "$open" -gt 0 ]; then
+            echo "The run ended with its pull request open and not merged." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      # A timeout, a crash or a step above leaves the ticket claimed with nothing said on it.
       - name: Say on the ticket that the run was cut off
         if: (failure() || cancelled()) && steps.ticket.outputs.number
         env:
@@ -239,4 +258,4 @@ jobs:
           TICKET: ${{ steps.ticket.outputs.number }}
         run: |
           gh issue comment "$TICKET" --repo "$GITHUB_REPOSITORY" \
-            --body "The run that worked this ticket was cut off before it finished: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. If the ticket is assigned, remove the assignee to let a run take it again."
+            --body "The run that worked this ticket was cut off before it finished: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. A pull request it left open waits to be merged by hand. With none, if the ticket is assigned, remove the assignee to let a run take it again."
