@@ -107,8 +107,13 @@ compose.desktop {
                 packageName = identity
                 iconFile.set(icon)
             }
-            macOS { bundleID = identity }
+            // The icons of the other two installers show the same square of Fiore, and scripts/brand/derive.py writes them.
+            macOS {
+                bundleID = identity
+                iconFile.set(project.file("icon.icns"))
+            }
             windows {
+                iconFile.set(project.file("icon.ico"))
                 // An .msi takes three numbers, and the release number has two or three.
                 msiPackageVersion = (release.split(".") + listOf("0", "0")).take(3).joinToString(".")
                 // The same in every release, as the application ID is on Android (ADR 0003): an install of a later release replaces this one.

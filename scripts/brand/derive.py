@@ -5,7 +5,7 @@
     python3 scripts/brand/derive.py --check   fails when a file differs from what would be written
 
 social-preview.png is not written here: its text takes the font of the machine that renders it (README, Development).
-The PNG files of the icon are drawn by Png.java, which compares their pixels.
+The PNG files of the icon, and the icons of the desktop app's installers, are drawn by Png.java, which compares their pixels.
 """
 import math
 import re
@@ -20,6 +20,7 @@ BRAND = 'docs/brand'
 DRAWABLE = 'app/src/main/res/drawable'
 WEB = 'browser/src/jsMain/resources'
 LISTING = 'fastlane/metadata/android/en-US/images'  # the F-Droid store listing
+DESKTOP = 'desktop'  # the icons of the installers for Windows and macOS (desktop/build.gradle.kts)
 # The launcher icon and the icon SVG (#58): the head without its feather is centred and fills the circle of 33 dp that no launcher mask cuts.
 # The ear tips, (70,62) and (230,62), and the chin, (150,220), lie on a circle of radius 99.25 around this centre.
 CX, CY = 150, 120.75
@@ -27,6 +28,7 @@ VIEWPORT = 327  # the units across the 108 dp of a launcher layer, which puts th
 SIDE = VIEWPORT * 2 // 3  # the 72 dp in the middle of a layer: the square a launcher masks, and the icon SVG
 FEATHER = '#f2c94c'
 # The icon of the browser version and of the store listing: the file, its pixels, and the square of the master it shows as x, y and side.
+# An .ico or an .icns holds one PNG for each of the pixels it lists.
 # A home screen may cut a maskable icon down to the circle of 0.4 of its width around its centre.
 # The head reaches 133 units from the centre of the face, and 0.4 of 336 is 134.
 PNG = {
@@ -34,6 +36,8 @@ PNG = {
     f'{WEB}/icon-512.png': (512, 6, -4, 288),
     f'{WEB}/icon-maskable-512.png': (512, -18, -28, 336),
     f'{LISTING}/icon.png': (512, 6, -4, 288),
+    f'{DESKTOP}/icon.ico': ('16,32,48,256', 6, -4, 288),
+    f'{DESKTOP}/icon.icns': ('128,256,512,1024', 6, -4, 288),
 }
 MONO = re.compile(r'(id="fiore-mono" fill-rule="evenodd" d=")[^"]*(")')
 FONT = 'font-family="system-ui, sans-serif" font-weight="700"'
