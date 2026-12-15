@@ -42,7 +42,10 @@ jobs:
       # WebKit, which the browser test of the check runs in (browser/build.gradle.kts), needs system libraries the image lacks.
       # The Playwright of the npm lock installs them with apt-get, so the list is the one for the WebKit the check downloads,
       # and no package from outside the lock runs here.
+      # The step takes about a minute. The limit fails a download that crawls: on 2026-12-14 two took 37 and 50 minutes, and
+      # the Work ticket runs that waited for them outlasted their token and could not merge (work-ticket.yml).
       - name: System libraries of WebKit
+        timeout-minutes: 5
         run: |
           ./gradlew kotlinNpmInstall
           node build/js/node_modules/playwright/cli.js install-deps webkit
