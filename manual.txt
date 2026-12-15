@@ -121,6 +121,8 @@ Once every pool bout is recorded, open Elimination, choose under "Fencers going 
 
 For a double elimination, choose Double under "Format" before Start elimination. A fencer then goes out only at their second lost bout. The unbeaten rounds run up to the "Unbeaten final", and a fencer who loses one fences on in "Second chance 1", "Second chance 2" and so on, up to the "Second chance final" against the unbeaten final's loser. The "Final" is between the unbeaten final's winner and the second-chance final's winner; if the fencer from the second chance wins it, "Final, second bout" between the same two decides. There is no bronze match. Next bout goes through each unbeaten round and then the second chance it feeds, then the finals. Once the final is decided, the placings show under it: the final's winner and loser, then the fencers out in each second-chance round, the latest first.
 
+To keep the result, tap Export report, just before End tournament, at any time while the tournament is open. It saves the Tournament report, a text file named for the day, such as hema-scorepad-tournament-2026-12-15.txt: the placings, once they show, then the ranking from the bouts recorded so far, with each fencer's pool and counts. On Android, choose the folder in the save dialog; the browser version downloads the file. The report holds no bouts, and exporting changes nothing in the tournament.
+
 The tournament, its elimination included, is kept on the device until End tournament, and comes back as it was after the scoreboard is closed and opened again. The names entered and the count of pools before Start tournament last only while the scoreboard is open. End tournament clears the tournament.
 
 Judges, spectators, the video and the volume buttons (Android app only)

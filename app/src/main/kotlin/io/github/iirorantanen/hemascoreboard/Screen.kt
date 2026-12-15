@@ -11,6 +11,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
+import android.provider.DocumentsContract
 import android.text.format.DateFormat
 import android.view.KeyEvent
 import android.view.WindowInsetsController
@@ -139,6 +140,7 @@ import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET_NAME
 import io.github.iirorantanen.hemascoreboard.bout.AboutText
 import io.github.iirorantanen.hemascoreboard.bout.AddSharedText
 import io.github.iirorantanen.hemascoreboard.bout.BELOW_ZERO_NAME
+import io.github.iirorantanen.hemascoreboard.bout.BOUTS_NOT_COUNTED
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
@@ -169,6 +171,8 @@ import io.github.iirorantanen.hemascoreboard.bout.END_INJURY_BREAK_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT
+import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_CHOICES
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
@@ -221,6 +225,7 @@ import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.Question
 import io.github.iirorantanen.hemascoreboard.bout.QuestionText
 import io.github.iirorantanen.hemascoreboard.bout.RECORD_SCORE_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.REPORT_NOT_SAVED
 import io.github.iirorantanen.hemascoreboard.bout.RESULT_KEPT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.RULESET_NAME_FIELD
 import io.github.iirorantanen.hemascoreboard.bout.RULESET_NOTE
@@ -334,6 +339,8 @@ import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.removeFencerName
 import io.github.iirorantanen.hemascoreboard.bout.removeHitName
 import io.github.iirorantanen.hemascoreboard.bout.renameProblem
+import io.github.iirorantanen.hemascoreboard.bout.reportFileName
+import io.github.iirorantanen.hemascoreboard.bout.reportText
 import io.github.iirorantanen.hemascoreboard.bout.rowName
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.seededText
@@ -372,6 +379,7 @@ import io.github.iirorantanen.hemascoreboard.bout.withBelowZero
 import io.github.iirorantanen.hemascoreboard.bout.withThenBy
 import io.github.iirorantanen.hemascoreboard.bout.withWay
 import io.github.iirorantanen.hemascoreboard.bout.withdrawList
+import java.time.LocalDate
 import kotlin.math.floor
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -1364,7 +1372,8 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * new-bout question when the bout on the scoreboard has begun; a hold on one with a recorded score, or the accessibility
  * action, asks before deleting that score. With a tournament open, a choice of Pool A, Pool B, … and
  * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool, with
- * Add shared pool beside it until the elimination starts. A shared pool added here has Hand back beside End pool.
+ * Add shared pool beside it until the elimination starts, and Export report just before it, which saves the Tournament
+ * report through the system's save dialog. A shared pool added here has Hand back beside End pool.
  * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
  * Only the names, the bout order and the tables scroll, so Close stays in reach.
@@ -1416,6 +1425,20 @@ private fun PoolDialog(
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         context.startActivity(Intent.createChooser(send, null))
     }
+    // Export report's save dialog: a cancel (null) saves nothing and shows nothing; a failed write shows REPORT_NOT_SAVED.
+    var reportNotSaved by rememberSaveable { mutableStateOf(false) }
+    // Taken when the dialog opens, so the file's name and its "Exported" line give the same day.
+    var reportDate by rememberSaveable { mutableStateOf("") }
+    val saveReport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val report = control.tournament?.reportText(reportDate)
+        if (uri != null && report != null) {
+            reportNotSaved = runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(report.toByteArray()) } }.isFailure
+            // The save dialog made the file before the write: a failed one leaves no empty report behind.
+            if (reportNotSaved) runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+        }
+    }
+    // The note belongs to the tournament it was about.
+    LaunchedEffect(tournament == null) { if (tournament == null) reportNotSaved = false }
     // A pool with another scoreboard shows its bouts and pool table as the elimination leaves a pool: none opens.
     val handedOver = pool?.handedOver == true
     // Add shared pool opens in place of the pool, with no pool open, or in a tournament until the elimination starts.
@@ -1685,6 +1708,9 @@ private fun PoolDialog(
                     TableOrderChoice(control, enabled = false)
                 }
             }
+            if (reportNotSaved && tournament != null) {
+                BasicText(text = REPORT_NOT_SAVED, modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
+            }
             // Close stays at the end, after Start pool, or the pool's controls, which wrap on a narrow phone.
             FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 if (pools.isEmpty()) {
@@ -1714,6 +1740,13 @@ private fun PoolDialog(
                     }
                     if (tournament != null && elimination == null && !showsElimination) {
                         Control(ADD_SHARED_POOL.title, addSharedPoolName(tournament = true)) { addingShared = true }
+                    }
+                    if (tournament != null) {
+                        Control(EXPORT_REPORT, EXPORT_REPORT_NAME) {
+                            reportDate = LocalDate.now().toString()
+                            // A device with no app for the save dialog gets the note, not a crash.
+                            reportNotSaved = runCatching { saveReport.launch(reportFileName(reportDate)) }.isFailure
+                        }
                     }
                     Control(endPoolText(tournament != null), endPoolName(tournament != null)) { question = Question.End }
                 }
@@ -1749,7 +1782,7 @@ private fun TableOrderChoice(control: PoolControl, enabled: Boolean = true) {
 // The words a screen reader says for the counts of a row of the pool table, with the bouts fenced first in the ranking,
 // and its [tablePoints] said after them.
 private fun PoolRow.said(ranked: Boolean = false, tablePoints: String = "") = when {
-    !counted -> "bouts not counted"
+    !counted -> BOUTS_NOT_COUNTED
     else -> (if (ranked) "$fenced ${if (fenced == 1) "bout" else "bouts"} fenced, " else "") + tablePoints +
         "$won won, $tied tied, $lost lost, ${scoreText(scored)} points scored, ${scoreText(received)} received, difference ${differenceText()}"
 }
