@@ -13,11 +13,43 @@ The server keeps running. In the Claude desktop app the launch configuration `si
 
 Done when `curl -sI http://127.0.0.1:8081/` answers `200`.
 
+In GitHub Actions no server can keep running, as the run starts nothing in the background. The browser answers the same address from the built files instead. Run this once with `mcp__playwright__browser_run_code_unsafe`, with the checkout's absolute path in `root`:
+
+```js
+async (page) => {
+  const root = '/home/runner/work/hema-scorepad/hema-scorepad/browser/build/dist/js/productionExecutable';
+  await page.context().unrouteAll({ behavior: 'ignoreErrors' });
+  await page.context().route('http://127.0.0.1:8081/**', async route => {
+    let p = new URL(route.request().url()).pathname;
+    if (p === '/') p = '/index.html';
+    try { await route.fulfill({ path: root + p }); } catch (e) { await route.fulfill({ status: 404, body: '' }); }
+  });
+  await page.goto('http://127.0.0.1:8081/');
+}
+```
+
+- The code has no `require`: it reads a file only through `route.fulfill`.
+- A route keeps the `root` it was added with, and `unrouteAll` drops it: run the whole snippet again to serve another directory.
+- A script added with `addInitScript` stays as first added. Close the browser (`mcp__playwright__browser_close`) to load a changed one.
+
+Done there when the page shows both scores at 0 and the bout timer.
+
+For a picture of the site before the change, build `development` in a worktree under `build/`, which git ignores, and serve its directory, `build/before/browser/build/dist/js/productionExecutable`:
+
+```bash
+git worktree add --detach build/before origin/development
+./gradlew -p build/before :browser:jsBrowserDistribution
+```
+
+`git worktree remove --force build/before` removes it once the pictures are taken.
+
 ## 2. Open it at the size of a phone
 
 Open `http://127.0.0.1:8081/` in the browser tool the session has: the browser pane in the desktop app, the Playwright tools (`mcp__playwright__*`) in GitHub Actions. Set the viewport to 375 by 812.
 
 Done when the page shows both scores at 0 and the bout timer.
+
+A page with nothing stored has Simple mode on, which hides every setting but the bout length and the point cap. Switch it off first, with a click on `#simple-mode-switch` in the settings, to reach a setting it hides.
 
 ## 3. After every rebuild, drop the service worker
 

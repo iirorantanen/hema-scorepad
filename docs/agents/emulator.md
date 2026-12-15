@@ -66,6 +66,8 @@ scripts/emulator.sh fresh
 
 It erases everything the app stored, launches the app as after a first install and reads the display. Done when it prints `Success` and `Status: ok` and exits 0.
 
+After it, Simple mode is on, which hides every setting but the bout length and the point cap. Tap Simple mode, the first row of the settings, to switch it off and reach a setting it hides.
+
 - `the display is not at 0-0`: something else is on the display, a system dialog for example. Step 5 reads it.
 - `Failed`: the erase did not happen. Seen once, on 2026-11-25, with a build an earlier session had installed; after `scripts/emulator.sh install` the erase succeeded. The cause is unknown.
 
