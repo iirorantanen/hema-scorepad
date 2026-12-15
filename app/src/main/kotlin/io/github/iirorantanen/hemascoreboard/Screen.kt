@@ -217,6 +217,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
+import io.github.iirorantanen.hemascoreboard.bout.MY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_QUESTION
 import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_TEXT
@@ -925,8 +926,8 @@ private fun SettingsDialog(
                 Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
                 Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
                 // Not fixed by a pool, as the warnings switch is not.
-                BasicText(text = "My name", modifier = Modifier.padding(top = 12.dp), style = dialogText)
-                NameBox(settings.myName, LONGEST_MY_NAME, "My name", enabled = true, Modifier.fillMaxWidth().padding(top = 4.dp)) { onChange(settings.copy(myName = it)) }
+                BasicText(text = MY_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                NameBox(settings.myName, LONGEST_MY_NAME, MY_NAME, enabled = true, Modifier.fillMaxWidth().padding(top = 4.dp)) { onChange(settings.copy(myName = it)) }
                 BasicText(text = "Shown to your judges, and sent to the scoreboard you judge.", style = dialogNote)
                 if (bout.judgesCanConnect) Judges(bout, judges)
                 Spectators(bout, judges)
