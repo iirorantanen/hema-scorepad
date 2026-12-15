@@ -340,6 +340,10 @@ _Avoid_: Prompt, alert, dialog as a name for a question
 Two to four pools run together, followed by an elimination: the fencers are dealt into the pools at the start and ranked across them in the ranking, and the top of the ranking go on to the elimination. Its pools share one table order, fixed at its start.
 _Avoid_: Competition, event
 
+**Tournament report**:
+The text file the referee exports of an open tournament: its placings once they show, then its ranking from the bouts recorded so far.
+_Avoid_: Results, export file
+
 **Elimination**:
 The bouts after a tournament's pools, in which the top 4, 8 or 16 of the ranking fence in rounds and the winner of each bout goes on, up to the final. A bout lost by one fencer at a warning limit is won by the other, whatever the score. It is single, a fencer going out at their first lost bout, unless it is a double elimination.
 _Avoid_: Bracket, knockout, direct elimination, DE

@@ -230,6 +230,9 @@ fun Tournament.tablePointsSaid(row: PoolRow): String = tableOrder.pointsSaid(row
 /** The name of a row of the pool table, as a screen reader says it: "Anna", "Anna, withdrawn", "Anna, withdrawn, 2 warnings". */
 fun PoolRow.nameText(): String = listOfNotNull(name, noteText()?.lowercase()).joinToString(", ")
 
+/** What a screen reader and the Tournament report say in place of the counts of a row whose bouts do not count. */
+const val BOUTS_NOT_COUNTED = "bouts not counted"
+
 /** The note under the name in a row of the ranking: "Pool A", or "Pool B, withdrawn" for a withdrawn fencer. */
 fun RankingRow.noteText(): String = "Pool $pool" + if (row.withdrawn) ", withdrawn" else ""
 

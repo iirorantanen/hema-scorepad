@@ -7,6 +7,7 @@ import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET_NAME
 import io.github.iirorantanen.hemascoreboard.bout.AboutText
 import io.github.iirorantanen.hemascoreboard.bout.BELOW_ZERO_NAME
+import io.github.iirorantanen.hemascoreboard.bout.BOUTS_NOT_COUNTED
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
@@ -37,6 +38,8 @@ import io.github.iirorantanen.hemascoreboard.bout.END_INJURY_BREAK_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT
+import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_CHOICES
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_LABEL
@@ -200,6 +203,8 @@ import io.github.iirorantanen.hemascoreboard.bout.recordedText
 import io.github.iirorantanen.hemascoreboard.bout.removeFencerName
 import io.github.iirorantanen.hemascoreboard.bout.removeHitName
 import io.github.iirorantanen.hemascoreboard.bout.renameProblem
+import io.github.iirorantanen.hemascoreboard.bout.reportFileName
+import io.github.iirorantanen.hemascoreboard.bout.reportText
 import io.github.iirorantanen.hemascoreboard.bout.rowName
 import io.github.iirorantanen.hemascoreboard.bout.scoreText
 import io.github.iirorantanen.hemascoreboard.bout.seededText
@@ -238,6 +243,7 @@ import kotlinx.browser.window
 import kotlinx.dom.appendElement
 import kotlinx.dom.clear
 import org.w3c.dom.Element
+import org.w3c.dom.HTMLAnchorElement
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
@@ -246,6 +252,9 @@ import org.w3c.dom.HTMLTextAreaElement
 import org.w3c.dom.asList
 import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.pointerevents.PointerEvent
+import org.w3c.dom.url.URL
+import org.w3c.files.Blob
+import org.w3c.files.BlobPropertyBag
 import kotlin.js.Date
 import kotlin.js.json
 import kotlin.time.Duration.Companion.milliseconds
@@ -484,6 +493,8 @@ private fun fillTexts() {
     text("take-back", TAKE_BACK)
     text("hand-back", HAND_BACK)
     text("add-shared-pool", ADD_SHARED_POOL.title)
+    text("export-report", EXPORT_REPORT)
+    name("export-report", EXPORT_REPORT_NAME)
     name("close-pool", CLOSE_POOL_NAME)
     text("edit-names-title", EDIT_NAMES)
     name("keep-names", KEEP_NAMES)
@@ -1376,6 +1387,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             hidden = open?.letter == null
             setAttribute("aria-label", open?.letter?.let(::handBackName).orEmpty())
         }
+        element("export-report").hidden = tournament == null
         element("end-pool").apply {
             hidden = pools.isEmpty()
             textContent = endPoolText(tournament != null)
@@ -1411,7 +1423,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                     appendElement("th") {
                         setAttribute("scope", "row")
                         val note = ranked.noteText()
-                        setAttribute("aria-label", "Place ${index + 1}, ${row.name}, $note" + if (row.counted) "" else ", bouts not counted")
+                        setAttribute("aria-label", "Place ${index + 1}, ${row.name}, $note" + if (row.counted) "" else ", $BOUTS_NOT_COUNTED")
                         textContent = "${index + 1}. ${row.name}"
                         appendElement("span") {
                             className = "note under-name"
@@ -1497,7 +1509,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                     setAttribute("scope", "row")
                     textContent = row.name
                     row.noteText()?.let { note ->
-                        setAttribute("aria-label", row.nameText() + if (row.counted) "" else ", bouts not counted")
+                        setAttribute("aria-label", row.nameText() + if (row.counted) "" else ", $BOUTS_NOT_COUNTED")
                         appendElement("span") {
                             className = "note under-name"
                             textContent = note
@@ -1602,6 +1614,24 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         element("pool-title").focus()
     }
     element("end-pool").onclick = { ask(Question.End) }
+    // Downloads the Tournament report, sending nothing anywhere. The tournament is read from the store at the click, so a
+    // score another tab recorded is in it; with the tournament ended in another tab, the pool is drawn again without it.
+    element("export-report").onclick = {
+        val open = scoreboard.tournament
+        if (open == null) {
+            draw()
+        } else {
+            val now = Date()
+            val date = "${now.getFullYear()}-${"${now.getMonth() + 1}".padStart(2, '0')}-${"${now.getDate()}".padStart(2, '0')}"
+            val url = URL.createObjectURL(Blob(arrayOf(open.reportText(date)), BlobPropertyBag("text/plain")))
+            (document.createElement("a") as HTMLAnchorElement).apply {
+                href = url
+                download = reportFileName(date)
+            }.click()
+            // Revoked later, as Safari can still be reading the file when the click returns.
+            window.setTimeout({ URL.revokeObjectURL(url) }, 10_000)
+        }
+    }
     // Hand over and Hand back go to the browser's share sheet or, where it has none, are copied, as Share does for a
     // ruleset. The Scoreboard reads the stored tournament first, so a pool another tab handed over is not handed over again.
     val copied = element("pool-copied")

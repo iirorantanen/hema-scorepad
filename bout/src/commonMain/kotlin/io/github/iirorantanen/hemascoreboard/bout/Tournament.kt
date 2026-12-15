@@ -31,7 +31,11 @@ data class Tournament internal constructor(
      * does not start while one is.
      */
     val handedOverText: String?
-        get() = pools.indexOfFirst { it.handedOver }.takeIf { it >= 0 }?.let { "Pool ${'A' + it} is with another scoreboard" }
+        get() = handedOverTexts.firstOrNull()
+
+    /** "Pool B is with another scoreboard" for each pool [Pool.handedOver], in pool order. */
+    internal val handedOverTexts: List<String>
+        get() = pools.indices.filter { pools[it].handedOver }.map { "Pool ${'A' + it} is with another scoreboard" }
 
     /** The table order of every pool, the copy taken at Start tournament (ADR 0032). */
     val tableOrder: TableOrder get() = pools[0].tableOrder
