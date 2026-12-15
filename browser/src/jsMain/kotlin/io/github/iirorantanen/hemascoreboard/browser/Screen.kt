@@ -352,16 +352,17 @@ private fun onTapAndHold(element: HTMLElement, onTap: () -> Unit, onHold: () -> 
 /**
  * Has the clicker keys score as the bout rules say: a key mirrors its half, a press awarding on release and a hold
  * deducting at [HOLD_MS]. While they score the scoreboard takes them, so the page does not scroll and the focus does not
- * move. With a dialog open, or a key pressed with Ctrl, Alt, Meta or Shift, a key keeps its usual meaning.
+ * move. With a dialog open, a key pressed with Ctrl, Alt, Meta or Shift, or while the page shows another scoreboard
+ * ([linked]: judging, following or filming), a key keeps its usual meaning.
  */
-private fun onClickerKeys(scoreboard: Scoreboard, handle: (RefereeAction) -> Unit) {
+private fun onClickerKeys(scoreboard: Scoreboard, linked: () -> Boolean, handle: (RefereeAction) -> Unit) {
     fun fencer(event: KeyboardEvent): Fencer? {
         val key = when (event.key) {
             "PageUp", "ArrowLeft" -> ClickerKey.LEFT
             "PageDown", "ArrowRight" -> ClickerKey.RIGHT
             else -> return null
         }
-        if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || document.querySelector("dialog[open]") != null) return null
+        if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || document.querySelector("dialog[open]") != null || linked()) return null
         return scoreboard.bout.fencerFor(key)
     }
     // The hold of each key that is down, by its key, waiting to deduct, or null once it has.
@@ -400,10 +401,10 @@ private fun onClickerKeys(scoreboard: Scoreboard, handle: (RefereeAction) -> Uni
 
 /**
  * Has a timer key start and pause the bout timer as a tap on it does, once, when the key goes down, while the bout rules
- * have it work. The scoreboard then takes the key and its repeats, so F5 does not reload the page. With a dialog open a
- * key keeps its usual meaning.
+ * have it work. The scoreboard then takes the key and its repeats, so F5 does not reload the page. With a dialog open, or
+ * while the page shows another scoreboard ([linked]), a key keeps its usual meaning: F5 reloads.
  */
-private fun onTimerKeys(scoreboard: Scoreboard, handle: (RefereeAction) -> Unit) {
+private fun onTimerKeys(scoreboard: Scoreboard, linked: () -> Boolean, handle: (RefereeAction) -> Unit) {
     document.addEventListener("keydown", { event ->
         event as KeyboardEvent
         // By the key's place, as a clicker sends it, so Shift and the keyboard layout do not change which key it is.
@@ -414,7 +415,7 @@ private fun onTimerKeys(scoreboard: Scoreboard, handle: (RefereeAction) -> Unit)
             "Period" -> TimerKey.FULL_STOP
             else -> null
         }
-        if (key == null || document.querySelector("dialog[open]") != null) return@addEventListener
+        if (key == null || document.querySelector("dialog[open]") != null || linked()) return@addEventListener
         val action = scoreboard.bout.actionFor(key, event.ctrlKey || event.altKey || event.metaKey) ?: return@addEventListener
         event.preventDefault()
         // A key held down repeats its keydown. Only the first acts.
@@ -858,8 +859,10 @@ fun showScreen(scoreboard: Scoreboard) {
     document.addEventListener("contextmenu", {
         if ((it.target as? HTMLInputElement)?.type != "text" && it.target !is HTMLTextAreaElement) it.preventDefault()
     })
-    onClickerKeys(scoreboard, ::handle)
-    onTimerKeys(scoreboard, ::handle)
+    // Judging, following or filming, the keys are the browser's, as the Android app's are: F5 reloads, the arrows scroll.
+    val linked = { link.judging != null || spectator.following != null }
+    onClickerKeys(scoreboard, linked, ::handle)
+    onTimerKeys(scoreboard, linked, ::handle)
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     // A judge's or spectator's page drops its link instead, and its own bout waits untouched. A video ends and is downloaded.
