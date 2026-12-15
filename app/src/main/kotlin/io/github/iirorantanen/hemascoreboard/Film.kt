@@ -40,6 +40,7 @@ import androidx.lifecycle.LifecycleOwner
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.Strip
 import io.github.iirorantanen.hemascoreboard.bout.StripSide
+import io.github.iirorantanen.hemascoreboard.bout.videoFileName
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -177,7 +178,7 @@ class Film(private val context: Context) {
         if (video != null) return
         capture.targetRotation = rotation
         // Dots in the time, as a file name takes no colon. Locale.ROOT, so the digits are the same on every phone.
-        val name = "HEMA Scorepad ${SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.ROOT).format(Date())}.mp4"
+        val name = videoFileName(SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.ROOT).format(Date()), "mp4")
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, name)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
