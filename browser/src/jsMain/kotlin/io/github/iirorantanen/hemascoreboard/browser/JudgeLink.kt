@@ -2,13 +2,17 @@ package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.LINK_BOUT
+import io.github.iirorantanen.hemascoreboard.bout.LINK_CALL
 import io.github.iirorantanen.hemascoreboard.bout.LINK_JUDGE
 import io.github.iirorantanen.hemascoreboard.bout.LINK_ROLES
 import io.github.iirorantanen.hemascoreboard.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascoreboard.bout.MAX_JUDGES
+import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
+import io.github.iirorantanen.hemascoreboard.bout.callText
 import io.github.iirorantanen.hemascoreboard.bout.joinText
 import io.github.iirorantanen.hemascoreboard.bout.judgeProblem
 import io.github.iirorantanen.hemascoreboard.bout.judgedBout
@@ -67,6 +71,7 @@ val webBluetooth: Bluetooth? get() = window.navigator.asDynamic().bluetooth.unsa
 // The scoreboard's service and characteristics, each described where the bout module names it.
 private const val SERVICE = LINK_SERVICE
 private const val BOUT = LINK_BOUT
+private const val CALL = LINK_CALL
 private const val JUDGE = LINK_JUDGE
 private const val ADVERTISED = LINK_ROLES
 
@@ -82,8 +87,9 @@ private fun <T> Promise<T>.next(onFail: () -> Unit, onDone: (T) -> Unit) {
 /**
  * The scoreboard this page judges (ADR 0039): the [device] chosen in the browser's chooser, its [number] once read, the
  * identifier this page joins it with, held in memory only until Leave, the bout once one arrived, the judge's own side
- * arrangement, the line that shows in place of "Judging scoreboard <number>" while the page does not follow it, and the
- * [code] the scoreboard gave while the judge waits for the referee. The [refereeName] came with the bout, held in memory
+ * arrangement, the line that shows in place of "Judging scoreboard <number>" while the page does not follow it, the hits
+ * the judge entered for the exchange in progress, whether the judge sent them as the call, and the [code] the scoreboard
+ * gave while the judge waits for the referee. The [refereeName] came with the bout, held in memory
  * only, until the link drops. Once the scoreboard [took] this judge, Join again shows while the page does not follow it.
  */
 data class Judging(
@@ -95,16 +101,21 @@ data class Judging(
     val refereeName: String? = null,
     val sidesSwapped: Boolean? = null,
     val away: String? = null,
+    val hits: Map<Fencer, Int> = emptyMap(),
+    val sent: Boolean = false,
     val code: Int? = null,
 ) {
-    /** The bout as the judge's display shows it, or null before the first arrived. */
-    val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped)
+    /** The bout as the judge's display shows it, with the judge's hits, or null before the first arrived. */
+    val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped, hits = hits)
+
+    /** Whether the judge's zones and Confirm make a call: the bout arrived and takes hits, and the page follows it. */
+    val calls: Boolean get() = bout != null && away == null && bout.judgesCall && bout.hitsCanBeEntered
 }
 
 /**
  * The Web Bluetooth link of a judge's page to a referee's scoreboard in the Android app (ADR 0039): the browser's chooser,
- * then a GATT client that reads what the scoreboard advertises, joins it with no name and follows the bout. Nothing is
- * stored, and nothing reconnects by itself. [onChange] follows each change of [judging] and [problem].
+ * then a GATT client that reads what the scoreboard advertises, joins it with no name, follows the bout and writes the
+ * judge's call. Nothing is stored, and nothing reconnects by itself. [onChange] follows each change of [judging] and [problem].
  */
 class JudgeLink(private val onChange: () -> Unit) {
     /** The scoreboard this page judges, or null for its own bout. */
@@ -131,6 +142,9 @@ class JudgeLink(private val onChange: () -> Unit) {
 
     /** The device of the link being made or up. */
     private var device: BluetoothDevice? = null
+
+    /** The scoreboard's service once this judge joined it, which the call is written to, until the link drops. */
+    private var service: BluetoothRemoteGATTService? = null
 
     private fun change(judging: Judging?) {
         this.judging = judging
@@ -209,6 +223,7 @@ class JudgeLink(private val onChange: () -> Unit) {
     private fun follow(service: BluetoothRemoteGATTService, id: String, current: () -> Boolean, failed: () -> Unit, full: Boolean) {
         service.getCharacteristic(JUDGE).next(failed) { judge ->
             judge.writeValueWithResponse(joinText(id, "").encodeToByteArray()).next(failed) {
+                if (current()) this.service = service
                 service.getCharacteristic(BOUT).next(failed) { bout ->
                     bout.addEventListener("characteristicvaluechanged", { event: Event ->
                         if (current()) received(event.target.unsafeCast<BluetoothRemoteGATTCharacteristic>().value?.bytes ?: ByteArray(0), bout, current)
@@ -228,7 +243,7 @@ class JudgeLink(private val onChange: () -> Unit) {
         if (value.isEmpty() || text == JUDGES_FULL_TEXT) return drop(JUDGES_FULL_LINE.takeIf { value.isNotEmpty() })
         waitingCode(text)?.let { code ->
             full = false
-            return change(judging.copy(bout = null, refereeName = null, away = null, code = code))
+            return change(judging.copy(bout = null, refereeName = null, away = null, hits = emptyMap(), sent = false, code = code))
         }
         val judged = judgedBout(text)
         if (judged == null) {
@@ -243,8 +258,20 @@ class JudgeLink(private val onChange: () -> Unit) {
             return
         }
         full = false
-        // The side arrangement starts as the referee's, and the judge's own after that.
-        change(judging.copy(bout = judged, refereeName = refereeName(text), away = null, sidesSwapped = judging.sidesSwapped ?: judged.sidesSwapped, code = null))
+        // The side arrangement starts as the referee's, and the judge's own after that. The judge's hits and call last
+        // until the referee ends the exchange.
+        val sameExchange = judged.exchange == judging.bout?.exchange
+        change(
+            judging.copy(
+                bout = judged,
+                refereeName = refereeName(text),
+                away = null,
+                sidesSwapped = judging.sidesSwapped ?: judged.sidesSwapped,
+                hits = if (sameExchange) judging.hits else emptyMap(),
+                sent = sameExchange && judging.sent,
+                code = null,
+            ),
+        )
     }
 
     /**
@@ -254,6 +281,7 @@ class JudgeLink(private val onChange: () -> Unit) {
     private fun end(device: BluetoothDevice, id: String, number: Int?, why: String) {
         attempt++
         linked = false
+        service = null
         window.clearTimeout(notFound)
         device.gatt.disconnect()
         change(judging?.copy(away = why, code = null, refereeName = null) ?: Judging(device, id, number ?: 0, away = why))
@@ -272,6 +300,7 @@ class JudgeLink(private val onChange: () -> Unit) {
     private fun drop(why: String? = null) {
         attempt++
         linked = false
+        service = null
         window.clearTimeout(notFound)
         device?.gatt?.disconnect()
         val judging = judging
@@ -293,7 +322,7 @@ class JudgeLink(private val onChange: () -> Unit) {
     fun joinAgain() {
         val judging = judging ?: return
         drop()
-        change(judging.copy(away = lookingText(judging.number), code = null, refereeName = null))
+        change(judging.copy(away = lookingText(judging.number), hits = emptyMap(), sent = false, code = null, refereeName = null))
         connect(judging.device, judging.id, judging.number)
         notFound = window.setTimeout({ end(judging.device, judging.id, judging.number, notFoundText(judging.number)) }, 10_000)
     }
@@ -303,6 +332,26 @@ class JudgeLink(private val onChange: () -> Unit) {
         val judging = judging ?: return
         val bout = judging.bout ?: return
         change(judging.copy(sidesSwapped = !(judging.sidesSwapped ?: bout.sidesSwapped)))
+    }
+
+    /** Enters, changes or clears the judge's hit for [fencer], as the referee's zones do, until the call is sent or the link drops. */
+    fun enterHit(fencer: Fencer, hit: Int) {
+        val judging = judging ?: return
+        val bout = judging.shown ?: return
+        if (judging.calls && !judging.sent) change(judging.copy(hits = bout.handle(RefereeAction.EnterHit(fencer, hit)).state.hits))
+    }
+
+    /** Sends the judge's hits to the scoreboard as the call for the exchange in progress, once. A call whose write fails can be sent again. */
+    fun sendCall() {
+        val judging = judging ?: return
+        val bout = judging.shown ?: return
+        val service = service ?: return
+        if (!judging.calls || judging.sent) return
+        val attempt = attempt
+        change(judging.copy(sent = true))
+        // Only while the link and the exchange are those the call was for: a late failure leaves a later call sent.
+        val failed: () -> Unit = { this.judging?.takeIf { attempt == this.attempt && it.bout?.exchange == bout.exchange }?.let { change(it.copy(sent = false)) } }
+        service.getCharacteristic(CALL).next(failed) { call -> call.writeValueWithResponse(bout.callText().encodeToByteArray()).next(failed) {} }
     }
 
     /** Drops the link and returns to the page's own bout, forgetting the identifier and the scoreboard. */

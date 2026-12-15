@@ -18,6 +18,7 @@ import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.CLICKER_LINE
 import io.github.iirorantanen.hemascoreboard.bout.CLOSE_POOL_NAME
 import io.github.iirorantanen.hemascoreboard.bout.CLOSE_RESULTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.CONFIRM_THE_EXCHANGE
 import io.github.iirorantanen.hemascoreboard.bout.COUNT_UP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.COUNT_UP_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
@@ -110,6 +111,8 @@ import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.SEND_THE_CALL
+import io.github.iirorantanen.hemascoreboard.bout.SENT
 import io.github.iirorantanen.hemascoreboard.bout.SHARE_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_RESULTS_NAME
@@ -535,7 +538,7 @@ private fun fillTexts() {
 /**
  * Draws the bout the Scoreboard holds on the page in index.html, turns taps into referee actions, and passes on
  * elapsed time and the page becoming hidden. Holds no scoring rules. While the page judges a scoreboard, it draws that
- * scoreboard's bout instead, with no settings, where only Swap takes a tap, and its own bout waits untouched. While it
+ * scoreboard's bout instead, with no settings, where only the zones, Confirm and Swap take a tap, and its own bout waits untouched. While it
  * follows a scoreboard as a spectator, it draws that scoreboard's bout, where nothing of the bout takes a tap.
  */
 fun showScreen(scoreboard: Scoreboard) {
@@ -555,9 +558,14 @@ fun showScreen(scoreboard: Scoreboard) {
     fun handle(action: RefereeAction) {
         // While following a scoreboard, no tap, click, hold or key changes anything.
         if (spectator.following != null) return
-        // The judged bout is the referee's: Swap swaps only the judge's display, and nothing else changes anything.
+        // The judged bout is the referee's: the zones and Confirm make the judge's call, Swap swaps only the judge's
+        // display, and nothing else changes anything, a hold on a zone and the clicker's keys included.
         if (link.judging != null) {
-            if (action == RefereeAction.SwapSides) link.swap()
+            when {
+                action == RefereeAction.SwapSides -> link.swap()
+                action is RefereeAction.EnterHit -> link.enterHit(action.fencer, action.hit)
+                action == RefereeAction.ConfirmExchange -> link.sendCall()
+            }
             return
         }
         draw(scoreboard.handle(action), scoreboard)
@@ -923,16 +931,17 @@ private fun drawFilming(film: Film?, following: Following?, flipped: Boolean) {
 /**
  * While the [scoreboard]'s settings are fixed, as for an open pool, the controls the bout rules then ignore are unavailable:
  * simple mode, those of the ruleset, the bout length, the point cap and doubles; and the names while they are fixed, as
- * for a pool or elimination bout on the scoreboard. The [judging] page draws the judged bout, which takes no tap, with
- * no zones and no Confirm, the line of the scoreboard judged, and Swap alone in the control bar. A spectator's page draws
+ * for a pool or elimination bout on the scoreboard. The [judging] page draws the judged bout with the judge's zones and
+ * Confirm, which make the judge's call, the line of the scoreboard judged, and Swap alone in the control bar. A spectator's page draws
  * the bout it is [following] the same way in the referee's side arrangement, with no control bar, and a line with Join
  * again and Leave only while it does not follow the scoreboard.
  */
 private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = null, following: Following? = null) {
-    // The bout of a scoreboard judged or followed, which takes no tap.
+    // The bout of a scoreboard judged or followed, whose scores, Double and Warning controls take no tap.
     val remote = judging != null || following != null
-    // The zones and Confirm come with the judge's call (#316). A spectator's display has none.
-    val hits = if (remote) emptyList() else bout.settings.ruleset.hits
+    // A spectator's display has no zones. A judge's zones take a tap only while the judge can still make the call.
+    val hits = if (following != null) emptyList() else bout.settings.ruleset.hits
+    val hitsCanBeEntered = if (judging == null) bout.hitsCanBeEntered else judging.calls && !judging.sent
     // Under hit points a deduction takes a hit point.
     val point = bout.settings.ruleset.deductedName
     element("controls").hidden = following != null
@@ -977,14 +986,23 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
             val lit = bout.hits[fencer] == hit
             zone.hidden = hit !in hits
             zone.setAttribute("aria-pressed", lit.toString())
-            val action = (if (lit) "clear the hit" else "enter the hit").takeIf { bout.hitsCanBeEntered }
+            val action = (if (lit) "clear the hit" else "enter the hit").takeIf { hitsCanBeEntered }
             zone.setAttribute("aria-label", listOfNotNull("${fencer.label} hit $hit", action, deduct).joinToString(", "))
             zone.setAttribute("aria-disabled", (action == null && deduct == null).toString())
         }
     }
+    // A judge's Confirm shows also with no hit entered, so a judge who saw nothing can say so. Once sent it reads Sent and takes no press.
     val confirm = element("confirm-exchange")
-    confirm.hidden = bout.hits.isEmpty()
-    confirm.setAttribute("aria-label", "Confirm the exchange: ${bout.hits.hitsText()}")
+    val sent = judging?.sent == true
+    confirm.hidden = if (judging == null) bout.hits.isEmpty() else !judging.calls
+    confirm.textContent = if (sent) SENT else "Confirm"
+    val confirmName = when {
+        sent -> SENT
+        judging != null -> SEND_THE_CALL
+        else -> CONFIRM_THE_EXCHANGE
+    }
+    confirm.setAttribute("aria-label", "$confirmName: ${bout.hits.hitsText()}")
+    confirm.setAttribute("aria-disabled", sent.toString())
     val double = element("double")
     double.hidden = !bout.settings.doublesOn
     double.textContent = "Double ${bout.doubles}"
