@@ -114,10 +114,11 @@ data class Judging(
 
 /**
  * The Web Bluetooth link of a judge's page to a referee's scoreboard in the Android app (ADR 0039): the browser's chooser,
- * then a GATT client that reads what the scoreboard advertises, joins it with no name, follows the bout and writes the
- * judge's call. Nothing is stored, and nothing reconnects by itself. [onChange] follows each change of [judging] and [problem].
+ * then a GATT client that reads what the scoreboard advertises, joins it with [myName] as it is at that join, follows the
+ * bout and writes the judge's call. Nothing is stored, and nothing reconnects by itself. [onChange] follows each change of
+ * [judging] and [problem].
  */
-class JudgeLink(private val onChange: () -> Unit) {
+class JudgeLink(private val myName: () -> String, private val onChange: () -> Unit) {
     /** The scoreboard this page judges, or null for its own bout. */
     var judging: Judging? = null
         private set
@@ -219,10 +220,10 @@ class JudgeLink(private val onChange: () -> Unit) {
         }
     }
 
-    /** Writes the identifier, with no name, then subscribes to the bout. A scoreboard read as [full] can let the judge go once subscribed. */
+    /** Writes the identifier, with My name, then subscribes to the bout. A scoreboard read as [full] can let the judge go once subscribed. */
     private fun follow(service: BluetoothRemoteGATTService, id: String, current: () -> Boolean, failed: () -> Unit, full: Boolean) {
         service.getCharacteristic(JUDGE).next(failed) { judge ->
-            judge.writeValueWithResponse(joinText(id, "").encodeToByteArray()).next(failed) {
+            judge.writeValueWithResponse(joinText(id, myName()).encodeToByteArray()).next(failed) {
                 if (current()) this.service = service
                 service.getCharacteristic(BOUT).next(failed) { bout ->
                     bout.addEventListener("characteristicvaluechanged", { event: Event ->

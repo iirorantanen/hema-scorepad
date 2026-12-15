@@ -121,11 +121,11 @@ The two fencer identities. A fencer keeps their colour for the whole bout, which
 _Avoid_: Left/right, fencer 1/fencer 2
 
 **Referee**:
-The person operating the scoreboard from the sideline while watching the fencers, shown to the judges by the name under My name when their phone has one.
+The person operating the scoreboard from the sideline while watching the fencers, shown to the judges by the name under My name when their device has one.
 _Avoid_: User, scorekeeper
 
 **Judge**:
-An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth once the referee accepts them, and enters a call for each exchange. A judge does not run the bout: the referee's device holds it. Under a ruleset with hits. A judge is known by a number, and by the name under My name when their phone has one. A judge whose device drops out keeps their number until they join again or the referee removes them.
+An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth once the referee accepts them, and enters a call for each exchange. A judge does not run the bout: the referee's device holds it. Under a ruleset with hits. A judge is known by a number, and by the name under My name when their device has one. A judge whose device drops out keeps their number until they join again or the referee removes them.
 _Avoid_: Assistant referee, corner judge, second display as a name for a judge's device
 
 **Waiting judge**:

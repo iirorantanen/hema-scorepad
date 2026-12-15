@@ -114,6 +114,9 @@ data class JudgeList<D>(val places: Map<Int, JudgePlace<D>> = emptyMap(), val wa
 /** The most characters of the name under My name: four judges' names share the line under the bout timer. */
 const val LONGEST_MY_NAME = 16
 
+/** The name of the My name field, shown above it and said by a screen reader, in both versions. */
+const val MY_NAME = "My name"
+
 /** What a judge's device writes on joining: its identifier, then, where the phone has a name under My name, a line with that name. */
 fun joinText(id: String, myName: String): String = if (myName.isEmpty()) id else "$id\n$myName"
 

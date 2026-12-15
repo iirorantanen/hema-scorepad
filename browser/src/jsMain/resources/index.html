@@ -187,8 +187,11 @@
       <div class="full">
         <label class="switch">Doubles<input type="checkbox" role="switch" id="doubles-switch"></label>
         <label class="switch">Warnings<input type="checkbox" role="switch" id="warnings-switch"></label>
-        <!-- Where the browser has Web Bluetooth: opens the browser's chooser of scoreboards to judge. -->
+        <!-- Where the browser has Web Bluetooth: My name, which each join sends, then Judge a bout, which opens the browser's
+             chooser of scoreboards to judge. Screen.kt words the label and sets the most characters of the name. -->
         <div id="judge-a-bout-row" hidden>
+          <p><label for="my-name" id="my-name-label"></label><input id="my-name" dir="auto" lang="" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
+          <p class="note">Sent to the scoreboard you judge.</p>
           <div><button id="judge-a-bout"></button></div>
           <p id="judge-a-bout-problem" class="note" role="status"></p>
         </div>

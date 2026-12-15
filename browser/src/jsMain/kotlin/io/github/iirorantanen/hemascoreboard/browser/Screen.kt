@@ -73,6 +73,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_LATER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascoreboard.bout.LEAVE_NAME
+import io.github.iirorantanen.hemascoreboard.bout.LONGEST_MY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_NAME
@@ -81,6 +82,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
+import io.github.iirorantanen.hemascoreboard.bout.MY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_QUESTION
 import io.github.iirorantanen.hemascoreboard.bout.NEW_BOUT_TEXT
@@ -311,6 +313,8 @@ private fun element(id: String) = document.getElementById(id) as HTMLElement
 /** The field in the settings where the referee enters the fencer's name. */
 private fun nameField(fencer: Fencer) = element("${fencer.id}-name") as HTMLInputElement
 
+private val myNameField get() = element("my-name") as HTMLInputElement
+
 // Android's default long-press time, so a hold feels the same in both versions.
 private const val HOLD_MS = 400
 
@@ -447,6 +451,7 @@ private fun fillTexts() {
     }
     text("join-again", JOIN_AGAIN)
     name("leave", LEAVE_NAME)
+    text("my-name-label", MY_NAME)
     text("judge-a-bout", JUDGE_A_BOUT)
     name("judge-a-bout", JUDGE_A_BOUT_NAME)
     name("share-point-log", SHARE_POINT_LOG_NAME)
@@ -572,11 +577,14 @@ fun showScreen(scoreboard: Scoreboard) {
         switchRelease()
     }
     val settings = dialog("settings-dialog")
-    link = JudgeLink {
+    link = JudgeLink({ scoreboard.bout.nextSettings.myName }) {
         if (link.judging != null) settings.close()
         redraw()
     }
+    // My name shows with Judge a bout: it goes nowhere but the scoreboard judged.
     element("judge-a-bout-row").hidden = webBluetooth == null
+    myNameField.maxLength = LONGEST_MY_NAME
+    myNameField.oninput = { handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(myName = myNameField.value))) }
     // A scoreboard picked under Follow a bout is forgotten: closing the settings would drop its link, the judge's with it.
     element("judge-a-bout").onclick = {
         spectator.forget()
@@ -1086,6 +1094,8 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
     val fixedControls = listOf("simple-mode-switch", "new-ruleset", "edit-ruleset", "bout-length-switch", "bout-length-down", "bout-length-up", "point-cap-switch", "point-cap-down", "point-cap-up", "doubles-switch")
     fixedControls.forEach { element(it).asDynamic().disabled = fixed }
     drawSetting("simple-mode", bout.nextSettings.simpleModeOn)
+    // As the fencers' name fields: the text as typed stays while My name is it without the spaces the bout drops.
+    if (myNameField.value.trim() != bout.nextSettings.myName) myNameField.value = bout.nextSettings.myName
     document.querySelectorAll("#settings-dialog .full").asList().forEach { (it as HTMLElement).hidden = bout.nextSettings.simpleModeOn }
     // Rebuilt only when the rulesets change, so a choice keeps the focus.
     val rulesets = element("rulesets")
