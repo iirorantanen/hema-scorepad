@@ -151,6 +151,7 @@ import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.CLICKER_LINE
 import io.github.iirorantanen.hemascoreboard.bout.CLOSE_POOL_NAME
 import io.github.iirorantanen.hemascoreboard.bout.CLOSE_RESULTS_NAME
+import io.github.iirorantanen.hemascoreboard.bout.CONFIRM_THE_EXCHANGE
 import io.github.iirorantanen.hemascoreboard.bout.COUNT_UP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.COUNT_UP_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.DELETE_ALL_RESULTS
@@ -247,6 +248,8 @@ import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
+import io.github.iirorantanen.hemascoreboard.bout.SEND_THE_CALL
+import io.github.iirorantanen.hemascoreboard.bout.SENT
 import io.github.iirorantanen.hemascoreboard.bout.SHARE_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_RESULTS_NAME
@@ -2953,15 +2956,15 @@ private fun ColumnScope.Zone(fencer: Fencer, hit: Int, lit: Boolean, hitsCanBeEn
  */
 @Composable
 private fun ConfirmExchange(hits: Map<Fencer, Int>, sent: Boolean, onAction: (RefereeAction) -> Unit, modifier: Modifier) {
-    val confirm = if (LocalJudging.current) "Send the call" else "Confirm the exchange"
+    val confirm = if (LocalJudging.current) SEND_THE_CALL else CONFIRM_THE_EXCHANGE
     BasicText(
-        text = if (sent) "Sent" else "Confirm",
+        text = if (sent) SENT else "Confirm",
         modifier = modifier
             .background(palette.surface)
             .outline(palette)
             .clickable(enabled = !sent, onClickLabel = confirm, role = Role.Button) { onAction(RefereeAction.ConfirmExchange) }
             // In the name, not only the hint, which a screen reader can be set to skip.
-            .semantics { contentDescription = "${if (sent) "Sent" else confirm}: ${hits.hitsText()}" }
+            .semantics { contentDescription = "${if (sent) SENT else confirm}: ${hits.hitsText()}" }
             .padding(horizontal = 16.dp, vertical = 24.dp),
         style = TextStyle(color = palette.text, fontSize = 24.sp, fontWeight = FontWeight.Bold),
     )

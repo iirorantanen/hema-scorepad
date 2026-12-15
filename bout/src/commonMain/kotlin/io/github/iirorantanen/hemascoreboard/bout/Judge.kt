@@ -204,6 +204,14 @@ const val JOIN_AGAIN = "Join again"
 /** The screen reader name of Join again. */
 fun joinAgainName(number: Int): String = "Join scoreboard $number again"
 
+/**
+ * Confirm as a screen reader names it, the referee's, then a judge's before the call is sent, then a judge's text and name
+ * once sent, each name followed by the hits.
+ */
+const val CONFIRM_THE_EXCHANGE = "Confirm the exchange"
+const val SEND_THE_CALL = "Send the call"
+const val SENT = "Sent"
+
 /** The screen reader name of Leave. */
 const val LEAVE_NAME = "Leave the scoreboard and return to this device's bout"
 
