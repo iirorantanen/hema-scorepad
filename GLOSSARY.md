@@ -137,7 +137,7 @@ A person who follows the bout on their own device, connected to the referee's sc
 _Avoid_: Viewer, audience, follower, score board view
 
 **Video**:
-The film of a bout that an Android phone makes under Film a bout, following the referee's scoreboard as a spectator's phone does, from its rear camera, with the microphone's sound and a strip with the names, the scores and the bout timer drawn in. It is kept in the phone's Movies folder.
+The film of a bout that an Android phone, or the browser version in a browser that can follow, makes under Film a bout, following the referee's scoreboard as a spectator's phone does, from its rear camera, or in the browser version its only camera where it has no rear one, with the microphone's sound and a strip with the names, the scores and the bout timer drawn in. It is kept in the phone's Movies folder, and in the browser version saved as a download.
 _Avoid_: Recording, clip, footage, stream
 
 **Strip**:
@@ -145,7 +145,7 @@ The bar along the bottom edge of a video and of the filming phone's picture: eac
 _Avoid_: Overlay, banner, ticker, score bug
 
 **Filming phone**:
-The Android phone that makes a video under Film a bout, on a tripod for example, apart from the referee's. Its screen shows the picture, the rear camera's view with the strip as the video has it, and below it Start filming and Swap.
+The Android phone, or the device running the browser version in a browser that can follow, that makes a video under Film a bout, on a tripod for example, apart from the referee's. Its screen shows the picture, the rear camera's view with the strip as the video has it, and below it Start filming and Swap.
 _Avoid_: Camera phone, recorder, camera operator
 
 **Call**:

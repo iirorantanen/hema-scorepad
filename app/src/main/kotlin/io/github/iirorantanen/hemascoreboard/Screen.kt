@@ -145,6 +145,7 @@ import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.CAMERA_PICTURE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.CLICKER_LINE
@@ -175,6 +176,10 @@ import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT
 import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.FILMING_MARK
+import io.github.iirorantanen.hemascoreboard.bout.FILM_A_BOUT
+import io.github.iirorantanen.hemascoreboard.bout.FILM_A_BOUT_LINE
+import io.github.iirorantanen.hemascoreboard.bout.FILM_A_BOUT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FOLLOW_A_BOUT
 import io.github.iirorantanen.hemascoreboard.bout.FOLLOW_A_BOUT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_CHOICES
@@ -249,9 +254,14 @@ import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION_NAME
+import io.github.iirorantanen.hemascoreboard.bout.START_FILMING
+import io.github.iirorantanen.hemascoreboard.bout.START_FILMING_NAME
 import io.github.iirorantanen.hemascoreboard.bout.START_INJURY_BREAK_NAME
+import io.github.iirorantanen.hemascoreboard.bout.STOP_FILMING
+import io.github.iirorantanen.hemascoreboard.bout.STOP_FILMING_NAME
 import io.github.iirorantanen.hemascoreboard.bout.STRIP_DISCONNECTED_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.SWAP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SWAP_STRIP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
@@ -762,11 +772,11 @@ private fun FilmABout(judging: Judging, judges: JudgeLink) {
                         film.show(owner, this, view.display.rotation)
                     }
                 },
-                modifier = Modifier.fillMaxSize().semantics { contentDescription = "The camera's picture" },
+                modifier = Modifier.fillMaxSize().semantics { contentDescription = CAMERA_PICTURE_NAME },
             )
             if (film.filming) {
                 BasicText(
-                    text = "● REC",
+                    text = FILMING_MARK,
                     modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(8.dp).semantics { contentDescription = "Filming" },
                     style = TextStyle(color = Color.Red, fontSize = 18.sp, fontWeight = FontWeight.Bold),
                 )
@@ -778,11 +788,11 @@ private fun FilmABout(judging: Judging, judges: JudgeLink) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             if (film.filming) {
-                Control("Stop filming", "Stop filming and keep the video", outlined = false, onClick = film::stop)
+                Control(STOP_FILMING, STOP_FILMING_NAME, outlined = false, onClick = film::stop)
             } else {
-                Control("Start filming", "Start filming the bout", outlined = false) { film.start(view.display.rotation) }
+                Control(START_FILMING, START_FILMING_NAME, outlined = false) { film.start(view.display.rotation) }
             }
-            Control("Swap", "Swap the strip's sides", outlined = false, onClick = judges::swap)
+            Control("Swap", SWAP_STRIP_NAME, outlined = false, onClick = judges::swap)
         }
     }
 }
@@ -922,8 +932,8 @@ private fun SettingsDialog(
                 Control(Joining.FOLLOW.title, FOLLOW_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FOLLOW) })
                 // Only on a device with a rear camera.
                 if (LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)) {
-                    Control(Joining.FILM.title, "Find a scoreboard to film", onClick = { onFindScoreboard(Joining.FILM) })
-                    BasicText(text = "Films the bout with the score.", style = dialogNote)
+                    Control(Joining.FILM.title, FILM_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FILM) })
+                    BasicText(text = FILM_A_BOUT_LINE, style = dialogNote)
                 }
                 // Each opens in place of the settings, as Licences does.
                 Control("Results", SHOW_RESULTS_NAME, onClick = onShowResults)
@@ -1054,7 +1064,7 @@ private fun Spectators(bout: BoutState, judges: JudgeLink) {
 }
 
 /** What a device joins a scoreboard as, by the [title] of its list of scoreboards: a judge's, a spectator's, or the phone that films the bout, which joins as a spectator's does. */
-private enum class Joining(val title: String, val verb: String) { JUDGE(JUDGE_A_BOUT, "Judge"), FOLLOW(FOLLOW_A_BOUT, "Follow"), FILM("Film a bout", "Film") }
+private enum class Joining(val title: String, val verb: String) { JUDGE(JUDGE_A_BOUT, "Judge"), FOLLOW(FOLLOW_A_BOUT, "Follow"), FILM(FILM_A_BOUT, "Film") }
 
 /** The permissions Film a bout asks for after those of Follow a bout, each as its refusal names it: storage only on Android 8 and 9, where the Movies folder needs it. */
 private val filmingPermissions = listOfNotNull(

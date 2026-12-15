@@ -12,6 +12,7 @@ import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.CAMERA_PICTURE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.CLICKER_LINE
@@ -41,6 +42,10 @@ import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT
 import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
+import io.github.iirorantanen.hemascoreboard.bout.FILMING_MARK
+import io.github.iirorantanen.hemascoreboard.bout.FILM_A_BOUT
+import io.github.iirorantanen.hemascoreboard.bout.FILM_A_BOUT_LINE
+import io.github.iirorantanen.hemascoreboard.bout.FILM_A_BOUT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FOLLOW_A_BOUT
 import io.github.iirorantanen.hemascoreboard.bout.FOLLOW_A_BOUT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FORMAT_CHOICES
@@ -112,8 +117,13 @@ import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION_NAME
+import io.github.iirorantanen.hemascoreboard.bout.START_FILMING
+import io.github.iirorantanen.hemascoreboard.bout.START_FILMING_NAME
 import io.github.iirorantanen.hemascoreboard.bout.START_INJURY_BREAK_NAME
+import io.github.iirorantanen.hemascoreboard.bout.STOP_FILMING
+import io.github.iirorantanen.hemascoreboard.bout.STOP_FILMING_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SWAP_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SWAP_STRIP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Scoreboard
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
@@ -252,8 +262,8 @@ import kotlinx.browser.window
 import kotlinx.dom.appendElement
 import kotlinx.dom.clear
 import org.w3c.dom.Element
-import org.w3c.dom.HTMLAnchorElement
 import org.w3c.dom.HTMLButtonElement
+import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
@@ -261,7 +271,6 @@ import org.w3c.dom.HTMLTextAreaElement
 import org.w3c.dom.asList
 import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.pointerevents.PointerEvent
-import org.w3c.dom.url.URL
 import org.w3c.files.Blob
 import org.w3c.files.BlobPropertyBag
 import kotlin.js.Date
@@ -514,6 +523,13 @@ private fun fillTexts() {
     name("save-names", SAVE_NAMES)
     text("withdraw-title", WITHDRAW_FENCER)
     name("withdraw-no-one", WITHDRAW_NO_ONE)
+    text("film-a-bout", FILM_A_BOUT)
+    name("film-a-bout", FILM_A_BOUT_NAME)
+    text("film-a-bout-line", FILM_A_BOUT_LINE)
+    name("film-picture", CAMERA_PICTURE_NAME)
+    text("filming-mark", FILMING_MARK)
+    name("film-swap", SWAP_STRIP_NAME)
+    text("film-join-again", JOIN_AGAIN)
 }
 
 /**
@@ -528,6 +544,9 @@ fun showScreen(scoreboard: Scoreboard) {
     // Draws this browser's own bout, or the scoreboard it judges or follows, and the settings' lines of both. Set once all is wired.
     var redraw = {}
     val spectator = Spectator { redraw() }
+    // The camera of Film a bout while the filming screen shows, and whether its Swap has flipped the strip.
+    var film: Film? = null
+    var flipped = false
     // A reload loses only what a bout that has not begun leaves unstored: hits entered and an open dialog. The pool or
     // tournament is stored. A reload while judging or following would drop the link mid-bout.
     val switchRelease = switchReleaseWhen {
@@ -738,9 +757,52 @@ fun showScreen(scoreboard: Scoreboard) {
     }
     // The settings closed without Follow keep no link to the scoreboard picked.
     settings.addEventListener("close", { spectator.release() })
+    // Film a bout, only where the browser can follow and record: as Follow a bout, where Film first asks for the camera and
+    // the microphone, then follows the scoreboard on the filming screen in main's place.
+    element("film").hidden = !canFilm
+    element("film-a-bout").onclick = { spectator.choose(filming = true) }
+    element("film-choose-again").onclick = { spectator.choose(filming = true) }
+    var asking = false
+    element("film-scoreboard").onclick = {
+        if (!asking) {
+            asking = true
+            val opening = Film(element("film-picture") as HTMLCanvasElement) { redraw() }
+            opening.open(
+                onOpen = onOpen@{
+                    asking = false
+                    // The scoreboard picked was dropped while the browser asked, as by Choose again or Follow a bout: the camera goes unused.
+                    if (spectator.number == null || !spectator.filming) return@onOpen opening.close()
+                    film = opening
+                    spectator.follow()
+                    settings.close()
+                    element("start-filming").focus()
+                },
+                onRefuse = {
+                    asking = false
+                    spectator.refuse(it)
+                },
+            )
+        }
+    }
+    element("start-filming").onclick = { film?.run { if (filming) stop() else start() } }
+    element("film-swap").onclick = {
+        flipped = !flipped
+        redraw()
+    }
+    element("film-join-again").onclick = { spectator.joinAgain() }
+    element("film-leave").onclick = { spectator.goBack() }
     redraw = {
         val judging = link.judging
         val following = spectator.following
+        // Back, and Leave, end the filming: the video is downloaded, and the camera and the microphone let go.
+        if (following == null) {
+            film?.let {
+                film = null
+                flipped = false
+                it.close()
+            }
+        }
+        drawFilming(film, following, flipped)
         // Until the scoreboard's bout arrives no bout shows: a placeholder of 0–0 with no bout timer fills the parts the halves hide.
         val placeholder = BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
         when {
@@ -752,13 +814,17 @@ fun showScreen(scoreboard: Scoreboard) {
             }
         }
         element("judge-a-bout-problem").textContent = link.problem.orEmpty()
-        element("follow-line").textContent = spectator.line.orEmpty()
-        element("follow-scoreboard").apply {
-            val number = spectator.number
-            hidden = number == null
-            if (number != null) setAttribute("aria-label", joinScoreboardName("Follow", number))
+        // The steps show under the control that opened Chrome's chooser: Follow a bout, or Film a bout.
+        val number = spectator.number
+        listOf(Triple("follow", "Follow", "choose-again"), Triple("film", "Film", "film-choose-again")).forEach { (row, verb, chooseAgain) ->
+            val shown = spectator.filming == (row == "film")
+            element("$row-line").textContent = spectator.line.takeIf { shown }.orEmpty()
+            element("$row-scoreboard").apply {
+                hidden = !shown || number == null
+                if (number != null) setAttribute("aria-label", joinScoreboardName(verb, number))
+            }
+            element(chooseAgain).hidden = !shown || !spectator.chosen
         }
-        element("choose-again").hidden = !spectator.chosen
     }
     Fencer.entries.forEach { fencer ->
         val field = nameField(fencer)
@@ -774,9 +840,10 @@ fun showScreen(scoreboard: Scoreboard) {
     onTimerKeys(scoreboard, ::handle)
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
-    // A judge's or spectator's page drops its link instead, and its own bout waits untouched.
+    // A judge's or spectator's page drops its link instead, and its own bout waits untouched. A video ends and is downloaded.
     document.addEventListener("visibilitychange", {
         if (document.asDynamic().visibilityState == "hidden") {
+            film?.stop()
             link.hide()
             when {
                 spectator.following != null -> spectator.pageHidden()
@@ -826,6 +893,31 @@ fun showScreen(scoreboard: Scoreboard) {
         window.requestAnimationFrame(::frame)
     }
     window.requestAnimationFrame(::frame)
+}
+
+/**
+ * The filming screen in main's place while [film] shows: the strip of the bout [following], [flipped] by its Swap, "● REC"
+ * while a video runs, the line with Join again while the scoreboard is not followed, and Leave as well while no video runs.
+ */
+private fun drawFilming(film: Film?, following: Following?, flipped: Boolean) {
+    (document.querySelector("main") as HTMLElement).hidden = film != null
+    element("filming").hidden = film == null
+    if (film == null || following == null) return
+    val (strip, line) = stripShown(following, flipped)
+    film.strip = strip
+    film.line = line
+    element("filming-mark").hidden = !film.filming
+    element("film-joined").hidden = following.away == null
+    element("film-joined-text").textContent = following.away.orEmpty()
+    element("film-join-again").apply {
+        hidden = !following.canJoinAgain
+        setAttribute("aria-label", joinAgainName(following.number))
+    }
+    element("film-leave").hidden = film.filming
+    element("start-filming").apply {
+        textContent = if (film.filming) STOP_FILMING else START_FILMING
+        setAttribute("aria-label", if (film.filming) STOP_FILMING_NAME else START_FILMING_NAME)
+    }
 }
 
 /**
@@ -1747,13 +1839,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         } else {
             val now = Date()
             val date = "${now.getFullYear()}-${"${now.getMonth() + 1}".padStart(2, '0')}-${"${now.getDate()}".padStart(2, '0')}"
-            val url = URL.createObjectURL(Blob(arrayOf(open.reportText(date)), BlobPropertyBag("text/plain")))
-            (document.createElement("a") as HTMLAnchorElement).apply {
-                href = url
-                download = reportFileName(date)
-            }.click()
-            // Revoked later, as Safari can still be reading the file when the click returns.
-            window.setTimeout({ URL.revokeObjectURL(url) }, 10_000)
+            download(Blob(arrayOf(open.reportText(date)), BlobPropertyBag("text/plain")), reportFileName(date))
         }
     }
     // Hand over and Hand back go to the browser's share sheet or, where it has none, are copied, as Share does for a
