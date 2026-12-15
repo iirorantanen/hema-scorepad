@@ -69,12 +69,24 @@ class Spectator(private val onChange: () -> Unit) {
         window.addEventListener("popstate", { if (following != null) leave() })
     }
 
+    /** Whether the scoreboard is chosen under Film a bout, whose steps show Film in Follow's place, rather than under Follow a bout. */
+    var filming = false
+        private set
+
     /**
      * Drops any link, then opens Chrome's chooser of the devices that offer the scoreboard's service, and reads the one
-     * picked. Closing the chooser with no pick leaves the line and Follow as they were: Follow connects again.
+     * picked. Closing the chooser with no pick leaves the line and Follow as they were: Follow connects again. Under Film a
+     * bout ([filming]) the steps show under it.
      */
-    fun choose() {
+    fun choose(filming: Boolean = false) {
         drop()
+        if (filming != this.filming) {
+            device = null
+            line = null
+            number = null
+            this.filming = filming
+            onChange()
+        }
         bluetooth.requestDevice(json("filters" to arrayOf(json("services" to arrayOf(LINK_SERVICE))))).then({ picked: dynamic ->
             device = picked
             line = null
@@ -151,6 +163,13 @@ class Spectator(private val onChange: () -> Unit) {
     /** Forgets a scoreboard picked and not followed, with its link, line and Follow: the page judges one instead. */
     fun forget() {
         if (following == null && device != null) leave()
+    }
+
+    /** The camera or the microphone refused before Film: the scoreboard picked is forgotten with its link, and [why] shows. */
+    fun refuse(why: String) {
+        leave()
+        line = why
+        onChange()
     }
 
     /** Back to this browser's own bout: the link drops and no scoreboard is remembered. */

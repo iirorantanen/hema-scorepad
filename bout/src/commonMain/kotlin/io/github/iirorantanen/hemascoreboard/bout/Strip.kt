@@ -14,3 +14,19 @@ fun BoutState.strip(flipped: Boolean = false): Strip {
 
 /** What the strip reads in place of the names, the scores and the bout timer while the filming phone does not follow the scoreboard. */
 const val STRIP_DISCONNECTED_TEXT = "Scoreboard disconnected"
+
+/** The settings' control that finds a scoreboard to film, its name for a screen reader, and the line under it. */
+const val FILM_A_BOUT = "Film a bout"
+const val FILM_A_BOUT_NAME = "Find a scoreboard to film"
+const val FILM_A_BOUT_LINE = "Films the bout with the score."
+
+/** The filming screen's controls, each with its name for a screen reader. */
+const val START_FILMING = "Start filming"
+const val START_FILMING_NAME = "Start filming the bout"
+const val STOP_FILMING = "Stop filming"
+const val STOP_FILMING_NAME = "Stop filming and keep the video"
+const val SWAP_STRIP_NAME = "Swap the strip's sides"
+
+/** The filming screen's picture as a screen reader names it, and what shows at its top edge while a video runs. */
+const val CAMERA_PICTURE_NAME = "The camera's picture"
+const val FILMING_MARK = "● REC"

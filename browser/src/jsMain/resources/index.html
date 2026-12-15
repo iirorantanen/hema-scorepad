@@ -72,6 +72,24 @@
     <button id="settings">⚙&#xFE0E;</button>
   </div>
 </main>
+<!-- Film a bout, in main's place: the camera's picture with the strip, as the video has it, "● REC" over it while a video
+     runs, the line with Join again and Leave while the scoreboard is not followed, then Start filming or Stop filming, and
+     Swap. Screen.kt and Film.kt draw it. -->
+<section id="filming" hidden>
+  <div id="picture">
+    <canvas id="film-picture" role="img"></canvas>
+    <p id="filming-mark" hidden></p>
+  </div>
+  <div id="film-joined" hidden>
+    <p id="film-joined-text" aria-live="polite"></p>
+    <button id="film-join-again" hidden></button>
+    <button id="film-leave">Leave</button>
+  </div>
+  <div id="film-controls">
+    <button id="start-filming"></button>
+    <button id="film-swap">Swap</button>
+  </div>
+</section>
 <dialog id="point-log" aria-labelledby="point-log-title">
   <div>
     <h1 id="point-log-title"></h1>
@@ -182,6 +200,17 @@
           <div class="row">
             <button id="follow-scoreboard" hidden>Follow</button>
             <button id="choose-again" hidden>Choose again</button>
+          </div>
+        </div>
+        <!-- Only in a browser that can follow and record (Film.kt). As Follow a bout, with Film in Follow's place, which asks
+             for the camera and the microphone and opens the filming screen. Screen.kt words it and writes the lines. -->
+        <div id="film" hidden>
+          <div><button id="film-a-bout"></button></div>
+          <p id="film-a-bout-line" class="note"></p>
+          <p id="film-line" class="note" role="status"></p>
+          <div class="row">
+            <button id="film-scoreboard" hidden>Film</button>
+            <button id="film-choose-again" hidden>Choose again</button>
           </div>
         </div>
         <!-- Results and the pool open over the settings, as the licences do. -->
