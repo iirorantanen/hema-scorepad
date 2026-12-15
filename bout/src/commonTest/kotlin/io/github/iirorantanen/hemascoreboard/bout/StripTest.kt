@@ -69,4 +69,9 @@ class StripTest {
 
         assertEquals("0", scoreboard.filmed().left.score)
     }
+
+    @Test
+    fun `a video is named for the moment filming started, with the extension of its kind`() {
+        assertEquals("HEMA Scorepad 2026-12-10 14.05.33.mp4", videoFileName("2026-12-10 14.05.33", "mp4"))
+    }
 }

@@ -15,6 +15,9 @@ fun BoutState.strip(flipped: Boolean = false): Strip {
 /** What the strip reads in place of the names, the scores and the bout timer while the filming phone does not follow the scoreboard. */
 const val STRIP_DISCONNECTED_TEXT = "Scoreboard disconnected"
 
+/** The file name of a video begun at [moment], written as "2026-12-10 14.05.33", with the [extension] of its kind. */
+fun videoFileName(moment: String, extension: String) = "HEMA Scorepad $moment.$extension"
+
 /** The settings' control that finds a scoreboard to film, its name for a screen reader, and the line under it. */
 const val FILM_A_BOUT = "Film a bout"
 const val FILM_A_BOUT_NAME = "Find a scoreboard to film"

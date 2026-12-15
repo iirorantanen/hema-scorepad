@@ -145,7 +145,7 @@ The bar along the bottom edge of a video and of the filming phone's picture: eac
 _Avoid_: Overlay, banner, ticker, score bug
 
 **Filming phone**:
-The Android phone, or the device running the browser version in a browser that can follow, that makes a video under Film a bout, on a tripod for example, apart from the referee's. Its screen shows the picture, the rear camera's view with the strip as the video has it, and below it Start filming and Swap.
+The Android phone, or the device running the browser version in a browser that can follow, that makes a video under Film a bout, on a tripod for example, apart from the referee's. Its screen shows the picture, the rear camera's view, or in the browser version its only camera's where it has no rear one, with the strip as the video has it, and below it Start filming and Swap.
 _Avoid_: Camera phone, recorder, camera operator
 
 **Call**:

@@ -5,6 +5,7 @@ import io.github.iirorantanen.hemascoreboard.bout.STRIP_DISCONNECTED_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Strip
 import io.github.iirorantanen.hemascoreboard.bout.StripSide
 import io.github.iirorantanen.hemascoreboard.bout.strip
+import io.github.iirorantanen.hemascoreboard.bout.videoFileName
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.CENTER
@@ -35,7 +36,7 @@ fun stripShown(following: Following?, flipped: Boolean): Pair<Strip?, String?> =
 /** The name of a video begun [at] this moment, as "HEMA Scorepad 2026-12-10 14.05.33.mp4": dots in the time, as a file name takes no colon. */
 fun videoName(at: Date, extension: String): String {
     fun two(number: Int) = number.toString().padStart(2, '0')
-    return "HEMA Scorepad ${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}.${two(at.getMinutes())}.${two(at.getSeconds())}.$extension"
+    return videoFileName("${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}.${two(at.getMinutes())}.${two(at.getSeconds())}", extension)
 }
 
 // Standard's Red and Blue, as the Android app's strip has them, which reach 7:1 on the strip's black.
