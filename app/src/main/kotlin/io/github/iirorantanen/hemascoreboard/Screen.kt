@@ -225,7 +225,6 @@ import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.Question
 import io.github.iirorantanen.hemascoreboard.bout.QuestionText
 import io.github.iirorantanen.hemascoreboard.bout.RECORD_SCORE_TEXT
-import io.github.iirorantanen.hemascoreboard.bout.REPORT_NOT_SAVED
 import io.github.iirorantanen.hemascoreboard.bout.RESULT_KEPT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.RULESET_NAME_FIELD
 import io.github.iirorantanen.hemascoreboard.bout.RULESET_NOTE
@@ -1333,6 +1332,9 @@ private const val ASK_EDIT_NAMES = -5
 
 // ASK_DELETE minus a place in the order asks to delete that bout's recorded score.
 private const val ASK_DELETE = -100
+
+// The pool's note when the Tournament report could not be saved: only the Android app has a write that can fail (ADR 0026).
+private const val REPORT_NOT_SAVED = "The report could not be saved."
 
 // The question of the pool open stays across a rotation, as its kind and the fencer's name for a withdrawal or a return,
 // or the count going on for the start of the elimination.
