@@ -559,7 +559,7 @@ fun showScreen(scoreboard: Scoreboard) {
         // While following a scoreboard, no tap, click, hold or key changes anything.
         if (spectator.following != null) return
         // The judged bout is the referee's: the zones and Confirm make the judge's call, Swap swaps only the judge's
-        // display, and nothing else changes anything, a hold on a zone and the clicker's keys included.
+        // display, and nothing else changes anything: no deduction, and no point from the clicker's keys.
         if (link.judging != null) {
             when {
                 action == RefereeAction.SwapSides -> link.swap()
@@ -600,7 +600,8 @@ fun showScreen(scoreboard: Scoreboard) {
             onTapAndHold(
                 zone,
                 onTap = { handle(RefereeAction.EnterHit(fencer, hit)) },
-                onHold = { handle(RefereeAction.DeductPoint(fencer)) },
+                // On a judge's page a hold is a tap, as on a judge's phone: a judge makes no deduction.
+                onHold = { handle(if (link.judging != null) RefereeAction.EnterHit(fencer, hit) else RefereeAction.DeductPoint(fencer)) },
             )
         }
     }
