@@ -6,9 +6,6 @@ const val EXPORT_REPORT = "Export report"
 /** Export report, as a screen reader names it. */
 const val EXPORT_REPORT_NAME = "Export the tournament report"
 
-/** The line the pool dialog shows when the Tournament report could not be written. */
-const val REPORT_NOT_SAVED = "The report could not be saved."
-
 /** The suggested file name of the Tournament report exported on [date], given as yyyy-mm-dd. */
 fun reportFileName(date: String): String = "hema-scorepad-tournament-$date.txt"
 
