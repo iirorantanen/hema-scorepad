@@ -99,6 +99,7 @@ import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.POINT_LOG_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.POOL_TABLE_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.Question
@@ -115,6 +116,8 @@ import io.github.iirorantanen.hemascoreboard.bout.SAVE_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.SEND_THE_CALL
 import io.github.iirorantanen.hemascoreboard.bout.SENT
+import io.github.iirorantanen.hemascoreboard.bout.SHARED_POOL_COPIED
+import io.github.iirorantanen.hemascoreboard.bout.SHARED_RULESET_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.SHARE_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_RESULTS_NAME
@@ -210,6 +213,7 @@ import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.needsWinnerText
 import io.github.iirorantanen.hemascoreboard.bout.newDescription
 import io.github.iirorantanen.hemascoreboard.bout.nextBoutName
+import io.github.iirorantanen.hemascoreboard.bout.noVibrationNote
 import io.github.iirorantanen.hemascoreboard.bout.notCountedDescription
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
@@ -679,7 +683,7 @@ fun showScreen(scoreboard: Scoreboard) {
             // what was copied, as a deduction can come before the copy finishes.
             pointLogCopied.textContent = ""
             navigator.clipboard.writeText(text).then {
-                if (pointLog.open && scoreboard.bout.shareText() == text) pointLogCopied.textContent = "The point log is copied."
+                if (pointLog.open && scoreboard.bout.shareText() == text) pointLogCopied.textContent = POINT_LOG_COPIED
             }.catch { }
         }
     }
@@ -753,6 +757,7 @@ fun showScreen(scoreboard: Scoreboard) {
     change("point-cap-switch") { copy(pointCapOn = !pointCapOn) }
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
+    element("no-vibration-note").textContent = noVibrationNote("browser")
     element("no-vibration-note").hidden = canVibrate
     change("clicker-switch") { copy(clickerOn = !clickerOn) }
     element("clicker-line").textContent = CLICKER_LINE
@@ -1881,7 +1886,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         if (navigator.share != undefined) {
             navigator.share(json("text" to text)).catch { }
         } else {
-            navigator.clipboard.writeText(text).then { copied.textContent = "The shared pool is copied." }.catch { }
+            navigator.clipboard.writeText(text).then { copied.textContent = SHARED_POOL_COPIED }.catch { }
         }
     }
     element("hand-over").onclick = {
@@ -2110,7 +2115,7 @@ private fun showSharedRulesets(scoreboard: Scoreboard, handle: (RefereeAction) -
         if (navigator.share != undefined) {
             navigator.share(json("text" to text)).catch { }
         } else {
-            navigator.clipboard.writeText(text).then { copied.textContent = "The shared ruleset is copied." }.catch { }
+            navigator.clipboard.writeText(text).then { copied.textContent = SHARED_RULESET_COPIED }.catch { }
         }
     }
     element("settings-dialog").addEventListener("close", { copied.textContent = "" })

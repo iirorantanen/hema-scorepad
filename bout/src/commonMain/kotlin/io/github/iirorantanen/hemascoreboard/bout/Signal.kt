@@ -77,3 +77,6 @@ class SignalQueue {
         return playing
     }
 }
+
+/** The Device section's note where the [device], as "browser" or "computer", cannot vibrate. */
+fun noVibrationNote(device: String) = "This $device cannot vibrate. Switch on the flash to see each signal; the sound gives only the last exchange, the end of the bout and the end of an injury break."

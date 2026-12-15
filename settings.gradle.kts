@@ -19,4 +19,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "hema-scorepad"
-include(":bout", ":app", ":browser", ":probe")
+include(":bout", ":screen", ":app", ":desktop", ":browser", ":probe")

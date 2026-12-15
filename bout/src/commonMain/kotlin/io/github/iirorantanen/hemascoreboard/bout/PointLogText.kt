@@ -54,6 +54,9 @@ val Ruleset.deductedName: String get() = if (hitPoints) "a hit point" else "a po
 /** Share's screen reader name in the point log. */
 const val SHARE_POINT_LOG_NAME = "Share the point log as text"
 
+/** The point log's line once Share copied its text, where the device has no share sheet. */
+const val POINT_LOG_COPIED = "The point log is copied."
+
 /** A score as every display shows it: "3", or below 0 with the minus sign U+2212 the point log's "−1" has: "−2". */
 fun scoreText(score: Int): String = if (score < 0) "−${-score}" else "$score"
 

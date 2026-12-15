@@ -2,15 +2,15 @@ package io.github.iirorantanen.hemascoreboard
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Vibrator
 import android.view.KeyEvent
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -31,8 +31,9 @@ class MainActivity : ComponentActivity() {
             initializer {
                 ScoreboardViewModel(
                     BoutStorage(getPreferences(MODE_PRIVATE)),
-                    applicationContext.getSystemService(Vibrator::class.java),
+                    AndroidEffects(applicationContext.getSystemService(Vibrator::class.java)),
                     JudgeLink(applicationContext),
+                    SystemClock::elapsedRealtimeNanos,
                 )
             }
         }
@@ -42,29 +43,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // The referee watches the fencers, not the display: it must not dim or lock while the scoreboard is in front.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val platform = AndroidPlatform(this)
         setContent {
-            val bout = viewModel.bout
-            // While judging, this device's own bout waits untouched, its bout timer with it. An injury break counts on frames too.
-            val running = (bout.timerRunning || viewModel.injuryBreak != null) && viewModel.judges.judging == null
-            LaunchedEffect(running) {
-                if (!running) {
-                    viewModel.stopFrames()
-                    return@LaunchedEffect
-                }
-                // Frame times are the clock: each frame tells the Scoreboard how long the last one took. A rotation
-                // cancels this loop without stopping the frames, so the new activity's first frame counts the rotation.
-                while (true) viewModel.frame(withFrameNanos { it })
-            }
-            Screen(
-                bout,
-                viewModel.flash,
-                viewModel.announcement,
-                viewModel::handle,
-                KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
-                PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem),
-                viewModel.judges,
-                InjuryBreak(viewModel.injuryBreak, viewModel::startInjuryBreak, viewModel::endInjuryBreak),
-            )
+            val judging = viewModel.judges?.judging
+            // A spectator's display has no Leave while connected, nor has Film a bout: Back leaves.
+            BackHandler(enabled = judging?.spectating == true) { viewModel.judges?.leave() }
+            ScoreboardScreen(viewModel, platform)
         }
     }
 
@@ -90,7 +74,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_VOLUME_DOWN -> bout.fencerFor(VolumeButton.DOWN, windowManager.defaultDisplay.rotation)
             else -> clickerKey(event.keyCode)?.takeIf { event.hasNoModifiers() }?.let(bout::fencerFor)
         }
-        return fencer.takeIf { viewModel.judges.judging == null }
+        return fencer.takeIf { viewModel.judges?.judging == null }
     }
 
     // The keys down that went on unhandled, by their key code, so that their release goes on unhandled too.
@@ -116,7 +100,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun time(key: TimerKey, event: KeyEvent): Boolean {
         val action = viewModel.bout.actionFor(key, event.isCtrlPressed || event.isAltPressed || event.isMetaPressed)
-        if (action == null || viewModel.judges.judging != null) return false
+        if (action == null || viewModel.judges?.judging != null) return false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) viewModel.handle(action)
         return true
     }
@@ -171,7 +155,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        viewModel.judges.returnToForeground()
+        viewModel.judges?.returnToForeground()
         viewModel.returnToForeground()
     }
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fails when a text of two or more words is written in more than one of the Android UI, the browser UI and the bout
 module (ADR 0026): such a text comes from the bout module, and both UIs draw it. The root build's check task runs this.
+The Android UI is the Android app's code, the Screen it shares with the desktop app, and the desktop app's own code (ADR 0041).
 
 scripts/ui-words-baseline.txt lists the texts that more than one of the three wrote when the check was added, one to a
 line. A text on it passes. A line whose text only one of them still writes fails, so the file only shrinks, and it is
@@ -21,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "scripts/ui-words-baseline.txt"
 SIDES = {
-    "the Android UI": ["app/src/main/kotlin/**/*.kt"],
+    "the Android UI": ["app/src/main/kotlin/**/*.kt", "screen/src/commonMain/kotlin/**/*.kt", "desktop/src/main/kotlin/**/*.kt"],
     "the browser UI": ["browser/src/jsMain/kotlin/**/*.kt", "browser/src/jsMain/resources/index.html"],
     "the bout module": ["bout/src/commonMain/kotlin/**/*.kt"],
 }

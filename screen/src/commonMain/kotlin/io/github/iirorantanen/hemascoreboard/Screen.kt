@@ -1,25 +1,5 @@
 package io.github.iirorantanen.hemascoreboard
 
-import android.Manifest
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothManager
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
-import android.location.LocationManager
-import android.os.Build
-import android.provider.DocumentsContract
-import android.text.format.DateFormat
-import android.view.KeyEvent
-import android.view.WindowInsetsController
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.view.PreviewView
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,7 +51,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -93,9 +72,7 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -125,13 +102,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.location.LocationManagerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.iirorantanen.hemascoreboard.bout.ADD_FENCER
 import io.github.iirorantanen.hemascoreboard.bout.ADD_HIT_VALUE
 import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_POOL
@@ -145,7 +116,6 @@ import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
-import io.github.iirorantanen.hemascoreboard.bout.CAMERA_PICTURE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.CANCEL_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.CLICKER_LINE
@@ -177,7 +147,6 @@ import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT
 import io.github.iirorantanen.hemascoreboard.bout.EXPORT_REPORT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.FEWEST_IN_POOL
-import io.github.iirorantanen.hemascoreboard.bout.FILMING_MARK
 import io.github.iirorantanen.hemascoreboard.bout.FILM_A_BOUT
 import io.github.iirorantanen.hemascoreboard.bout.FILM_A_BOUT_LINE
 import io.github.iirorantanen.hemascoreboard.bout.FILM_A_BOUT_NAME
@@ -234,6 +203,7 @@ import io.github.iirorantanen.hemascoreboard.bout.PLACINGS_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.POINT_CAP_STEP_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.POINT_LOG_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.POOL_TABLE_HEADING
 import io.github.iirorantanen.hemascoreboard.bout.Pool
 import io.github.iirorantanen.hemascoreboard.bout.PoolRow
@@ -251,6 +221,8 @@ import io.github.iirorantanen.hemascoreboard.bout.SAVE_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.SAVE_TABLE_ORDER
 import io.github.iirorantanen.hemascoreboard.bout.SEND_THE_CALL
 import io.github.iirorantanen.hemascoreboard.bout.SENT
+import io.github.iirorantanen.hemascoreboard.bout.SHARED_POOL_COPIED
+import io.github.iirorantanen.hemascoreboard.bout.SHARED_RULESET_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.SHARE_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_RESULTS_NAME
@@ -258,14 +230,8 @@ import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION_NAME
-import io.github.iirorantanen.hemascoreboard.bout.START_FILMING
-import io.github.iirorantanen.hemascoreboard.bout.START_FILMING_NAME
 import io.github.iirorantanen.hemascoreboard.bout.START_INJURY_BREAK_NAME
-import io.github.iirorantanen.hemascoreboard.bout.STOP_FILMING
-import io.github.iirorantanen.hemascoreboard.bout.STOP_FILMING_NAME
-import io.github.iirorantanen.hemascoreboard.bout.STRIP_DISCONNECTED_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.SWAP_NAME
-import io.github.iirorantanen.hemascoreboard.bout.SWAP_STRIP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
 import io.github.iirorantanen.hemascoreboard.bout.SharedRulesetReading
@@ -274,7 +240,6 @@ import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TABLE_ORDER_NAME_FIELD
 import io.github.iirorantanen.hemascoreboard.bout.TABLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.TAKE_BACK
-import io.github.iirorantanen.hemascoreboard.bout.TEST_BUILD_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.THEN_BY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TIMER_DOWN_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TIMER_UP_NAME
@@ -347,6 +312,7 @@ import io.github.iirorantanen.hemascoreboard.bout.losingScoreText
 import io.github.iirorantanen.hemascoreboard.bout.nameFieldName
 import io.github.iirorantanen.hemascoreboard.bout.nameText
 import io.github.iirorantanen.hemascoreboard.bout.newDescription
+import io.github.iirorantanen.hemascoreboard.bout.noVibrationNote
 import io.github.iirorantanen.hemascoreboard.bout.notCountedDescription
 import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
@@ -382,7 +348,6 @@ import io.github.iirorantanen.hemascoreboard.bout.stepName
 import io.github.iirorantanen.hemascoreboard.bout.stepped
 import io.github.iirorantanen.hemascoreboard.bout.steppedPoints
 import io.github.iirorantanen.hemascoreboard.bout.steppedWarningCost
-import io.github.iirorantanen.hemascoreboard.bout.strip
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsSaid
 import io.github.iirorantanen.hemascoreboard.bout.tablePointsText
 import io.github.iirorantanen.hemascoreboard.bout.takeBackName
@@ -404,7 +369,6 @@ import io.github.iirorantanen.hemascoreboard.bout.withBelowZero
 import io.github.iirorantanen.hemascoreboard.bout.withThenBy
 import io.github.iirorantanen.hemascoreboard.bout.withWay
 import io.github.iirorantanen.hemascoreboard.bout.withdrawList
-import java.time.LocalDate
 import kotlin.math.floor
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -477,6 +441,10 @@ private val Theme.palette get() = when (this) {
 private val LocalPalette = staticCompositionLocalOf { standard }
 private val palette: Palette @Composable get() = LocalPalette.current
 
+/** The version of the scoreboard the Screen runs in. Dialogs take it from the screen that opens them. */
+private val LocalPlatform = staticCompositionLocalOf<Platform> { error("The Screen provides the platform") }
+private val platform: Platform @Composable get() = LocalPlatform.current
+
 /** Covers what is drawn with [colour] while it is not null. Drawing only, so a tap during a flash counts as without one. */
 private fun Modifier.flash(colour: Color?) = drawWithContent {
     drawContent()
@@ -493,29 +461,20 @@ private val LocalSpectating = staticCompositionLocalOf { false }
  * Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. While this device
  * judges a scoreboard, it draws that scoreboard's bout instead, with no flash and no settings, where only the zones and
  * Confirm, which make the judge's call, and Swap take a tap. While it follows one as a spectator, nothing takes a tap but
- * Join again and Leave once disconnected, and Back leaves.
+ * Join again and Leave once disconnected. The [platform] is the version of the scoreboard this runs in, and [judges] its
+ * link to judges and spectators, or null where it has none, as in the desktop app.
  */
 @Composable
-fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink, injuryBreak: InjuryBreak) {
+fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, injuryBreak: InjuryBreak, platform: Platform) {
     // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
     val theme = Theme.STANDARD
-    val view = LocalView.current
-    SideEffect {
-        // From Android 15 the display runs under the transparent status bar: its icons turn dark on Light's white. The navigation
-        // bar keeps its light icons: Android draws its own dark scrim behind them, seen on the emulator at API 36.
-        if (Build.VERSION.SDK_INT >= 35) {
-            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-            view.windowInsetsController?.setSystemBarsAppearance(if (theme == Theme.LIGHT) light else 0, light)
-        }
-    }
-    val judging = judges.judging
-    // A spectator's display has no Leave while connected, nor has Film a bout: Back leaves.
-    BackHandler(enabled = judging?.spectating == true, onBack = judges::leave)
-    CompositionLocalProvider(LocalPalette provides theme.palette, LocalJudging provides (judging != null), LocalSpectating provides (judging?.spectating == true)) {
-        if (judging == null) {
+    platform.SystemBars(light = theme == Theme.LIGHT)
+    val judging = judges?.judging
+    CompositionLocalProvider(LocalPlatform provides platform, LocalPalette provides theme.palette, LocalJudging provides (judging != null), LocalSpectating provides (judging?.spectating == true)) {
+        if (judges == null || judging == null) {
             ThemedScreen(bout, flash, announcement, onAction, results, pool, judges, injuryBreak)
         } else if (judging.filming) {
-            FilmABout(judging, judges)
+            platform.FilmABout(judging, judges)
         } else {
             // A placeholder of 0–0 under Nordic 3–2 until the scoreboard's bout, with its own ruleset, arrives within a second of joining.
             val judged = judging.shown ?: BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
@@ -534,7 +493,7 @@ fun Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (Ref
 }
 
 @Composable
-private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: JudgeLink, injuryBreak: InjuryBreak) {
+private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, injuryBreak: InjuryBreak) {
     val palette = palette
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -557,7 +516,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
     var askingNext by rememberSaveable(stateSaver = questionSaver) { mutableStateOf<Question?>(null) }
     // Next bout and Record score in the control bar are dimmed while the elimination bout on the scoreboard needs a winner.
     val winnerKnown = pool.needsWinnerText == null
-    val judging = judges.judging
+    val judging = judges?.judging
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
@@ -620,9 +579,9 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 )
             }
         }
-        if (judging == null && (judges.judges.places.isNotEmpty() || judges.judges.waiting.isNotEmpty()) && bout.judgesCall) JudgesLine(bout, judges.judges, onAction)
+        if (judging == null && judges != null && (judges.judges.places.isNotEmpty() || judges.judges.waiting.isNotEmpty()) && bout.judgesCall) JudgesLine(bout, judges.judges, onAction)
         // A spectator's display shows the line only while it does not follow the scoreboard.
-        if (judging != null && (!judging.spectating || judging.disconnected)) JoinedLine(judging, judges)
+        if (judges != null && judging != null && (!judging.spectating || judging.disconnected)) JoinedLine(judging, judges)
         // Small controls in their own bar. The top padding is a dead strip, so a tap slightly high
         // on a control, or slightly low on the timer, lands on nothing. Controls that do not fit
         // one row at their full size wrap onto a second row of the control bar, and the halves give up its height.
@@ -681,7 +640,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
                 onAdd = { onAction(RefereeAction.AddSharedRuleset(it)) },
             ) { addingSharedRuleset = false }
             // Joining shows the scoreboard joined, in place of this device's bout.
-            joining != null -> FindScoreboard(judges, joining, bout.nextSettings.myName, volumeButtonsScore, onJoined = {
+            joining != null && judges != null -> FindScoreboard(judges, joining, bout.nextSettings.myName, volumeButtonsScore, onJoined = {
                 findingAs = null
                 showSettings = false
             }) { findingAs = null }
@@ -716,7 +675,7 @@ private fun ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, 
  * Join again, and Leave unless [leave] is false.
  */
 @Composable
-private fun JoinedLine(judging: Judging, judges: JudgeLink, leave: Boolean = true) {
+fun JoinedLine(judging: Judging, judges: Link<*>, leave: Boolean = true) {
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -733,90 +692,13 @@ private fun JoinedLine(judging: Judging, judges: JudgeLink, leave: Boolean = tru
 }
 
 /**
- * Film a bout (ADR 0038), in place of this device's bout: the rear camera's picture with the strip of the scoreboard
- * followed, as the video has it, and below it Start filming, which reads Stop filming while a video runs, and Swap, which
- * flips the strip's sides on this phone only. "● REC" shows at the top edge while a video runs. A link that drops leaves
- * the video running: the strip says so, and Join again shows, with Leave while no video runs. Back, and the app leaving
- * the foreground, end the video and keep it. A tap on the picture does nothing.
- */
-@Composable
-private fun FilmABout(judging: Judging, judges: JudgeLink) {
-    val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
-    val activity = LocalActivity.current
-    val view = LocalView.current
-    // shortcut: the video lives with this screen, so whatever recreates the activity mid-video, as a change of the dark theme
-    // or the font size, ends it, kept; hold it in the view model once that is seen to cost a video.
-    val film = remember { Film(context.applicationContext) }
-    SideEffect {
-        film.strip = judging.shown?.strip(judging.flipped)
-        film.line = STRIP_DISCONNECTED_TEXT.takeIf { judging.disconnected }
-    }
-    DisposableEffect(owner) {
-        val leavesForeground = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) film.stop() }
-        owner.lifecycle.addObserver(leavesForeground)
-        onDispose {
-            owner.lifecycle.removeObserver(leavesForeground)
-            film.close()
-        }
-    }
-    // A video keeps the orientation it began in, so the screen does not turn while it runs.
-    DisposableEffect(film.filming) {
-        if (film.filming) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
-    }
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView(
-                factory = {
-                    // The whole picture, as the video has it, rather than one cut to fill the display: the strip's ends stay in view.
-                    PreviewView(it).apply {
-                        scaleType = PreviewView.ScaleType.FIT_CENTER
-                        // The view is attached while it composes, so it has a display.
-                        film.show(owner, this, view.display.rotation)
-                    }
-                },
-                modifier = Modifier.fillMaxSize().semantics { contentDescription = CAMERA_PICTURE_NAME },
-            )
-            if (film.filming) {
-                BasicText(
-                    text = FILMING_MARK,
-                    modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(8.dp).semantics { contentDescription = "Filming" },
-                    style = TextStyle(color = Color.Red, fontSize = 18.sp, fontWeight = FontWeight.Bold),
-                )
-            }
-        }
-        if (judging.disconnected) JoinedLine(judging, judges, leave = !film.filming)
-        FlowRow(
-            Modifier.fillMaxWidth().padding(top = 12.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            if (film.filming) {
-                Control(STOP_FILMING, STOP_FILMING_NAME, outlined = false, onClick = film::stop)
-            } else {
-                Control(START_FILMING, START_FILMING_NAME, outlined = false) { film.start(view.display.rotation) }
-            }
-            Control("Swap", SWAP_STRIP_NAME, outlined = false, onClick = judges::swap)
-        }
-    }
-}
-
-/**
- * A dialog of the scoreboard. It is a window of its own and gets the key events while it is open, so the activity
+ * A dialog of the scoreboard. On Android it is a window of its own and gets the key events while it is open, so the activity
  * sees no volume button: while [volumeButtonsScore] the dialog keeps them from changing the volume, and they change nothing in the bout.
  */
 @Composable
 private fun ScoreboardDialog(volumeButtonsScore: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        // shortcut: reaches Android's dialog as the callback of its window, which Compose does not promise. Its key
-        // listener sees a key before anything in the window does, whatever has the focus. If the callback is ever
-        // something else, the volume buttons change the volume while a dialog is open; upgrade when Compose gives the dialog its keys.
-        val dialog = (LocalView.current.parent as? DialogWindowProvider)?.window?.callback as? android.app.Dialog
-        SideEffect {
-            dialog?.setOnKeyListener { _, keyCode, _ ->
-                volumeButtonsScore && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
-            }
-        }
+        platform.DialogKeys(volumeButtonsScore)
         content()
     }
 }
@@ -833,7 +715,7 @@ private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
  * doubles, and the names while [namesFixed], as for a pool or elimination bout on the scoreboard. [settingsNote] shows under Bout.
  */
 @Composable
-private fun SettingsDialog(
+private fun <D> SettingsDialog(
     bout: BoutState,
     settingsFixed: Boolean,
     settingsNote: String?,
@@ -845,12 +727,14 @@ private fun SettingsDialog(
     onShowPool: () -> Unit,
     onEditRuleset: (RulesetEditing) -> Unit,
     onAddSharedRuleset: () -> Unit,
-    judges: JudgeLink,
+    judges: Link<D>?,
     onFindScoreboard: (Joining) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val settings = bout.nextSettings
-    val context = LocalContext.current
+    val platform = platform
+    // Whether Share copied the shared ruleset, where the device has no share sheet, until the settings close or change.
+    var rulesetCopied by remember(settings) { mutableStateOf(false) }
     val names = bout.names
     val onChange = { changed: Settings -> onAction(RefereeAction.ChangeSettings(changed)) }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
@@ -880,10 +764,7 @@ private fun SettingsDialog(
                 // The editor and Add shared ruleset open in place of the settings, as Licences does.
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     if (settings.ruleset in bout.customRulesets) {
-                        Control("Share", settings.ruleset.shareDescription()) {
-                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, settings.ruleset.sharedText())
-                            context.startActivity(Intent.createChooser(send, null))
-                        }
+                        Control("Share", settings.ruleset.shareDescription()) { rulesetCopied = platform.share(settings.ruleset.sharedText()) }
                         Control("Edit", "Edit the ruleset ${settings.ruleset.label}", enabled = open) { onEditRuleset(RulesetEditing(settings.ruleset, settings.ruleset)) }
                     }
                     Control(NEW_RULESET, "Create a ruleset from ${settings.ruleset.label}", enabled = open) {
@@ -891,6 +772,7 @@ private fun SettingsDialog(
                     }
                     Control(ADD_SHARED_RULESET.title, ADD_SHARED_RULESET_NAME, onClick = onAddSharedRuleset)
                 }
+                if (rulesetCopied) BasicText(text = SHARED_RULESET_COPIED, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
             }
             Setting(
                 name = BOUT_LENGTH_NAME,
@@ -925,19 +807,22 @@ private fun SettingsDialog(
             if (full) {
                 Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
                 Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
-                // Not fixed by a pool, as the warnings switch is not.
-                BasicText(text = MY_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
-                NameBox(settings.myName, LONGEST_MY_NAME, MY_NAME, enabled = true, Modifier.fillMaxWidth().padding(top = 4.dp)) { onChange(settings.copy(myName = it)) }
-                BasicText(text = "Shown to your judges, and sent to the scoreboard you judge.", style = dialogNote)
-                if (bout.judgesCanConnect) Judges(bout, judges)
-                Spectators(bout, judges)
-                // Each opens in place of the settings, as Licences does.
-                Control(Joining.JUDGE.title, JUDGE_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.JUDGE) })
-                Control(Joining.FOLLOW.title, FOLLOW_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FOLLOW) })
-                // Only on a device with a rear camera.
-                if (LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)) {
-                    Control(Joining.FILM.title, FILM_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FILM) })
-                    BasicText(text = FILM_A_BOUT_LINE, style = dialogNote)
+                // Only in a version with the link to judges and spectators: the desktop app has none.
+                if (judges != null) {
+                    // Not fixed by a pool, as the warnings switch is not.
+                    BasicText(text = MY_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
+                    NameBox(settings.myName, LONGEST_MY_NAME, MY_NAME, enabled = true, Modifier.fillMaxWidth().padding(top = 4.dp)) { onChange(settings.copy(myName = it)) }
+                    BasicText(text = "Shown to your judges, and sent to the scoreboard you judge.", style = dialogNote)
+                    if (bout.judgesCanConnect) Judges(bout, judges)
+                    Spectators(bout, judges)
+                    // Each opens in place of the settings, as Licences does.
+                    Control(Joining.JUDGE.title, JUDGE_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.JUDGE) })
+                    Control(Joining.FOLLOW.title, FOLLOW_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FOLLOW) })
+                    // Only on a device with a rear camera.
+                    if (platform.canFilm) {
+                        Control(Joining.FILM.title, FILM_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FILM) })
+                        BasicText(text = FILM_A_BOUT_LINE, style = dialogNote)
+                    }
                 }
                 // Each opens in place of the settings, as Licences does.
                 Control("Results", SHOW_RESULTS_NAME, onClick = onShowResults)
@@ -945,8 +830,11 @@ private fun SettingsDialog(
                 Heading("Device")
                 Setting(name = "Flash", on = settings.flashOn, onSwitch = { onChange(settings.copy(flashOn = it)) })
                 Setting(name = "Sound", on = settings.soundOn, onSwitch = { onChange(settings.copy(soundOn = it)) })
-                Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
-                BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
+                if (!platform.vibrates) BasicText(text = noVibrationNote("computer"), style = dialogNote)
+                if (platform.volumeButtons) {
+                    Setting(name = "Volume buttons", on = settings.volumeButtonsOn, onSwitch = { onChange(settings.copy(volumeButtonsOn = it)) })
+                    BasicText(text = "The volume buttons score under a ruleset without hits.", style = dialogNote)
+                }
                 Setting(name = "Clicker", on = settings.clickerOn, onSwitch = { onChange(settings.copy(clickerOn = it)) })
                 BasicText(text = CLICKER_LINE, style = dialogNote)
                 Setting(name = PAUSE_TIMER_NAME, on = settings.pauseOn, onSwitch = { onChange(settings.copy(pauseOn = it)) })
@@ -954,16 +842,7 @@ private fun SettingsDialog(
             }
             Heading("About")
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
-            BasicText(
-                text =
-                if (BuildConfig.DEBUG) {
-                    listOfNotNull(TEST_BUILD_TEXT, BuildConfig.COMMIT).joinToString(" ")
-                } else {
-                    "Release " + context.packageManager.getPackageInfo(context.packageName, 0).versionName
-                },
-                modifier = Modifier.padding(top = 4.dp),
-                style = dialogNote,
-            )
+            BasicText(text = platform.release, modifier = Modifier.padding(top = 4.dp), style = dialogNote)
             // Wraps at a large font size, as the ruleset controls do.
             FlowRow {
                 AboutText.entries.forEach { text -> Control(text.title, text.showName) { onShowText(text) } }
@@ -973,42 +852,13 @@ private fun SettingsDialog(
 }
 
 /**
- * Asks for [permissions] and for Bluetooth to be switched on, then calls [onReady]. Returns what starts the asking.
- * A refusal, or a phone with no Bluetooth, calls [onProblem] with the line to show instead: [refused], or [noBluetooth].
- */
-@Composable
-private fun rememberBluetooth(
-    permissions: Array<String>,
-    noBluetooth: String,
-    onProblem: (String) -> Unit,
-    refused: String = "The Bluetooth permission is needed",
-    onReady: () -> Unit,
-): () -> Unit {
-    val context = LocalContext.current
-    val adapter = remember { context.getSystemService(BluetoothManager::class.java)?.adapter }
-    val switchOn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (adapter?.isEnabled == true) onReady() else onProblem("Bluetooth is off")
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        when {
-            !granted.values.all { it } -> onProblem(refused)
-            adapter?.isEnabled == true -> onReady()
-            else -> switchOn.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
-        }
-    }
-    return { if (adapter == null) onProblem(noBluetooth) else ask.launch(permissions) }
-}
-
-/**
  * The Judges switch, the scoreboard's number while it is on, the judges holding a place by name and number, each with
  * Remove, the judges asking to join by name and code, each with Accept and Refuse, and why it could not be switched on.
  */
 @Composable
-private fun Judges(bout: BoutState, judges: JudgeLink) {
+private fun <D> Judges(bout: BoutState, judges: Link<D>) {
     var problem by remember { mutableStateOf<String?>(null) }
-    // Before Android 12 the Bluetooth permissions are granted at install, and advertising asks for none.
-    val permissions = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT) else emptyArray()
-    val start = rememberBluetooth(permissions, CANNOT_HOST, { problem = it }) {
+    val start = platform.rememberHosting(CANNOT_HOST, { problem = it }) {
         problem = null
         judges.host(bout)
     }
@@ -1041,11 +891,9 @@ private fun Judges(bout: BoutState, judges: JudgeLink) {
 
 /** The Spectators switch, the scoreboard's number while it is on, the count of spectators connected, and why it could not be switched on. */
 @Composable
-private fun Spectators(bout: BoutState, judges: JudgeLink) {
+private fun Spectators(bout: BoutState, judges: Link<*>) {
     var problem by remember { mutableStateOf<String?>(null) }
-    // The permissions of Judges: advertising and connecting.
-    val permissions = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT) else emptyArray()
-    val start = rememberBluetooth(permissions, CANNOT_HOST_SPECTATORS, { problem = it }) {
+    val start = platform.rememberHosting(CANNOT_HOST_SPECTATORS, { problem = it }) {
         problem = null
         judges.hostSpectators(bout)
     }
@@ -1070,37 +918,19 @@ private fun Spectators(bout: BoutState, judges: JudgeLink) {
 /** What a device joins a scoreboard as, by the [title] of its list of scoreboards: a judge's, a spectator's, or the phone that films the bout, which joins as a spectator's does. */
 private enum class Joining(val title: String, val verb: String) { JUDGE(JUDGE_A_BOUT, "Judge"), FOLLOW(FOLLOW_A_BOUT, "Follow"), FILM(FILM_A_BOUT, "Film") }
 
-/** The permissions Film a bout asks for after those of Follow a bout, each as its refusal names it: storage only on Android 8 and 9, where the Movies folder needs it. */
-private val filmingPermissions = listOfNotNull(
-    Manifest.permission.CAMERA to "camera",
-    Manifest.permission.RECORD_AUDIO to "microphone",
-    (Manifest.permission.WRITE_EXTERNAL_STORAGE to "storage").takeIf { Build.VERSION.SDK_INT < 29 },
-)
-
 /**
  * Judge a bout, in place of the settings: the scoreboards with Judges on nearby, each by its number. One that is full or
  * speaks another link version shows why, and cannot be joined. A tap on another joins it, sending [myName], and [onJoined] follows.
  * Joining as a spectator, Follow a bout instead: the scoreboards with Spectators on, never full, and a tap follows one as a spectator.
- * Film a bout is Follow a bout that first asks for the [filmingPermissions] too, and a refusal shows its line in place of the list.
+ * Film a bout is Follow a bout that first asks for what filming needs too, and a refusal shows its line in place of the list.
  */
 @Composable
-private fun FindScoreboard(judges: JudgeLink, joining: Joining, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
+private fun <D> FindScoreboard(judges: Link<D>, joining: Joining, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
     val following = joining != Joining.JUDGE
     var problem by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
-    val askToFilm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        problem = filmingPermissions.firstOrNull { granted[it.first] != true }?.let { "Filming needs the ${it.second} permission" }
-        ready = problem == null
-    }
-    val onBluetooth = { if (joining == Joining.FILM) askToFilm.launch(filmingPermissions.map { it.first }.toTypedArray()) else ready = true }
-    // Before Android 12 a Bluetooth LE scan needs the location permission, and finds nothing with Location off.
-    val beforeS = Build.VERSION.SDK_INT < 31
-    val start = if (beforeS) {
-        rememberBluetooth(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), "This phone has no Bluetooth", { problem = it }, "Finding scoreboards needs the location permission", onBluetooth)
-    } else {
-        rememberBluetooth(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), "This phone has no Bluetooth", { problem = it }, onReady = onBluetooth)
-    }
-    val locationOn = if (beforeS) rememberLocationOn() else true
+    val start = platform.rememberFinding(filming = joining == Joining.FILM, onProblem = { problem = it }) { ready = true }
+    val locationOn = platform.locationOn()
     LaunchedEffect(Unit) { start() }
     // A scan started with Location off finds nothing even once it is on, so each switch on starts a new one.
     LaunchedEffect(ready, locationOn) {
@@ -1138,24 +968,6 @@ private fun FindScoreboard(judges: JudgeLink, joining: Joining, myName: String, 
             }
         }
     }
-}
-
-/** Whether Location is switched on, followed while shown. */
-@Composable
-private fun rememberLocationOn(): Boolean {
-    val context = LocalContext.current
-    val manager = remember { context.getSystemService(LocationManager::class.java) }
-    var on by remember { mutableStateOf(LocationManagerCompat.isLocationEnabled(manager)) }
-    DisposableEffect(Unit) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                on = LocationManagerCompat.isLocationEnabled(manager)
-            }
-        }
-        context.registerReceiver(receiver, IntentFilter(LocationManager.MODE_CHANGED_ACTION))
-        onDispose { context.unregisterReceiver(receiver) }
-    }
-    return on
 }
 
 /** The field where the referee enters the fencer's name. Each change reaches the bout at once. Dimmed and unchangeable unless [enabled]. */
@@ -1199,8 +1011,8 @@ private fun NameBox(name: String, longest: Int, description: String, enabled: Bo
 /** [typed] as a name box of at most [longest] characters keeps it in place of [shown]: a full name takes no further character; a longer paste into a shorter one is cut. */
 private fun typedName(typed: String, shown: String, longest: Int = LONGEST_NAME) = if (typed.length <= longest || shown.length < longest) typed.take(longest) else shown
 
-/** The asset of a text the settings open in place of themselves, which app/build.gradle.kts writes. */
-private val AboutText.asset get() = when (this) {
+/** The file of a text the settings open in place of themselves, which the build of each app writes. */
+val AboutText.file get() = when (this) {
     AboutText.LICENCES -> "licences.txt"
     AboutText.PRIVACY -> "privacy.txt"
     AboutText.MANUAL -> "manual.txt"
@@ -1209,8 +1021,8 @@ private val AboutText.asset get() = when (this) {
 /** The licence texts, the privacy text or the manual. Only the text scrolls. */
 @Composable
 private fun SettingsTextDialog(settingsText: AboutText, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val text = remember(settingsText) { context.assets.open(settingsText.asset).bufferedReader().use { it.readText() } }
+    val platform = platform
+    val text = remember(settingsText) { platform.text(settingsText) }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = settingsText.title, style = dialogTitle)
@@ -1241,9 +1053,7 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
     // Outside the dialog, which the question replaces, so Results comes back where the referee scrolled to.
     val scroll = rememberScrollState()
-    val context = LocalContext.current
-    // The device's own date and time formats, the 24-hour setting included.
-    val formats = remember(context) { DateFormat.getDateFormat(context) to DateFormat.getTimeFormat(context) }
+    val platform = platform
     val asked = asking
     if (asked != null) {
         ConfirmDeleteResult(
@@ -1263,8 +1073,7 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
             if (results.isEmpty()) BasicText(text = NO_RESULTS, modifier = Modifier.padding(top = 12.dp), style = dialogText)
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
                 results.forEachIndexed { index, result ->
-                    val date = java.util.Date(result.kept.toEpochMilliseconds())
-                    val keptAt = "${formats.first.format(date)} ${formats.second.format(date)}"
+                    val keptAt = platform.keptAt(result.kept.toEpochMilliseconds())
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -1359,7 +1168,7 @@ private const val ASK_EDIT_NAMES = -5
 // ASK_DELETE minus a place in the order asks to delete that bout's recorded score.
 private const val ASK_DELETE = -100
 
-// The pool's note when the Tournament report could not be saved: only the Android app has a write that can fail (ADR 0026).
+// The pool's note when the Tournament report could not be saved: only the Android app and the desktop app have a write that can fail (ADR 0026).
 private const val REPORT_NOT_SAVED = "The report could not be saved."
 
 // The question of the pool open stays across a rotation, as its kind and the fencer's name for a withdrawal or a return,
@@ -1448,23 +1257,17 @@ private fun PoolDialog(
         if (showsElimination) control.onOpenElimination(place) else control.onOpen(place, shown)
         onOpened()
     }
-    val context = LocalContext.current
+    val platform = platform
+    // Whether Hand over or Hand back copied the shared pool, where the device has no share sheet, until the pool closes.
+    var sharedPoolCopied by remember { mutableStateOf(false) }
     fun share(text: String) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        context.startActivity(Intent.createChooser(send, null))
+        sharedPoolCopied = platform.share(text)
     }
-    // Export report's save dialog: a cancel (null) saves nothing and shows nothing; a failed write shows REPORT_NOT_SAVED.
+    // Export report's save dialog: a cancel saves nothing and shows nothing; a failed write shows REPORT_NOT_SAVED.
     var reportNotSaved by rememberSaveable { mutableStateOf(false) }
     // Taken when the dialog opens, so the file's name and its "Exported" line give the same day.
     var reportDate by rememberSaveable { mutableStateOf("") }
-    val saveReport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        val report = control.tournament?.reportText(reportDate)
-        if (uri != null && report != null) {
-            reportNotSaved = runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(report.toByteArray()) } }.isFailure
-            // The save dialog made the file before the write: a failed one leaves no empty report behind.
-            if (reportNotSaved) runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
-        }
-    }
+    val saveReport = platform.rememberSaveReport({ control.tournament?.reportText(reportDate) }) { reportNotSaved = it }
     // The note belongs to the tournament it was about.
     LaunchedEffect(tournament == null) { if (tournament == null) reportNotSaved = false }
     // A pool with another scoreboard shows its bouts and pool table as the elimination leaves a pool: none opens.
@@ -1736,6 +1539,7 @@ private fun PoolDialog(
                     TableOrderChoice(control, enabled = false)
                 }
             }
+            if (sharedPoolCopied) BasicText(text = SHARED_POOL_COPIED, modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
             if (reportNotSaved && tournament != null) {
                 BasicText(text = REPORT_NOT_SAVED, modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
             }
@@ -1771,9 +1575,8 @@ private fun PoolDialog(
                     }
                     if (tournament != null) {
                         Control(EXPORT_REPORT, EXPORT_REPORT_NAME) {
-                            reportDate = LocalDate.now().toString()
-                            // A device with no app for the save dialog gets the note, not a crash.
-                            reportNotSaved = runCatching { saveReport.launch(reportFileName(reportDate)) }.isFailure
+                            reportDate = platform.today()
+                            saveReport(reportFileName(reportDate))
                         }
                     }
                     Control(endPoolText(tournament != null), endPoolName(tournament != null)) { question = Question.End }
@@ -2508,7 +2311,7 @@ private fun ConfirmNewBout(begun: Boolean, volumeButtonsScore: Boolean, onConfir
 
 /** A text control. In a dialog it has a grey outline, so it does not look like a label or a value; in the control bar it has none. */
 @Composable
-private fun Control(label: String, onClickLabel: String, enabled: Boolean = true, outlined: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Control(label: String, onClickLabel: String, enabled: Boolean = true, outlined: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     BasicText(
         text = label,
         // 18sp text plus the vertical padding keeps the tap target about 48dp high, and the minimum
@@ -2554,7 +2357,9 @@ private fun InjuryBreakDialog(left: Duration, volumeButtonsScore: Boolean, onEnd
 @Composable
 private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (RefereeAction) -> Unit, onInjuryBreak: () -> Unit, onDismiss: () -> Unit) {
     val log = bout.log
-    val context = LocalContext.current
+    val platform = platform
+    // Whether Share copied the point log, where the device has no share sheet, until the point log closes or its entries change.
+    var copied by remember(log) { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val opened = remember { log.size }
     // A deduction from the point log brings its entry, the last, into sight. A frame first, so the entry is laid out.
@@ -2606,12 +2411,10 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (Re
             }
             // Unavailable while the bout timer runs: an injury halts the bout first.
             Control(INJURY_BREAK_TITLE, START_INJURY_BREAK_NAME, enabled = bout.injuryBreakCanBeStarted, modifier = Modifier.fillMaxWidth().semantics { contentDescription = START_INJURY_BREAK_NAME }, onClick = onInjuryBreak)
+            if (copied) BasicText(text = POINT_LOG_COPIED, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
             if (log.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Control("Share", SHARE_POINT_LOG_NAME) {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, bout.shareText())
-                        context.startActivity(Intent.createChooser(send, null))
-                    }
+                    Control("Share", SHARE_POINT_LOG_NAME) { copied = platform.share(bout.shareText()) }
                 }
             }
         }

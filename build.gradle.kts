@@ -5,6 +5,8 @@ import org.jetbrains.kotlin.gradle.targets.js.npm.NpmExtension
 
 plugins {
     id("com.android.application") version "9.5.3" apply false
+    id("com.android.kotlin.multiplatform.library") version "9.5.3" apply false
+    id("org.jetbrains.compose") version "1.13.0" apply false
     id("org.jetbrains.kotlin.multiplatform") version "2.5.0" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
     id("org.jetbrains.kotlinx.kover") version "0.9.11" apply false
@@ -49,7 +51,7 @@ val npmLockCheck = tasks.register("npmLockCheck") {
 val releaseScriptCheck by tasks.registering(Exec::class) {
     commandLine("sh", "scripts/release-test.sh")
 }
-// Fails when the Android UI, the browser UI and the bout module write the same text of two or more words in more than one of them (ADR 0026).
+// Fails when the Android UI (with the Screen it shares with the desktop app), the browser UI and the bout module write the same text of two or more words in more than one of them (ADR 0026).
 val uiWordsCheck by tasks.registering(Exec::class) {
     commandLine("python3", "scripts/ui-words.py")
 }

@@ -67,6 +67,9 @@ const val WITHDRAW_NO_ONE = "Withdraw no one"
 /** The control that hands a pool of the tournament to another scoreboard. */
 const val HAND_OVER = "Hand over"
 
+/** The pool's line once Hand over or Hand back copied the shared pool, where the device has no share sheet. */
+const val SHARED_POOL_COPIED = "The shared pool is copied."
+
 /** Hand over, as a screen reader names it for Pool [letter]: "Hand Pool B to another scoreboard". */
 fun handOverName(letter: Char): String = "Hand Pool $letter to another scoreboard"
 

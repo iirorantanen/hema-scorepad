@@ -9,7 +9,7 @@ on:
 permissions: {} # each job names its own
 
 # The signing secrets are created by scripts/setup-release-key.sh (ADR 0001) and
-# are handed only to the two steps that need them. The site job names none.
+# are handed only to the two steps that need them. The desktop and site jobs name none.
 jobs:
   release:
     runs-on: ubuntu-24.04 # image ships Android platform 37.0 and build-tools 36.0.0
@@ -87,6 +87,45 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/hema-scorepad-*.apk \
             --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+
+  # The desktop app's installers (ADR 0041), unsigned, each built on its own system and added to the GitHub Release beside the APK.
+  # It runs once the check has passed and the GitHub Release exists. A system whose build fails leaves the release without
+  # that installer, and running its job again adds it.
+  desktop:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, task: packageDeb, kind: deb }
+          - { os: windows-2025, task: packageMsi, kind: msi }
+          - { os: macos-15, task: packageDmg, kind: dmg } # Apple silicon
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write # adding the installer to the GitHub Release
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Installer
+        run: ./gradlew :desktop:${{ matrix.task }}
+
+      - name: Add to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          installer="$RUNNER_TEMP/hema-scorepad-${GITHUB_REF_NAME#v}.${{ matrix.kind }}"
+          cp desktop/build/compose/binaries/main/${{ matrix.kind }}/*.${{ matrix.kind }} "$installer"
+          gh release upload "$GITHUB_REF_NAME" "$installer" --repo "$GITHUB_REPOSITORY" --clobber
 
   # Publishes the browser version to GitHub Pages. It runs once the check has passed and the
   # GitHub Release exists, so a tag publishes both or the APK alone, never the site alone.

@@ -121,7 +121,7 @@ Once every pool bout is recorded, open Elimination, choose under "Fencers going 
 
 For a double elimination, choose Double under "Format" before Start elimination. A fencer then goes out only at their second lost bout. The unbeaten rounds run up to the "Unbeaten final", and a fencer who loses one fences on in "Second chance 1", "Second chance 2" and so on, up to the "Second chance final" against the unbeaten final's loser. The "Final" is between the unbeaten final's winner and the second-chance final's winner; if the fencer from the second chance wins it, "Final, second bout" between the same two decides. There is no bronze match. Next bout goes through each unbeaten round and then the second chance it feeds, then the finals. Once the final is decided, the placings show under it: the final's winner and loser, then the fencers out in each second-chance round, the latest first.
 
-To keep the placings and the ranking, tap Export report, just before End tournament, at any time while the tournament is open. It saves the Tournament report, a text file named for the day, such as hema-scorepad-tournament-2026-12-15.txt: the placings, once they show, then the ranking from the bouts recorded so far, with each fencer's pool and counts. On Android, choose the folder in the save dialog; the browser version downloads the file. The report holds no bouts, and exporting changes nothing in the tournament.
+To keep the placings and the ranking, tap Export report, just before End tournament, at any time while the tournament is open. It saves the Tournament report, a text file named for the day, such as hema-scorepad-tournament-2026-12-15.txt: the placings, once they show, then the ranking from the bouts recorded so far, with each fencer's pool and counts. On Android and in the desktop app, choose the folder in the save dialog; the browser version downloads the file. The report holds no bouts, and exporting changes nothing in the tournament.
 
 The tournament, its elimination included, is kept on the device until End tournament, and comes back as it was after the scoreboard is closed and opened again. The names entered and the count of pools before Start tournament last only while the scoreboard is open. End tournament clears the tournament.
 
@@ -157,3 +157,18 @@ It follows the same bout rules and has the same display and controls. It differs
 - Full screen only from the home screen. Opened in a browser tab, the scoreboard shares the screen with the address bar.
 - The screen may lock in a browser that cannot keep it awake.
 - Safari clears a site that is not on the home screen. After seven days of Safari use without a visit to the scoreboard, Safari on an iPhone deletes what it stored: the bout, the settings, the results and the pool or tournament. Add the scoreboard to the home screen to keep them.
+
+Where the desktop app differs
+
+The desktop app is the scoreboard in a window on a computer running Windows, macOS or Linux. It is installed from the latest release:
+https://github.com/iirorantanen/hema-scorepad/releases/latest
+
+It follows the same bout rules and has the same display and controls: click where a phone is tapped, and hold the mouse button where a phone is held. A wide window shows the display as a phone on its side does, a tall one as an upright phone does. It differs in these ways:
+
+- No vibration. Switch on Flash to see each signal on the display, and Sound to hear the last exchange, the end of the bout and the end of an injury break.
+- No volume buttons. Switch on Clicker to score from the keyboard or a presentation clicker.
+- No judges, no spectators and no video. To judge or follow a bout from a computer, open the browser version in Chrome.
+- Share copies. Share in the point log and for a ruleset, and Hand over and Hand back in a pool, copy the text: paste it where it should go.
+- Minimising the window, or locking the computer, pauses the bout timer. Another window in front does not.
+- The bout, the settings, the results and the pool or tournament are saved on the computer, and come back when the app is opened again.
+- It does not update itself. Install the next release over the one installed.

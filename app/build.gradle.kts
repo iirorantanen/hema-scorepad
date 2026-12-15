@@ -77,7 +77,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":bout"))
+    implementation(project(":screen"))
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.activity:activity-compose:1.13.0")
@@ -102,6 +102,12 @@ abstract class Licences : DefaultTask() {
 // The project each library comes from, by its group or the first part of its group, in the order the Licences name them.
 val projectNames = linkedMapOf(
     "androidx" to "AndroidX",
+    // The Screen's libraries (screen/build.gradle.kts), which on Android pass on to the AndroidX ones.
+    "org.jetbrains.compose.animation" to "Compose Multiplatform",
+    "org.jetbrains.compose.foundation" to "Compose Multiplatform",
+    "org.jetbrains.compose.runtime" to "Compose Multiplatform",
+    "org.jetbrains.compose.ui" to "Compose Multiplatform",
+    "org.jetbrains.androidx.lifecycle" to "Compose Multiplatform",
     "org.jetbrains.kotlin" to "Kotlin",
     "org.jetbrains" to "Kotlin", // JetBrains annotations, which the Kotlin standard library depends on
     "org.jetbrains.kotlinx" to "kotlinx",

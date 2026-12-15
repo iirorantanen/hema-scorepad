@@ -1,0 +1,104 @@
+package io.github.iirorantanen.hemascoreboard
+
+import io.github.iirorantanen.hemascoreboard.bout.BoutState
+import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.JudgeList
+import io.github.iirorantanen.hemascoreboard.bout.WaitingJudge
+
+const val CANNOT_HOST = "This phone cannot host judges"
+const val CANNOT_HOST_SPECTATORS = "This phone cannot host spectators"
+
+/**
+ * A scoreboard with Judges or Spectators on, as a judge's or spectator's device finds it nearby, with which of the two is
+ * on. One of another release shows in both lists, as what it has on cannot be read.
+ */
+class NearbyScoreboard<D>(val device: D, val number: Int, val full: Boolean, val sameRelease: Boolean, val judges: Boolean, val spectators: Boolean)
+
+/**
+ * The scoreboard a judge's device follows: its [number], the identifier this device joins it with, held in memory only
+ * until Leave, its bout once one arrived, the judge's own side arrangement, the line that shows in place of "Judging
+ * scoreboard <number>" while the device does not follow it, the hits the judge entered for the exchange in progress,
+ * whether the judge sent them as the call, the [code] the scoreboard gave while the judge waits for the referee, and
+ * My name as it was on joining, which the settings, closed while joined, cannot change. The [refereeName] came with the
+ * bout, held in memory only, until the link drops. A [spectating] device follows the bout in the referee's side arrangement,
+ * and enters nothing. A [filming] one is a spectator's device under Film a bout (ADR 0038), whose Swap leaves the strip
+ * [flipped] against the referee's side arrangement.
+ */
+data class Judging(
+    val number: Int,
+    val id: String,
+    val myName: String = "",
+    val spectating: Boolean = false,
+    val filming: Boolean = false,
+    val flipped: Boolean = false,
+    val bout: BoutState? = null,
+    val refereeName: String? = null,
+    val sidesSwapped: Boolean? = null,
+    val away: String? = null,
+    val hits: Map<Fencer, Int> = emptyMap(),
+    val sent: Boolean = false,
+    val code: Int? = null,
+) {
+    val disconnected: Boolean get() = away != null
+
+    /** The bout as the judge's display shows it, with the judge's hits, or null before the first arrived. */
+    val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped, hits = hits)
+}
+
+/**
+ * The link between a referee's scoreboard and the judges' and spectators' devices, as the Screen and the view model use
+ * it. The Android app fills it in over Bluetooth LE, where each member is described; the desktop app has none (ADR 0041).
+ * [D] is a device of the link.
+ */
+interface Link<D> {
+    val number: Int?
+    val judgesOn: Boolean
+    val spectatorsOn: Boolean
+    val spectators: Set<D>
+    val judges: JudgeList<D>
+    var onJudges: (Set<Int>) -> Unit
+    var onCall: (Int, String) -> Unit
+    val cannotHost: Boolean
+    val nearby: Map<String, NearbyScoreboard<D>>
+    val judging: Judging?
+
+    fun host(bout: BoutState)
+
+    fun hostSpectators(bout: BoutState)
+
+    fun stopHosting()
+
+    fun stopSpectators()
+
+    fun remove(number: Int)
+
+    fun accept(judge: WaitingJudge<D>)
+
+    fun refuse(judge: WaitingJudge<D>)
+
+    fun publish(bout: BoutState)
+
+    fun scan()
+
+    fun stopScan()
+
+    fun join(scoreboard: NearbyScoreboard<D>, myName: String)
+
+    fun spectate(scoreboard: NearbyScoreboard<D>, filming: Boolean = false)
+
+    fun joinAgain()
+
+    fun swap()
+
+    fun enterHit(fencer: Fencer, hit: Int)
+
+    fun sendCall()
+
+    fun leave()
+
+    fun leaveForeground()
+
+    fun returnToForeground()
+
+    fun end()
+}

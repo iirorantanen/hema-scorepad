@@ -185,5 +185,8 @@ val ADD_SHARED_RULESET = addSharedText("ruleset")
 /** Add shared ruleset's screen reader name in the settings. */
 const val ADD_SHARED_RULESET_NAME = "Add a ruleset shared from another device"
 
+/** The settings' line once Share copied the shared ruleset, where the device has no share sheet. */
+const val SHARED_RULESET_COPIED = "The shared ruleset is copied."
+
 /** The words of Add shared pool, in the pool. */
 val ADD_SHARED_POOL = addSharedText("pool")

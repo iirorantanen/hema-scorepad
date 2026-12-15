@@ -5,8 +5,12 @@ HEMA Scorepad is a single-bout scoreboard for plain HEMA sparring, operated by a
 ## Language
 
 **Scoreboard**:
-What the referee operates: it keeps the bout, also between app launches, remembers the settings, keeps results and gives signals. The Android app and the browser version are its two versions. "App" stays the word for the Android app as the thing installed, launched and sent to the background. HEMA Scorepad is its name, and "scoreboard" stays the word for the thing.
+What the referee operates: it keeps the bout, also between app launches, remembers the settings, keeps results and gives signals. The Android app, the browser version and the desktop app are its three versions. "App" stays the word for the Android app as the thing installed, launched and sent to the background. HEMA Scorepad is its name, and "scoreboard" stays the word for the thing.
 _Avoid_: App as a name for what the referee operates, scorepad as a word for the scoreboard, session
+
+**Desktop app**:
+The scoreboard as an app for a computer running Windows, macOS or Linux, installed from an `.msi`, a `.dmg` or a `.deb`. It draws the same screen as the Android app, in a window, and differs where a computer does: no vibration, no volume buttons, and no Bluetooth, so no judges, no spectators and no Film a bout.
+_Avoid_: Desktop version, PC version, computer app, desktop edition
 
 **Edition**:
 A variant of the Android app that installs as an app of its own. There are two: the main edition, from F-Droid and GitHub Releases, and the Play edition, from Google Play, which has no Deluxe. A phone can hold both, each with its own bout and settings.
@@ -105,11 +109,11 @@ How the display looks: its shades, its background and its font. Standard is the 
 _Avoid_: Skin, colour scheme, dark mode, mode
 
 **Deluxe**:
-The extras a Deluxe code unlocks, in both versions of the scoreboard: today the themes Light and Fencer colours. Deluxe changes only how the scoreboard looks or feels, never what it scores, times or signals; everything a referee needs to run a bout is free. Whatever Deluxe gains later comes with the Deluxe code a referee already has.
+The extras a Deluxe code unlocks, in every version of the scoreboard: today the themes Light and Fencer colours. Deluxe changes only how the scoreboard looks or feels, never what it scores, times or signals; everything a referee needs to run a bout is free. Whatever Deluxe gains later comes with the Deluxe code a referee already has.
 _Avoid_: Deluxe version, deluxe edition, pro, premium
 
 **Deluxe code**:
-The code that unlocks Deluxe outside Play: a referee buys it from the shop, or gets it with the Deluxe app on Play, and enters it once. It is the same for every buyer and works in the Android app outside Play and in the browser version. On Play, Deluxe is its own app instead.
+The code that unlocks Deluxe outside Play: a referee buys it from the shop, or gets it with the Deluxe app on Play, and enters it once. It is the same for every buyer and works in the Android app outside Play, in the browser version and in the desktop app. On Play, Deluxe is its own app instead.
 _Avoid_: Licence key, unlock key, serial, theme code
 
 **Fencer**:
@@ -277,15 +281,15 @@ What F-Droid shows for the Android app: its name, a short and a full description
 _Avoid_: Store page, app description
 
 **Release**:
-One published state of the scoreboard, made from a version tag: the Android app and the browser version of the same commit. Its number is the tag without the "v", and the settings show it. A browser version that is open switches to a newer release only at a moment the bout has not begun.
-_Avoid_: Version (the Android app and the browser version), update, build (a test build is not a release)
+One published state of the scoreboard, made from a version tag: the Android app, the browser version and the desktop app of the same commit. Its number is the tag without the "v", and the settings show it. A browser version that is open switches to a newer release only at a moment the bout has not begun.
+_Avoid_: Version (the Android app, the browser version and the desktop app), update, build (a test build is not a release)
 
 **Test build**:
 Any build of the scoreboard that is not a release, for trying a change before it is released. Its settings say "Test build" where a release shows its number. A test build of the Android app is named "Test Scorepad" and installs next to the released app as an app of its own: it does not see the bout or the settings the released app saved. One is made at every push to `development`. The newest is on GitHub Releases as the only file of the `test-build` pre-release, which each such push replaces.
 _Avoid_: Preview, nightly, beta, pre-release (the `test-build` pre-release is where GitHub lists the newest test build, not a name for a test build)
 
 **Licences**:
-The licence texts of the scoreboard and of the libraries it contains, opened from the settings beside the release number. The scoreboard is under the MIT licence; the libraries in the Android app and the browser version are under the Apache License, Version 2.0. The camera library of the Android app brings three more texts, which the Licences show in full after that licence: the BSD licence of libyuv, the MIT licence of the Checker Framework's annotations, and the notices of Jakarta Dependency Injection.
+The licence texts of the scoreboard and of the libraries it contains, opened from the settings beside the release number. The scoreboard is under the MIT licence; the libraries in the Android app, the browser version and the desktop app are under the Apache License, Version 2.0. The desktop app's Licences add the BSD licence of Skia, which its drawing library contains, and say where the licence texts of its Java runtime are. The camera library of the Android app brings three more texts, which the Licences show in full after that licence: the BSD licence of libyuv, the MIT licence of the Checker Framework's annotations, and the notices of Jakarta Dependency Injection.
 _Avoid_: Credits, acknowledgements, open-source notices, about
 
 **Results**:

@@ -1,6 +1,6 @@
 ## What this is
 
-HEMA Scorepad: a scoreboard for one bout of HEMA sparring, operated by a referee, as an Android app (`app/`) and a browser version (`browser/`) over shared bout logic (`bout/`). `probe/` is Bluetooth test tooling the app does not depend on. What it does: `README.md`. Every behaviour: `docs/behaviour.md`. The terms: `GLOSSARY.md`.
+HEMA Scorepad: a scoreboard for one bout of HEMA sparring, operated by a referee, as an Android app (`app/`), a desktop app (`desktop/`), which share one Compose screen (`screen/`), and a browser version (`browser/`), all over shared bout logic (`bout/`). `probe/` is Bluetooth test tooling the app does not depend on. What it does: `README.md`. Every behaviour: `docs/behaviour.md`. The terms: `GLOSSARY.md`.
 
 ## Agent skills
 

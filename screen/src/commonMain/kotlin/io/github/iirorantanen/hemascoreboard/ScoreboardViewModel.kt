@@ -1,11 +1,12 @@
 package io.github.iirorantanen.hemascoreboard
 
-import android.os.SystemClock
-import android.os.Vibrator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.iirorantanen.hemascoreboard.bout.BoutStore
@@ -28,9 +29,10 @@ import kotlin.time.Duration.Companion.nanoseconds
 
 /**
  * Holds the Scoreboard, the signal player and the link to judges, so the bout, the signals still waiting to play and the link survive rotation.
- * This outlives the activity: the vibrator and the link must come from the application context, and the store must not hold the activity.
+ * On Android this outlives the activity: the [effects] and the link must come from the application context, and the store must not hold the activity.
+ * [judges] is null in a version with no link, as the desktop app. [clock] reads, in nanoseconds, a clock that also counts while the device sleeps.
  */
-class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: JudgeLink) : ViewModel() {
+class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: Link<*>?, private val clock: () -> Long) : ViewModel() {
     // Queued, so signals given close together play one after another. The wake starts the player when a signal plays at once.
     private val signals = SignalQueue()
     private val wake = Channel<Unit>(Channel.CONFLATED)
@@ -131,18 +133,20 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         private set
 
     init {
-        viewModelScope.launch { play(signals, wake, vibrator, { bout.settings.flashOn }, { bout.settings.soundOn }) { flash = it } }
+        viewModelScope.launch { play(signals, wake, effects, { bout.settings.flashOn }, { bout.settings.soundOn }) { flash = it } }
         // Judges only under a ruleset with hits: choosing one without, or simple mode, switches Judges off at once, also during
         // a bout. Simple mode switches Spectators off too.
-        viewModelScope.launch {
-            snapshotFlow { bout }.collect {
-                if (!it.judgesCanConnect) judges.stopHosting()
-                if (!it.spectatorsCanConnect) judges.stopSpectators()
-                judges.publish(it)
+        if (judges != null) {
+            viewModelScope.launch {
+                snapshotFlow { bout }.collect {
+                    if (!it.judgesCanConnect) judges.stopHosting()
+                    if (!it.spectatorsCanConnect) judges.stopSpectators()
+                    judges.publish(it)
+                }
             }
+            judges.onJudges = { handle(RefereeAction.ConnectJudges(it)) }
+            judges.onCall = { judge, text -> handle(RefereeAction.SendCall(judge, text)) }
         }
-        judges.onJudges = { handle(RefereeAction.ConnectJudges(it)) }
-        judges.onCall = { judge, text -> handle(RefereeAction.SendCall(judge, text)) }
     }
 
     /** The time left of the injury break, or null while none runs, as Compose state. */
@@ -260,19 +264,19 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
         bout = scoreboard.leaveForeground()
         // A timer stopped before it counted leaves the bout not begun, which changes the note under Bout and hides Next bout.
         drawPools()
-        judges.leaveForeground()
+        judges?.leaveForeground()
         stopFrames()
-        if (injuryBreak != null) awayFrom = SystemClock.elapsedRealtimeNanos()
+        if (injuryBreak != null) awayFrom = clock()
     }
 
     // When the scoreboard left the foreground during an injury break, or null. On the clock that counts deep sleep too,
-    // since frames stop while away and the hurt fencer's time passes.
+    // since no frame counts while away and the hurt fencer's time passes.
     private var awayFrom: Long? = null
 
     /** The scoreboard is in front again: the time away counts for an injury break, which may run out now. */
     fun returnToForeground() {
         awayFrom?.let {
-            bout = scoreboard.elapse((SystemClock.elapsedRealtimeNanos() - it).nanoseconds)
+            bout = scoreboard.elapse((clock() - it).nanoseconds)
             injuryBreak = scoreboard.injuryBreak
         }
         awayFrom = null
@@ -284,6 +288,8 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
 
     /** Tells the Scoreboard how long has passed since the last frame the bout timer or the injury break ran in. Frame times come from a monotonic clock. */
     fun frame(nanos: Long) {
+        // Away during an injury break, the time is counted on coming back: Android sends no frame then, and a computer does.
+        if (awayFrom != null) return
         lastFrame?.let {
             bout = scoreboard.elapse((nanos - it).nanoseconds)
             injuryBreak = scoreboard.injuryBreak
@@ -296,6 +302,37 @@ class ScoreboardViewModel(store: BoutStore, vibrator: Vibrator?, val judges: Jud
     }
 
     override fun onCleared() {
-        judges.end()
+        judges?.end()
     }
+}
+
+/**
+ * Draws the Scoreboard the [viewModel] holds, in the version of the scoreboard that is the [platform], and tells the view
+ * model of each frame while the bout timer or an injury break runs.
+ */
+@Composable
+fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform) {
+    val bout = viewModel.bout
+    // While judging, this device's own bout waits untouched, its bout timer with it. An injury break counts on frames too.
+    val running = (bout.timerRunning || viewModel.injuryBreak != null) && viewModel.judges?.judging == null
+    LaunchedEffect(running) {
+        if (!running) {
+            viewModel.stopFrames()
+            return@LaunchedEffect
+        }
+        // Frame times are the clock: each frame tells the Scoreboard how long the last one took. On Android a rotation
+        // cancels this loop without stopping the frames, so the new activity's first frame counts the rotation.
+        while (true) viewModel.frame(withFrameNanos { it })
+    }
+    Screen(
+        bout,
+        viewModel.flash,
+        viewModel.announcement,
+        viewModel::handle,
+        KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
+        PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem),
+        viewModel.judges,
+        InjuryBreak(viewModel.injuryBreak, viewModel::startInjuryBreak, viewModel::endInjuryBreak),
+        platform,
+    )
 }

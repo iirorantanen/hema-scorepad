@@ -2,7 +2,7 @@
 
 # HEMA Scorepad
 
-HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (HEMA) sparring, operated by a referee on the sideline. It comes as an Android app and as a browser version, which opens at a web address on an iPhone or an Android phone. It can also run a small tournament with no internet connection: one pool of three to eight fencers, or two to four pools on one phone or a pool on each of several, then an elimination to the final.
+HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (HEMA) sparring, operated by a referee on the sideline. It comes as an Android app, as a browser version, which opens at a web address on an iPhone or an Android phone, and as a desktop app for Windows, macOS and Linux. It can also run a small tournament with no internet connection: one pool of three to eight fencers, or two to four pools on one phone or a pool on each of several, then an elimination to the final.
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="270" alt="The display during a bout: Red 5 and Blue 3 on their halves, the bout timer at 2:47 and the control bar below">
 
@@ -26,6 +26,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Results keeps the final score of each bout, with the fencers' names, to look up after the session. One result or all of them can be deleted.
 - A pool of three to eight fencers: the scoreboard sets the bout order, opens each bout with the two names, and totals the recorded scores in the pool table. A tournament runs up to four pools, up to 32 fencers, ranks every fencer across them, and ends in an elimination of the top 4, 8 or 16 with a final and a bronze match, or a double elimination, in which a fencer goes out only at their second lost bout. A pool of a tournament can be handed to another scoreboard as text, run there and handed back with its scores. Export report saves the tournament's placings and ranking so far as a text file.
 - The bout, the results and the pool or tournament are saved on the device only, and the bout survives an interruption such as a phone call.
+- The desktop app runs the same scoreboard in a window on a computer, scored with the mouse or, with the Clicker, from the keyboard. It has no vibration and no Bluetooth, so no judges and no spectators: the [behaviour reference](docs/behaviour.md#desktop-app) lists where it differs.
 - The Manual, under About in the settings, tells the referee how to use the scoreboard task by task, also with no network connection.
 
 The [manual](https://iirorantanen.github.io/hema-scorepad/manual.html) is also on the site. The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard does.
@@ -55,6 +56,14 @@ The Android app is installed from an APK. A phone that cannot install it, an iPh
 To get each new release without that download, install the update app [Obtainium](https://github.com/ImranR98/Obtainium) and add `https://github.com/iirorantanen/hema-scorepad` to it. Obtainium follows the releases at that address and offers each new one. Android asks once to allow Obtainium to install apps.
 
 Android lists the app as "Scorepad". The full name does not fit under a launcher icon. The icon is the head of Fiore the Boar, the mascot, on black.
+
+The desktop app is installed on a computer from the same [latest release](https://github.com/iirorantanen/hema-scorepad/releases/latest). Its installers are unsigned, so Windows and macOS each ask once before they let it run:
+
+- **Windows**: download `hema-scorepad-<version>.msi` and open it. When Microsoft Defender SmartScreen says "Windows protected your PC", choose "More info" and then "Run anyway".
+- **macOS**, on a Mac with Apple silicon: download `hema-scorepad-<version>.dmg`, open it and drag HEMA Scorepad to Applications. The first launch is refused. Open System Settings, then Privacy & Security, and choose "Open Anyway" beside the line about HEMA Scorepad, once.
+- **Linux**, Debian or Ubuntu on a 64-bit Intel or AMD computer: download `hema-scorepad-<version>.deb` and install it with `sudo apt install ./hema-scorepad-<version>.deb`.
+
+The desktop app does not update itself. Install the next release the same way, over the one installed: the bout, the settings, the results and the pool stay.
 
 ## Browser version
 
@@ -86,7 +95,7 @@ An iPhone gives no vibration, so a signal shows there only with the flash switch
 
 ## Development
 
-Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the browser test, which taps a half of the built browser version in WebKit, Safari's engine, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, the test of the release script, the comparison of the words the Android app, the browser version and the bout module each write, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `development`, on every pull request and before a release build.
+Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the browser test, which taps a half of the built browser version in WebKit, Safari's engine, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, the test of the release script, the tests of the desktop app's file store and Clicker keys, the comparison of the words the Android app, the browser version and the bout module each write, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, every library of the desktop app comes from a project its Licences name, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `development`, on every pull request and before a release build.
 
 ```bash
 git config core.hooksPath .githooks
@@ -122,10 +131,22 @@ A line named as run in part has code no test reaches, most often one side of a b
 ./gradlew :bout:koverHtmlReport
 ```
 
-Compare the words the Android app, the browser version and the bout module each write. A text of two or more words that both versions show or speak comes from the bout module ([ADR 0026](docs/adr/0026-words-both-versions-share-come-from-the-bout-module.md)), and the check fails, naming the text and each file and line, when more than one of the three writes it.
+Compare the words the Android app, the browser version and the bout module each write. A text of two or more words that the browser version shares with the Android app or the desktop app comes from the bout module ([ADR 0026](docs/adr/0026-words-both-versions-share-come-from-the-bout-module.md)), and the check fails, naming the text and each file and line, when more than one of the three writes it.
 
 ```bash
 python3 scripts/ui-words.py
+```
+
+Run the desktop app from the build. It needs a Java with window support: on Ubuntu the package `openjdk-21-jdk`, not `openjdk-21-jdk-headless` alone. Its settings show "Test build", and it saves in the same folder as an installed desktop app:
+
+```bash
+./gradlew :desktop:run
+```
+
+Make the desktop app's installer for the system the build runs on: `packageDeb` on Linux, `packageMsi` on Windows, `packageDmg` on macOS. The installer is written under `desktop/build/compose/binaries/main/`, unsigned, and numbered with `versionName`:
+
+```bash
+./gradlew :desktop:packageDeb
 ```
 
 Build the app and install it on a connected device or emulator:
@@ -193,14 +214,15 @@ GitHub shows "Run workflow" for a workflow file on the default branch, `main`, a
 - Under Settings, Environments, an environment `release` holds the token as the secret `RELEASE_TOKEN`. Its "Deployment branches and tags" is "Selected branches and tags", with one rule of ref type "Branch" and name pattern `main`, and it has no required reviewer. Only a run of a workflow file on `main` reads the token, and only the owner pushes `main`.
 - An environment `release-approval` has the owner as its one required reviewer, with "Prevent self-review" off, as the owner both starts the run and approves it. It holds no secret. GitHub creates an environment that a job names and the repository lacks, with no reviewer, and a run would then not wait: this environment is set up before the token is stored.
 
-Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It publishes the Android app and the browser version from the commit the tag names, so both are the same version:
+Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It publishes the Android app, the browser version and the desktop app from the commit the tag names, so all three are the same release:
 
 1. The first job compares the tag, without its `v`, with `versionName` in the build file, and stops with both values named when they differ. It then runs the check, `./gradlew check`.
 2. It builds the site with `./gradlew :browser:jsBrowserDistribution`, and then the signed APK. See [ADR 0001](docs/adr/0001-dedicated-release-signing-key.md) for how releases are signed.
 3. It publishes the APK as a GitHub Release.
 4. A second job publishes the site to GitHub Pages, at <https://iirorantanen.github.io/hema-scorepad/>. That job is handed no signing secret.
+5. Three more jobs, one each on a Linux, a Windows and a macOS runner, build the desktop app's `.deb`, `.msi` and `.dmg` with `./gradlew :desktop:packageDeb`, `packageMsi` and `packageDmg`, and add each to the GitHub Release as `hema-scorepad-<version>` with its ending. They are handed no signing secret, and the installers are unsigned ([ADR 0041](docs/adr/0041-a-desktop-app-from-the-android-apps-screen.md)).
 
-A step that fails stops the steps after it, so nothing is published before the check passes, and the site is not published without the APK.
+A step that fails stops the steps after it, so nothing is published before the check passes, and neither the site nor an installer is published without the APK. An installer whose job fails is missing from the release until that job is run again.
 
 The site is the directory `browser/build/dist/js/productionExecutable` as the build writes it. The source map `browser.js.map` is published with it. A browser's developer tools fetch it; the scoreboard does not, and the service worker does not keep it.
 

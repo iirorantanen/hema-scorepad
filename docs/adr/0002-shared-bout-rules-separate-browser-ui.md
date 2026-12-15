@@ -1,6 +1,6 @@
 # The browser version shares the bout rules and has its own HTML UI
 
-The scoreboard gets a browser version next to the Android app, mainly for phones that cannot install the APK. The bout rules and their tests stay in one Kotlin module, compiled for both the JVM and JavaScript, and the browser screen is written separately in Kotlin/JS against plain HTML and CSS. The screen is therefore written twice, and every feature a referee can see lands in two UIs.
+The scoreboard gets a browser version next to the Android app, mainly for phones that cannot install the APK. The bout rules and their tests stay in one Kotlin module, compiled for both the JVM and JavaScript, and the browser screen is written separately in Kotlin/JS against plain HTML and CSS. The screen is therefore written twice, and every feature a referee can see lands in two UIs. ADR 0041 adds a desktop app that shares the Android app's screen, so the count of UIs stays two.
 
 ## Considered Options
 
