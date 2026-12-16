@@ -13,6 +13,14 @@ class FullScreenKeyTest {
     }
 
     @Test
+    fun `a press after another window got the release switches`() {
+        val key = FullScreenKey()
+        key.press(1000)
+        key.clear()
+        assertEquals(true, key.press(3000))
+    }
+
+    @Test
     fun `a held key that repeats its press switches once`() {
         val key = FullScreenKey()
         val switches = (0..20).map { key.press(1000L + it * 30) }

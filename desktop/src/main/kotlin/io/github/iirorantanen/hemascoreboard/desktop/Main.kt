@@ -133,7 +133,12 @@ fun main() {
             }
             // Another window in front gets the release of a key that is down.
             val focused = LocalWindowInfo.current.isWindowFocused
-            LaunchedEffect(focused) { if (!focused) keys.clear() }
+            LaunchedEffect(focused) {
+                if (!focused) {
+                    keys.clear()
+                    fullScreenKey.clear()
+                }
+            }
             ScoreboardScreen(viewModel, platform)
         }
     }
