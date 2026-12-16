@@ -217,7 +217,9 @@ jobs:
 
       # A session that ends its turn to wait for background work ends as a success, with the ticket claimed and no branch
       # pushed. Every end the skill describes either removes the assignee or pushes a factory/<number>- branch.
-      # shortcut: a branch left by an earlier run of the same ticket hides such an end; compare with the run's start time if that happens.
+      # A merged pull request counts as the branch: the merge deletes the branch at once, and the Close tickets workflow
+      # closes the ticket some ten seconds later, after this step has run (run 49797012876, ticket 330).
+      # shortcut: a branch or a merged pull request left by an earlier run of the same ticket hides such an end; compare with the run's start time if that happens.
       - name: Fail a run that claimed the ticket and pushed no branch
         if: steps.ticket.outputs.number
         env:
@@ -227,8 +229,10 @@ jobs:
           claimed=$(gh issue view "$TICKET" --repo "$GITHUB_REPOSITORY" --json state,assignees \
             --jq '.state == "OPEN" and (.assignees | length > 0)')
           branches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/factory/$TICKET-" --jq length)
-          echo "Ticket #$TICKET open and assigned: $claimed. Branches factory/$TICKET-*: $branches."
-          if [ "$claimed" = true ] && [ "$branches" -eq 0 ]; then
+          merged=$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --limit 100 --json headRefName \
+            --jq "[.[] | select(.headRefName | startswith(\"factory/$TICKET-\"))] | length")
+          echo "Ticket #$TICKET open and assigned: $claimed. Branches factory/$TICKET-*: $branches. Merged pull requests from them: $merged."
+          if [ "$claimed" = true ] && [ "$branches" -eq 0 ] && [ "$merged" -eq 0 ]; then
             echo "The run ended with the ticket claimed and no branch pushed." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
