@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.key.Key
@@ -19,6 +20,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.viewModelScope
@@ -55,6 +57,22 @@ private fun ClickerKeys.take(event: KeyEvent): Boolean {
 }
 
 /**
+ * Has F11 alone, or Control-Command-F on macOS, [switch] the window between full screen and as it was, once per press, and
+ * says whether the key was that one. It is not the Clicker's: it changes nothing in the bout, with a dialog open or not.
+ */
+private fun FullScreenKey.take(event: KeyEvent, mac: Boolean, switch: () -> Unit): Boolean {
+    val ctrl = event.isCtrlPressed
+    val meta = event.isMetaPressed
+    val shiftOrAlt = event.isAltPressed || event.isShiftPressed
+    val isKey = !shiftOrAlt && (event.key == Key.F11 && !ctrl && !meta || mac && event.key == Key.F && ctrl && meta)
+    val at = event.awtEventOrNull?.`when` ?: System.currentTimeMillis()
+    // A release counts whatever is held: on a Mac, Control and Command are often let go before F.
+    if (event.type == KeyEventType.KeyUp && (event.key == Key.F11 || event.key == Key.F)) release(at)
+    if (isKey && event.type == KeyEventType.KeyDown && press(at)) switch()
+    return isKey
+}
+
+/**
  * The desktop app: the scoreboard in a resizable window, whose shape gives portrait or landscape. It forwards the frames,
  * the keys and what a computer has for leaving the foreground: the window minimised, the computer locked or asleep.
  */
@@ -66,14 +84,23 @@ fun main() {
     val viewModel = ScoreboardViewModel(store, DesktopEffects(), null) { (asleepSince ?: System.currentTimeMillis()) * 1_000_000 }
     val platform = DesktopPlatform()
     val keys = ClickerKeys(viewModel.viewModelScope, HOLD_MILLIS, { viewModel.bout }, { platform.dialogsOpen > 0 }, viewModel::handle)
+    val fullScreenKey = FullScreenKey()
+    val mac = System.getProperty("os.name").startsWith("Mac")
     application {
         val state = rememberWindowState()
+        // The last placement other than full screen, maximised or not, which leaving full screen brings back, however it was
+        // entered: by F11 or by macOS's green window button.
+        var windowed by remember { mutableStateOf(state.placement) }
+        LaunchedEffect(state.placement) { if (state.placement != WindowPlacement.Fullscreen) windowed = state.placement }
+        val switchFullScreen = { state.placement = if (state.placement == WindowPlacement.Fullscreen) windowed else WindowPlacement.Fullscreen }
         // The name comes from the build, which names the installers with it (desktop/build.gradle.kts).
         val icon = remember { BitmapPainter(checkNotNull(DesktopPlatform::class.java.getResource("/icon.png")) { "The build wrote no icon.png" }.readBytes().decodeToImageBitmap()) }
         // Locked, or about to sleep where the system says so beforehand.
         var locked by remember { mutableStateOf(false) }
         val toldOfSleep = remember { watchAway { locked = it } }
-        Window(onCloseRequest = ::exitApplication, state = state, title = System.getProperty("scoreboard.name").orEmpty(), icon = icon, onPreviewKeyEvent = keys::take) {
+        Window(onCloseRequest = ::exitApplication, state = state, title = System.getProperty("scoreboard.name").orEmpty(), icon = icon, onPreviewKeyEvent = {
+            fullScreenKey.take(it, mac, switchFullScreen) || keys.take(it)
+        }) {
             // Minimised or locked, the referee cannot see the scoreboard: the bout timer pauses, as when the Android app leaves
             // the foreground. Another window in front changes nothing, as a referee may keep one beside the scoreboard.
             val away = state.isMinimized || locked
