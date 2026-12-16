@@ -19,4 +19,10 @@ class FullScreenKey {
         down = false
         releasedAt = at
     }
+
+    /** Another window in front gets the release: the next press switches. */
+    fun clear() {
+        down = false
+        releasedAt = null
+    }
 }
