@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 // How long a release waits for the press that makes it a repeat. On Linux a held key repeats as a release and a press at
 // the same moment; a real release is followed by nothing.
-private const val REPEAT_MILLIS = 20L
+internal const val REPEAT_MILLIS = 20L
 
 /**
  * Has the Clicker's keys act on a computer as the bout rules say. A scoring key mirrors its half: a press awards on

@@ -165,6 +165,7 @@ https://github.com/iirorantanen/hema-scorepad/releases/latest
 
 It follows the same bout rules and has the same display and controls: click where a phone is tapped, and hold the mouse button where a phone is held. A wide window shows the display as a phone on its side does, a tall one as an upright phone does. It differs in these ways:
 
+- F11 makes the scoreboard full screen, and F11 again brings back the window. On a Mac, press Control-Command-F.
 - No vibration. Switch on Flash to see each signal on the display, and Sound to hear the last exchange, the end of the bout and the end of an injury break.
 - No volume buttons. Switch on Clicker to score from the keyboard or a presentation clicker.
 - No judges, no spectators and no video. To judge or follow a bout from a computer, open the browser version in Chrome.
