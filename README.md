@@ -61,9 +61,48 @@ The desktop app is installed on a computer from the same [latest release](https:
 
 - **Windows**: download `hema-scorepad-<version>.msi` and open it. When Microsoft Defender SmartScreen says "Windows protected your PC", choose "More info" and then "Run anyway".
 - **macOS**, on a Mac with Apple silicon: download `hema-scorepad-<version>.dmg`, open it and drag HEMA Scorepad to Applications. The first launch is refused. Open System Settings, then Privacy & Security, and choose "Open Anyway" beside the line about HEMA Scorepad, once.
-- **Linux**, Debian or Ubuntu on a 64-bit Intel or AMD computer: download `hema-scorepad-<version>.deb` and install it with `sudo apt install ./hema-scorepad-<version>.deb`.
+- **Linux**, Debian or Ubuntu on a 64-bit Intel or AMD computer: download `hema-scorepad-<version>.deb` and install it with `sudo apt install ./hema-scorepad-<version>.deb`. On another Linux distribution, Fedora, Arch or openSUSE for example, [build the desktop app](#build-the-desktop-app) from the source of the release.
 
 The desktop app does not update itself. Install the next release the same way, over the one installed: the bout, the settings, the results and the pool stay.
+
+## Build the desktop app
+
+A Linux distribution the `.deb` does not serve runs the desktop app built from the source of a release. The build makes a folder that holds the app and its own Java runtime, for computers of the kind that built it. The steps are written for Linux; on Windows or macOS the command of step 3 builds the app too.
+
+1. Install git, a full JDK 17 or newer with `jpackage`, its jmods and window support, not a headless JDK alone, and the two programs the app calls (step 5). The build needs no Android SDK and no Android Studio, and Gradle's wrapper downloads Gradle itself.
+
+   - **Fedora**: `sudo dnf install git java-25-openjdk-jmods xdg-utils dbus-tools`
+   - **Arch**: `sudo pacman -S git jdk21-openjdk xdg-utils dbus`
+   - **openSUSE**: `sudo zypper install git java-21-openjdk-jmods xdg-utils dbus-1-tools`
+
+   Where an older Java is the system's default, point `JAVA_HOME` at the folder of this JDK, under `/usr/lib/jvm` or `/usr/lib64/jvm`.
+
+2. Get the source of the latest release. The default branch, `main`, holds it:
+
+   ```bash
+   git clone https://github.com/iirorantanen/hema-scorepad.git
+   cd hema-scorepad
+   ```
+
+   For an earlier release, check out its tag, for example `git checkout v1.9`. 1.9 is the first release with the desktop app. Do not build the branch `development`: it holds work not yet released.
+
+3. Build the app:
+
+   ```bash
+   ./gradlew :desktop:createDistributable
+   ```
+
+   It writes the folder `desktop/build/compose/binaries/main/app/HEMA Scorepad`, which can be moved anywhere.
+
+4. Start the app from that folder. Its settings show "Release" and the release number:
+
+   ```bash
+   "desktop/build/compose/binaries/main/app/HEMA Scorepad/bin/HEMA Scorepad"
+   ```
+
+5. The app calls two programs when it runs: `xdg-screensaver`, from `xdg-utils`, to keep the display awake during a bout, and `dbus-monitor`, from the D-Bus tools that step 1 names, to notice that the computer is locked. Without the first the display may sleep during a bout, and without the second locking the computer does not pause the bout timer.
+
+6. To update, build the next release the same way and replace the folder with the new one. The bout, the settings, the results and the pool stay, as the app saves them in `$XDG_DATA_HOME/io.github.iirorantanen.hemascoreboard`, or in `~/.local/share/io.github.iirorantanen.hemascoreboard` where `XDG_DATA_HOME` is unset.
 
 ## Browser version
 
