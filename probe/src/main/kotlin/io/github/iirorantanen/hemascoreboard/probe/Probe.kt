@@ -88,7 +88,7 @@ class Probe : Instrumentation() {
     /**
      * Advertises for [TIMEOUT_SECONDS] what the app's scoreboard 4444 with four judges advertises, so a judge's device in
      * Judge a bout lists it as full. Its fields are the app's JudgeLink's: link version 5, the count of judges, the number, and Judges on.
-     * [named], it carries them in its local name "4444541" in place of service data, as a scoreboard on a computer is to (ADR 0042).
+     * [named], it carries them in its local name "4444541" in place of service data, as the desktop app on macOS and Linux is to (ADR 0042), in the form `advertisedName` in the bout module writes.
      */
     private fun full(bluetooth: BluetoothManager, named: Boolean) {
         val link = ParcelUuid.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46")

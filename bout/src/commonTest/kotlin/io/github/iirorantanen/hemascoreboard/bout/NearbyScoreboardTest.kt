@@ -61,7 +61,7 @@ class NearbyScoreboardTest {
     }
 
     @Test
-    fun `a local name that is not seven or more decimal digits tells of no scoreboard`() {
+    fun `a local name that is not seven or more decimal digits, or whose version does not fit an Int, tells of no scoreboard`() {
         for (name in listOf("", "123452", "1234a23", "1234 523", "Pixel 8", "１２３４５２３", "1234999999999923")) assertNull(readAdvertisedName(name), name)
     }
 
