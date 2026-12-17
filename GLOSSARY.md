@@ -144,6 +144,10 @@ _Avoid_: Viewer, audience, follower, score board view
 A view of the bout with no controls, for a screen the fencers and the people watching can see, opened by the Spectator window switch: in the desktop app a second window, and in the Android app a second screen connected to the phone or tablet. It is not a spectator: it needs no Bluetooth and is not counted under Spectators.
 _Avoid_: Second display, TV view, external display, mirror, audience view
 
+**Judge link**:
+What a referee's scoreboard and the devices of its judges and spectators send each other over Bluetooth: the scoreboard's number, the bout, the waiting codes and the calls. A release speaks one judge link. A device shows a scoreboard that speaks another as "Different release" and does not join it.
+_Avoid_: Protocol, connection, pairing, judge connection
+
 **Video**:
 The film of a bout that an Android phone, or the browser version in a browser that can follow, makes under Film a bout, following the referee's scoreboard as a spectator's phone does, from its rear camera, or in the browser version its only camera where it has no rear one, with the microphone's sound and a strip with the names, the scores and the bout timer drawn in. It is kept in the phone's Movies folder, and in the browser version saved as a download.
 _Avoid_: Recording, clip, footage, stream
