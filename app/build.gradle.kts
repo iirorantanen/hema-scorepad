@@ -33,6 +33,8 @@ android {
         versionName = "1.9"
         manifestPlaceholders["label"] = "Scorepad"
         buildConfigField("String", "COMMIT", "null")
+        // The edition (GLOSSARY.md): false in the main edition, true in the Play edition, which has no Deluxe (ADR 0008).
+        buildConfigField("boolean", "PLAY_EDITION", "false")
     }
 
     signingConfigs {
@@ -53,6 +55,15 @@ android {
                 keyPassword = releaseInput("signingKeyPassword")
             }
         }
+        // The Play edition's upload key (ADR 0008), made by scripts/setup-play-upload-key.sh. Never the release key.
+        releaseInput("playUploadStoreFile")?.let { path ->
+            create("playUpload") {
+                storeFile = file(path)
+                storePassword = releaseInput("playUploadStorePassword")
+                keyAlias = releaseInput("playUploadKeyAlias")
+                keyPassword = releaseInput("playUploadKeyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -64,6 +75,24 @@ android {
             manifestPlaceholders["label"] = "Test Scorepad"
             val commit = providers.gradleProperty("commit").orNull?.take(7)
             buildConfigField("String", "COMMIT", if (commit == null) "null" else "\"$commit\"")
+        }
+        // The Play edition as build types, not product flavors, so the main edition's tasks and output paths stay as they are.
+        // Its bundle: `bundlePlay`, unsigned without the upload key's inputs.
+        create("play") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".play"
+            signingConfig = signingConfigs.findByName("playUpload")
+            buildConfigField("boolean", "PLAY_EDITION", "true")
+            matchingFallbacks += "release"
+        }
+        // The Play edition's test build: installs next to both editions and the main edition's test build.
+        create("playDebug") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".play.test"
+            signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["label"] = "Test Scorepad Play"
+            buildConfigField("boolean", "PLAY_EDITION", "true")
+            matchingFallbacks += "debug"
         }
     }
 
@@ -88,6 +117,7 @@ dependencies {
     implementation("androidx.camera:camera-video:$camera")
     implementation("androidx.camera:camera-view:$camera")
     implementation("androidx.camera:camera-effects:$camera")
+    testImplementation(kotlin("test-junit")) // what kotlin("test") resolves to in the desktop app's tests
 }
 
 // The Licences in the settings (GLOSSARY.md): the MIT licence of the scoreboard, the projects of the libraries in the release
@@ -198,7 +228,7 @@ val licences = tasks.register<Licences>("licences") {
         )
     }
 }
-tasks.named("check") { dependsOn(licences) }
+tasks.named("check") { dependsOn(licences, "bundlePlay") }
 
 // The Privacy and the Manual in the settings (GLOSSARY.md): privacy.txt and manual.txt, the one source of each text, as assets of every build.
 // The browser version and the pages privacy.html and manual.html are built from the same files (browser/build.gradle.kts).
