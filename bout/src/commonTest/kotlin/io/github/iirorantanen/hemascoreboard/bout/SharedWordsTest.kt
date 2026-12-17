@@ -31,6 +31,18 @@ class SharedWordsTest {
     }
 
     @Test
+    fun `About names its maker and shows the GitHub repository and the email address as links`() {
+        assertEquals("Made by Iiro Rantanen", MADE_BY_TEXT)
+        assertEquals(
+            listOf(
+                Triple("github.com/iirorantanen/hema-scorepad", "https://github.com/iirorantanen/hema-scorepad", "Open the GitHub repository"),
+                Triple("hema-scorepad@proton.me", "mailto:hema-scorepad@proton.me", "Write an email to hema-scorepad@proton.me"),
+            ),
+            AboutLink.entries.map { Triple(it.text, it.address, it.openName) },
+        )
+    }
+
+    @Test
     fun `the ruleset editor names a hit value's controls and a custom ruleset's Share and Delete`() {
         assertEquals(listOf("Lower the hit value 3", "Raise the hit value 3"), listOf(false, true).map { hitStepName(3, it) })
         assertEquals("Remove the hit value 2", removeHitName(2))
