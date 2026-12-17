@@ -25,13 +25,11 @@ import android.os.ParcelUuid
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.JUDGE_LINK_VERSION
-import io.github.iirorantanen.hemascoreboard.bout.JudgeList
 import io.github.iirorantanen.hemascoreboard.bout.LINK_BOUT
 import io.github.iirorantanen.hemascoreboard.bout.LINK_CALL
 import io.github.iirorantanen.hemascoreboard.bout.LINK_JUDGE
@@ -40,23 +38,16 @@ import io.github.iirorantanen.hemascoreboard.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascoreboard.bout.LINK_SPECTATOR
 import io.github.iirorantanen.hemascoreboard.bout.MAX_JUDGES
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
-import io.github.iirorantanen.hemascoreboard.bout.Ruleset
-import io.github.iirorantanen.hemascoreboard.bout.WaitingJudge
 import io.github.iirorantanen.hemascoreboard.bout.advertisedBytes
 import io.github.iirorantanen.hemascoreboard.bout.callText
-import io.github.iirorantanen.hemascoreboard.bout.connected
 import io.github.iirorantanen.hemascoreboard.bout.joinText
-import io.github.iirorantanen.hemascoreboard.bout.judgeText
 import io.github.iirorantanen.hemascoreboard.bout.judgedBout
 import io.github.iirorantanen.hemascoreboard.bout.lookingText
 import io.github.iirorantanen.hemascoreboard.bout.notFoundText
 import io.github.iirorantanen.hemascoreboard.bout.readAdvertised
-import io.github.iirorantanen.hemascoreboard.bout.readJoin
 import io.github.iirorantanen.hemascoreboard.bout.refereeName
 import io.github.iirorantanen.hemascoreboard.bout.waitingCode
-import io.github.iirorantanen.hemascoreboard.bout.waitingText
 import java.util.UUID
-import kotlin.random.Random
 
 // The service and its characteristics, each described where the bout module names it.
 private val SERVICE = ParcelUuid.fromString(LINK_SERVICE)
@@ -72,128 +63,30 @@ private val ADVERTISED = UUID.fromString(LINK_ROLES)
 private val NOTIFICATIONS = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
 /**
- * The Bluetooth LE link between a referee's scoreboard and up to [MAX_JUDGES] judges' devices (ADR 0011), and the
- * spectators' devices beside them (ADR 0036). Hosting: a GATT server whose one characteristic holds the bout and another
- * takes each judge's call, and advertising with the link version, the count of judges holding a place, the scoreboard's
- * number and which of Judges and Spectators is on, which a third characteristic also holds for a browser to read (ADR 0039). Judging and following: scanning, and a GATT client that follows the bout. Nothing is stored, and nothing reconnects by itself.
- * Every Bluetooth callback comes back to the main thread before it changes anything.
+ * The scoreboard's side of the link over Android's Bluetooth LE: a GATT server and an advertiser. Every callback comes
+ * back to the main thread before it tells the [ScoreboardLink], but a read, answered at once.
  */
 // The screen asks for the permissions of each role before starting it, and a refusal starts none.
 @SuppressLint("MissingPermission")
-class JudgeLink(private val context: Context) : Link<BluetoothDevice> {
+private class BluetoothPeripheral(private val context: Context) : Peripheral<BluetoothDevice> {
     private val bluetooth = context.getSystemService(BluetoothManager::class.java)
     private val main = Handler(Looper.getMainLooper())
-
-    /** The scoreboard's number while Judges or Spectators is on, or null: one number for both. */
-    override var number by mutableStateOf<Int?>(null)
-        private set
-
-    /** The number drawn the first time Judges or Spectators was switched on, in memory only: Join again finds the scoreboard after a switch goes off and on. */
-    private var kept: Int? = null
-
-    override var judgesOn by mutableStateOf(false)
-        private set
-
-    override var spectatorsOn by mutableStateOf(false)
-        private set
-
-    /** The spectators' devices connected. */
-    override var spectators by mutableStateOf(setOf<BluetoothDevice>())
-        private set
-
-    /** The devices that wrote [SPECTATOR] and have not yet subscribed, until their link drops. */
-    private val watching = mutableSetOf<BluetoothDevice>()
-
-    /** The judges holding a place on this scoreboard, connected or gone, and the judges asking to join it. */
-    override var judges by mutableStateOf(JudgeList<BluetoothDevice>())
-        private set
-
-    /** Takes the judges connected, by number, at each change, in order with [onCall]. */
-    override var onJudges: (Set<Int>) -> Unit = {}
-
-    /** Takes the call a connected judge sent, by the judge's number, as text the bout module reads. */
-    override var onCall: (Int, String) -> Unit = { _, _ -> }
-
-    private fun place(judges: JudgeList<BluetoothDevice>) {
-        this.judges = judges
-        onJudges(judges.places.connected)
-    }
-
-    private val connected get() = judges.places.values.mapNotNull { it.device }
-
-    /** The identifier and the name each device wrote, until its link drops. */
-    private val ids = mutableMapOf<BluetoothDevice, Pair<String, String?>>()
-
-    /** Whether Judges or Spectators could not be switched on, as this phone cannot advertise over Bluetooth LE. */
-    override var cannotHost by mutableStateOf(false)
-        private set
-
-    /** The scoreboards found nearby while Judge a bout is open, by their address. */
-    override var nearby by mutableStateOf(mapOf<String, NearbyScoreboard<BluetoothDevice>>())
-        private set
-
-    /** The scoreboard this device judges, or null for its own bout. */
-    override var judging by mutableStateOf<Judging?>(null)
-        private set
-
+    private var link: ScoreboardLink<BluetoothDevice>? = null
     private var server: BluetoothGattServer? = null
     private var characteristic: BluetoothGattCharacteristic? = null
 
-    /** What [advertise] last advertised, which a read of [ADVERTISED] answers with. */
-    private var advertised = ByteArray(0)
-
-    /** The bout as a spectator's device is sent it, and as a judge's is, with the referee's My name. */
-    private var text = ByteArray(0)
-    private var textForJudges = ByteArray(0)
-
-    private fun write(bout: BoutState) {
-        text = bout.judgeText().encodeToByteArray()
-        textForJudges = bout.judgeText(bout.nextSettings.myName).encodeToByteArray()
-    }
-
-    /** The ruleset chosen when the bout was last sent to the judges. */
-    private var chosen: Ruleset? = null
-
-    /** The bout as each judge's device last got it. */
-    private val sent = mutableMapOf<BluetoothDevice, ByteArray>()
-
-    /** The judges' devices with a notification on its way. */
-    private val notifying = mutableSetOf<BluetoothDevice>()
-    private var gatt: BluetoothGatt? = null
-
-    /** Switches Judges on for [bout], under the scoreboard's kept number, drawn the first time. */
-    override fun host(bout: BoutState) {
-        if (judgesOn || !start(bout)) return
-        judgesOn = true
-        advertise()
-    }
-
-    /** Switches Spectators on for [bout], under the scoreboard's kept number, drawn the first time. */
-    override fun hostSpectators(bout: BoutState) {
-        if (spectatorsOn || !start(bout)) return
-        spectatorsOn = true
-        advertise()
-    }
-
-    /** Opens the server for [bout] under the kept number, drawn the first time, unless Judges or Spectators already holds one. False where this phone cannot advertise. */
-    private fun start(bout: BoutState): Boolean {
-        if (number != null) return true
-        val adapter = bluetooth?.adapter
-        if (adapter?.bluetoothLeAdvertiser == null || !adapter.isMultipleAdvertisementSupported) {
-            cannotHost = true
-            return false
+    override val canAdvertise: Boolean
+        get() {
+            val adapter = bluetooth?.adapter
+            return adapter?.bluetoothLeAdvertiser != null && adapter.isMultipleAdvertisementSupported
         }
-        cannotHost = false
-        chosen = bout.nextSettings.inEffect.ruleset
-        write(bout)
-        number = kept ?: Random.nextInt(1000, 10000).also { kept = it }
-        open()
-        return true
-    }
+
+    override val bluetoothOn: Boolean get() = bluetooth?.adapter?.isEnabled == true
 
     /** Opens the server a judge or spectator connects to. */
-    private fun open() {
-        val bluetooth = bluetooth ?: return
+    override fun open(link: ScoreboardLink<BluetoothDevice>): Boolean {
+        this.link = link
+        val bluetooth = bluetooth ?: return false
         val boutCharacteristic = BluetoothGattCharacteristic(
             BOUT,
             BluetoothGattCharacteristic.PROPERTY_READ or BluetoothGattCharacteristic.PROPERTY_NOTIFY,
@@ -215,194 +108,66 @@ class JudgeLink(private val context: Context) : Link<BluetoothDevice> {
                 },
             )
         }
+        return server != null
     }
 
-    /** Switches Judges off, disconnects the judges and clears every judge, gone or not. Spectators stays as it is. */
-    override fun stopHosting() {
-        if (!judgesOn) return
-        judgesOn = false
-        if (!spectatorsOn) return stopServer()
-        (connected + judges.waiting.map { it.device }).forEach { letGo(it) }
-        place(JudgeList())
-        advertise()
-    }
-
-    /** Switches Spectators off and disconnects every spectator. Judges stays as it is. */
-    override fun stopSpectators() {
-        if (!spectatorsOn) return
-        spectatorsOn = false
-        if (!judgesOn) return stopServer()
-        spectators.forEach { letGo(it) }
-        spectators = emptySet()
-        advertise()
-    }
-
-    /** Switches Judges and Spectators off, closes the server and clears every judge, gone or not. */
-    private fun stopServer() {
-        if (number == null) return
-        close()
-        place(JudgeList())
-        judgesOn = false
-        spectatorsOn = false
-        number = null
-    }
-
-    /**
-     * Stops advertising and disconnects every judge, who shows as gone, holding their number and place, and every
-     * spectator. A waiting judge is let go.
-     */
-    private fun close() {
-        bluetooth?.adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertising)
+    override fun close() {
         val closing = server
-        (connected + judges.waiting.map { it.device } + spectators).forEach { letGo(it) }
         main.postDelayed({ closing?.close() }, 500)
         server = null
-        ids.clear()
-        watching.clear()
-        spectators = emptySet()
-        place(JudgeList(judges.places.mapValues { it.value.copy(device = null) }))
     }
 
-    /**
-     * Drops the link of [device]. Cancelling it leaves the link up until it times out: an empty bout, or [why], tells the
-     * judge's device at once, and the link is cancelled once that had time to go.
-     */
-    @Suppress("DEPRECATION") // notifyCharacteristicChanged with the value needs API 33, and judges start at 26.
-    private fun letGo(device: BluetoothDevice, why: String = "") {
-        val server = server ?: return
-        characteristic?.let {
-            it.value = why.encodeToByteArray()
-            server.notifyCharacteristicChanged(device, it, false)
-        }
-        main.postDelayed({ server.cancelConnection(device) }, 500)
-        sent -= device
-        notifying -= device
-    }
-
-    /** Frees the place of the judge of [number], and drops their link if they are connected. Nothing in the bout changes. */
-    override fun remove(number: Int) {
-        judges.places[number]?.device?.let { letGo(it) }
-        place(judges.remove(number))
-        advertise()
-    }
-
-    // Accept and Refuse take the waiting judge the referee saw, not the code alone: a code freed can go to another phone.
-
-    /** Gives [judge], while still waiting, the lowest free number and sends them the bout. With every number then held, every other waiting judge is let go as full. */
-    override fun accept(judge: WaitingJudge<BluetoothDevice>) {
-        if (judge !in judges.waiting) return
-        val accepted = judges.accept(judge.code)
-        (judges.waiting - judge - accepted.waiting.toSet()).forEach { letGo(it.device, JUDGES_FULL_TEXT) }
-        place(accepted)
-        advertise()
-        sendBout(judge.device)
-    }
-
-    /** Lets [judge], while still waiting, go, holding no place. Nothing in the bout changes. */
-    override fun refuse(judge: WaitingJudge<BluetoothDevice>) {
-        if (judge !in judges.waiting) return
-        letGo(judge.device)
-        place(judges.refuse(judge.code))
-    }
-
-    /** Sends the referee's [bout] to the judges and spectators when what they see of it changed. */
-    override fun publish(bout: BoutState) {
-        if (number == null) return
-        // Choosing another ruleset ends every request to join: the judge's device shows "Disconnected".
-        val ruleset = bout.nextSettings.inEffect.ruleset
-        if (ruleset != chosen && judges.waiting.isNotEmpty()) {
-            judges.waiting.forEach { letGo(it.device) }
-            place(judges.copy(waiting = emptyList()))
-        }
-        chosen = ruleset
-        write(bout)
-        (connected + spectators).forEach(::sendBout)
-    }
-
-    /**
-     * Advertises the link version, the count of judges holding a place, gone ones included, the number, which a judge's or
-     * spectator's device lists the scoreboard by, and which of Judges and Spectators is on. A read of [ADVERTISED] answers
-     * the same from then on.
-     */
-    private fun advertise() {
-        val number = number ?: return
-        if (server == null) return
-        advertised = advertisedBytes(judges.places.size, number, judgesOn, spectatorsOn)
+    override fun advertise(serviceData: ByteArray) {
         val advertiser = bluetooth?.adapter?.bluetoothLeAdvertiser ?: return
         advertiser.stopAdvertising(advertising)
         advertiser.startAdvertising(
             AdvertiseSettings.Builder().setConnectable(true).setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY).build(),
             AdvertiseData.Builder().addServiceUuid(SERVICE).build(),
             // In the scan response: with the service's 128-bit UUID the advertisement has no room left for it.
-            AdvertiseData.Builder().addServiceData(SERVICE, advertised).build(),
+            AdvertiseData.Builder().addServiceData(SERVICE, serviceData).build(),
             advertising,
         )
     }
 
+    override fun stopAdvertising() {
+        bluetooth?.adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertising)
+    }
+
+    @Suppress("DEPRECATION") // notifyCharacteristicChanged with the value needs API 33, and judges start at 26.
+    override fun notify(device: BluetoothDevice, value: ByteArray): Boolean {
+        val characteristic = characteristic ?: return false
+        characteristic.value = value
+        return server?.notifyCharacteristicChanged(device, characteristic, false) == true
+    }
+
+    // Cancelling the link leaves it up until it times out: the value tells the judge's device at once, and the link is
+    // cancelled once that had time to go.
+    override fun letGo(device: BluetoothDevice, value: ByteArray) {
+        val server = server ?: return
+        notify(device, value)
+        main.postDelayed({ server.cancelConnection(device) }, 500)
+    }
+
+    override fun drop(device: BluetoothDevice) {
+        server?.cancelConnection(device)
+    }
+
     private val advertising = object : AdvertiseCallback() {
         override fun onStartFailure(errorCode: Int) {
-            if (errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED) {
-                main.post {
-                    stopServer()
-                    cannotHost = true
-                }
-            }
+            if (errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED) main.post { link?.cannotAdvertise() }
         }
     }
-
-    // One notification at a time to each judge or spectator: the next goes once the last is sent, with the bout as it is then.
-    @Suppress("DEPRECATION") // notifyCharacteristicChanged with the value needs API 33, and judges start at 26.
-    private fun sendBout(device: BluetoothDevice) {
-        val characteristic = characteristic ?: return
-        val text = textFor(device) ?: return
-        if (device in notifying || sent[device].contentEquals(text)) return
-        characteristic.value = text
-        if (server?.notifyCharacteristicChanged(device, characteristic, false) != true) return
-        sent[device] = text
-        notifying += device
-    }
-
-    /** The judge's number of [device], or null for a device that is no judge. */
-    private fun numberOf(device: BluetoothDevice): Int? = judges.places.entries.firstOrNull { it.value.device == device }?.key
-
-    /** The bout [device] is sent: with the referee's name for a judge holding a place, without for a spectator, or null for any other device. */
-    private fun boutFor(device: BluetoothDevice): ByteArray? = when {
-        numberOf(device) != null -> textForJudges
-        device in spectators -> text
-        else -> null
-    }
-
-    /** Whether [device] is sent the bout: a judge holding a place, or a spectator. */
-    private fun follows(device: BluetoothDevice): Boolean = boutFor(device) != null
-
-    /** What [device] is sent: the bout for a judge or spectator, the code for a waiting judge, and nothing for any other device. */
-    private fun textFor(device: BluetoothDevice): ByteArray? =
-        boutFor(device) ?: judges.waiting.firstOrNull { it.device == device }?.let { waitingText(it.code).encodeToByteArray() }
 
     private val serverCallback = object : BluetoothGattServerCallback() {
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-            if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                main.post {
-                    ids -= device
-                    watching -= device
-                    sent -= device
-                    notifying -= device
-                    if (device in spectators) spectators -= device
-                    val dropped = judges.drop(device)
-                    if (dropped != judges) place(dropped)
-                }
-            }
+            if (newState == BluetoothProfile.STATE_DISCONNECTED) main.post { link?.dropped(device) }
         }
 
         override fun onCharacteristicReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic) {
-            // What the scoreboard advertises reads the same for every device. A device the referee has not accepted, and no
-            // spectator, reads no bout.
-            val value = if (characteristic.uuid == ADVERTISED) advertised else boutFor(device) ?: ByteArray(0)
+            val value = link?.read(device, characteristic.uuid.toString()) ?: ByteArray(0)
             server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value.copyOfRange(offset.coerceAtMost(value.size), value.size))
         }
 
-        // A device is the judge once it has written its identifier and subscribes to the bout, and the spectator once it has
-        // written to SPECTATOR and subscribes, so a watch or headphones connected to the phone are neither.
         override fun onDescriptorWriteRequest(
             device: BluetoothDevice,
             requestId: Int,
@@ -413,41 +178,7 @@ class JudgeLink(private val context: Context) : Link<BluetoothDevice> {
             value: ByteArray?,
         ) {
             if (responseNeeded) server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
-            main.post {
-                // A request that reached the server closed on leaving the foreground joins nothing.
-                if (server == null) return@post
-                // A spectator holds no place, and needs no acceptance. One subscribing again, over a new link before the old
-                // one is known to be gone, is sent the bout again.
-                if (device in watching) {
-                    watching -= device
-                    if (spectatorsOn) {
-                        spectators += device
-                        sent -= device
-                        notifying -= device
-                        sendBout(device)
-                    } else {
-                        server?.cancelConnection(device)
-                    }
-                    return@post
-                }
-                if (follows(device)) return@post
-                val joining = ids[device] ?: return@post
-                // A scoreboard with Spectators on alone takes no judge.
-                if (!judgesOn) {
-                    server?.cancelConnection(device)
-                    return@post
-                }
-                // Back in a place held with no acceptance, or else waiting for the referee. With every number held the
-                // judge is let go, and finds the scoreboard full.
-                val asked = judges.ask(joining.first, device, joining.second)
-                if (asked == null) {
-                    server?.cancelConnection(device)
-                    return@post
-                }
-                place(asked)
-                advertise()
-                sendBout(device)
-            }
+            main.post { link?.subscribed(device) }
         }
 
         override fun onCharacteristicWriteRequest(
@@ -461,24 +192,40 @@ class JudgeLink(private val context: Context) : Link<BluetoothDevice> {
         ) {
             if (responseNeeded) server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
             val text = value?.decodeToString() ?: return
-            main.post {
-                when (characteristic.uuid) {
-                    CALL -> numberOf(device)?.let { onCall(it, text) }
-                    JUDGE -> if (server != null) ids[device] = readJoin(text)
-                    SPECTATOR -> if (server != null) watching += device
-                }
-            }
+            main.post { link?.wrote(device, characteristic.uuid.toString(), text) }
         }
 
         override fun onNotificationSent(device: BluetoothDevice, status: Int) {
-            main.post {
-                notifying -= device
-                // A bout that did not arrive goes again.
-                if (status != BluetoothGatt.GATT_SUCCESS) sent -= device
-                sendBout(device)
-            }
+            main.post { link?.notified(device, status == BluetoothGatt.GATT_SUCCESS) }
         }
     }
+}
+
+/**
+ * The Bluetooth LE link between a referee's scoreboard and up to [MAX_JUDGES] judges' devices (ADR 0011), and the
+ * spectators' devices beside them (ADR 0036). Hosting: the [ScoreboardLink] over a [BluetoothPeripheral]. Judging and
+ * following: scanning, and a GATT client that follows the bout. Nothing is stored, and nothing reconnects by itself.
+ * Every Bluetooth callback comes back to the main thread before it changes anything.
+ */
+// The screen asks for the permissions of each role before starting it, and a refusal starts none.
+@SuppressLint("MissingPermission")
+class JudgeLink private constructor(private val context: Context, private val hosting: ScoreboardLink<BluetoothDevice>) :
+    Link<BluetoothDevice>,
+    Hosting<BluetoothDevice> by hosting {
+    constructor(context: Context) : this(context, ScoreboardLink(BluetoothPeripheral(context)))
+
+    private val bluetooth = context.getSystemService(BluetoothManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
+
+    /** The scoreboards found nearby while Judge a bout is open, by their address. */
+    override var nearby by mutableStateOf(mapOf<String, NearbyScoreboard<BluetoothDevice>>())
+        private set
+
+    /** The scoreboard this device judges, or null for its own bout. */
+    override var judging by mutableStateOf<Judging?>(null)
+        private set
+
+    private var gatt: BluetoothGatt? = null
 
     /** Looks for scoreboards with Judges or Spectators on, until [stopScan]. */
     override fun scan() {
@@ -524,7 +271,7 @@ class JudgeLink(private val context: Context) : Link<BluetoothDevice> {
     /** Joins [scoreboard] as its judge, sending [myName]. Switches Judges and Spectators off here, as one device either holds a bout or follows one. */
     override fun join(scoreboard: NearbyScoreboard<BluetoothDevice>, myName: String) {
         stopScan()
-        stopServer()
+        hosting.stop()
         judging = Judging(scoreboard.number, UUID.randomUUID().toString(), myName)
         follow(scoreboard)
     }
@@ -532,7 +279,7 @@ class JudgeLink(private val context: Context) : Link<BluetoothDevice> {
     /** Follows [scoreboard] as a spectator, or with [filming] as the phone that films it. Switches Judges and Spectators off here, as [join] does. */
     override fun spectate(scoreboard: NearbyScoreboard<BluetoothDevice>, filming: Boolean) {
         stopScan()
-        stopServer()
+        hosting.stop()
         judging = Judging(scoreboard.number, UUID.randomUUID().toString(), spectating = true, filming = filming)
         follow(scoreboard)
     }
@@ -634,23 +381,15 @@ class JudgeLink(private val context: Context) : Link<BluetoothDevice> {
      */
     override fun leaveForeground() {
         stopLooking()
-        if (server != null) close()
+        hosting.leaveForeground()
         if (judging != null) drop()
     }
 
-    /**
-     * Back in the foreground, a scoreboard with Judges or Spectators on is advertised again under the same number. With
-     * Bluetooth switched off while away, both switch off instead, rather than show on with nobody able to join.
-     */
-    override fun returnToForeground() {
-        if (number == null || server != null) return
-        open()
-        if (server == null || bluetooth?.adapter?.isEnabled != true) stopServer() else advertise()
-    }
+    override fun returnToForeground() = hosting.returnToForeground()
 
     /** The app closing: Judges and Spectators switch off and every judge is cleared, and a judge's or spectator's device leaves the scoreboard. */
     override fun end() {
-        stopServer()
+        hosting.stop()
         leave()
     }
 

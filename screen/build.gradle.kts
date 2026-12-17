@@ -30,5 +30,6 @@ kotlin {
             api("org.jetbrains.compose.foundation:foundation:1.13.0")
             api("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel:2.11.0")
         }
+        commonTest.dependencies { implementation(kotlin("test")) }
     }
 }

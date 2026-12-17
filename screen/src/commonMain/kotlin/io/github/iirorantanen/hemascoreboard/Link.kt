@@ -45,12 +45,8 @@ data class Judging(
     val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped, hits = hits)
 }
 
-/**
- * The link between a referee's scoreboard and the judges' and spectators' devices, as the Screen and the view model use
- * it. The Android app fills it in over Bluetooth LE, where each member is described; the desktop app has none (ADR 0041).
- * [D] is a device of the link.
- */
-interface Link<D> {
+/** The scoreboard's side of the [Link], which [ScoreboardLink] fills in, where each member is described. [D] is a device of the link. */
+interface Hosting<D> {
     val number: Int?
     val judgesOn: Boolean
     val spectatorsOn: Boolean
@@ -59,8 +55,6 @@ interface Link<D> {
     var onJudges: (Set<Int>) -> Unit
     var onCall: (Int, String) -> Unit
     val cannotHost: Boolean
-    val nearby: Map<String, NearbyScoreboard<D>>
-    val judging: Judging?
 
     fun host(bout: BoutState)
 
@@ -77,6 +71,16 @@ interface Link<D> {
     fun refuse(judge: WaitingJudge<D>)
 
     fun publish(bout: BoutState)
+}
+
+/**
+ * The link between a referee's scoreboard and the judges' and spectators' devices, as the Screen and the view model use
+ * it. The Android app fills it in over Bluetooth LE, where each member is described; the desktop app has none (ADR 0041).
+ * [D] is a device of the link.
+ */
+interface Link<D> : Hosting<D> {
+    val nearby: Map<String, NearbyScoreboard<D>>
+    val judging: Judging?
 
     fun scan()
 
