@@ -5,6 +5,7 @@ import io.github.iirorantanen.hemascoreboard.bout.ADD_HIT_VALUE
 import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_POOL
 import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET_NAME
+import io.github.iirorantanen.hemascoreboard.bout.AboutLink
 import io.github.iirorantanen.hemascoreboard.bout.AboutText
 import io.github.iirorantanen.hemascoreboard.bout.BELOW_ZERO_NAME
 import io.github.iirorantanen.hemascoreboard.bout.BOUTS_NOT_COUNTED
@@ -79,6 +80,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
+import io.github.iirorantanen.hemascoreboard.bout.MADE_BY_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
@@ -482,6 +484,12 @@ private fun fillTexts() {
     text("pause-note", PAUSE_TIMER_NOTE)
     // The release build has written its number here.
     if (element("release").textContent.isNullOrEmpty()) text("release", TEST_BUILD_TEXT)
+    text("made-by", MADE_BY_TEXT)
+    listOf("github-link" to AboutLink.GITHUB, "email-link" to AboutLink.EMAIL).forEach { (id, link) ->
+        text(id, link.text)
+        name(id, link.openName)
+        element(id).setAttribute("href", link.address)
+    }
     listOf("licences" to AboutText.LICENCES, "privacy" to AboutText.PRIVACY, "manual" to AboutText.MANUAL).forEach { (id, about) ->
         name(id, about.showName)
         name("close-$id", about.closeName)

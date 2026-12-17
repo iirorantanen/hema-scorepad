@@ -68,7 +68,7 @@ The settings and Simple mode
 - Fencers: the Red and Blue fencers' names.
 - Bout: the ruleset, the bout length, "Count up", the point cap, Doubles, Warnings, My name, Judges, Spectators, Judge a bout, Follow a bout, Film a bout, Results and Pool.
 - Device: Flash, Sound, Volume buttons, Clicker and "Pause the bout timer".
-- About: the release, Licences, Privacy and this Manual.
+- About: the release, who made the scoreboard, a link to its GitHub repository and its contact email, then Licences, Privacy and this Manual.
 
 Switching Simple mode on again keeps your own settings behind it, and they come back when it is switched off.
 

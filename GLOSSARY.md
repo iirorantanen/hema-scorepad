@@ -289,7 +289,7 @@ Any build of the scoreboard that is not a release, for trying a change before it
 _Avoid_: Preview, nightly, beta, pre-release (the `test-build` pre-release is where GitHub lists the newest test build, not a name for a test build)
 
 **Licences**:
-The licence texts of the scoreboard and of the libraries it contains, opened from the settings beside the release number. The scoreboard is under the MIT licence; the libraries in the Android app, the browser version and the desktop app are under the Apache License, Version 2.0. The desktop app's Licences add the BSD licence of Skia, which its drawing library contains, and say where the licence texts of its Java runtime are. The camera library of the Android app brings three more texts, which the Licences show in full after that licence: the BSD licence of libyuv, the MIT licence of the Checker Framework's annotations, and the notices of Jakarta Dependency Injection.
+The licence texts of the scoreboard and of the libraries it contains, opened from About, the last group of the settings. The scoreboard is under the MIT licence; the libraries in the Android app, the browser version and the desktop app are under the Apache License, Version 2.0. The desktop app's Licences add the BSD licence of Skia, which its drawing library contains, and say where the licence texts of its Java runtime are. The camera library of the Android app brings three more texts, which the Licences show in full after that licence: the BSD licence of libyuv, the MIT licence of the Checker Framework's annotations, and the notices of Jakarta Dependency Injection.
 _Avoid_: Credits, acknowledgements, open-source notices, about
 
 **Results**:

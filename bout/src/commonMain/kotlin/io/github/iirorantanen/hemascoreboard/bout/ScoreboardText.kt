@@ -90,6 +90,18 @@ const val PAUSE_TIMER_NOTE = "Each point, hit, deduction, double and warning pau
 /** What About shows in place of the release number on a test build. */
 const val TEST_BUILD_TEXT = "Test build"
 
+/** The line under the release in About. */
+const val MADE_BY_TEXT = "Made by Iiro Rantanen"
+
+/** A link About shows, under [MADE_BY_TEXT]: the [text] it shows, the [address] a tap opens, and what a screen reader calls it in [openName]. */
+enum class AboutLink(val text: String, val address: String, val openName: String) {
+    GITHUB(REPOSITORY, "https://$REPOSITORY", "Open the GitHub repository"),
+    EMAIL(EMAIL_ADDRESS, "mailto:$EMAIL_ADDRESS", "Write an email to $EMAIL_ADDRESS"),
+}
+
+private const val REPOSITORY = "github.com/iirorantanen/hema-scorepad"
+private const val EMAIL_ADDRESS = "hema-scorepad@proton.me"
+
 /** A step control of a setting, as a screen reader names it: "Lower the bout length by 30 s", or [up] "Raise the point cap by 1". */
 fun stepControlName(name: String, step: String, up: Boolean): String = "${if (up) "Raise" else "Lower"} the $name by $step"
 

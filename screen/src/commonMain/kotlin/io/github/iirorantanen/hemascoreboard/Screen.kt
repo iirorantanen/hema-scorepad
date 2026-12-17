@@ -73,6 +73,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -94,6 +95,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -108,6 +110,7 @@ import io.github.iirorantanen.hemascoreboard.bout.ADD_HIT_VALUE
 import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_POOL
 import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.ADD_SHARED_RULESET_NAME
+import io.github.iirorantanen.hemascoreboard.bout.AboutLink
 import io.github.iirorantanen.hemascoreboard.bout.AboutText
 import io.github.iirorantanen.hemascoreboard.bout.AddSharedText
 import io.github.iirorantanen.hemascoreboard.bout.BELOW_ZERO_NAME
@@ -183,6 +186,7 @@ import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORES
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOSING_SCORE_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.LOWER_LOSES_NAME
+import io.github.iirorantanen.hemascoreboard.bout.MADE_BY_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.MOST_HITS
 import io.github.iirorantanen.hemascoreboard.bout.MOST_IN_POOL
 import io.github.iirorantanen.hemascoreboard.bout.MOST_POOLS
@@ -843,6 +847,17 @@ private fun <D> SettingsDialog(
             Heading("About")
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
             BasicText(text = platform.release, modifier = Modifier.padding(top = 4.dp), style = dialogNote)
+            BasicText(text = MADE_BY_TEXT, modifier = Modifier.padding(top = 4.dp), style = dialogNote)
+            // Underlined, not outlined, so it reads apart from the controls; the address shows where nothing opens it.
+            val uriHandler = LocalUriHandler.current
+            AboutLink.entries.forEach { link ->
+                BasicText(
+                    text = link.text,
+                    // Where no app can open the address, a tap does nothing.
+                    modifier = Modifier.clickable(onClickLabel = link.openName) { runCatching { uriHandler.openUri(link.address) } }.padding(vertical = 12.dp),
+                    style = dialogText.copy(textDecoration = TextDecoration.Underline),
+                )
+            }
             // Wraps at a large font size, as the ruleset controls do.
             FlowRow {
                 AboutText.entries.forEach { text -> Control(text.title, text.showName) { onShowText(text) } }
