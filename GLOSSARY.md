@@ -285,7 +285,7 @@ One published state of the scoreboard, made from a version tag: the Android app,
 _Avoid_: Version (the Android app, the browser version and the desktop app), update, build (a test build is not a release)
 
 **Test build**:
-Any build of the scoreboard that is not a release, for trying a change before it is released. Its settings say "Test build" where a release shows its number. A test build of the Android app is named "Test Scorepad" and installs next to the released app as an app of its own: it does not see the bout or the settings the released app saved. One is made at every push to `development`. The newest is on GitHub Releases as the only file of the `test-build` pre-release, which each such push replaces.
+Any build of the scoreboard that is not a release, for trying a change before it is released. Its settings say "Test build" where a release shows its number. A test build of the Android app is named "Test Scorepad", or "Test Scorepad Play" for the Play edition, and installs next to the released editions as an app of its own: it does not see the bout or the settings they saved. One is made at every push to `development`. The newest is on GitHub Releases as the only file of the `test-build` pre-release, which each such push replaces.
 _Avoid_: Preview, nightly, beta, pre-release (the `test-build` pre-release is where GitHub lists the newest test build, not a name for a test build)
 
 **Licences**:
