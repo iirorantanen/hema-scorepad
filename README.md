@@ -75,6 +75,8 @@ A Linux distribution the `.deb` does not serve runs the desktop app built from t
    - **Arch**: `sudo pacman -S git jdk21-openjdk xdg-utils dbus`
    - **openSUSE**: `sudo zypper install git java-21-openjdk-jmods xdg-utils dbus-1-tools`
 
+   Where the build stops with "SDK location not found", write the line `sdk.dir=` followed by the path of an empty folder to the file `local.properties` in the source folder, and build again. The build reads nothing from that folder.
+
    Where an older Java is the system's default, point `JAVA_HOME` at the folder of this JDK, under `/usr/lib/jvm` or `/usr/lib64/jvm`.
 
 2. Get the source of the latest release. The default branch, `main`, holds it:
