@@ -3,9 +3,23 @@
 # Each ticket's title names its case and says whether the ticket is in the queue. The tickets are listed highest number
 # first, and the queue prints them lowest first. Exits non-zero, printing both lists, when the numbers differ.
 set -eu
-expected="1 4 6 9 10"
+expected="1 4 6 9 10 14"
 printed=$(GITHUB_REPOSITORY_OWNER=owner "$(dirname "$0")/triage-queue.sh" /dev/stdin <<'EOF'
 [
+  {"number": 16, "title": "out: needs-triage whose triage notes come after the comment of the Claude GitHub App's",
+   "author": {"login": "owner"}, "labels": [{"name": "needs-triage"}], "comments": [
+     {"author": {"login": "claude"}, "authorAssociation": "NONE", "body": "## Triage Notes", "createdAt": "2026-12-01T00:00:00Z"},
+     {"author": {"login": "claude"}, "authorAssociation": "NONE", "body": "## Stopped", "createdAt": "2026-12-02T00:00:00Z"},
+     {"author": {"login": "claude"}, "authorAssociation": "NONE", "body": "## Triage Notes", "createdAt": "2026-12-03T00:00:00Z"}]},
+  {"number": 15, "title": "out: needs-info with triage notes and a later comment of the Claude GitHub App's",
+   "author": {"login": "owner"}, "labels": [{"name": "needs-info"}], "comments": [
+     {"author": {"login": "claude"}, "authorAssociation": "NONE", "body": "## Triage Notes", "createdAt": "2026-12-01T00:00:00Z"},
+     {"author": {"login": "claude"}, "authorAssociation": "NONE", "body": "## Stopped", "createdAt": "2026-12-02T00:00:00Z"}]},
+  {"number": 14, "title": "in: needs-triage with triage notes and a later comment of the Claude GitHub App's",
+   "author": {"login": "app/claude"}, "labels": [{"name": "needs-triage"}], "comments": [
+     {"author": {"login": "claude"}, "authorAssociation": "NONE", "body": "## Triage Notes", "createdAt": "2026-12-01T00:00:00Z"},
+     {"author": {"login": "claude"}, "authorAssociation": "NONE", "body": "## Stopped", "createdAt": "2026-12-02T00:00:00Z"},
+     {"author": {"login": "stranger"}, "authorAssociation": "NONE", "body": "Me too.", "createdAt": "2026-12-03T00:00:00Z"}]},
   {"number": 13, "title": "out: needs-triage with no comment, written by another app",
    "author": {"login": "app/dependabot"}, "labels": [{"name": "needs-triage"}], "comments": []},
   {"number": 12, "title": "out: needs-info with a comment of the owner's after the triage notes, written by another account",
