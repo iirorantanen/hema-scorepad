@@ -176,7 +176,7 @@ fun readAdvertised(bytes: ByteArray): Advertised? {
 fun advertisedName(judges: Int, number: Int, judgesOn: Boolean, spectatorsOn: Boolean): String =
     "$number$JUDGE_LINK_VERSION$judges${roles(judgesOn, spectatorsOn)}"
 
-/** The scoreboard a local name [advertisedName] wrote tells of, the digits between the number and the last two being the version, or null for any other name. */
+/** The scoreboard a local name [advertisedName] wrote tells of, the digits between the number and the last two being the version, or null for any other name, and for a version too long for an Int. */
 fun readAdvertisedName(name: String): Advertised? {
     // Any phone nearby can carry a name, so only ASCII digits read, which Char.isDigit is wider than.
     if (name.length < 7 || name.any { it !in '0'..'9' }) return null

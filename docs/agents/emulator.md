@@ -229,7 +229,7 @@ Four judges need more devices than the runner holds, so the probe stands in for 
 scripts/emulator.sh 2 adb shell am instrument -w -e role full io.github.iirorantanen.hemascoreboard.probe/.Probe
 ```
 
-Judge a bout on the first device then lists "Scoreboard 4444" with "Full: four judges". The fields are those `JudgeLink.kt` advertises; a change there changes `full` in `Probe.kt` too. `-e role named` advertises the same scoreboard by its local name, "4444541", in place of service data, as a scoreboard on a computer is to (ADR 0042), and Judge a bout lists it the same way. It sets the second device's Bluetooth name to that, and the name stays until the device is wiped.
+Judge a bout on the first device then lists "Scoreboard 4444" with "Full: four judges". The fields are those `JudgeLink.kt` advertises; a change there changes `full` in `Probe.kt` too. `-e role named` advertises the same scoreboard by its local name, "4444541", in place of service data, as the desktop app on macOS and Linux is to (ADR 0042), and Judge a bout lists it the same way. The name is in the form `advertisedName` in the bout module writes, so a change to that form changes `named` in `Probe.kt` too. It sets the second device's Bluetooth name to that, and the name stays until the device is wiped.
 
 ### What the second device costs in GitHub Actions
 
