@@ -153,15 +153,35 @@ data class Advertised(val version: Int, val judges: Int, val number: Int, val ju
 private const val JUDGES_BIT = 1
 private const val SPECTATORS_BIT = 2
 
+/** The roles of the bytes and of the local name: which of Judges and Spectators is on, as its bits. */
+private fun roles(judgesOn: Boolean, spectatorsOn: Boolean): Int = (if (judgesOn) JUDGES_BIT else 0) or (if (spectatorsOn) SPECTATORS_BIT else 0)
+
+private fun advertised(version: Int, judges: Int, number: Int, roles: Int) = Advertised(version, judges, number, roles and JUDGES_BIT != 0, roles and SPECTATORS_BIT != 0)
+
 /** The five bytes of [Advertised], as this release writes them: the version first, as every release keeps it. */
 fun advertisedBytes(judges: Int, number: Int, judgesOn: Boolean, spectatorsOn: Boolean): ByteArray =
-    byteArrayOf(JUDGE_LINK_VERSION.toByte(), judges.toByte(), (number shr 8).toByte(), number.toByte(), ((if (judgesOn) JUDGES_BIT else 0) or (if (spectatorsOn) SPECTATORS_BIT else 0)).toByte())
+    byteArrayOf(JUDGE_LINK_VERSION.toByte(), judges.toByte(), (number shr 8).toByte(), number.toByte(), roles(judgesOn, spectatorsOn).toByte())
 
 /** The scoreboard [bytes] tell of, read as this release writes them, or null when they are too short to hold its number. A missing roles byte has neither on. */
 fun readAdvertised(bytes: ByteArray): Advertised? {
     if (bytes.size < 4) return null
-    val roles = bytes.getOrNull(4)?.toInt() ?: 0
-    return Advertised(bytes[0].toInt(), bytes[1].toInt() and 0xff, (bytes[2].toInt() and 0xff shl 8) or (bytes[3].toInt() and 0xff), roles and JUDGES_BIT != 0, roles and SPECTATORS_BIT != 0)
+    return advertised(bytes[0].toInt(), bytes[1].toInt() and 0xff, (bytes[2].toInt() and 0xff shl 8) or (bytes[3].toInt() and 0xff), bytes.getOrNull(4)?.toInt() ?: 0)
+}
+
+/**
+ * [Advertised] as a Bluetooth local name, for a scoreboard that cannot send service data (ADR 0042): the four-digit number,
+ * the link version, the count of judges and the roles digit, as decimal digits with nothing between. "1234523" is
+ * scoreboard 1234, link version 5, two judges, Judges and Spectators on.
+ */
+fun advertisedName(judges: Int, number: Int, judgesOn: Boolean, spectatorsOn: Boolean): String =
+    "$number$JUDGE_LINK_VERSION$judges${roles(judgesOn, spectatorsOn)}"
+
+/** The scoreboard a local name [advertisedName] wrote tells of, the digits between the number and the last two being the version, or null for any other name. */
+fun readAdvertisedName(name: String): Advertised? {
+    // Any phone nearby can carry a name, so only ASCII digits read, which Char.isDigit is wider than.
+    if (name.length < 7 || name.any { it !in '0'..'9' }) return null
+    val version = name.substring(4, name.length - 2).toIntOrNull() ?: return null
+    return advertised(version, name[name.length - 2].digitToInt(), name.take(4).toInt(), name.last().digitToInt())
 }
 
 /** The scoreboard [bytes] tell of when it is of this release, or null for [DIFFERENT_RELEASE_TEXT]: fewer than the five bytes this release writes, or another link version. */

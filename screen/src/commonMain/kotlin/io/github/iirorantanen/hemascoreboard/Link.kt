@@ -2,8 +2,12 @@ package io.github.iirorantanen.hemascoreboard
 
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
+import io.github.iirorantanen.hemascoreboard.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascoreboard.bout.JudgeList
+import io.github.iirorantanen.hemascoreboard.bout.MAX_JUDGES
 import io.github.iirorantanen.hemascoreboard.bout.WaitingJudge
+import io.github.iirorantanen.hemascoreboard.bout.readAdvertised
+import io.github.iirorantanen.hemascoreboard.bout.readAdvertisedName
 
 const val CANNOT_HOST = "This phone cannot host judges"
 const val CANNOT_HOST_SPECTATORS = "This phone cannot host spectators"
@@ -13,6 +17,25 @@ const val CANNOT_HOST_SPECTATORS = "This phone cannot host spectators"
  * on. One of another release shows in both lists, as what it has on cannot be read.
  */
 class NearbyScoreboard<D>(val device: D, val number: Int, val full: Boolean, val sameRelease: Boolean, val judges: Boolean, val spectators: Boolean)
+
+/**
+ * The scoreboard a scan result of [device] tells of: read from its [serviceData], whatever its name, or where it has none
+ * from its local [name] (ADR 0042). Null when neither tells of one, and the result is skipped.
+ */
+fun <D> nearbyScoreboard(device: D, serviceData: ByteArray?, name: String?): NearbyScoreboard<D>? {
+    val data = (if (serviceData != null) readAdvertised(serviceData) else name?.let(::readAdvertisedName)) ?: return null
+    // The version comes first in every release; the rest is read as this release writes it.
+    val sameRelease = data.version == JUDGE_LINK_VERSION
+    // A scoreboard of another release shows in both lists, as Different release.
+    return NearbyScoreboard(
+        device,
+        number = data.number,
+        full = data.judges >= MAX_JUDGES,
+        sameRelease = sameRelease,
+        judges = !sameRelease || data.judgesOn,
+        spectators = !sameRelease || data.spectatorsOn,
+    )
+}
 
 /**
  * The scoreboard a judge's device follows: its [number], the identifier this device joins it with, held in memory only

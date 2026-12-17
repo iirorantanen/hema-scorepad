@@ -46,6 +46,26 @@ class NearbyScoreboardTest {
     }
 
     @Test
+    fun `the local name a scoreboard advertises reads back as its number, link version, count of judges and roles`() {
+        assertEquals("1234523", advertisedName(judges = 2, number = 1234, judgesOn = true, spectatorsOn = true))
+        assertEquals(Advertised(version = 5, judges = 2, number = 1234, judgesOn = true, spectatorsOn = true), readAdvertisedName("1234523"))
+        for ((judgesOn, spectatorsOn) in listOf(false to false, true to false, false to true, true to true)) {
+            val name = advertisedName(judges = 3, number = 4821, judgesOn, spectatorsOn)
+            assertEquals(Advertised(JUDGE_LINK_VERSION, judges = 3, number = 4821, judgesOn, spectatorsOn), readAdvertisedName(name))
+        }
+    }
+
+    @Test
+    fun `the digits between the number and the last two of a local name are the link version`() {
+        assertEquals(Advertised(version = 10, judges = 2, number = 1234, judgesOn = true, spectatorsOn = true), readAdvertisedName("12341023"))
+    }
+
+    @Test
+    fun `a local name that is not seven or more decimal digits tells of no scoreboard`() {
+        for (name in listOf("", "123452", "1234a23", "1234 523", "Pixel 8", "１２３４５２３", "1234999999999923")) assertNull(readAdvertisedName(name), name)
+    }
+
+    @Test
     fun `the joined line says why the judge does not follow, the code to wait under, or the scoreboard and its referee`() {
         assertEquals("Judging scoreboard 4821", joinedText(4821, away = null, code = null, refereeName = null))
         assertEquals("Judging scoreboard 4821, refereed by Anna", joinedText(4821, away = null, code = null, refereeName = "Anna"))

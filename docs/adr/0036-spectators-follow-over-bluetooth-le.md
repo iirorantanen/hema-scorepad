@@ -20,3 +20,4 @@ A spectator is a new role on the link of ADR 0011. The referee switches **Specta
 - Choosing another ruleset keeps the spectators connected; simple mode switches Spectators off, as it hides the switch.
 - The browser version following in Chrome (#285) builds on this link.
   - Built: ADR 0040 records the browser version following in Chrome, and the readable roles it adds to the service.
+- A scoreboard that cannot send service data is listed by its local name, with `JUDGE_LINK_VERSION` still 5: ADR 0042.

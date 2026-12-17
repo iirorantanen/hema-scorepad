@@ -44,7 +44,6 @@ import io.github.iirorantanen.hemascoreboard.bout.joinText
 import io.github.iirorantanen.hemascoreboard.bout.judgedBout
 import io.github.iirorantanen.hemascoreboard.bout.lookingText
 import io.github.iirorantanen.hemascoreboard.bout.notFoundText
-import io.github.iirorantanen.hemascoreboard.bout.readAdvertised
 import io.github.iirorantanen.hemascoreboard.bout.refereeName
 import io.github.iirorantanen.hemascoreboard.bout.waitingCode
 import java.util.UUID
@@ -244,18 +243,8 @@ class JudgeLink private constructor(private val context: Context, private val ho
 
     private val scanning = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
-            val data = readAdvertised(result.scanRecord?.getServiceData(SERVICE) ?: return) ?: return
-            // The version comes first in every release; the rest is read as this release writes it.
-            val sameRelease = data.version == JUDGE_LINK_VERSION
-            // A scoreboard of another release shows in both lists, as Different release.
-            val found = NearbyScoreboard(
-                result.device,
-                number = data.number,
-                full = data.judges >= MAX_JUDGES,
-                sameRelease = sameRelease,
-                judges = !sameRelease || data.judgesOn,
-                spectators = !sameRelease || data.spectatorsOn,
-            )
+            val record = result.scanRecord
+            val found = nearbyScoreboard(result.device, record?.getServiceData(SERVICE), record?.deviceName) ?: return
             main.post {
                 nearby = nearby + (result.device.address to found)
                 val judging = judging
