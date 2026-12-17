@@ -132,6 +132,9 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
     /** The judges' devices with a notification on its way. */
     private val notifying = mutableSetOf<D>()
 
+    /** The text each device let go was told, until its link drops or it subscribes again. */
+    private val lettingGo = mutableMapOf<D, ByteArray>()
+
     /** Switches Judges on for [bout], under the scoreboard's kept number, drawn the first time. */
     override fun host(bout: BoutState) {
         if (judgesOn || !start(bout)) return
@@ -209,7 +212,8 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
     /** Drops the link of [device], telling it with an empty bout, or [why], as dropping alone would leave it up until it times out. */
     private fun letGo(device: D, why: String = "") {
         if (!isOpen) return
-        peripheral.letGo(device, why.encodeToByteArray())
+        lettingGo[device] = why.encodeToByteArray()
+        peripheral.letGo(device, checkNotNull(valueFor(device)))
         sent -= device
         notifying -= device
     }
@@ -267,8 +271,10 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
     }
 
     // One notification at a time to each judge or spectator: the next goes once the last is sent, with the bout as it is then.
+    // A device let go is told once.
     private fun sendBout(device: D) {
-        val text = textFor(device) ?: return
+        if (device in lettingGo) return
+        val text = valueFor(device) ?: return
         if (device in notifying || sent[device].contentEquals(text)) return
         if (!peripheral.notify(device, text)) return
         sent[device] = text
@@ -288,9 +294,14 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
     /** Whether [device] is sent the bout: a judge holding a place, or a spectator. */
     private fun follows(device: D): Boolean = boutFor(device) != null
 
-    /** What [device] is notified of on the bout characteristic: the bout for a judge or spectator, the code for a waiting judge, and nothing for any other device. */
-    private fun textFor(device: D): ByteArray? =
-        boutFor(device) ?: judges.waiting.firstOrNull { it.device == device }?.let { waitingText(it.code).encodeToByteArray() }
+    /**
+     * The value [device] is sent on the bout characteristic, worked out here alone: for a device let go, the text it was let
+     * go with, [JUDGES_FULL_TEXT] or empty; the bout for a judge or spectator; the code for a waiting judge; and nothing for
+     * any other device.
+     */
+    private fun valueFor(device: D): ByteArray? = lettingGo[device]
+        ?: boutFor(device)
+        ?: judges.waiting.firstOrNull { it.device == device }?.let { waitingText(it.code).encodeToByteArray() }
 
     /**
      * What a read of [characteristic] by [device] answers. What the scoreboard advertises reads the same for every device.
@@ -314,6 +325,7 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
     fun subscribed(device: D) {
         // A request that reached the service closed on leaving the foreground joins nothing.
         if (!isOpen) return
+        lettingGo -= device
         // A spectator holds no place, and needs no acceptance. One subscribing again, over a new link before the old one is
         // known to be gone, is sent the bout again.
         if (device in watching) {
@@ -358,6 +370,7 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
     fun dropped(device: D) {
         ids -= device
         watching -= device
+        lettingGo -= device
         sent -= device
         notifying -= device
         if (device in spectators) spectators -= device
