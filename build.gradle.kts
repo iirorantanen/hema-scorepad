@@ -10,7 +10,7 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform") version "2.5.0" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
     id("org.jetbrains.kotlinx.kover") version "0.9.11" apply false
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
 }
 
 // Node.js is downloaded from the repository in settings.gradle.kts, so the Kotlin plugin adds none of its own.
