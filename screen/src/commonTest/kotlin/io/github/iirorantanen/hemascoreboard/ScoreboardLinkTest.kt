@@ -184,6 +184,24 @@ class ScoreboardLinkTest {
     }
 
     @Test
+    fun `a device let go is told once, and asking again is sent a code`() {
+        link.host(bout)
+        ask("judge")
+        link.notified("judge", true)
+
+        link.refuse(link.judges.waiting.single())
+        link.notified("judge", false)
+        link.notified("judge", true)
+
+        assertEquals(listOf("judge" to ""), peripheral.letGo)
+        assertEquals(1, peripheral.notified.size)
+
+        ask("judge")
+
+        assertEquals("judge" to waitingText(link.judges.waiting.single().code), peripheral.notified.last())
+    }
+
+    @Test
     fun `waiting judges are let go when the ruleset changes`() {
         link.host(bout)
         accept("judge")
