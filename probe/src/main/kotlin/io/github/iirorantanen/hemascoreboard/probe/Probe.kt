@@ -51,8 +51,9 @@ class Probe : Instrumentation() {
         when (role) {
             "advertise" -> advertise(bluetooth)
             "scan" -> scan(bluetooth)
-            "full" -> return full(bluetooth)
-            else -> return end("the role is neither advertise, scan nor full", ok = false)
+            "full" -> return full(bluetooth, named = false)
+            "named" -> return full(bluetooth, named = true)
+            else -> return end("the role is neither advertise, scan, full nor named", ok = false)
         }
         val ok = connected.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         gatt?.close()
@@ -87,8 +88,9 @@ class Probe : Instrumentation() {
     /**
      * Advertises for [TIMEOUT_SECONDS] what the app's scoreboard 4444 with four judges advertises, so a judge's device in
      * Judge a bout lists it as full. Its fields are the app's JudgeLink's: link version 5, the count of judges, the number, and Judges on.
+     * [named], it carries them in its local name "4444541" in place of service data, as a scoreboard on a computer is to (ADR 0042).
      */
-    private fun full(bluetooth: BluetoothManager) {
+    private fun full(bluetooth: BluetoothManager, named: Boolean) {
         val link = ParcelUuid.fromString("6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46")
         val advertiser = checkNotNull(bluetooth.adapter.bluetoothLeAdvertiser) { "Bluetooth is off" }
         val callback = object : AdvertiseCallback() {
@@ -96,10 +98,15 @@ class Probe : Instrumentation() {
 
             override fun onStartFailure(errorCode: Int) = report("advertising failed: error $errorCode")
         }
+        if (named) bluetooth.adapter.name = "4444541"
         advertiser.startAdvertising(
             AdvertiseSettings.Builder().setConnectable(true).build(),
             AdvertiseData.Builder().addServiceUuid(link).build(),
-            AdvertiseData.Builder().addServiceData(link, byteArrayOf(5, 4, (4444 shr 8).toByte(), 4444.toByte(), 1)).build(),
+            if (named) {
+                AdvertiseData.Builder().setIncludeDeviceName(true).build()
+            } else {
+                AdvertiseData.Builder().addServiceData(link, byteArrayOf(5, 4, (4444 shr 8).toByte(), 4444.toByte(), 1)).build()
+            },
             callback,
         )
         Thread.sleep(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
