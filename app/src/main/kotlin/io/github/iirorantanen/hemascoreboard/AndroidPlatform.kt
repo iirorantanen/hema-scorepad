@@ -257,7 +257,7 @@ private fun rememberBluetooth(
     val context = LocalContext.current
     val adapter = remember { context.getSystemService(BluetoothManager::class.java)?.adapter }
     val switchOn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (adapter?.isEnabled == true) onReady() else onProblem("Bluetooth is off")
+        if (adapter?.isEnabled == true) onReady() else onProblem(BLUETOOTH_OFF)
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         when {

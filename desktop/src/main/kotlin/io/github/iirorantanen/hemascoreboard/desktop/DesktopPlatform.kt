@@ -2,6 +2,8 @@ package io.github.iirorantanen.hemascoreboard.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import io.github.iirorantanen.hemascoreboard.BLUETOOTH_OFF
+import io.github.iirorantanen.hemascoreboard.Peripheral
 import io.github.iirorantanen.hemascoreboard.Platform
 import io.github.iirorantanen.hemascoreboard.bout.AboutText
 import io.github.iirorantanen.hemascoreboard.bout.TEST_BUILD_TEXT
@@ -15,10 +17,25 @@ import java.text.DateFormat
 import java.time.LocalDate
 import java.util.Date
 
-/** The desktop app as the Screen's [Platform]: a computer, which has no vibration, no volume buttons the app can take and no share sheet. */
-class DesktopPlatform : Platform {
+/**
+ * The desktop app as the Screen's [Platform]: a computer, which has no vibration, no volume buttons the app can take and no
+ * share sheet. With a [peripheral], on Linux, it hosts judges and spectators and asks nothing of the computer for it.
+ */
+class DesktopPlatform(private val peripheral: Peripheral<*>? = null) : Platform {
     override val vibrates = false
     override val volumeButtons = false
+    override val canFollow = false
+    override val deviceName = "computer"
+
+    // No permission to ask for, and the app never switches Bluetooth on.
+    @Composable
+    override fun rememberHosting(cannotHost: String, onProblem: (String) -> Unit, onReady: () -> Unit): () -> Unit = {
+        when {
+            peripheral?.canAdvertise != true -> onProblem(cannotHost)
+            !peripheral.bluetoothOn -> onProblem(BLUETOOTH_OFF)
+            else -> onReady()
+        }
+    }
 
     // The release number in an installed app, which the installer's launcher starts (desktop/build.gradle.kts). Run from the build, a test build.
     override val release: String = if (System.getProperty("jpackage.app-path") != null) "Release " + System.getProperty("scoreboard.release") else TEST_BUILD_TEXT

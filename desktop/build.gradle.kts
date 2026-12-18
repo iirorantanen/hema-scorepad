@@ -16,6 +16,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     // The window's X11 identifier and kernel32, for keeping the display awake (Awake.kt).
     implementation("net.java.dev.jna:jna:5.19.1")
+    // BlueZ over the system D-Bus, for hosting judges and spectators on Linux (Bluez.kt, ADR 0044).
+    implementation("com.github.hypfvieh:dbus-java-core:5.2.2")
+    implementation("com.github.hypfvieh:dbus-java-transport-native-unixsocket:5.2.2")
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
@@ -44,34 +47,46 @@ val projectNames = linkedMapOf(
     "net.java.dev.jna" to "JNA",
 )
 
+// The projects under the MIT licence, by their group, with the file of the licence and its copyright, in the order the Licences name them.
+val mitProjects = linkedMapOf(
+    "com.github.hypfvieh" to ("dbus-java" to "licences/dbus-java-MIT.txt"),
+    "org.slf4j" to ("SLF4J" to "licences/SLF4J-MIT.txt"), // which dbus-java logs through
+)
+
 // The Licences in the settings (GLOSSARY.md), as the resource licences.txt: the MIT licence of the scoreboard, the projects of the
-// libraries the app contains with the Apache-2.0 text they are under, the licence of Skia, which Skiko's native library holds, and
-// where the licences of the Java runtime are. Fails, naming the library, when the app gains one from a project not named above.
-// shortcut: trusts what was read on 2026-12-15, that every library of a project named above is under Apache-2.0 and holds no NOTICE
-// (JNA offers Apache-2.0 or the LGPL), where the Android app's build reads each POM (app/build.gradle.kts); and names Skia alone of
-// what Skiko's native library holds. Read them again when a version changes, and share the Android check when the two lists drift.
+// libraries the app contains with the Apache-2.0 text they are under, the licence of Skia, which Skiko's native library holds, the
+// licence of each project under the MIT licence, and where the licences of the Java runtime are. Fails, naming the library, when
+// the app gains one from a project not named above.
+// shortcut: trusts what was read on 2026-12-15, that every library of a project named in projectNames is under Apache-2.0 and holds
+// no NOTICE (JNA offers Apache-2.0 or the LGPL), and on 2026-12-18, that dbus-java and SLF4J are under the MIT licence, where the
+// Android app's build reads each POM (app/build.gradle.kts); and names Skia alone of what Skiko's native library holds. Read them
+// again when a version changes, and share the Android check when the two lists drift.
 val licences = tasks.register("licences") {
     val libraries = configurations.runtimeClasspath.get().incoming.artifactView { componentFilter { it is ModuleComponentIdentifier } }.artifacts
     val mit = rootProject.file("LICENSE")
     val apache = rootProject.file("licences/Apache-2.0.txt")
     val skia = rootProject.file("licences/Skia-BSD-3-Clause.txt")
+    val mitTexts = mitProjects.mapValues { rootProject.file(it.value.second) }
     val output = layout.buildDirectory.file("generated/licences/licences.txt")
-    inputs.files(libraries.artifactFiles, mit, apache, skia)
+    inputs.files(libraries.artifactFiles, mit, apache, skia, mitTexts.values)
     outputs.file(output)
     doLast {
         val groups = libraries.artifacts.map { (it.id.componentIdentifier as ModuleComponentIdentifier).group }.distinct()
         val found = groups.associateWith { group -> projectNames.keys.filter { group == it || group.startsWith("$it.") }.maxByOrNull { it.length } }
-        val unnamed = found.filterValues { it == null }.keys
+        val unnamed = found.filter { it.value == null && it.key !in mitProjects }.keys
         if (unnamed.isNotEmpty()) throw GradleException("Libraries from a project the Licences do not name: add each group to `projectNames`: " + unnamed.joinToString())
         val names = projectNames.filterKeys { it in found.values }.values.distinct()
+        val mitNames = mitProjects.filterKeys { it in groups }
         output.get().asFile.writeText(
             "HEMA Scorepad is under the MIT licence.\n\n${mit.readText().trimEnd()}\n\n" +
                 "It contains libraries from ${names.dropLast(1).joinToString(", ")} and ${names.last()}, under the Apache License, Version 2.0, " +
-                "which is one of the two licences JNA offers. The text after that licence comes with Skia, which Skiko contains.\n\n" +
+                "which is one of the two licences JNA offers. The text after that licence comes with Skia, which Skiko contains. " +
+                "It also contains ${mitNames.values.joinToString(" and ") { it.first }}, each under the MIT licence, whose texts come last.\n\n" +
                 "The app comes with a Java runtime, OpenJDK, under the GNU General Public License, version 2, with the Classpath Exception. " +
                 "Its licence texts are in the folder \"legal\" of the runtime, in the folder the app is installed in.\n\n" +
                 apache.readText().trimStart('\n') +
-                "\n\nWith Skia:\n\n${skia.readText().trim()}\n",
+                "\n\nWith Skia:\n\n${skia.readText().trim()}\n" +
+                mitNames.entries.joinToString("") { (group, project) -> "\nWith ${project.first}:\n\n${mitTexts.getValue(group).readText().trim()}\n" },
         )
     }
 }
@@ -102,6 +117,8 @@ compose.desktop {
             vendor = appName
             // A screen reader on Windows reaches a Java app through this module.
             modules("jdk.accessibility")
+            // dbus-java reads the user's ID through it to sign in to the system bus: without it every computer cannot host.
+            modules("jdk.security.auth")
             linux {
                 // The package's name is the identity: an install of a later release replaces this one.
                 packageName = identity

@@ -17,6 +17,12 @@ interface Platform {
     /** Whether Film a bout shows: only on a device with a rear camera. */
     val canFilm: Boolean get() = false
 
+    /** Whether Judge a bout and Follow a bout show: where the device can follow a scoreboard, not only host one. */
+    val canFollow: Boolean get() = true
+
+    /** What the device is called in a line about it: the phone or the computer. */
+    val deviceName: String get() = "phone"
+
     /** The line under About: the release number, or what a test build names in its place. */
     val release: String
 
