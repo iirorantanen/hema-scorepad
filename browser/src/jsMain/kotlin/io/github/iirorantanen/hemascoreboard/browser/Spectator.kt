@@ -249,8 +249,7 @@ class Spectator(private val onChange: () -> Unit) {
             spectator.writeValue("$JUDGE_LINK_VERSION".encodeToByteArray())
         }.then { service.getCharacteristic(LINK_BOUT) }
     }.then { bout: dynamic ->
-        // A read also comes as a notification in Chrome.
-        val reads = BoutReads(readsNotify = true, startRead = {
+        val reads = BoutReads(webBluetooth = true, startRead = {
             bout.readValue().then({ read: dynamic -> if (tried == attempt) this.reads?.read(bytesOf(read)) }, { if (tried == attempt) this.reads?.read(null) })
             true
         }) { if (tried == attempt) received(it) }

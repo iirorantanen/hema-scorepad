@@ -2,13 +2,14 @@ package io.github.iirorantanen.hemascoreboard.bout
 
 /**
  * A judge's or spectator's device's requests to the scoreboard, one at a time, as a GATT client runs them (ADR 0043). It
- * reads [LINK_BOUT] once after subscribing, and again on [READ_TEXT] or a notification cut short. What it reads, and every
- * other notification, goes to [take] as the scoreboard sent it, but a read that is empty, or that a notification
- * overtook, changes nothing. A read wanted, or a judge's call made, while a request is on its way starts once it is back.
- * Where a read also comes as a notification ([readsNotify]), as in Chrome, the notifications during a read wait for it,
- * and the last of them with the read's value is the read itself. [startRead] starts a read, false where it did not start.
+ * reads [LINK_BOUT] once after subscribing, and again on [READ_TEXT]. What it reads, and every other notification, goes to
+ * [take] as the scoreboard sent it, but a read that is empty, or that a notification overtook, changes nothing. A read
+ * wanted, or a judge's call made, while a request is on its way starts once it is back. Over [webBluetooth], as in
+ * Chrome, a read also comes as a notification, so the notifications during a read wait for it, and the last of them with
+ * the read's value is the read itself; and a notification cut short is read whole, as the browser version did before.
+ * [startRead] starts a read, false where it did not start.
  */
-class BoutReads(private val readsNotify: Boolean, private val startRead: () -> Boolean, private val take: (ByteArray) -> Unit) {
+class BoutReads(private val webBluetooth: Boolean, private val startRead: () -> Boolean, private val take: (ByteArray) -> Unit) {
     private var reading = false
     private var writing = false
     private var readWanted = false
@@ -24,7 +25,7 @@ class BoutReads(private val readsNotify: Boolean, private val startRead: () -> B
 
     /** The scoreboard notified [value]. */
     fun notified(value: ByteArray) {
-        if (reading && readsNotify) {
+        if (reading && webBluetooth) {
             held += value
         } else {
             if (reading) overtaken = true
@@ -59,9 +60,9 @@ class BoutReads(private val readsNotify: Boolean, private val startRead: () -> B
 
     private fun receive(value: ByteArray) {
         val text = value.decodeToString()
-        // READ_TEXT, and a bout cut short, are none of these: each has the device read.
-        val known = value.isEmpty() || text == JUDGES_FULL_TEXT || waitingCode(text) != null || judgedBout(text) != null
-        if (known) take(value) else readWanted = true
+        // A bout cut short is none of the link's texts, which the Android app leaves as it is, showing the last bout.
+        val cutShort = webBluetooth && value.isNotEmpty() && text != JUDGES_FULL_TEXT && waitingCode(text) == null && judgedBout(text) == null
+        if (text == READ_TEXT || cutShort) readWanted = true else take(value)
     }
 
     private fun next() {

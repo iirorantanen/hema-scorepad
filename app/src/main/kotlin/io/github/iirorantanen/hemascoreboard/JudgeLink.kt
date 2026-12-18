@@ -320,7 +320,7 @@ class JudgeLink private constructor(private val context: Context, private val ho
         joining = if (judging.spectating) "$JUDGE_LINK_VERSION" else joinText(judging.id, judging.myName)
         val gatt = scoreboard.device.connectGatt(context, false, client, BluetoothDevice.TRANSPORT_LE)
         this.gatt = gatt
-        reads = BoutReads(readsNotify = false, startRead = { gatt.getService(SERVICE.uuid)?.getCharacteristic(BOUT)?.let(gatt::readCharacteristic) == true }, take = ::take)
+        reads = BoutReads(webBluetooth = false, startRead = { gatt.getService(SERVICE.uuid)?.getCharacteristic(BOUT)?.let(gatt::readCharacteristic) == true }, take = ::take)
     }
 
     /** The identifier and My name of [judging] as [joinText] writes them, or for a spectator the link version, for the Bluetooth thread. */
