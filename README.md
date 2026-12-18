@@ -138,7 +138,7 @@ An iPhone gives no vibration, so a signal shows there only with the flash switch
 
 ## Development
 
-Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the browser test, which taps a half of the built browser version in WebKit, Safari's engine, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, the test of the release script, the tests of the desktop app's file store, Clicker keys and full-screen key, the comparison of the words the Android app, the browser version and the bout module each write, the build of the Play edition's bundle and the test that each build of the Android app knows its edition, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, every library of the desktop app comes from a project its Licences name, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `development`, on every pull request and before a release build.
+Enable the pre-commit hook once per clone. It runs `./gradlew check` (the bout tests, on the JVM and in JavaScript, the browser test, which taps a half of the built browser version in WebKit, Safari's engine, the measure of which bout rules those tests run, the Kotlin format check, Android lint, the comparison of the artwork with its master, the test of the release script, the tests of the desktop app's file store, Clicker keys, full-screen key and check for an open scoreboard, the comparison of the words the Android app, the browser version and the bout module each write, the build of the Play edition's bundle and the test that each build of the Android app knows its edition, and the licence check: every library in the release build of the Android app declares the Apache License, Version 2.0 and holds no NOTICE file, every library of the desktop app comes from a project its Licences name, and every npm package in the lock is a tool of the build) and refuses the commit when that fails. The hook runs on the development machine only. GitHub runs the same check on every push to `development`, on every pull request and before a release build.
 
 ```bash
 git config core.hooksPath .githooks
@@ -180,7 +180,7 @@ Compare the words the Android app, the browser version and the bout module each 
 python3 scripts/ui-words.py
 ```
 
-Run the desktop app from the build. It needs a Java with window support: on Ubuntu the package `openjdk-21-jdk`, not `openjdk-21-jdk-headless` alone. Its settings show "Test build", and it saves in the same folder as an installed desktop app:
+Run the desktop app from the build. It needs a Java with window support: on Ubuntu the package `openjdk-21-jdk`, not `openjdk-21-jdk-headless` alone. Its settings show "Test build". It saves in the same folder as an installed desktop app, so while that app is open the run opens no window and brings the open one forward instead:
 
 ```bash
 ./gradlew :desktop:run

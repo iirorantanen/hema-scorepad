@@ -29,7 +29,9 @@ import io.github.iirorantanen.hemascoreboard.ScoreboardScreen
 import io.github.iirorantanen.hemascoreboard.ScoreboardViewModel
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
 import io.github.iirorantanen.hemascoreboard.bout.TimerKey
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import java.lang.ref.Reference
 
 // The hold time of a half on a computer, Compose's long-press time there, which a hold of a scoring key mirrors.
 private const val HOLD_MILLIS = 500L
@@ -75,10 +77,21 @@ private fun FullScreenKey.take(event: KeyEvent, mac: Boolean, switch: () -> Unit
 
 /**
  * The desktop app: the scoreboard in a resizable window, whose shape gives portrait or landscape. It forwards the frames,
- * the keys and what a computer has for leaving the foreground: the window minimised, the computer locked or asleep.
+ * the keys and what a computer has for leaving the foreground: the window minimised, the computer locked or asleep. A
+ * second launch over the same data folder opens nothing and brings this window forward.
  */
 fun main() {
-    val store = FileBoutStore(dataFolder(System.getProperty("os.name"), System::getenv, System.getProperty("user.home")))
+    val folder = dataFolder(System.getProperty("os.name"), System::getenv, System.getProperty("user.home"))
+    // Two windows over one folder would overwrite each other's bout and settings.
+    val oneScoreboard = OneScoreboard(folder)
+    if (!oneScoreboard.claim()) {
+        oneScoreboard.knock()
+        return
+    }
+    // Told by a second launch, the window comes back from minimised, as it was, and to the front.
+    val launches = Channel<Unit>(Channel.CONFLATED)
+    oneScoreboard.listen { launches.trySend(Unit) }
+    val store = FileBoutStore(folder)
     // When the computer fell asleep, while the view model is told of it afterwards.
     var asleepSince: Long? = null
     // Judges and spectators on Linux alone, through BlueZ (ADR 0044).
@@ -138,6 +151,15 @@ fun main() {
                     }
                 }
             }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    launches.receive()
+                    state.isMinimized = false
+                    // A frame first, so the window is no longer minimised when it is raised.
+                    withFrameNanos { }
+                    window.toFront()
+                }
+            }
             val awake = remember { Awake(window) }
             LaunchedEffect(state.isMinimized) {
                 // A frame first, so the window is on the display.
@@ -155,4 +177,6 @@ fun main() {
             ScoreboardScreen(viewModel, platform)
         }
     }
+    // The hold lasts until the app ends, which this line never comes before.
+    Reference.reachabilityFence(oneScoreboard)
 }
