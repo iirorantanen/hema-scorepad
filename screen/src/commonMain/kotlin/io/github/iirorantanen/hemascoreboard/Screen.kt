@@ -211,6 +211,7 @@ import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.Question
 import io.github.iirorantanen.hemascoreboard.bout.QuestionText
 import io.github.iirorantanen.hemascoreboard.bout.RECORD_SCORE_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.RESULTS_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.RESULT_KEPT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.RULESET_NAME_FIELD
 import io.github.iirorantanen.hemascoreboard.bout.RULESET_NOTE
@@ -225,6 +226,7 @@ import io.github.iirorantanen.hemascoreboard.bout.SENT
 import io.github.iirorantanen.hemascoreboard.bout.SHARED_POOL_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.SHARED_RULESET_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.SHARE_POINT_LOG_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SHARE_RESULTS_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_RESULTS_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NAME
@@ -1069,6 +1071,8 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
     // Outside the dialog, which the question replaces, so Results comes back where the referee scrolled to.
     val scroll = rememberScrollState()
+    // Whether Share copied the results, where the device has no share sheet, until Results closes or the results change.
+    var copied by remember(results) { mutableStateOf(false) }
     val platform = platform
     val asked = asking
     if (asked != null) {
@@ -1116,9 +1120,13 @@ private fun ResultsDialog(kept: KeptResults, volumeButtonsScore: Boolean, onDism
                     }
                 }
             }
-            // Close stays at the end, with or without Delete all.
+            if (copied) BasicText(text = RESULTS_COPIED, modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
+            // Close stays at the end, with or without Delete all and Share.
             Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                if (results.isNotEmpty()) Control(DELETE_ALL_RESULTS, DELETE_ALL_RESULTS_NAME) { asking = -1 }
+                if (results.isNotEmpty()) {
+                    Control(DELETE_ALL_RESULTS, DELETE_ALL_RESULTS_NAME) { asking = -1 }
+                    Control("Share", SHARE_RESULTS_NAME) { copied = platform.share(results.shareText { platform.keptAt(it.kept.toEpochMilliseconds()) }) }
+                }
                 Spacer(Modifier.weight(1f))
                 Control("Close", CLOSE_RESULTS_NAME, onClick = onDismiss)
             }

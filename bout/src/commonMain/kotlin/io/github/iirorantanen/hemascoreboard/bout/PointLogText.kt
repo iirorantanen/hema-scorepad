@@ -83,6 +83,13 @@ fun BoutState.entryText(entry: LoggedPoint): String =
 fun LoggedPoint.scoreText(): String = scoreLine(red, blue, ' ')
 
 /**
+ * The score line of a shared text, Red first, with each fencer's [score]: a named fencer keeps the colour in brackets, as
+ * plain text has none and the lines below name fencers by colour, "Anna (Red) 1 – Blue 0".
+ */
+internal fun Map<Fencer, String>.sharedScoreLine(score: (Fencer) -> String): String =
+    Fencer.entries.joinToString(" – ") { fencer -> "${if (fencer in this) "${this[fencer]} (${fencer.label})" else fencer.label} ${score(fencer)}" }
+
+/**
  * The bout as the text the referee shares from the point log: the settings it started with, the bout length with "counted up" after it in a count-up bout, the score with each name entered, the count of
  * doubles with doubles on, each fencer's count of warnings with warnings on, then each entry still standing, oldest first. Hits not yet confirmed are left out.
  */
@@ -101,8 +108,7 @@ fun BoutState.shareText(): String {
     return (
         listOfNotNull(
             header,
-            // A named fencer keeps the colour in brackets, as the entries below name fencers by colour: "Anna (Red) 1 – Blue 0".
-            Fencer.entries.joinToString(" – ") { fencer -> "${if (fencer in names) "${names[fencer]} (${fencer.label})" else fencer.label} ${scoreText(score(fencer))}" },
+            names.sharedScoreLine { scoreText(score(it)) },
             doublesLine(doubles).takeIf { settings.doublesOn },
             warningsLine(::warnings).takeIf { settings.warningsOn },
         ) +
