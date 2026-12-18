@@ -384,8 +384,12 @@
     <h1 id="results-title" tabindex="-1" autofocus>Results</h1>
     <p id="no-results"></p>
     <ol id="result-list" class="scroll"></ol>
+    <!-- Where the browser has no share sheet, Share copies the results and Screen.kt says so here. Never hidden, so a
+         screen reader announces the text. -->
+    <p id="results-copied" class="note" role="status"></p>
     <form method="dialog">
       <button type="button" id="delete-all-results"></button>
+      <button type="button" id="share-results">Share</button>
       <button id="close-results">Close</button>
     </form>
   </div>

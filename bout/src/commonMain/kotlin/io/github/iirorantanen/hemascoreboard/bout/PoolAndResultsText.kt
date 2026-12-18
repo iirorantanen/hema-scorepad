@@ -251,6 +251,28 @@ fun Result.doublesText(): String? = doubles?.let(::doublesLine)
 /** Each fencer's count of warnings, Red first: "Warnings: Red 0, Blue 1", or null for a result that kept none. */
 fun Result.warningsText(): String? = warnings?.let { counts -> warningsLine(counts::getValue) }
 
+/** Results' Share, as a screen reader names it. */
+const val SHARE_RESULTS_NAME = "Share the results"
+
+/** Results' line once Share copied the results, where the device has no share sheet. */
+const val RESULTS_COPIED = "The results are copied."
+
+/**
+ * The results as the text the referee shares from Results: a block per result, newest first, each with the date and time
+ * [keptAt] gives in the device's own format, the ruleset and where it was fenced, then the score with each name entered,
+ * Red first, and the doubles and warnings where kept. No winner is named.
+ */
+fun List<Result>.shareText(keptAt: (Result) -> String): String = (
+    listOf("Results, HEMA Scorepad") + map { result ->
+        listOfNotNull(
+            listOfNotNull(keptAt(result), result.ruleset, result.fenced).joinToString(" · "),
+            result.names.sharedScoreLine(result::scoreText),
+            result.doublesText(),
+            result.warningsText(),
+        ).joinToString("\n")
+    }
+    ).joinToString("\n\n")
+
 internal fun doublesLine(doubles: Int) = "Doubles: $doubles"
 
 internal fun warningsLine(count: (Fencer) -> Int) = "Warnings: ${Fencer.entries.joinToString(", ") { "${it.label} ${count(it)}" }}"

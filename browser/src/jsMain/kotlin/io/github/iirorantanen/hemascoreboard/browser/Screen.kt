@@ -104,6 +104,7 @@ import io.github.iirorantanen.hemascoreboard.bout.PoolRow
 import io.github.iirorantanen.hemascoreboard.bout.Question
 import io.github.iirorantanen.hemascoreboard.bout.QuestionText
 import io.github.iirorantanen.hemascoreboard.bout.RECORD_SCORE_TEXT
+import io.github.iirorantanen.hemascoreboard.bout.RESULTS_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.RESULT_KEPT_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.RULESET_NAME_FIELD
 import io.github.iirorantanen.hemascoreboard.bout.RULESET_NOTE
@@ -118,6 +119,7 @@ import io.github.iirorantanen.hemascoreboard.bout.SENT
 import io.github.iirorantanen.hemascoreboard.bout.SHARED_POOL_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.SHARED_RULESET_COPIED
 import io.github.iirorantanen.hemascoreboard.bout.SHARE_POINT_LOG_NAME
+import io.github.iirorantanen.hemascoreboard.bout.SHARE_RESULTS_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_POINT_LOG_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SHOW_RESULTS_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NAME
@@ -522,6 +524,7 @@ private fun fillTexts() {
     text("no-results", NO_RESULTS)
     text("delete-all-results", DELETE_ALL_RESULTS)
     name("delete-all-results", DELETE_ALL_RESULTS_NAME)
+    name("share-results", SHARE_RESULTS_NAME)
     name("close-results", CLOSE_RESULTS_NAME)
     // The pool, Edit names and the withdraw list.
     text("add-fencer", ADD_FENCER)
@@ -1330,6 +1333,23 @@ private fun showResults(scoreboard: Scoreboard) {
         results.showModal()
     }
     element("delete-all-results").onclick = { ask(null) }
+    val copied = element("results-copied")
+    element("share-results").onclick = {
+        val text = scoreboard.results.shareText(::keptAt)
+        val navigator = window.navigator.asDynamic()
+        // The promise rejects when the referee closes the share sheet without sharing, or the browser refuses the copy: nothing to do then.
+        if (navigator.share != undefined) {
+            navigator.share(json("text" to text)).catch { }
+        } else {
+            // Emptied first so a screen reader says the line again on a second copy. Set only if the results are still
+            // what was copied, as a deletion can come before the copy finishes.
+            copied.textContent = ""
+            navigator.clipboard.writeText(text).then {
+                if (results.open && scoreboard.results.shareText(::keptAt) == text) copied.textContent = RESULTS_COPIED
+            }.catch { }
+        }
+    }
+    results.addEventListener("close", { copied.textContent = "" })
     element("confirm-delete-result").onclick = {
         val result = asked
         if (result == null) scoreboard.deleteAllResults() else scoreboard.deleteResult(result)
@@ -2071,16 +2091,22 @@ private fun showTableOrderEditor(scoreboard: Scoreboard, onChange: () -> Unit) {
 // The scoreboard's own ruleset names, English like its other words; a custom ruleset cannot take one.
 private val BUILT_IN_LABELS = setOf(Ruleset.POINTS_ONLY.label, Ruleset.NORDIC_3_2.label)
 
+/** When [result] was kept, in the browser's own date and time format. */
+private fun keptAt(result: Result): String = Date(result.kept.toEpochMilliseconds().toDouble()).asDynamic()
+    .toLocaleString(undefined, json("dateStyle" to "short", "timeStyle" to "short")) as String
+
 /** Each result, newest first, in Results of index.html. Touch and hold, or the Delete key on a focused result, calls [onAsk]. */
 private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
     element("no-results").hidden = results.isNotEmpty()
     element("delete-all-results").hidden = results.isEmpty()
+    val navigator = window.navigator.asDynamic()
+    element("share-results").hidden = results.isEmpty() || (navigator.share == undefined && navigator.clipboard == undefined)
+    // The results changed, so what was copied is no longer what Results shows.
+    element("results-copied").textContent = ""
     val list = element("result-list")
     list.clear()
     results.forEach { result ->
-        // The browser's own date and time format.
-        val keptAt = Date(result.kept.toEpochMilliseconds().toDouble()).asDynamic()
-            .toLocaleString(undefined, json("dateStyle" to "short", "timeStyle" to "short")) as String
+        val keptAt = keptAt(result)
         val item = list.appendElement("li") {
             setAttribute("tabindex", "0")
             setAttribute("aria-keyshortcuts", "Delete")
