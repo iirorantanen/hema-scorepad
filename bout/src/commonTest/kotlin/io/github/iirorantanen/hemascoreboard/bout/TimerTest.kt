@@ -39,8 +39,14 @@ class TimerTest {
 
     @Test
     fun `the timer reads whole seconds passed, rounded down, past 59_59 to 60_00`() {
-        val readings = listOf(Duration.ZERO, 999.milliseconds, 1.seconds, 59.minutes + 59.seconds + 999.milliseconds, 60.minutes, 75.minutes + 5.seconds)
-            .map { it.passedReading() }
+        val scoreboard = Watched().scoreboard
+        scoreboard.startTimer()
+        val steps = listOf(Duration.ZERO, 999.milliseconds, 1.milliseconds, 59.minutes + 58.seconds + 999.milliseconds, 1.milliseconds, 15.minutes + 5.seconds)
+
+        val readings = steps.map {
+            scoreboard.elapse(it)
+            scoreboard.timer?.passedReading()
+        }
 
         assertEquals(listOf("0:00", "0:00", "0:01", "59:59", "60:00", "75:05"), readings)
     }
