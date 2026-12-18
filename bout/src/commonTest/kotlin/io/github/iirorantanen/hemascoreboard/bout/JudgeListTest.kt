@@ -226,4 +226,12 @@ class JudgeListTest {
         assertNull(waitingCode("$JUDGE_LINK_VERSION wait x"))
         assertNull(waitingCode(JUDGES_FULL_TEXT))
     }
+
+    @Test
+    fun `the text that has a device read the bout is version 5's, and neither a code nor a bout`() {
+        assertEquals(5, JUDGE_LINK_VERSION)
+        assertEquals("5 read", READ_TEXT)
+        assertNull(waitingCode(READ_TEXT))
+        assertNull(judgedBout(READ_TEXT))
+    }
 }

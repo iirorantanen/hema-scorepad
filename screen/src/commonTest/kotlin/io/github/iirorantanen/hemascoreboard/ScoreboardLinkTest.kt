@@ -119,14 +119,42 @@ class ScoreboardLinkTest {
     }
 
     @Test
-    fun `a waiting judge is sent their code and reads no bout`() {
+    fun `a waiting judge is sent their code and reads it`() {
         link.host(bout)
         ask("judge")
 
         val waiting = link.judges.waiting.single()
         assertEquals("Bea", waiting.name)
         assertEquals(listOf("judge" to waitingText(waiting.code)), peripheral.notified)
-        assertEquals("", link.read("judge", LINK_BOUT).decodeToString())
+        assertEquals(waitingText(waiting.code), link.read("judge", LINK_BOUT).decodeToString())
+    }
+
+    @Test
+    fun `a read of the bout answers each device the same as it is notified`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+        (1 until MAX_JUDGES).forEach { accept("judge $it") }
+        spectate("spectator")
+        ask("last")
+        ask("other")
+        link.wrote("written", LINK_JUDGE, joinText("written", "Bea"))
+        val read = { device: String -> link.read(device, LINK_BOUT).decodeToString() }
+
+        assertEquals(bout.judgeText("Anna"), read("judge 1"))
+        assertEquals(bout.judgeText(), read("spectator"))
+        assertEquals(waitingText(link.judges.waiting.single { it.device == "other" }.code), read("other"))
+        assertEquals("", read("connected"))
+        assertEquals("", read("written"))
+        listOf("judge 1", "spectator", "other").forEach { assertEquals(peripheral.notified.last { n -> n.first == it }.second, read(it)) }
+
+        link.accept(link.judges.waiting.first { it.device == "last" })
+
+        assertEquals(JUDGES_FULL_TEXT, read("other"))
+        assertEquals(peripheral.letGo.single { it.first == "other" }.second, read("other"))
+
+        link.dropped("other")
+
+        assertEquals("", read("other"))
     }
 
     @Test

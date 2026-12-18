@@ -305,9 +305,9 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
 
     /**
      * What a read of [characteristic] by [device] answers. What the scoreboard advertises reads the same for every device.
-     * A device the referee has not accepted, and no spectator, reads no bout.
+     * The bout characteristic reads what [device] is notified on it, and nothing for a device it notifies nothing (ADR 0043).
      */
-    fun read(device: D, characteristic: String): ByteArray = if (characteristic == LINK_ROLES) advertised else boutFor(device) ?: ByteArray(0)
+    fun read(device: D, characteristic: String): ByteArray = if (characteristic == LINK_ROLES) advertised else valueFor(device) ?: ByteArray(0)
 
     /** Takes [text], which [device] wrote to [characteristic]. */
     fun wrote(device: D, characteristic: String, text: String) {

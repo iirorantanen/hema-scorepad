@@ -1,5 +1,6 @@
 package io.github.iirorantanen.hemascoreboard.browser
 
+import io.github.iirorantanen.hemascoreboard.bout.BoutReads
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
@@ -138,8 +139,8 @@ class JudgeLink(private val myName: () -> String, private val onChange: () -> Un
 
     private var notFound = 0
 
-    /** Whether a read of the bout is on its way. */
-    private var reading = false
+    /** The requests of the link up, one at a time. */
+    private var reads: BoutReads? = null
 
     /** The device of the link being made or up. */
     private var device: BluetoothDevice? = null
@@ -220,23 +221,39 @@ class JudgeLink(private val myName: () -> String, private val onChange: () -> Un
         }
     }
 
-    /** Writes the identifier, with My name, then subscribes to the bout. A scoreboard read as [full] can let the judge go once subscribed. */
+    /**
+     * Writes the identifier, with My name, then subscribes to the bout and reads it (ADR 0043). A scoreboard read as [full]
+     * can let the judge go once subscribed.
+     */
     private fun follow(service: BluetoothRemoteGATTService, id: String, current: () -> Boolean, failed: () -> Unit, full: Boolean) {
         service.getCharacteristic(JUDGE).next(failed) { judge ->
             judge.writeValueWithResponse(joinText(id, myName()).encodeToByteArray()).next(failed) {
                 if (current()) this.service = service
                 service.getCharacteristic(BOUT).next(failed) { bout ->
+                    // A read also comes as a notification in Chrome.
+                    val reads = BoutReads(readsNotify = true, startRead = {
+                        bout.readValue().next({ if (current()) this.reads?.read(null) }) { view -> if (current()) this.reads?.read(view.bytes) }
+                        true
+                    }) { if (current()) received(it) }
+                    if (current()) this.reads = reads
                     bout.addEventListener("characteristicvaluechanged", { event: Event ->
-                        if (current()) received(event.target.unsafeCast<BluetoothRemoteGATTCharacteristic>().value?.bytes ?: ByteArray(0), bout, current)
+                        if (current()) reads.notified(event.target.unsafeCast<BluetoothRemoteGATTCharacteristic>().value?.bytes ?: ByteArray(0))
                     })
-                    bout.startNotifications().next(failed) { if (current()) this.full = full }
+                    bout.startNotifications().next(failed) {
+                        if (!current()) return@next
+                        this.full = full
+                        reads.subscribed()
+                    }
                 }
             }
         }
     }
 
-    /** What the scoreboard sent on [bout]: the bout, the code to wait under, or that it let this judge go. */
-    private fun received(value: ByteArray, bout: BluetoothRemoteGATTCharacteristic, current: () -> Boolean) {
+    /**
+     * What the scoreboard sent on the bout characteristic, notified or read: the bout, the code to wait under, or that it
+     * let this judge go. One this release cannot read leaves the last showing.
+     */
+    private fun received(value: ByteArray) {
         val judging = judging ?: return
         val text = value.decodeToString()
         // An empty bout is the scoreboard letting this judge go: Judges off, Remove or Refuse. A waiting judge let go
@@ -246,18 +263,7 @@ class JudgeLink(private val myName: () -> String, private val onChange: () -> Un
             full = false
             return change(judging.copy(bout = null, refereeName = null, away = null, hits = emptyMap(), sent = false, code = code))
         }
-        val judged = judgedBout(text)
-        if (judged == null) {
-            // A bout too long for one notification: the read gives it whole. One this release cannot read leaves the last
-            // showing. A read also comes as a notification, so a value read starts no read of its own.
-            if (reading) return
-            reading = true
-            bout.readValue().next({ reading = false }) { view ->
-                reading = false
-                if (current() && judgedBout(view.bytes.decodeToString()) != null) received(view.bytes, bout, current)
-            }
-            return
-        }
+        val judged = judgedBout(text) ?: return
         full = false
         // The side arrangement starts as the referee's, and the judge's own after that. The judge's hits and call last
         // until the referee ends the exchange.
@@ -283,6 +289,7 @@ class JudgeLink(private val myName: () -> String, private val onChange: () -> Un
         attempt++
         linked = false
         service = null
+        reads = null
         window.clearTimeout(notFound)
         device.gatt.disconnect()
         change(judging?.copy(away = why, code = null, refereeName = null) ?: Judging(device, id, number ?: 0, away = why))
@@ -302,6 +309,7 @@ class JudgeLink(private val myName: () -> String, private val onChange: () -> Un
         attempt++
         linked = false
         service = null
+        reads = null
         window.clearTimeout(notFound)
         device?.gatt?.disconnect()
         val judging = judging
@@ -342,17 +350,28 @@ class JudgeLink(private val myName: () -> String, private val onChange: () -> Un
         if (judging.calls && !judging.sent) change(judging.copy(hits = bout.handle(RefereeAction.EnterHit(fencer, hit)).state.hits))
     }
 
-    /** Sends the judge's hits to the scoreboard as the call for the exchange in progress, once. A call whose write fails can be sent again. */
+    /**
+     * Sends the judge's hits to the scoreboard as the call for the exchange in progress, once, after a read on its way. A
+     * call whose write fails can be sent again.
+     */
     fun sendCall() {
         val judging = judging ?: return
         val bout = judging.shown ?: return
         val service = service ?: return
+        val reads = reads ?: return
         if (!judging.calls || judging.sent) return
         val attempt = attempt
         change(judging.copy(sent = true))
+        val current = { attempt == this.attempt }
         // Only while the link and the exchange are those the call was for: a late failure leaves a later call sent.
-        val failed: () -> Unit = { this.judging?.takeIf { attempt == this.attempt && it.bout?.exchange == bout.exchange }?.let { change(it.copy(sent = false)) } }
-        service.getCharacteristic(CALL).next(failed) { call -> call.writeValueWithResponse(bout.callText().encodeToByteArray()).next(failed) {} }
+        val failed: () -> Unit = {
+            if (current()) reads.wrote()
+            this.judging?.takeIf { current() && it.bout?.exchange == bout.exchange }?.let { change(it.copy(sent = false)) }
+        }
+        reads.call {
+            service.getCharacteristic(CALL).next(failed) { call -> call.writeValueWithResponse(bout.callText().encodeToByteArray()).next(failed) { if (current()) reads.wrote() } }
+            true
+        }
     }
 
     /** Drops the link and returns to the page's own bout, forgetting the identifier and the scoreboard. */
