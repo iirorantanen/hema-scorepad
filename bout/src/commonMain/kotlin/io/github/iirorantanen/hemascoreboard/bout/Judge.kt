@@ -12,7 +12,10 @@ const val JUDGE_LINK_VERSION = 5
 /** What a scoreboard with Judges or Spectators on advertises, and a judge's or spectator's device looks for. */
 const val LINK_SERVICE = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46"
 
-/** The bout as [judgeText] writes it, to an accepted judge and to a spectator: read, and notified at each change. A waiting judge is notified [waitingText] instead. */
+/**
+ * The bout as [judgeText] writes it, to an accepted judge and to a spectator: read, and notified at each change. A waiting
+ * judge is notified [waitingText] instead. A read answers each device what it would be notified (ADR 0043).
+ */
 const val LINK_BOUT = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d47"
 
 /** A judge's call as [callText] writes it: written by the judge's device. */
@@ -140,6 +143,9 @@ fun waitingCode(text: String): Int? {
 
 /** What the scoreboard sends a waiting judge's device it lets go because every number is held. */
 const val JUDGES_FULL_TEXT = "$JUDGE_LINK_VERSION full"
+
+/** What the scoreboard notifies a judge's or spectator's device to have it read [LINK_BOUT], which answers with that device's own value (ADR 0043). */
+const val READ_TEXT = "$JUDGE_LINK_VERSION read"
 
 /**
  * What a scoreboard with Judges or Spectators on tells a judge's or spectator's device before it joins: in its scan

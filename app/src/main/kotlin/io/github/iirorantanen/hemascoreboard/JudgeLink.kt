@@ -25,6 +25,7 @@ import android.os.ParcelUuid
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.iirorantanen.hemascoreboard.bout.BoutReads
 import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_LINE
@@ -226,6 +227,9 @@ class JudgeLink private constructor(private val context: Context, private val ho
 
     private var gatt: BluetoothGatt? = null
 
+    /** The requests of the link up or being made, one at a time, on the main thread. */
+    private var reads: BoutReads? = null
+
     /** Looks for scoreboards with Judges or Spectators on, until [stopScan]. */
     override fun scan() {
         nearby = emptyMap()
@@ -314,7 +318,9 @@ class JudgeLink private constructor(private val context: Context, private val ho
         subscribed = false
         spectating = judging.spectating
         joining = if (judging.spectating) "$JUDGE_LINK_VERSION" else joinText(judging.id, judging.myName)
-        gatt = scoreboard.device.connectGatt(context, false, client, BluetoothDevice.TRANSPORT_LE)
+        val gatt = scoreboard.device.connectGatt(context, false, client, BluetoothDevice.TRANSPORT_LE)
+        this.gatt = gatt
+        reads = BoutReads(readsNotify = false, startRead = { gatt.getService(SERVICE.uuid)?.getCharacteristic(BOUT)?.let(gatt::readCharacteristic) == true }, take = ::take)
     }
 
     /** The identifier and My name of [judging] as [joinText] writes them, or for a spectator the link version, for the Bluetooth thread. */
@@ -335,15 +341,20 @@ class JudgeLink private constructor(private val context: Context, private val ho
         if (!judging.sent && !judging.disconnected && bout.judgesCall) this.judging = judging.copy(hits = bout.handle(RefereeAction.EnterHit(fencer, hit)).state.hits)
     }
 
-    /** Sends the judge's hits to the scoreboard as the call for the exchange in progress, once. */
+    /** Sends the judge's hits to the scoreboard as the call for the exchange in progress, once, after a read on its way. */
     @Suppress("DEPRECATION") // writeCharacteristic with the value needs API 33, and judges start at 26.
     override fun sendCall() {
         val judging = judging ?: return
         val bout = judging.shown ?: return
-        val call = gatt?.getService(SERVICE.uuid)?.getCharacteristic(CALL) ?: return
+        val gatt = gatt ?: return
+        val call = gatt.getService(SERVICE.uuid)?.getCharacteristic(CALL) ?: return
         if (judging.sent || !bout.judgesCall || !bout.hitsCanBeEntered) return
-        call.value = bout.callText().encodeToByteArray()
-        if (gatt?.writeCharacteristic(call) == true) this.judging = judging.copy(sent = true)
+        this.judging = judging.copy(sent = true)
+        reads?.call {
+            call.value = bout.callText().encodeToByteArray()
+            // A call that did not go can be sent again.
+            gatt.writeCharacteristic(call).also { if (!it && gatt == this.gatt) this.judging = this.judging?.copy(sent = false) }
+        }
     }
 
     /**
@@ -353,6 +364,7 @@ class JudgeLink private constructor(private val context: Context, private val ho
     private fun drop(why: String? = null) {
         gatt?.close()
         gatt = null
+        reads = null
         judging = judging?.let { it.copy(away = why ?: if (full && subscribed && it.disconnected) JUDGES_FULL_LINE else "Disconnected", code = null, refereeName = null) }
         full = false
     }
@@ -416,51 +428,62 @@ class JudgeLink private constructor(private val context: Context, private val ho
                 gatt.writeDescriptor(descriptor)
                 return
             }
-            // A call the scoreboard did not get can be sent again.
-            if (status != BluetoothGatt.GATT_SUCCESS) main.post { if (gatt == this@JudgeLink.gatt) judging = judging?.copy(sent = false) }
+            main.post {
+                if (gatt != this@JudgeLink.gatt) return@post
+                // A call the scoreboard did not get can be sent again.
+                if (status != BluetoothGatt.GATT_SUCCESS) judging = judging?.copy(sent = false)
+                reads?.wrote()
+            }
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-            if (status == BluetoothGatt.GATT_SUCCESS) subscribed = true
+            if (status != BluetoothGatt.GATT_SUCCESS) return
+            subscribed = true
+            main.post { if (gatt == this@JudgeLink.gatt) reads?.subscribed() }
         }
 
-        // The callback with the value needs API 33; Android calls this one too.
+        // The callbacks with the value need API 33; Android calls these too. The value is copied here, as the next
+        // notification or read sets it again.
         @Deprecated("Deprecated in Java")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
             @Suppress("DEPRECATION")
-            val value = characteristic.value
-            val text = value.decodeToString()
-            // An empty bout is the scoreboard letting this device go: Judges or Spectators off, Remove or Refuse. A waiting judge let go
-            // because every number is held finds the scoreboard full.
-            if (value.isEmpty() || text == JUDGES_FULL_TEXT) {
-                main.post { if (gatt == this@JudgeLink.gatt) drop(JUDGES_FULL_LINE.takeIf { value.isNotEmpty() }) }
-                return
-            }
-            // Waiting for the referee: no bout shows until the referee accepts.
-            waitingCode(text)?.let { code ->
-                main.post {
-                    if (gatt == this@JudgeLink.gatt) judging = judging?.copy(bout = null, refereeName = null, away = null, hits = emptyMap(), sent = false, code = code)
-                }
-                return
-            }
-            // A bout this release cannot read, cut short or of another version, leaves the last one showing.
-            val bout = judgedBout(text) ?: return
-            main.post {
-                val judging = judging
-                if (gatt != this@JudgeLink.gatt || judging == null) return@post
-                // The side arrangement starts as the referee's, and the judge's own after that; a spectator's stays the
-                // referee's. The judge's hits and call last until the referee ends the exchange.
-                val sameExchange = bout.exchange == judging.bout?.exchange
-                this@JudgeLink.judging = judging.copy(
-                    bout = bout,
-                    refereeName = refereeName(text),
-                    away = null,
-                    sidesSwapped = if (judging.spectating) null else judging.sidesSwapped ?: bout.sidesSwapped,
-                    hits = if (sameExchange) judging.hits else emptyMap(),
-                    sent = sameExchange && judging.sent,
-                    code = null,
-                )
-            }
+            val value = characteristic.value.copyOf()
+            main.post { if (gatt == this@JudgeLink.gatt) reads?.notified(value) }
         }
+
+        @Deprecated("Deprecated in Java")
+        override fun onCharacteristicRead(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
+            @Suppress("DEPRECATION")
+            val value = characteristic.value?.copyOf()?.takeIf { status == BluetoothGatt.GATT_SUCCESS }
+            main.post { if (gatt == this@JudgeLink.gatt) reads?.read(value) }
+        }
+    }
+
+    /** Takes what the scoreboard sent on the bout characteristic, notified or read. */
+    private fun take(value: ByteArray) {
+        val text = value.decodeToString()
+        // An empty bout is the scoreboard letting this device go: Judges or Spectators off, Remove or Refuse. A waiting judge let go
+        // because every number is held finds the scoreboard full.
+        if (value.isEmpty() || text == JUDGES_FULL_TEXT) return drop(JUDGES_FULL_LINE.takeIf { value.isNotEmpty() })
+        // Waiting for the referee: no bout shows until the referee accepts.
+        waitingCode(text)?.let { code ->
+            judging = judging?.copy(bout = null, refereeName = null, away = null, hits = emptyMap(), sent = false, code = code)
+            return
+        }
+        // A bout this release cannot read, cut short or of another version, leaves the last one showing.
+        val bout = judgedBout(text) ?: return
+        val judging = judging ?: return
+        // The side arrangement starts as the referee's, and the judge's own after that; a spectator's stays the referee's.
+        // The judge's hits and call last until the referee ends the exchange.
+        val sameExchange = bout.exchange == judging.bout?.exchange
+        this.judging = judging.copy(
+            bout = bout,
+            refereeName = refereeName(text),
+            away = null,
+            sidesSwapped = if (judging.spectating) null else judging.sidesSwapped ?: bout.sidesSwapped,
+            hits = if (sameExchange) judging.hits else emptyMap(),
+            sent = sameExchange && judging.sent,
+            code = null,
+        )
     }
 }

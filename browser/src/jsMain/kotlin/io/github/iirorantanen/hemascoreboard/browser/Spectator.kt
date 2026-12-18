@@ -1,6 +1,7 @@
 package io.github.iirorantanen.hemascoreboard.browser
 
 import io.github.iirorantanen.hemascoreboard.bout.Advertised
+import io.github.iirorantanen.hemascoreboard.bout.BoutReads
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.DIFFERENT_RELEASE_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.JUDGE_LINK_VERSION
@@ -248,45 +249,29 @@ class Spectator(private val onChange: () -> Unit) {
             spectator.writeValue("$JUDGE_LINK_VERSION".encodeToByteArray())
         }.then { service.getCharacteristic(LINK_BOUT) }
     }.then { bout: dynamic ->
-        bout.addEventListener("characteristicvaluechanged", { event: dynamic -> if (tried == attempt) notified(bout, bytesOf(event.target.value), tried) })
+        // A read also comes as a notification in Chrome.
+        val reads = BoutReads(readsNotify = true, startRead = {
+            bout.readValue().then({ read: dynamic -> if (tried == attempt) this.reads?.read(bytesOf(read)) }, { if (tried == attempt) this.reads?.read(null) })
+            true
+        }) { if (tried == attempt) received(it) }
+        if (tried == attempt) this.reads = reads
+        bout.addEventListener("characteristicvaluechanged", { event: dynamic -> if (tried == attempt) reads.notified(bytesOf(event.target.value)) })
         bout.startNotifications()
     }.then {
-        if (tried == attempt) linked = true
+        if (tried == attempt) {
+            linked = true
+            reads?.subscribed()
+        }
     }
 
-    /** Counts the notifications, so a read that a newer notification overtook shows nothing. */
-    private var notifications = 0
+    /** The requests of the link of the current [attempt], one at a time (ADR 0043). */
+    private var reads: BoutReads? = null
 
-    /** Whether a read of the bout is on its way, and whether a notification cut short came while it was. */
-    private var reading = false
-    private var readAgain = false
-
-    private fun notified(characteristic: dynamic, value: ByteArray, tried: Int) {
-        notifications++
+    /** What the scoreboard sent on the bout characteristic, notified or read. One this release cannot read leaves the last showing. */
+    private fun received(value: ByteArray) {
         // An empty bout is the scoreboard letting this browser go: Spectators off.
         if (value.isEmpty()) return dropped(device)
-        val bout = judgedBout(value.decodeToString())
-        if (bout != null) return show(bout)
-        // A bout too long for one notification arrives cut short: read whole, it is the bout.
-        if (reading) readAgain = true else readBout(characteristic, tried)
-    }
-
-    /** Reads the bout, one read at a time, as Web Bluetooth refuses a second while one runs, and once more for a notification cut short that came meanwhile. */
-    private fun readBout(characteristic: dynamic, tried: Int) {
-        reading = true
-        readAgain = false
-        val seen = notifications
-        characteristic.readValue().then({ read: dynamic ->
-            reading = false
-            when {
-                tried != attempt -> Unit
-                readAgain -> readBout(characteristic, tried)
-                notifications == seen -> judgedBout(bytesOf(read).decodeToString())?.let(::show)
-            }
-        }, {
-            reading = false
-            readAgain = false
-        })
+        judgedBout(value.decodeToString())?.let(::show)
     }
 
     private fun show(bout: BoutState) {
