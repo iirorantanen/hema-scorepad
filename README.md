@@ -65,7 +65,7 @@ The desktop app is installed on a computer from the same [latest release](https:
 
 The desktop app does not update itself. Install the next release the same way, over the one installed: the bout, the settings, the results and the pool stay.
 
-On Linux the desktop app hosts judges and spectators over Bluetooth. That needs BlueZ, the Bluetooth service most Linux desktops come with, and a Bluetooth LE adapter, and nothing to set: the app asks for no permission. Where either is missing, the settings say "This computer cannot host judges". The judges' and spectators' phones need a release newer than v1.9: a phone of v1.9 or earlier does not list a Linux scoreboard.
+On Linux the desktop app hosts judges and spectators over Bluetooth. That needs BlueZ, the Bluetooth service most Linux desktops come with, and a Bluetooth LE adapter, and nothing to set: the app asks for no permission. Where either is missing, switching Judges or Spectators on leaves it off with "This computer cannot host judges" or "This computer cannot host spectators", and with Bluetooth off, with "Bluetooth is off"; the app never switches Bluetooth on. The judges' and spectators' phones need a release newer than v1.9: a phone of v1.9 or earlier does not list a Linux scoreboard.
 
 ## Build the desktop app
 
