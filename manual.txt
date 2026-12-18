@@ -168,7 +168,8 @@ It follows the same bout rules and has the same display and controls: click wher
 - F11 makes the scoreboard full screen, and F11 again brings back the window. On a Mac, press Control-Command-F.
 - No vibration. Switch on Flash to see each signal on the display, and Sound to hear the last exchange and the end of the bout.
 - No volume buttons. Switch on Clicker to score from the keyboard or a presentation clicker.
-- No judges, no spectators and no video. To judge or follow a bout from a computer, open the browser version in Chrome.
+- On Linux, judges and spectators connect to the desktop app as to a phone: switch on Judges or Spectators in the settings. Linux needs its Bluetooth service, BlueZ, and a Bluetooth LE adapter, and nothing to set. Where either is missing, the settings say "This computer cannot host judges" or "This computer cannot host spectators". The judges' and spectators' phones need a release newer than v1.9: a phone of v1.9 or earlier does not list a Linux scoreboard. Minimising the window drops every judge and spectator; they tap Join again once it is back.
+- No video, and on Windows and macOS no judges and no spectators. To judge, follow or film a bout from a computer, open the browser version in Chrome.
 - Share copies. Share in the point log and for a ruleset, and Hand over and Hand back in a pool, copy the text: paste it where it should go.
 - Minimising the window, or locking the computer, pauses the bout timer. Another window in front does not.
 - The bout, the settings, the results and the pool or tournament are saved on the computer, and come back when the app is opened again.

@@ -9,10 +9,12 @@ import io.github.iirorantanen.hemascoreboard.bout.LINK_JUDGE
 import io.github.iirorantanen.hemascoreboard.bout.LINK_ROLES
 import io.github.iirorantanen.hemascoreboard.bout.LINK_SPECTATOR
 import io.github.iirorantanen.hemascoreboard.bout.MAX_JUDGES
+import io.github.iirorantanen.hemascoreboard.bout.READ_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.advertisedBytes
+import io.github.iirorantanen.hemascoreboard.bout.advertisedName
 import io.github.iirorantanen.hemascoreboard.bout.joinText
 import io.github.iirorantanen.hemascoreboard.bout.judgeText
 import io.github.iirorantanen.hemascoreboard.bout.waitingText
@@ -23,19 +25,36 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** A peripheral that records what the scoreboard's side of the link asks of it, with devices named by a string. */
-private class FakePeripheral : Peripheral<String> {
+/**
+ * A peripheral that records what the scoreboard's side of the link asks of it, with devices named by a string. One that
+ * cannot [notifiesOneDevice] stands for BlueZ's.
+ */
+private class FakePeripheral(override val notifiesOneDevice: Boolean = true) : Peripheral<String> {
     override var canAdvertise = true
     override var bluetoothOn = true
     var opened = false
     var advertising: ByteArray? = null
+    var localName: String? = null
 
     /** Each notification, as the device and the text. */
     val notified = mutableListOf<Pair<String, String>>()
 
+    /** Each notification to every device subscribed. */
+    val notifiedAll = mutableListOf<String>()
+
     /** Each device let go, with the text it was told. */
     val letGo = mutableListOf<Pair<String, String>>()
     val dropped = mutableListOf<String>()
+
+    /** What is to be done later, with after how long, until [pass] does it. */
+    val pending = mutableListOf<Pair<Long, () -> Unit>>()
+
+    /** Does what was asked to be done [millis] or sooner after it was asked. */
+    fun doWithin(millis: Long) {
+        val due = pending.filter { it.first <= millis }
+        pending -= due.toSet()
+        due.forEach { it.second() }
+    }
 
     override fun open(link: ScoreboardLink<String>): Boolean {
         opened = true
@@ -46,15 +65,21 @@ private class FakePeripheral : Peripheral<String> {
         opened = false
     }
 
-    override fun advertise(serviceData: ByteArray) {
+    override fun advertise(serviceData: ByteArray, localName: String) {
         advertising = serviceData
+        this.localName = localName
     }
 
     override fun stopAdvertising() {
         advertising = null
+        localName = null
     }
 
     override fun notify(device: String, value: ByteArray): Boolean = notified.add(device to value.decodeToString())
+
+    override fun notifyAll(value: ByteArray) {
+        notifiedAll += value.decodeToString()
+    }
 
     override fun letGo(device: String, value: ByteArray) {
         letGo += device to value.decodeToString()
@@ -62,6 +87,10 @@ private class FakePeripheral : Peripheral<String> {
 
     override fun drop(device: String) {
         dropped += device
+    }
+
+    override fun later(millis: Long, action: () -> Unit) {
+        pending += millis to action
     }
 }
 
@@ -307,5 +336,152 @@ class ScoreboardLinkTest {
         assertTrue(link.cannotHost)
         assertFalse(link.judgesOn)
         assertFalse(peripheral.opened)
+    }
+}
+
+/** The scoreboard's side of the link over a peripheral that cannot notify one device alone, as BlueZ's (ADR 0044). */
+class ScoreboardLinkReadTest {
+    private val peripheral = FakePeripheral(notifiesOneDevice = false)
+    private val link = ScoreboardLink(peripheral)
+
+    /** [device] writes its identifier with the name Bea. The peripheral does not tell of its subscription. */
+    private fun ask(device: String) = link.wrote(device, LINK_JUDGE, joinText(device, "Bea"))
+
+    private fun accept(device: String) {
+        ask(device)
+        link.accept(link.judges.waiting.single { it.device == device })
+    }
+
+    private fun spectate(device: String) = link.wrote(device, LINK_SPECTATOR, "5")
+
+    private fun readBout(device: String) = link.read(device, LINK_BOUT).decodeToString()
+
+    @Test
+    fun `a device is placed at its write`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+
+        ask("judge")
+        spectate("spectator")
+
+        assertEquals("judge", link.judges.waiting.single().device)
+        assertEquals(setOf("spectator"), link.spectators)
+    }
+
+    @Test
+    fun `a change notifies every device to read, and nothing else`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+        accept("judge")
+        spectate("spectator")
+        peripheral.notifiedAll.clear()
+        val scored = bout.handle(RefereeAction.AwardPoint(Fencer.RED)).state
+
+        link.publish(scored)
+        link.publish(scored)
+
+        assertEquals(listOf(READ_TEXT), peripheral.notifiedAll)
+        assertTrue(peripheral.notified.isEmpty())
+        assertTrue(peripheral.letGo.isEmpty())
+    }
+
+    @Test
+    fun `each device reads its own value`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+        accept("judge")
+        spectate("spectator")
+        ask("waiting")
+
+        assertEquals(bout.judgeText("Anna"), readBout("judge"))
+        assertEquals(bout.judgeText(), readBout("spectator"))
+        assertEquals(waitingText(link.judges.waiting.single().code), readBout("waiting"))
+        assertEquals("", readBout("only subscribed"))
+        assertEquals(setOf(READ_TEXT), peripheral.notifiedAll.toSet())
+    }
+
+    @Test
+    fun `refuse, remove, a ruleset change and switching off each drop a link and tell nothing`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+        accept("removed")
+        accept("judge")
+        ask("refused")
+        ask("waiting")
+        spectate("spectator")
+
+        link.refuse(link.judges.waiting.first { it.device == "refused" })
+        link.remove(1)
+        link.publish(bout.copy(nextSettings = bout.nextSettings.copy(ruleset = Ruleset.NORDIC_3_2)))
+        link.stopSpectators()
+        link.stopHosting()
+
+        assertEquals(listOf("refused", "removed", "waiting", "spectator", "judge"), peripheral.dropped)
+        assertEquals(setOf(READ_TEXT), peripheral.notifiedAll.toSet())
+        assertTrue(peripheral.letGo.isEmpty())
+        assertTrue(peripheral.notified.isEmpty())
+    }
+
+    @Test
+    fun `a judge let go as full reads why, and their link drops after that read`() {
+        link.host(bout)
+        (1 until MAX_JUDGES).forEach { accept("judge $it") }
+        ask("last")
+        ask("other")
+        peripheral.notifiedAll.clear()
+
+        link.accept(link.judges.waiting.first { it.device == "last" })
+
+        assertEquals(READ_TEXT, peripheral.notifiedAll.first())
+        assertEquals(JUDGES_FULL_TEXT, readBout("other"))
+        assertTrue(peripheral.dropped.isEmpty())
+
+        peripheral.doWithin(1_000)
+
+        assertEquals(listOf("other"), peripheral.dropped)
+    }
+
+    @Test
+    fun `a judge let go as full who does not read has their link dropped after five seconds`() {
+        link.host(bout)
+        (1 until MAX_JUDGES).forEach { accept("judge $it") }
+        ask("last")
+        ask("other")
+
+        link.accept(link.judges.waiting.first { it.device == "last" })
+        peripheral.doWithin(FULL_READ_MILLIS - 1)
+
+        assertTrue(peripheral.dropped.isEmpty())
+
+        peripheral.doWithin(FULL_READ_MILLIS)
+
+        assertEquals(listOf("other"), peripheral.dropped)
+    }
+
+    @Test
+    fun `a link dropped leaves a judge gone holding their place, and a spectator out of the count`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+        accept("judge")
+        spectate("spectator")
+
+        link.dropped("judge")
+        link.dropped("spectator")
+
+        assertNull(link.judges.places.getValue(1).device)
+        assertTrue(link.spectators.isEmpty())
+        assertEquals("", readBout("judge"))
+    }
+
+    @Test
+    fun `the local name tells of the number, the judges and the roles, and changes when a judge is accepted`() {
+        link.host(bout)
+        val number = link.number!!
+
+        assertEquals(advertisedName(0, number, judgesOn = true, spectatorsOn = false), peripheral.localName)
+
+        accept("judge")
+
+        assertEquals(advertisedName(1, number, judgesOn = true, spectatorsOn = false), peripheral.localName)
     }
 }

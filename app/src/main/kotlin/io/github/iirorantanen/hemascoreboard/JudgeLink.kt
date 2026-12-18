@@ -83,6 +83,8 @@ private class BluetoothPeripheral(private val context: Context) : Peripheral<Blu
 
     override val bluetoothOn: Boolean get() = bluetooth?.adapter?.isEnabled == true
 
+    override val notifiesOneDevice = true
+
     /** Opens the server a judge or spectator connects to. */
     override fun open(link: ScoreboardLink<BluetoothDevice>): Boolean {
         this.link = link
@@ -117,7 +119,8 @@ private class BluetoothPeripheral(private val context: Context) : Peripheral<Blu
         server = null
     }
 
-    override fun advertise(serviceData: ByteArray) {
+    // The service data, in the scan response: Android scoreboards advertise as v1.9 does, so a v1.9 phone lists them.
+    override fun advertise(serviceData: ByteArray, localName: String) {
         val advertiser = bluetooth?.adapter?.bluetoothLeAdvertiser ?: return
         advertiser.stopAdvertising(advertising)
         advertiser.startAdvertising(
@@ -150,6 +153,13 @@ private class BluetoothPeripheral(private val context: Context) : Peripheral<Blu
 
     override fun drop(device: BluetoothDevice) {
         server?.cancelConnection(device)
+    }
+
+    // Not asked of a peripheral that notifies one device alone.
+    override fun notifyAll(value: ByteArray) = Unit
+
+    override fun later(millis: Long, action: () -> Unit) {
+        main.postDelayed(action, millis)
     }
 
     private val advertising = object : AdvertiseCallback() {

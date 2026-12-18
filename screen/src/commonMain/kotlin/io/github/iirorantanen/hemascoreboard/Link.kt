@@ -9,8 +9,12 @@ import io.github.iirorantanen.hemascoreboard.bout.WaitingJudge
 import io.github.iirorantanen.hemascoreboard.bout.readAdvertised
 import io.github.iirorantanen.hemascoreboard.bout.readAdvertisedName
 
-const val CANNOT_HOST = "This phone cannot host judges"
-const val CANNOT_HOST_SPECTATORS = "This phone cannot host spectators"
+/** The line under Judges, and under Spectators, on a [device], the phone or the computer, that cannot host them. */
+fun cannotHost(device: String) = "This $device cannot host judges"
+fun cannotHostSpectators(device: String) = "This $device cannot host spectators"
+
+/** The line in place of what was switched on or opened, where Bluetooth is off. */
+const val BLUETOOTH_OFF = "Bluetooth is off"
 
 /**
  * A scoreboard with Judges or Spectators on, as a judge's or spectator's device finds it nearby, with which of the two is
@@ -98,7 +102,8 @@ interface Hosting<D> {
 
 /**
  * The link between a referee's scoreboard and the judges' and spectators' devices, as the Screen and the view model use
- * it. The Android app fills it in over Bluetooth LE, where each member is described; the desktop app has none (ADR 0041).
+ * it. The Android app fills it in over Bluetooth LE, where each member is described, and the desktop app on Linux its
+ * scoreboard's side over BlueZ (ADR 0044).
  * [D] is a device of the link.
  */
 interface Link<D> : Hosting<D> {

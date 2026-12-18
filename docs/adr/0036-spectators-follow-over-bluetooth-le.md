@@ -15,6 +15,7 @@ A spectator is a new role on the link of ADR 0011. The referee switches **Specta
 ## Consequences
 
 - ADR 0011's other consequences still hold: Android app only, no internet permission, the same link in both editions and test builds, nothing of the link stored. Spectators is off at every app launch, and no spectator or scoreboard is remembered.
+  - Replaced by ADR 0044 for "Android app only": the desktop app on Linux hosts spectators too, through BlueZ.
 - The privacy text and the store listing say the bout goes to judges' or spectators' phones over Bluetooth and nowhere else.
 - How many spectators can follow is what the referee's phone accepts beside its judges, often a few. There is no list of spectators and no Remove.
 - Choosing another ruleset keeps the spectators connected; simple mode switches Spectators off, as it hides the switch.

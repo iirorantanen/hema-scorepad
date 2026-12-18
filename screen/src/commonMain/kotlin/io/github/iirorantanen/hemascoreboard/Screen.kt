@@ -814,7 +814,7 @@ private fun <D> SettingsDialog(
             if (full) {
                 Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
                 Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
-                // Only in a version with the link to judges and spectators: the desktop app has none.
+                // Only in a version with the link to judges and spectators: the desktop app has it on Linux, to host only.
                 if (judges != null) {
                     // Not fixed by a pool, as the warnings switch is not.
                     BasicText(text = MY_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
@@ -823,8 +823,10 @@ private fun <D> SettingsDialog(
                     if (bout.judgesCanConnect) Judges(bout, judges)
                     Spectators(bout, judges)
                     // Each opens in place of the settings, as Licences does.
-                    Control(Joining.JUDGE.title, JUDGE_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.JUDGE) })
-                    Control(Joining.FOLLOW.title, FOLLOW_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FOLLOW) })
+                    if (platform.canFollow) {
+                        Control(Joining.JUDGE.title, JUDGE_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.JUDGE) })
+                        Control(Joining.FOLLOW.title, FOLLOW_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FOLLOW) })
+                    }
                     // Only on a device with a rear camera.
                     if (platform.canFilm) {
                         Control(Joining.FILM.title, FILM_A_BOUT_NAME, onClick = { onFindScoreboard(Joining.FILM) })
@@ -876,7 +878,8 @@ private fun <D> SettingsDialog(
 @Composable
 private fun <D> Judges(bout: BoutState, judges: Link<D>) {
     var problem by remember { mutableStateOf<String?>(null) }
-    val start = platform.rememberHosting(CANNOT_HOST, { problem = it }) {
+    val cannotHost = cannotHost(platform.deviceName)
+    val start = platform.rememberHosting(cannotHost, { problem = it }) {
         problem = null
         judges.host(bout)
     }
@@ -904,14 +907,15 @@ private fun <D> Judges(bout: BoutState, judges: Link<D>) {
             }
         }
     }
-    (problem ?: CANNOT_HOST.takeIf { judges.cannotHost })?.let { BasicText(text = it, style = dialogNote) }
+    (problem ?: cannotHost.takeIf { judges.cannotHost })?.let { BasicText(text = it, style = dialogNote) }
 }
 
 /** The Spectators switch, the scoreboard's number while it is on, the count of spectators connected, and why it could not be switched on. */
 @Composable
 private fun Spectators(bout: BoutState, judges: Link<*>) {
     var problem by remember { mutableStateOf<String?>(null) }
-    val start = platform.rememberHosting(CANNOT_HOST_SPECTATORS, { problem = it }) {
+    val cannotHost = cannotHostSpectators(platform.deviceName)
+    val start = platform.rememberHosting(cannotHost, { problem = it }) {
         problem = null
         judges.hostSpectators(bout)
     }
@@ -930,7 +934,7 @@ private fun Spectators(bout: BoutState, judges: Link<*>) {
             style = dialogNote,
         )
     }
-    (problem ?: CANNOT_HOST_SPECTATORS.takeIf { judges.cannotHost })?.let { BasicText(text = it, style = dialogNote) }
+    (problem ?: cannotHost.takeIf { judges.cannotHost })?.let { BasicText(text = it, style = dialogNote) }
 }
 
 /** What a device joins a scoreboard as, by the [title] of its list of scoreboards: a judge's, a spectator's, or the phone that films the bout, which joins as a spectator's does. */

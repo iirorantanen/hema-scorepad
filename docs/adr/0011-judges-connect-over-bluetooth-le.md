@@ -23,6 +23,7 @@ The fencers' names are not sent to a judge: the snapshot holds the score, the po
 
 - Judges are in the Android app only; the browser version shows nothing of them.
   - Replaced by ADR 0039: a judge can join from the browser version in Chrome, through Web Bluetooth. Hosting judges stays in the Android app only.
+  - Replaced by ADR 0044: the desktop app on Linux hosts judges too, through BlueZ.
 - The manifest declares `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` and `BLUETOOTH_ADVERTISE`, and still no internet permission. The privacy text and the store listing say the bout leaves the device to judges' phones over Bluetooth and nowhere else.
 - Both editions and test builds speak the same link. A release that does not speak a scoreboard's link version shows it as "Different release" and does not join it.
 - Nothing of the link is stored: Judges is off at every app launch, and no judge or scoreboard is remembered.

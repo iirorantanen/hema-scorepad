@@ -11,9 +11,11 @@ import io.github.iirorantanen.hemascoreboard.bout.LINK_JUDGE
 import io.github.iirorantanen.hemascoreboard.bout.LINK_ROLES
 import io.github.iirorantanen.hemascoreboard.bout.LINK_SPECTATOR
 import io.github.iirorantanen.hemascoreboard.bout.MAX_JUDGES
+import io.github.iirorantanen.hemascoreboard.bout.READ_TEXT
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.WaitingJudge
 import io.github.iirorantanen.hemascoreboard.bout.advertisedBytes
+import io.github.iirorantanen.hemascoreboard.bout.advertisedName
 import io.github.iirorantanen.hemascoreboard.bout.connected
 import io.github.iirorantanen.hemascoreboard.bout.judgeText
 import io.github.iirorantanen.hemascoreboard.bout.readJoin
@@ -33,6 +35,13 @@ interface Peripheral<D> {
     val bluetoothOn: Boolean
 
     /**
+     * Whether a notification can go to one device alone, as on Android. Where it cannot, as with BlueZ, the link uses
+     * [notifyAll], [drop] and [later] in place of [notify] and [letGo], and [ScoreboardLink.subscribed] and
+     * [ScoreboardLink.notified] are not called (ADR 0044).
+     */
+    val notifiesOneDevice: Boolean
+
+    /**
      * Opens the GATT service of the link with its characteristics, each described where the bout module names it, and
      * tells [link] of each device's requests from then on. False where it did not open.
      */
@@ -41,20 +50,35 @@ interface Peripheral<D> {
     /** Closes the GATT service, once the devices let go had time to be told. */
     fun close()
 
-    /** Advertises the service, connectable, with [serviceData] as its service data, in place of what it advertised before. */
-    fun advertise(serviceData: ByteArray)
+    /**
+     * Advertises the service, connectable, in place of what it advertised before: with [serviceData] as its service data,
+     * or where it cannot put that in a scan response, with [localName] as its local name and no service data (ADR 0042).
+     */
+    fun advertise(serviceData: ByteArray, localName: String)
 
     fun stopAdvertising()
 
     /** Notifies [device] of [value] on the bout characteristic. False where the notification did not start. */
     fun notify(device: D, value: ByteArray): Boolean
 
+    /** Notifies every device subscribed to the bout characteristic of [value]. */
+    fun notifyAll(value: ByteArray)
+
     /** Notifies [device] of [value] on the bout characteristic, and drops its link once that had time to go. */
     fun letGo(device: D, value: ByteArray)
 
     /** Drops the link of [device] at once. */
     fun drop(device: D)
+
+    /** Does [action] after [millis], on the thread the link runs on, asked on that thread or on the one a read comes on. */
+    fun later(millis: Long, action: () -> Unit)
 }
+
+/** How long a judge let go as full, on a peripheral that cannot notify one device alone, has to read why before its link drops. */
+const val FULL_READ_MILLIS = 5_000L
+
+/** How long after a judge let go as full read why its link drops, so the answer goes before the link does. */
+private const val READ_SENT_MILLIS = 500L
 
 /**
  * The scoreboard's side of the link between a referee's scoreboard and up to [MAX_JUDGES] judges' devices (ADR 0011), and the
@@ -209,13 +233,20 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         place(JudgeList(judges.places.mapValues { it.value.copy(device = null) }))
     }
 
-    /** Drops the link of [device], telling it with an empty bout, or [why], as dropping alone would leave it up until it times out. */
+    /**
+     * Drops the link of [device], telling it with an empty bout, or [why], as dropping alone would leave it up until it times
+     * out. Where a notification cannot go to one device alone, the link drops with nothing told, but [why], which [device]
+     * reads first: its link drops once it has, or after [FULL_READ_MILLIS] with no read.
+     */
     private fun letGo(device: D, why: String = "") {
         if (!isOpen) return
-        lettingGo[device] = why.encodeToByteArray()
-        peripheral.letGo(device, checkNotNull(valueFor(device)))
         sent -= device
         notifying -= device
+        if (!peripheral.notifiesOneDevice && why.isEmpty()) return peripheral.drop(device)
+        lettingGo[device] = why.encodeToByteArray()
+        if (peripheral.notifiesOneDevice) return peripheral.letGo(device, checkNotNull(valueFor(device)))
+        sendRead()
+        peripheral.later(FULL_READ_MILLIS) { if (device in lettingGo) peripheral.drop(device) }
     }
 
     /** Frees the place of the judge of [number], and drops their link if they are connected. Nothing in the bout changes. */
@@ -260,19 +291,32 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
 
     /**
      * Advertises the link version, the count of judges holding a place, gone ones included, the number, which a judge's or
-     * spectator's device lists the scoreboard by, and which of Judges and Spectators is on. A read of [LINK_ROLES] answers
-     * the same from then on.
+     * spectator's device lists the scoreboard by, and which of Judges and Spectators is on: as service data, or as the local
+     * name. A read of [LINK_ROLES] answers the same from then on.
      */
     private fun advertise() {
         val number = number ?: return
         if (!isOpen) return
         advertised = advertisedBytes(judges.places.size, number, judgesOn, spectatorsOn)
-        peripheral.advertise(advertised)
+        peripheral.advertise(advertised, advertisedName(judges.places.size, number, judgesOn, spectatorsOn))
+    }
+
+    /**
+     * Where a notification cannot go to one device alone: [READ_TEXT] to every device subscribed, once what any judge,
+     * spectator or device let go would be sent has changed. Each then reads its own value (ADR 0044).
+     */
+    private fun sendRead() {
+        val values = (connected + spectators + judges.waiting.map { it.device } + lettingGo.keys).associateWith { checkNotNull(valueFor(it)) }
+        if (values.all { (device, value) -> sent[device].contentEquals(value) }) return
+        sent.clear()
+        sent += values
+        peripheral.notifyAll(READ_TEXT.encodeToByteArray())
     }
 
     // One notification at a time to each judge or spectator: the next goes once the last is sent, with the bout as it is then.
     // A device let go is told once.
     private fun sendBout(device: D) {
+        if (!peripheral.notifiesOneDevice) return sendRead()
         if (device in lettingGo) return
         val text = valueFor(device) ?: return
         if (device in notifying || sent[device].contentEquals(text)) return
@@ -306,8 +350,14 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
     /**
      * What a read of [characteristic] by [device] answers. What the scoreboard advertises reads the same for every device.
      * The bout characteristic reads what [device] is notified on it, and nothing for a device it notifies nothing (ADR 0043).
+     * A device let go with a reason, where a notification cannot go to one device alone, has its link dropped once it read it.
      */
-    fun read(device: D, characteristic: String): ByteArray = if (characteristic == LINK_ROLES) advertised else valueFor(device) ?: ByteArray(0)
+    fun read(device: D, characteristic: String): ByteArray {
+        if (characteristic == LINK_ROLES) return advertised
+        val value = valueFor(device) ?: return ByteArray(0)
+        if (!peripheral.notifiesOneDevice && device in lettingGo) peripheral.later(READ_SENT_MILLIS) { if (device in lettingGo) peripheral.drop(device) }
+        return value
+    }
 
     /** Takes [text], which [device] wrote to [characteristic]. */
     fun wrote(device: D, characteristic: String, text: String) {
@@ -315,11 +365,15 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
             LINK_CALL -> numberOf(device)?.let { onCall(it, text) }
             LINK_JUDGE -> if (isOpen) ids[device] = readJoin(text)
             LINK_SPECTATOR -> if (isOpen) watching += device
+            else -> return
         }
+        // A peripheral that cannot notify one device alone does not say which device subscribed: the write places it.
+        if (!peripheral.notifiesOneDevice && characteristic != LINK_CALL) subscribed(device)
     }
 
     // A device is the judge once it has written its identifier and subscribes to the bout, and the spectator once it has
-    // written to LINK_SPECTATOR and subscribes, so a watch or headphones connected to the phone are neither.
+    // written to LINK_SPECTATOR and subscribes, so a watch or headphones connected to the phone are neither. Where the
+    // peripheral cannot tell which device subscribed, its write alone makes it either.
 
     /** Takes [device] subscribing to the bout. */
     fun subscribed(device: D) {

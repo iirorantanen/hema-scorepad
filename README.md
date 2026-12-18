@@ -26,7 +26,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Results keeps the final score of each bout, with the fencers' names, to look up after the session. One result or all of them can be deleted, or shared as text.
 - A pool of three to eight fencers: the scoreboard sets the bout order, opens each bout with the two names, and totals the recorded scores in the pool table. A tournament runs up to four pools, up to 32 fencers, ranks every fencer across them, and ends in an elimination of the top 4, 8 or 16 with a final and a bronze match, or a double elimination, in which a fencer goes out only at their second lost bout. A pool of a tournament can be handed to another scoreboard as text, run there and handed back with its scores. Export report saves the tournament's placings and ranking so far as a text file.
 - The bout, the results and the pool or tournament are saved on the device only, and the bout survives an interruption such as a phone call.
-- The desktop app runs the same scoreboard in a window on a computer, which F11 makes full screen, scored with the mouse or, with the Clicker, from the keyboard. It has no vibration and no Bluetooth, so no judges and no spectators: the [behaviour reference](docs/behaviour.md#desktop-app) lists where it differs.
+- The desktop app runs the same scoreboard in a window on a computer, which F11 makes full screen, scored with the mouse or, with the Clicker, from the keyboard. It has no vibration. On Linux it hosts judges and spectators, whose phones need a release newer than v1.9; on Windows and macOS it has none. The [behaviour reference](docs/behaviour.md#desktop-app) lists where it differs.
 - The Manual, under About in the settings, tells the referee how to use the scoreboard task by task, also with no network connection.
 
 The [manual](https://iirorantanen.github.io/hema-scorepad/manual.html) is also on the site. The [behaviour reference](docs/behaviour.md) states exactly what the scoreboard does.
@@ -64,6 +64,8 @@ The desktop app is installed on a computer from the same [latest release](https:
 - **Linux**, Debian or Ubuntu on a 64-bit Intel or AMD computer: download `hema-scorepad-<version>.deb` and install it with `sudo apt install ./hema-scorepad-<version>.deb`. On another Linux distribution, Fedora, Arch or openSUSE for example, [build the desktop app](#build-the-desktop-app) from the source of the release.
 
 The desktop app does not update itself. Install the next release the same way, over the one installed: the bout, the settings, the results and the pool stay.
+
+On Linux the desktop app hosts judges and spectators over Bluetooth. That needs BlueZ, the Bluetooth service most Linux desktops come with, and a Bluetooth LE adapter, and nothing to set: the app asks for no permission. Where either is missing, the settings say "This computer cannot host judges". The judges' and spectators' phones need a release newer than v1.9: a phone of v1.9 or earlier does not list a Linux scoreboard.
 
 ## Build the desktop app
 

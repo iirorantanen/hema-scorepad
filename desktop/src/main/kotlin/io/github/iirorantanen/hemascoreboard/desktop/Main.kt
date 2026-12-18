@@ -24,6 +24,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.viewModelScope
+import io.github.iirorantanen.hemascoreboard.ScoreboardLink
 import io.github.iirorantanen.hemascoreboard.ScoreboardScreen
 import io.github.iirorantanen.hemascoreboard.ScoreboardViewModel
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
@@ -80,12 +81,20 @@ fun main() {
     val store = FileBoutStore(dataFolder(System.getProperty("os.name"), System::getenv, System.getProperty("user.home")))
     // When the computer fell asleep, while the view model is told of it afterwards.
     var asleepSince: Long? = null
+    // Judges and spectators on Linux alone, through BlueZ (ADR 0044).
+    val peripheral = if (System.getProperty("os.name") == "Linux") BluezPeripheral() else null
+    val link = peripheral?.let { HostingLink(ScoreboardLink(it)) }
     // The wall clock, which goes on while the computer sleeps.
-    val viewModel = ScoreboardViewModel(store, DesktopEffects(), null) { (asleepSince ?: System.currentTimeMillis()) * 1_000_000 }
-    val platform = DesktopPlatform()
+    val viewModel = ScoreboardViewModel(store, DesktopEffects(), link) { (asleepSince ?: System.currentTimeMillis()) * 1_000_000 }
+    val platform = DesktopPlatform(peripheral)
     val keys = ClickerKeys(viewModel.viewModelScope, HOLD_MILLIS, { viewModel.bout }, { platform.dialogsOpen > 0 }, viewModel::handle)
     val fullScreenKey = FullScreenKey()
     val mac = System.getProperty("os.name").startsWith("Mac")
+    // Judges and spectators are advertised again under the same number, as the Android app's are.
+    val returnToForeground = {
+        link?.returnToForeground()
+        viewModel.returnToForeground()
+    }
     application {
         val state = rememberWindowState()
         // The last placement other than full screen, maximised or not, which leaving full screen brings back, however it was
@@ -98,13 +107,17 @@ fun main() {
         // Locked, or about to sleep where the system says so beforehand.
         var locked by remember { mutableStateOf(false) }
         val toldOfSleep = remember { watchAway { locked = it } }
-        Window(onCloseRequest = ::exitApplication, state = state, title = System.getProperty("scoreboard.name").orEmpty(), icon = icon, onPreviewKeyEvent = {
+        // Closing drops the links of the judges and spectators, as closing the Android app does.
+        Window(onCloseRequest = {
+            link?.end()
+            exitApplication()
+        }, state = state, title = System.getProperty("scoreboard.name").orEmpty(), icon = icon, onPreviewKeyEvent = {
             fullScreenKey.take(it, mac, switchFullScreen) || keys.take(it)
         }) {
             // Minimised or locked, the referee cannot see the scoreboard: the bout timer pauses, as when the Android app leaves
             // the foreground. Another window in front changes nothing, as a referee may keep one beside the scoreboard.
             val away = state.isMinimized || locked
-            LaunchedEffect(away) { if (away) viewModel.leaveForeground() else viewModel.returnToForeground() }
+            LaunchedEffect(away) { if (away) viewModel.leaveForeground() else returnToForeground() }
             // Where the system does not say so beforehand, a sleep shows only afterwards, as a jump of the clock: the bout timer
             // pauses then, and the timer counts the sleep. Already away, the scoreboard has left the foreground.
             // shortcut: a clock set forward by five seconds or more reads as a sleep and pauses the bout timer; ask the system
@@ -119,7 +132,7 @@ fun main() {
                             asleepSince = seen
                             viewModel.leaveForeground()
                             asleepSince = null
-                            viewModel.returnToForeground()
+                            returnToForeground()
                         }
                         seen = now
                     }
