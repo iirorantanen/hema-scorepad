@@ -142,8 +142,6 @@ import io.github.iirorantanen.hemascoreboard.bout.EDIT_NAMES
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_NAMES_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_RULESET
 import io.github.iirorantanen.hemascoreboard.bout.EDIT_TABLE_ORDER
-import io.github.iirorantanen.hemascoreboard.bout.END_INJURY_BREAK_LABEL
-import io.github.iirorantanen.hemascoreboard.bout.END_INJURY_BREAK_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_NAME
 import io.github.iirorantanen.hemascoreboard.bout.EXCHANGE_LIMIT_STEP_NAME
@@ -166,7 +164,6 @@ import io.github.iirorantanen.hemascoreboard.bout.HIGHER_MINUS_LOWER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_NAME
 import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_STEP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.HIT_POINTS_WAY_NAME
-import io.github.iirorantanen.hemascoreboard.bout.INJURY_BREAK_TITLE
 import io.github.iirorantanen.hemascoreboard.bout.JOIN_AGAIN
 import io.github.iirorantanen.hemascoreboard.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascoreboard.bout.JUDGE_A_BOUT
@@ -234,7 +231,9 @@ import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SIMPLE_MODE_NOTE
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION
 import io.github.iirorantanen.hemascoreboard.bout.START_ELIMINATION_NAME
-import io.github.iirorantanen.hemascoreboard.bout.START_INJURY_BREAK_NAME
+import io.github.iirorantanen.hemascoreboard.bout.START_TIMER
+import io.github.iirorantanen.hemascoreboard.bout.STOP_TIMER_LABEL
+import io.github.iirorantanen.hemascoreboard.bout.STOP_TIMER_NAME
 import io.github.iirorantanen.hemascoreboard.bout.SWAP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.Settings
 import io.github.iirorantanen.hemascoreboard.bout.SharedPoolReading
@@ -246,6 +245,7 @@ import io.github.iirorantanen.hemascoreboard.bout.TABLE_POINTS
 import io.github.iirorantanen.hemascoreboard.bout.TAKE_BACK
 import io.github.iirorantanen.hemascoreboard.bout.THEN_BY_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TIMER_DOWN_NAME
+import io.github.iirorantanen.hemascoreboard.bout.TIMER_TITLE
 import io.github.iirorantanen.hemascoreboard.bout.TIMER_UP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TableKey
 import io.github.iirorantanen.hemascoreboard.bout.TableOrder
@@ -302,7 +302,6 @@ import io.github.iirorantanen.hemascoreboard.bout.handBackName
 import io.github.iirorantanen.hemascoreboard.bout.handOverName
 import io.github.iirorantanen.hemascoreboard.bout.hitStepName
 import io.github.iirorantanen.hemascoreboard.bout.hitsText
-import io.github.iirorantanen.hemascoreboard.bout.injuryBreakCanBeStarted
 import io.github.iirorantanen.hemascoreboard.bout.isolatedName
 import io.github.iirorantanen.hemascoreboard.bout.joinAgainName
 import io.github.iirorantanen.hemascoreboard.bout.joinScoreboardName
@@ -322,6 +321,7 @@ import io.github.iirorantanen.hemascoreboard.bout.notCountedText
 import io.github.iirorantanen.hemascoreboard.bout.noteText
 import io.github.iirorantanen.hemascoreboard.bout.onScoreboardText
 import io.github.iirorantanen.hemascoreboard.bout.pairText
+import io.github.iirorantanen.hemascoreboard.bout.passedReading
 import io.github.iirorantanen.hemascoreboard.bout.placingText
 import io.github.iirorantanen.hemascoreboard.bout.pointLogTitle
 import io.github.iirorantanen.hemascoreboard.bout.points
@@ -346,6 +346,7 @@ import io.github.iirorantanen.hemascoreboard.bout.shownAs
 import io.github.iirorantanen.hemascoreboard.bout.showsTablePoints
 import io.github.iirorantanen.hemascoreboard.bout.startPoolName
 import io.github.iirorantanen.hemascoreboard.bout.startPoolText
+import io.github.iirorantanen.hemascoreboard.bout.startTimerAvailable
 import io.github.iirorantanen.hemascoreboard.bout.stepControlName
 import io.github.iirorantanen.hemascoreboard.bout.stepHit
 import io.github.iirorantanen.hemascoreboard.bout.stepName
@@ -469,14 +470,14 @@ private val LocalSpectating = staticCompositionLocalOf { false }
  * link to judges and spectators, or null where it has none, as in the desktop app.
  */
 @Composable
-fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, injuryBreak: InjuryBreak, platform: Platform) {
+fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, timer: TimerControl, platform: Platform) {
     // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
     val theme = Theme.STANDARD
     platform.SystemBars(light = theme == Theme.LIGHT)
     val judging = judges?.judging
     CompositionLocalProvider(LocalPlatform provides platform, LocalPalette provides theme.palette, LocalJudging provides (judging != null), LocalSpectating provides (judging?.spectating == true)) {
         if (judges == null || judging == null) {
-            ThemedScreen(bout, flash, announcement, onAction, results, pool, judges, injuryBreak)
+            ThemedScreen(bout, flash, announcement, onAction, results, pool, judges, timer)
         } else if (judging.filming) {
             platform.FilmABout(judging, judges)
         } else {
@@ -491,13 +492,13 @@ fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: 
                     action == RefereeAction.ConfirmExchange -> judges.sendCall()
                 }
             }
-            ThemedScreen(judged, null, "", onJudgeAction, results, pool, judges, injuryBreak)
+            ThemedScreen(judged, null, "", onJudgeAction, results, pool, judges, timer)
         }
     }
 }
 
 @Composable
-private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, injuryBreak: InjuryBreak) {
+private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, timer: TimerControl) {
     val palette = palette
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showNewBoutConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -617,12 +618,12 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
     if (judging != null) return
     val volumeButtonsScore = bout.volumeButtonsScore
     if (showLog) {
-        PointLog(bout, volumeButtonsScore, onAction, onInjuryBreak = {
+        PointLog(bout, volumeButtonsScore, onAction, onStartTimer = {
             showLog = false
-            injuryBreak.onStart()
+            timer.onStart()
         }) { showLog = false }
     }
-    injuryBreak.left?.let { InjuryBreakDialog(it, volumeButtonsScore, injuryBreak.onEnd) }
+    timer.passed?.let { TimerDialog(it, volumeButtonsScore, timer.onStop) }
     if (showSettings) {
         // The licences, the privacy text, the manual, Results, the pool, the ruleset editor and Add shared ruleset open in place of the settings, and closing them returns to the settings.
         val text = settingsText
@@ -2343,34 +2344,34 @@ fun Control(label: String, onClickLabel: String, enabled: Boolean = true, outlin
     )
 }
 
-/** The time [left] of the injury break, or null while none runs, and starting and ending one. */
-class InjuryBreak(val left: Duration?, val onStart: () -> Unit, val onEnd: () -> Unit)
+/** The time [passed] on the timer, or null while it is not running, and starting and stopping it. */
+class TimerControl(val passed: Duration?, val onStart: () -> Unit, val onStop: () -> Unit)
 
 /**
- * The injury break's countdown in large digits, in the bout timer's form, and End break. A tap outside and back leave it
- * open: only End break, or the break running out, closes it.
+ * The timer's count up in large digits, in the bout timer's form, and Stop timer. A tap outside and back leave it open:
+ * only Stop timer closes it.
  */
 @Composable
-private fun InjuryBreakDialog(left: Duration, volumeButtonsScore: Boolean, onEnd: () -> Unit) {
+private fun TimerDialog(passed: Duration, volumeButtonsScore: Boolean, onStop: () -> Unit) {
     ScoreboardDialog(volumeButtonsScore, onDismiss = {}) {
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(text = INJURY_BREAK_TITLE, modifier = Modifier.fillMaxWidth(), style = dialogTitle)
+            BasicText(text = TIMER_TITLE, modifier = Modifier.fillMaxWidth(), style = dialogTitle)
             BasicText(
-                text = left.reading(),
+                text = passed.passedReading(),
                 modifier = Modifier.padding(vertical = 12.dp),
                 style = TextStyle(color = palette.text, fontSize = 56.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
             )
-            Control(END_INJURY_BREAK_LABEL, END_INJURY_BREAK_NAME, modifier = Modifier.semantics { contentDescription = END_INJURY_BREAK_NAME }, onClick = onEnd)
+            Control(STOP_TIMER_LABEL, STOP_TIMER_NAME, modifier = Modifier.semantics { contentDescription = STOP_TIMER_NAME }, onClick = onStop)
         }
     }
 }
 
 /**
- * Every entry still standing, oldest first, a deduct control per fencer, Injury break, and Share once there is an entry.
+ * Every entry still standing, oldest first, a deduct control per fencer, Start timer, and Share once there is an entry.
  * Closes on a tap outside or back.
  */
 @Composable
-private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (RefereeAction) -> Unit, onInjuryBreak: () -> Unit, onDismiss: () -> Unit) {
+private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (RefereeAction) -> Unit, onStartTimer: () -> Unit, onDismiss: () -> Unit) {
     val log = bout.log
     val platform = platform
     // Whether Share copied the point log, where the device has no share sheet, until the point log closes or its entries change.
@@ -2424,8 +2425,8 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (Re
                     }
                 }
             }
-            // Unavailable while the bout timer runs: an injury halts the bout first.
-            Control(INJURY_BREAK_TITLE, START_INJURY_BREAK_NAME, enabled = bout.injuryBreakCanBeStarted, modifier = Modifier.fillMaxWidth().semantics { contentDescription = START_INJURY_BREAK_NAME }, onClick = onInjuryBreak)
+            // Unavailable while the bout timer runs: the timer's dialog blocks every bout control, Pause too.
+            Control(START_TIMER, START_TIMER, enabled = bout.startTimerAvailable, modifier = Modifier.fillMaxWidth().semantics { contentDescription = START_TIMER }, onClick = onStartTimer)
             if (copied) BasicText(text = POINT_LOG_COPIED, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
             if (log.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

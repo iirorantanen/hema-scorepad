@@ -25,11 +25,11 @@ The fencer with the higher hit gets the higher minus the lower: 3 against 2 give
 
 The signals
 
-The scoreboard gives a signal for each point, so you can keep watching the fencers: one vibration for Red, two for Blue, three for a deduction and two medium ones for a double. One long vibration signals the last exchange, three medium ones the end of the bout, and two long ones the end of an injury break.
+The scoreboard gives a signal for each point, so you can keep watching the fencers: one vibration for Red, two for Blue, three for a deduction and two medium ones for a double. One long vibration signals the last exchange, and three medium ones the end of the bout.
 
 With Flash switched on in the settings, each signal also shows on the display: a point lights that fencer's half, and every other signal lights the whole display.
 
-With Sound switched on, the fencers hear the last exchange, the end of the bout and the end of an injury break as tones from the phone's speaker. No other signal plays a sound.
+With Sound switched on, the fencers hear the last exchange and the end of the bout as tones from the phone's speaker. No other signal plays a sound.
 
 The bout timer, Last exchange and the point cap
 
@@ -57,9 +57,9 @@ Undo takes back the most recent entry: a point, a deduction, an exchange, a doub
 
 Log opens the point log: every entry that stands, with the bout timer reading and the score after it. Share, under the entries, sends the bout as plain text to an app you choose.
 
-Timing an injury break
+Using the timer
 
-When a fencer is hurt, pause the bout timer, open Log and tap Injury break, below the deduct controls. A dialog counts down from 5:00. Nothing in the bout changes while it runs, and the bout timer stays paused. Tap End break to end it early, with no signal. At 0:00 the scoreboard gives two long vibrations, with the flash and the sound where they are on, and the dialog closes. Resume the bout timer as usual. The break keeps counting while the scoreboard is out of sight, but a relaunch or a reload ends it.
+To time an injury, a gear malfunction or anything else, pause the bout timer, open Log and tap Start timer, below the deduct controls. A dialog counts up from 0:00. Nothing in the bout changes while it runs, and the bout timer stays paused. The timer has no end and gives no signal, so watch its reading. Tap Stop timer to close it; the next Start timer starts again at 0:00. Resume the bout timer as usual. The timer keeps counting while the scoreboard is out of sight, but a relaunch or a reload ends it.
 
 The settings and Simple mode
 
@@ -150,7 +150,7 @@ https://iirorantanen.github.io/hema-scorepad/
 
 It follows the same bout rules and has the same display and controls. It differs in these ways:
 
-- No vibration on an iPhone. Switch on Flash to see each signal on the display, and Sound to hear the last exchange, the end of the bout and the end of an injury break. In Chrome on an Android phone, the signals are the same vibrations as in the Android app, though a phone on silent or in Do Not Disturb may not give them.
+- No vibration on an iPhone. Switch on Flash to see each signal on the display, and Sound to hear the last exchange and the end of the bout. In Chrome on an Android phone, the signals are the same vibrations as in the Android app, though a phone on silent or in Do Not Disturb may not give them.
 - The sound starts with a tap. A signal given before the first tap since the page opened plays no sound.
 - No volume buttons. The buttons change the volume, and the Clicker's keys still score.
 - No judges and no spectators, but a judge, a spectator or a video in Chrome. The settings show neither Judges nor Spectators. In Chrome they show My name and Judge a bout, which follows a scoreboard of the Android app as a judge and sends the judge's call, as described under Judges above, Follow a bout, which follows one as a spectator, and Film a bout, which films it, as described above; on Linux, Chrome needs chrome://flags/#enable-experimental-web-platform-features switched on. Safari, Firefox and an iPhone have no Judge a bout, no Follow a bout and no Film a bout.
@@ -166,7 +166,7 @@ https://github.com/iirorantanen/hema-scorepad/releases/latest
 It follows the same bout rules and has the same display and controls: click where a phone is tapped, and hold the mouse button where a phone is held. A wide window shows the display as a phone on its side does, a tall one as an upright phone does. It differs in these ways:
 
 - F11 makes the scoreboard full screen, and F11 again brings back the window. On a Mac, press Control-Command-F.
-- No vibration. Switch on Flash to see each signal on the display, and Sound to hear the last exchange, the end of the bout and the end of an injury break.
+- No vibration. Switch on Flash to see each signal on the display, and Sound to hear the last exchange and the end of the bout.
 - No volume buttons. Switch on Clicker to score from the keyboard or a presentation clicker.
 - No judges, no spectators and no video. To judge or follow a bout from a computer, open the browser version in Chrome.
 - Share copies. Share in the point log and for a ruleset, and Hand over and Hand back in a pool, copy the text: paste it where it should go.

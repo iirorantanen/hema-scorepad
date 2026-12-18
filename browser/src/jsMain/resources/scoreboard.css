@@ -295,11 +295,11 @@ dialog form, #deduct { padding-top: 12px; }
 #deduct > button { flex: 1 1 0; }
 dialog form > :last-child, .row > :last-child { margin-inline-start: auto; }
 /* Below the deduct controls, the width of their row. */
-#start-injury-break { width: calc(100% - 8px); }
-/* The countdown in large digits, as the bout timer's, and End break under it. */
-#injury-break > div { text-align: center; }
-#injury-break h1 { text-align: start; }
-#injury-break-left { justify-content: center; font-size: 3.5rem; font-weight: bold; font-variant-numeric: tabular-nums; }
+#start-timer { width: calc(100% - 8px); }
+/* The count up in large digits, as the bout timer's, and Stop timer under it. */
+#timer-dialog > div { text-align: center; }
+#timer-dialog h1 { text-align: start; }
+#timer-passed { justify-content: center; font-size: 3.5rem; font-weight: bold; font-variant-numeric: tabular-nums; }
 /* A row whose controls stay together, wrapping onto more rows where they do not fit: the ruleset choice and the editor's rows. */
 .wrap { flex-wrap: wrap; }
 .wrap > :last-child { margin-inline-start: 0; }

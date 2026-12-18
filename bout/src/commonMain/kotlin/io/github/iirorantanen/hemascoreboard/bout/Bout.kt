@@ -285,6 +285,9 @@ fun Duration.reading(): String = minutesAndSeconds(secondsUp)
 /** Whole seconds, rounded up; below zero too, where a count-up bout timer's time remaining goes past the bout length. */
 internal val Duration.secondsUp: Long get() = -(-inWholeMilliseconds).floorDiv(1000L)
 
+/** A count-up reading, as of the timer, in the bout timer's form: whole seconds passed, rounded down, with no upper limit. */
+fun Duration.passedReading(): String = minutesAndSeconds(inWholeSeconds)
+
 private fun minutesAndSeconds(seconds: Long) = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 
 data class BoutUpdate(val state: BoutState, val signals: List<Signal>)
@@ -695,7 +698,7 @@ data class BoutState(
      * or with the count-up switch on the time elapsed, rounded down, so 0:00 shows until the first second has passed.
      */
     fun reading(timeRemaining: Duration): String =
-        if (settings.countUpOn) minutesAndSeconds((settings.boutLength - timeRemaining).inWholeSeconds) else timeRemaining.reading()
+        if (settings.countUpOn) (settings.boutLength - timeRemaining).passedReading() else timeRemaining.reading()
 
     fun handle(action: RefereeAction): BoutUpdate {
         val update = take(action)

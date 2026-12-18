@@ -100,7 +100,7 @@
       <button id="deduct-blue"></button>
     </div>
     <!-- Unavailable while the bout timer runs. Screen.kt writes its label and name. -->
-    <button id="start-injury-break"></button>
+    <button id="start-timer"></button>
     <!-- Where the browser has no share sheet, Share copies the point log and Screen.kt says so here. Never hidden, so a
          screen reader announces the text. -->
     <p id="point-log-copied" class="note" role="status"></p>
@@ -111,12 +111,12 @@
     </form>
   </div>
 </dialog>
-<!-- The injury break: its countdown, which Screen.kt writes each frame, and End break. A tap outside and Escape leave it open. -->
-<dialog id="injury-break" aria-labelledby="injury-break-title">
+<!-- The timer: its count up, which Screen.kt writes each frame, and Stop timer. A tap outside and Escape leave it open. -->
+<dialog id="timer-dialog" aria-labelledby="timer-dialog-title">
   <div>
-    <h1 id="injury-break-title"></h1>
-    <p id="injury-break-left"></p>
-    <button id="end-injury-break"></button>
+    <h1 id="timer-dialog-title"></h1>
+    <p id="timer-passed"></p>
+    <button id="stop-timer"></button>
   </div>
 </dialog>
 <dialog id="new-bout-confirmation" aria-labelledby="new-bout-title">
