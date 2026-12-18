@@ -230,8 +230,7 @@ class JudgeLink(private val myName: () -> String, private val onChange: () -> Un
             judge.writeValueWithResponse(joinText(id, myName()).encodeToByteArray()).next(failed) {
                 if (current()) this.service = service
                 service.getCharacteristic(BOUT).next(failed) { bout ->
-                    // A read also comes as a notification in Chrome.
-                    val reads = BoutReads(readsNotify = true, startRead = {
+                    val reads = BoutReads(webBluetooth = true, startRead = {
                         bout.readValue().next({ if (current()) this.reads?.read(null) }) { view -> if (current()) this.reads?.read(view.bytes) }
                         true
                     }) { if (current()) received(it) }

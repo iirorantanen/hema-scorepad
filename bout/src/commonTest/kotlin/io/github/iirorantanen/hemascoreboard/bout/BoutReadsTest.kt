@@ -6,12 +6,12 @@ import kotlin.test.assertEquals
 private val bout = BoutState(Settings()).judgeText()
 
 /** A judge's or spectator's device on the link, as [BoutReads] runs it: the requests it starts and the values it takes. */
-private class Device(readsNotify: Boolean = false) {
+private class Device(webBluetooth: Boolean = false) {
     var reads = 0
     val calls = mutableListOf<String>()
     val taken = mutableListOf<String>()
     val reader = BoutReads(
-        readsNotify,
+        webBluetooth,
         startRead = {
             reads++
             true
@@ -142,18 +142,33 @@ class BoutReadsTest {
     }
 
     @Test
-    fun `a notification cut short has the device read the bout whole`() {
-        val device = Device()
+    fun `over Web Bluetooth each of the link's texts is taken as notified, with no read`() {
+        val browser = Device(webBluetooth = true)
+        val texts = listOf(bout, waitingText(37), JUDGES_FULL_TEXT, "")
 
-        device.notified(bout.take(20))
-        device.read(bout)
+        texts.forEach(browser::notified)
 
-        assertEquals(listOf(bout), device.taken)
+        assertEquals(texts, browser.taken)
+        assertEquals(0, browser.reads)
+    }
+
+    @Test
+    fun `over Web Bluetooth a notification cut short is read whole, and the Android app leaves it as it is`() {
+        val browser = Device(webBluetooth = true)
+        val android = Device()
+
+        browser.notified(bout.take(20))
+        browser.read(bout)
+        android.notified(bout.take(20))
+
+        assertEquals(listOf(bout), browser.taken)
+        assertEquals(0, android.reads)
+        assertEquals(listOf(bout.take(20)), android.taken)
     }
 
     @Test
     fun `where a read also comes as a notification, an empty read drops nothing and an empty notification still does`() {
-        val device = Device(readsNotify = true)
+        val device = Device(webBluetooth = true)
         device.reader.subscribed()
 
         // As Chrome gives a read: the notification just before the read is back.
@@ -168,7 +183,7 @@ class BoutReadsTest {
 
     @Test
     fun `where a read also comes as a notification, a notification during the read is taken and the read is not`() {
-        val device = Device(readsNotify = true)
+        val device = Device(webBluetooth = true)
         device.reader.subscribed()
 
         device.notified(bout)
