@@ -166,6 +166,7 @@ https://github.com/iirorantanen/hema-scorepad/releases/latest
 It follows the same bout rules and has the same display and controls: click where a phone is tapped, and hold the mouse button where a phone is held. A wide window shows the display as a phone on its side does, a tall one as an upright phone does. It differs in these ways:
 
 - F11 makes the scoreboard full screen, and F11 again brings back the window. On a Mac, press Control-Command-F.
+- Opening the app again while it is open brings back the open window, as it was, and opens no second one.
 - No vibration. Switch on Flash to see each signal on the display, and Sound to hear the last exchange and the end of the bout.
 - No volume buttons. Switch on Clicker to score from the keyboard or a presentation clicker.
 - On Linux, judges and spectators connect to the desktop app as to a phone: switch on Judges or Spectators in the settings. Linux needs its Bluetooth service, BlueZ, and a Bluetooth LE adapter, and nothing to set. Where either is missing, the settings say "This computer cannot host judges" or "This computer cannot host spectators". With Bluetooth off, they say "Bluetooth is off": switch it on in the computer's settings. The judges' and spectators' phones need a release newer than v1.9: a phone of v1.9 or earlier does not list a Linux scoreboard. Minimising the window drops every judge and spectator; they tap Join again once it is back.
