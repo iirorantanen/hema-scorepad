@@ -149,24 +149,24 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
         }
     }
 
-    /** The time left of the injury break, or null while none runs, as Compose state. */
-    var injuryBreak by mutableStateOf(scoreboard.injuryBreak)
+    /** The time passed on the timer, or null while it is not running, as Compose state. */
+    var timer by mutableStateOf(scoreboard.timer)
         private set
 
-    fun startInjuryBreak() {
-        scoreboard.startInjuryBreak()
-        injuryBreak = scoreboard.injuryBreak
+    fun startTimer() {
+        scoreboard.startTimer()
+        timer = scoreboard.timer
     }
 
-    fun endInjuryBreak() {
-        scoreboard.endInjuryBreak()
-        injuryBreak = null
+    fun stopTimer() {
+        scoreboard.stopTimer()
+        timer = null
         if (!bout.timerRunning) stopFrames()
     }
 
     fun handle(action: RefereeAction) {
         bout = scoreboard.handle(action)
-        if (!bout.timerRunning && injuryBreak == null) stopFrames()
+        if (!bout.timerRunning && timer == null) stopFrames()
         if (action == RefereeAction.NewBout) results = scoreboard.results
         drawPools()
     }
@@ -266,35 +266,35 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
         drawPools()
         judges?.leaveForeground()
         stopFrames()
-        if (injuryBreak != null) awayFrom = clock()
+        if (timer != null) awayFrom = clock()
     }
 
-    // When the scoreboard left the foreground during an injury break, or null. On the clock that counts deep sleep too,
-    // since no frame counts while away and the hurt fencer's time passes.
+    // When the scoreboard left the foreground while the timer ran, or null. On the clock that counts deep sleep too,
+    // since no frame counts while away and the time away counts on the timer.
     private var awayFrom: Long? = null
 
-    /** The scoreboard is in front again: the time away counts for an injury break, which may run out now. */
+    /** The scoreboard is in front again: the time away counts on the timer. */
     fun returnToForeground() {
         awayFrom?.let {
             bout = scoreboard.elapse((clock() - it).nanoseconds)
-            injuryBreak = scoreboard.injuryBreak
+            timer = scoreboard.timer
         }
         awayFrom = null
     }
 
-    // The time of the last frame of the bout timer or the injury break, kept here so that the time a rotation takes to
+    // The time of the last frame of the bout timer or the timer, kept here so that the time a rotation takes to
     // recreate the activity is counted. Null while neither runs, so a paused stretch is never counted.
     private var lastFrame: Long? = null
 
-    /** Tells the Scoreboard how long has passed since the last frame the bout timer or the injury break ran in. Frame times come from a monotonic clock. */
+    /** Tells the Scoreboard how long has passed since the last frame the bout timer or the timer ran in. Frame times come from a monotonic clock. */
     fun frame(nanos: Long) {
-        // Away during an injury break, the time is counted on coming back: Android sends no frame then, and a computer does.
+        // Away while the timer runs, the time is counted on coming back: Android sends no frame then, and a computer does.
         if (awayFrom != null) return
         lastFrame?.let {
             bout = scoreboard.elapse((nanos - it).nanoseconds)
-            injuryBreak = scoreboard.injuryBreak
+            timer = scoreboard.timer
         }
-        lastFrame = nanos.takeIf { bout.timerRunning || injuryBreak != null }
+        lastFrame = nanos.takeIf { bout.timerRunning || timer != null }
     }
 
     fun stopFrames() {
@@ -308,13 +308,13 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
 
 /**
  * Draws the Scoreboard the [viewModel] holds, in the version of the scoreboard that is the [platform], and tells the view
- * model of each frame while the bout timer or an injury break runs.
+ * model of each frame while the bout timer or the timer runs.
  */
 @Composable
 fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform) {
     val bout = viewModel.bout
-    // While judging, this device's own bout waits untouched, its bout timer with it. An injury break counts on frames too.
-    val running = (bout.timerRunning || viewModel.injuryBreak != null) && viewModel.judges?.judging == null
+    // While judging, this device's own bout waits untouched, its bout timer with it. The timer counts on frames too.
+    val running = (bout.timerRunning || viewModel.timer != null) && viewModel.judges?.judging == null
     LaunchedEffect(running) {
         if (!running) {
             viewModel.stopFrames()
@@ -332,7 +332,7 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform) {
         KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
         PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem),
         viewModel.judges,
-        InjuryBreak(viewModel.injuryBreak, viewModel::startInjuryBreak, viewModel::endInjuryBreak),
+        TimerControl(viewModel.timer, viewModel::startTimer, viewModel::stopTimer),
         platform,
     )
 }

@@ -106,7 +106,7 @@ fun main() {
             val away = state.isMinimized || locked
             LaunchedEffect(away) { if (away) viewModel.leaveForeground() else viewModel.returnToForeground() }
             // Where the system does not say so beforehand, a sleep shows only afterwards, as a jump of the clock: the bout timer
-            // pauses then, and an injury break counts the sleep. Already away, the scoreboard has left the foreground.
+            // pauses then, and the timer counts the sleep. Already away, the scoreboard has left the foreground.
             // shortcut: a clock set forward by five seconds or more reads as a sleep and pauses the bout timer; ask the system
             // for its sleeps once a referee meets that.
             if (!toldOfSleep) {
