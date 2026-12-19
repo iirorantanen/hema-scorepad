@@ -3,7 +3,7 @@ package io.github.iirorantanen.hemascoreboard.desktop
 import io.github.iirorantanen.hemascoreboard.bout.BoutState
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
-import io.github.iirorantanen.hemascoreboard.bout.TimerKey
+import io.github.iirorantanen.hemascoreboard.bout.TapKey
 import io.github.iirorantanen.hemascoreboard.bout.actionFor
 import io.github.iirorantanen.hemascoreboard.bout.fencerFor
 import kotlinx.coroutines.CoroutineScope
@@ -17,8 +17,8 @@ internal const val REPEAT_MILLIS = 20L
 
 /**
  * Has the Clicker's keys act on a computer as the bout rules say. A scoring key mirrors its half: a press awards on
- * release, and a hold deducts once when [holdMillis], the hold time of the half, is reached. A timer key, Backspace
- * included, acts once, when it goes down. Each function says whether the scoreboard took the key: while [dialogOpen],
+ * release, and a hold deducts once when [holdMillis], the hold time of the half, is reached. A tap key acts once,
+ * when it goes down. Each function says whether the scoreboard took the key: while [dialogOpen],
  * or with a modifier held, a key keeps its usual meaning. A key that was taken when it went down is taken until it is
  * released.
  */
@@ -69,7 +69,7 @@ class ClickerKeys(
     }
 
     /** [modified] is whether Ctrl, Alt or Meta is held: Shift changes nothing. */
-    fun down(key: TimerKey, modified: Boolean): Boolean {
+    fun down(key: TapKey, modified: Boolean): Boolean {
         repeatOf(key)?.let { return it }
         val action = bout().actionFor(key, modified).takeUnless { dialogOpen() } ?: return pass(key)
         holds[key] = null

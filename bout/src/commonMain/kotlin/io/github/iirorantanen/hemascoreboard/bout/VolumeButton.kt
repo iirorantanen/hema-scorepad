@@ -41,10 +41,11 @@ fun BoutState.fencerFor(key: ClickerKey): Fencer? {
 }
 
 /**
- * A key of a clicker or keyboard that acts once, when it goes down, under every ruleset, named as on the keyboard: F5,
- * Escape, B and the full stop start and pause the bout timer, and Backspace undoes. Space is none.
+ * A key of a clicker or keyboard that acts as a tap on a control does, once, when it goes down, under every ruleset, named
+ * as on the keyboard: F5, Escape, B and the full stop are the timer keys, which tap the bout timer, and Backspace taps
+ * Undo. Space is none.
  */
-enum class TimerKey { F5, ESCAPE, B, FULL_STOP, BACKSPACE }
+enum class TapKey { F5, ESCAPE, B, FULL_STOP, BACKSPACE }
 
 /**
  * What a press of the key does at the moment, or null while it keeps its usual meaning: with the clicker switch on, under
@@ -52,9 +53,9 @@ enum class TimerKey { F5, ESCAPE, B, FULL_STOP, BACKSPACE }
  * Alt or Meta held ([ctrlAltOrMeta]) it keeps its usual meaning. A press acts once, when the key goes down, and while this
  * gives an action the scoreboard takes the key, also where the action does nothing.
  */
-fun BoutState.actionFor(key: TimerKey, ctrlAltOrMeta: Boolean): RefereeAction? = when (key) {
-    TimerKey.F5, TimerKey.ESCAPE, TimerKey.B, TimerKey.FULL_STOP -> RefereeAction.ToggleTimer
-    TimerKey.BACKSPACE -> RefereeAction.Undo
+fun BoutState.actionFor(key: TapKey, ctrlAltOrMeta: Boolean): RefereeAction? = when (key) {
+    TapKey.F5, TapKey.ESCAPE, TapKey.B, TapKey.FULL_STOP -> RefereeAction.ToggleTimer
+    TapKey.BACKSPACE -> RefereeAction.Undo
 }.takeIf { settings.clickerOn && !ctrlAltOrMeta }
 
 /** The Clicker switch's line in the settings. */

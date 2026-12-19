@@ -127,10 +127,10 @@ class ClickerTest {
 
 class ClickerTimerKeyTest {
     private val on = Settings(clickerOn = true)
-    private val timerKeys = TimerKey.entries - TimerKey.BACKSPACE
+    private val timerKeys = TapKey.entries - TapKey.BACKSPACE
 
     /** The bout after a press of [key], or null while the key keeps its usual meaning. */
-    private fun BoutState.press(key: TimerKey, ctrlAltOrMeta: Boolean = false) = actionFor(key, ctrlAltOrMeta)?.let { handle(it) }
+    private fun BoutState.press(key: TapKey, ctrlAltOrMeta: Boolean = false) = actionFor(key, ctrlAltOrMeta)?.let { handle(it) }
 
     @Test
     fun `with the switch on F5, Escape, B and the full stop each start a paused bout timer and pause a running one, under every ruleset and with sides swapped`() {
@@ -180,7 +180,7 @@ class ClickerUndoKeyTest {
     private val on = Settings(clickerOn = true)
 
     /** The bout after a press of Backspace, or null while it keeps its usual meaning. */
-    private fun BoutState.backspace(ctrlAltOrMeta: Boolean = false) = actionFor(TimerKey.BACKSPACE, ctrlAltOrMeta)?.let { handle(it) }
+    private fun BoutState.backspace(ctrlAltOrMeta: Boolean = false) = actionFor(TapKey.BACKSPACE, ctrlAltOrMeta)?.let { handle(it) }
 
     @Test
     fun `with the switch on Backspace takes back the most recent entry as Undo does, with no signal, under every ruleset and with sides swapped`() {
@@ -202,10 +202,11 @@ class ClickerUndoKeyTest {
 
     @Test
     fun `with hits entered and not confirmed Backspace clears them and leaves the point log as it was`() {
-        val bout = BoutState(on.copy(ruleset = Ruleset.NORDIC_3_2)).then(RefereeAction.AwardPoint(Fencer.RED), RefereeAction.EnterHit(Fencer.BLUE, 3))
+        val bout = BoutState(on.copy(ruleset = Ruleset.NORDIC_3_2)).then(RefereeAction.EnterHit(Fencer.RED, 3), RefereeAction.ConfirmExchange, RefereeAction.EnterHit(Fencer.BLUE, 3))
 
         val cleared = bout.backspace()!!.state
 
+        assertEquals(1, bout.log.size)
         assertEquals(emptyMap(), cleared.hits)
         assertEquals(bout.log, cleared.log)
     }

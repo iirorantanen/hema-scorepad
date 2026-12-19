@@ -6,7 +6,7 @@ import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
 import io.github.iirorantanen.hemascoreboard.bout.Ruleset
 import io.github.iirorantanen.hemascoreboard.bout.Settings
-import io.github.iirorantanen.hemascoreboard.bout.TimerKey
+import io.github.iirorantanen.hemascoreboard.bout.TapKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -97,13 +97,13 @@ class ClickerKeysTest {
         assertFalse(keys.up(ClickerKey.LEFT))
         dialogOpen = true
         assertFalse(keys.down(ClickerKey.LEFT, modified = false))
-        assertFalse(keys.down(TimerKey.ESCAPE, modified = false))
+        assertFalse(keys.down(TapKey.ESCAPE, modified = false))
         dialogOpen = false
         bout = BoutState(Settings(clickerOn = true, ruleset = Ruleset.NORDIC_3_2))
         assertFalse(keys.down(ClickerKey.LEFT, modified = false))
         bout = BoutState(Settings(clickerOn = false))
         assertFalse(keys.down(ClickerKey.LEFT, modified = false))
-        assertFalse(keys.down(TimerKey.F5, modified = false))
+        assertFalse(keys.down(TapKey.F5, modified = false))
         advanceTimeBy(1000)
         assertEquals(emptyList(), actions)
     }
@@ -111,40 +111,40 @@ class ClickerKeysTest {
     @Test
     fun `a timer key starts and pauses the bout timer once when it goes down`() = runTest {
         val keys = keys()
-        assertTrue(keys.down(TimerKey.F5, modified = false))
+        assertTrue(keys.down(TapKey.F5, modified = false))
         assertEquals(listOf<RefereeAction>(RefereeAction.ToggleTimer), actions)
         // Its repeats, of either kind, and its release do nothing.
         advanceTimeBy(600)
-        assertTrue(keys.down(TimerKey.F5, modified = false))
-        assertTrue(keys.up(TimerKey.F5))
-        assertTrue(keys.down(TimerKey.F5, modified = false))
+        assertTrue(keys.down(TapKey.F5, modified = false))
+        assertTrue(keys.up(TapKey.F5))
+        assertTrue(keys.down(TapKey.F5, modified = false))
         advanceTimeBy(30)
-        assertTrue(keys.up(TimerKey.F5))
+        assertTrue(keys.up(TapKey.F5))
         advanceTimeBy(1000)
         assertEquals(listOf<RefereeAction>(RefereeAction.ToggleTimer), actions)
         // The next press acts again, under a ruleset with hits too.
         bout = BoutState(Settings(clickerOn = true, ruleset = Ruleset.NORDIC_3_2))
-        assertTrue(keys.down(TimerKey.B, modified = false))
+        assertTrue(keys.down(TapKey.B, modified = false))
         assertEquals(2, actions.size)
-        assertFalse(keys.down(TimerKey.FULL_STOP, modified = true))
+        assertFalse(keys.down(TapKey.FULL_STOP, modified = true))
     }
 
     @Test
     fun `Backspace held down undoes once, also where it repeats as a release and a press at once, as on Linux`() = runTest {
         val keys = keys()
-        assertTrue(keys.down(TimerKey.BACKSPACE, modified = false))
+        assertTrue(keys.down(TapKey.BACKSPACE, modified = false))
         repeat(40) {
             advanceTimeBy(30)
-            assertTrue(keys.up(TimerKey.BACKSPACE))
-            assertTrue(keys.down(TimerKey.BACKSPACE, modified = false))
-            assertTrue(keys.down(TimerKey.BACKSPACE, modified = false))
+            assertTrue(keys.up(TapKey.BACKSPACE))
+            assertTrue(keys.down(TapKey.BACKSPACE, modified = false))
+            assertTrue(keys.down(TapKey.BACKSPACE, modified = false))
         }
-        assertTrue(keys.up(TimerKey.BACKSPACE))
+        assertTrue(keys.up(TapKey.BACKSPACE))
         advanceTimeBy(1000)
         assertEquals(listOf<RefereeAction>(RefereeAction.Undo), actions)
         // With a dialog open it keeps its usual meaning, so a text field deletes a character.
         dialogOpen = true
-        assertFalse(keys.down(TimerKey.BACKSPACE, modified = false))
+        assertFalse(keys.down(TapKey.BACKSPACE, modified = false))
         assertEquals(1, actions.size)
     }
 
@@ -164,19 +164,19 @@ class ClickerKeysTest {
     fun `a held key that closed a dialog does not go on to start the bout timer`() = runTest {
         val keys = keys()
         dialogOpen = true
-        assertFalse(keys.down(TimerKey.ESCAPE, modified = false))
+        assertFalse(keys.down(TapKey.ESCAPE, modified = false))
         // The dialog closes, and the key repeats, as presses and as a release and a press at once.
         dialogOpen = false
         advanceTimeBy(500)
-        assertFalse(keys.down(TimerKey.ESCAPE, modified = false))
-        assertFalse(keys.up(TimerKey.ESCAPE))
-        assertFalse(keys.down(TimerKey.ESCAPE, modified = false))
+        assertFalse(keys.down(TapKey.ESCAPE, modified = false))
+        assertFalse(keys.up(TapKey.ESCAPE))
+        assertFalse(keys.down(TapKey.ESCAPE, modified = false))
         advanceTimeBy(30)
-        assertFalse(keys.up(TimerKey.ESCAPE))
+        assertFalse(keys.up(TapKey.ESCAPE))
         advanceTimeBy(1000)
         assertEquals(emptyList(), actions)
         // Released, the key starts the bout timer at its next press.
-        assertTrue(keys.down(TimerKey.ESCAPE, modified = false))
+        assertTrue(keys.down(TapKey.ESCAPE, modified = false))
         assertEquals(listOf<RefereeAction>(RefereeAction.ToggleTimer), actions)
     }
 

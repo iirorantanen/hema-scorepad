@@ -28,7 +28,7 @@ import io.github.iirorantanen.hemascoreboard.ScoreboardLink
 import io.github.iirorantanen.hemascoreboard.ScoreboardScreen
 import io.github.iirorantanen.hemascoreboard.ScoreboardViewModel
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
-import io.github.iirorantanen.hemascoreboard.bout.TimerKey
+import io.github.iirorantanen.hemascoreboard.bout.TapKey
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import java.lang.ref.Reference
@@ -44,11 +44,11 @@ private fun ClickerKeys.take(event: KeyEvent): Boolean {
     val key: Any = when (event.key) {
         Key.PageUp, Key.DirectionLeft -> ClickerKey.LEFT
         Key.PageDown, Key.DirectionRight -> ClickerKey.RIGHT
-        Key.F5 -> TimerKey.F5
-        Key.Escape -> TimerKey.ESCAPE
-        Key.B -> TimerKey.B
-        Key.Period -> TimerKey.FULL_STOP
-        Key.Backspace -> TimerKey.BACKSPACE
+        Key.F5 -> TapKey.F5
+        Key.Escape -> TapKey.ESCAPE
+        Key.B -> TapKey.B
+        Key.Period -> TapKey.FULL_STOP
+        Key.Backspace -> TapKey.BACKSPACE
         else -> return false
     }
     val modified = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
@@ -56,7 +56,7 @@ private fun ClickerKeys.take(event: KeyEvent): Boolean {
         event.type == KeyEventType.KeyUp -> up(key)
         event.type != KeyEventType.KeyDown -> false
         key is ClickerKey -> down(key, modified || event.isShiftPressed)
-        else -> down(key as TimerKey, modified)
+        else -> down(key as TapKey, modified)
     }
 }
 
