@@ -152,8 +152,8 @@ import io.github.iirorantanen.hemascoreboard.bout.TIMER_UP_NAME
 import io.github.iirorantanen.hemascoreboard.bout.TableKey
 import io.github.iirorantanen.hemascoreboard.bout.TableOrder
 import io.github.iirorantanen.hemascoreboard.bout.TableOutcome
+import io.github.iirorantanen.hemascoreboard.bout.TapKey
 import io.github.iirorantanen.hemascoreboard.bout.Theme
-import io.github.iirorantanen.hemascoreboard.bout.TimerKey
 import io.github.iirorantanen.hemascoreboard.bout.Tournament
 import io.github.iirorantanen.hemascoreboard.bout.UNDO_NAME
 import io.github.iirorantanen.hemascoreboard.bout.WARNINGS_COUNT_NOTE
@@ -405,20 +405,20 @@ private fun onClickerKeys(scoreboard: Scoreboard, linked: () -> Boolean, handle:
 }
 
 /**
- * Has a timer key start and pause the bout timer as a tap on it does, or Backspace undo, once, when the key goes down,
- * while the bout rules have it work. The scoreboard then takes the key and its repeats, so F5 does not reload the page.
- * With a dialog open, or while the page shows another scoreboard ([linked]), a key keeps its usual meaning: F5 reloads.
+ * Has a tap key act as a tap on its control does, once, when the key goes down, while the bout rules have it work. The
+ * scoreboard then takes the key and its repeats, so F5 does not reload the page. With a dialog open, or while the page
+ * shows another scoreboard ([linked]), a key keeps its usual meaning: F5 reloads.
  */
-private fun onTimerKeys(scoreboard: Scoreboard, linked: () -> Boolean, handle: (RefereeAction) -> Unit) {
+private fun onTapKeys(scoreboard: Scoreboard, linked: () -> Boolean, handle: (RefereeAction) -> Unit) {
     document.addEventListener("keydown", { event ->
         event as KeyboardEvent
         // By the key's place, as a clicker sends it, so Shift and the keyboard layout do not change which key it is.
         val key = when (event.code) {
-            "F5" -> TimerKey.F5
-            "Escape" -> TimerKey.ESCAPE
-            "KeyB" -> TimerKey.B
-            "Period" -> TimerKey.FULL_STOP
-            "Backspace" -> TimerKey.BACKSPACE
+            "F5" -> TapKey.F5
+            "Escape" -> TapKey.ESCAPE
+            "KeyB" -> TapKey.B
+            "Period" -> TapKey.FULL_STOP
+            "Backspace" -> TapKey.BACKSPACE
             else -> null
         }
         if (key == null || document.querySelector("dialog[open]") != null || linked()) return@addEventListener
@@ -874,7 +874,7 @@ fun showScreen(scoreboard: Scoreboard) {
     // Judging, following or filming, the keys are the browser's, as the Android app's are: F5 reloads, the arrows scroll.
     val linked = { link.judging != null || spectator.following != null }
     onClickerKeys(scoreboard, linked, ::handle)
-    onTimerKeys(scoreboard, linked, ::handle)
+    onTapKeys(scoreboard, linked, ::handle)
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     // A judge's or spectator's page drops its link instead, and its own bout waits untouched. A video ends and is downloaded.
