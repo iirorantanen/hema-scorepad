@@ -130,6 +130,25 @@ class ClickerKeysTest {
     }
 
     @Test
+    fun `Backspace held down undoes once, also where it repeats as a release and a press at once, as on Linux`() = runTest {
+        val keys = keys()
+        assertTrue(keys.down(TimerKey.BACKSPACE, modified = false))
+        repeat(40) {
+            advanceTimeBy(30)
+            assertTrue(keys.up(TimerKey.BACKSPACE))
+            assertTrue(keys.down(TimerKey.BACKSPACE, modified = false))
+            assertTrue(keys.down(TimerKey.BACKSPACE, modified = false))
+        }
+        assertTrue(keys.up(TimerKey.BACKSPACE))
+        advanceTimeBy(1000)
+        assertEquals(listOf<RefereeAction>(RefereeAction.Undo), actions)
+        // With a dialog open it keeps its usual meaning, so a text field deletes a character.
+        dialogOpen = true
+        assertFalse(keys.down(TimerKey.BACKSPACE, modified = false))
+        assertEquals(1, actions.size)
+    }
+
+    @Test
     fun `a key down when another window takes the focus does nothing more`() = runTest {
         val keys = keys()
         keys.down(ClickerKey.LEFT, modified = false)

@@ -229,7 +229,7 @@ The two buttons on the edge of the phone that raise and lower its volume. In the
 _Avoid_: Volume keys, hardware keys, side buttons, rocker
 
 **Clicker**:
-A presentation clicker, page turner or keyboard whose Page Up and Page Down or left and right arrow keys score with the Clicker switch on, under a ruleset without hits, and whose F5, Escape, B or "." key starts and pauses the bout timer under every ruleset. Page Up and left stand for the half on the left side of the display.
+A presentation clicker, page turner or keyboard whose Page Up and Page Down or left and right arrow keys score with the Clicker switch on, under a ruleset without hits, and whose F5, Escape, B or "." key starts and pauses the bout timer under every ruleset, and whose Backspace undoes as Undo does. Page Up and left stand for the half on the left side of the display.
 _Avoid_: Remote, presenter, keyboard shortcuts
 
 **Divider**:

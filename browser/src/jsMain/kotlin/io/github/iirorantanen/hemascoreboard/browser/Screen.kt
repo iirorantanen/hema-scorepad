@@ -405,9 +405,9 @@ private fun onClickerKeys(scoreboard: Scoreboard, linked: () -> Boolean, handle:
 }
 
 /**
- * Has a timer key start and pause the bout timer as a tap on it does, once, when the key goes down, while the bout rules
- * have it work. The scoreboard then takes the key and its repeats, so F5 does not reload the page. With a dialog open, or
- * while the page shows another scoreboard ([linked]), a key keeps its usual meaning: F5 reloads.
+ * Has a timer key start and pause the bout timer as a tap on it does, or Backspace undo, once, when the key goes down,
+ * while the bout rules have it work. The scoreboard then takes the key and its repeats, so F5 does not reload the page.
+ * With a dialog open, or while the page shows another scoreboard ([linked]), a key keeps its usual meaning: F5 reloads.
  */
 private fun onTimerKeys(scoreboard: Scoreboard, linked: () -> Boolean, handle: (RefereeAction) -> Unit) {
     document.addEventListener("keydown", { event ->
@@ -418,6 +418,7 @@ private fun onTimerKeys(scoreboard: Scoreboard, linked: () -> Boolean, handle: (
             "Escape" -> TimerKey.ESCAPE
             "KeyB" -> TimerKey.B
             "Period" -> TimerKey.FULL_STOP
+            "Backspace" -> TimerKey.BACKSPACE
             else -> null
         }
         if (key == null || document.querySelector("dialog[open]") != null || linked()) return@addEventListener
