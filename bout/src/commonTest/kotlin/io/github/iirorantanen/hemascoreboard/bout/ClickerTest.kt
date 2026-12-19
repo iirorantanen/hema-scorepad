@@ -8,6 +8,8 @@ import kotlin.test.assertTrue
 
 private fun Scoreboard.change(changed: Settings.() -> Settings) = handle(RefereeAction.ChangeSettings(bout.nextSettings.changed()))
 
+private fun BoutState.then(vararg actions: RefereeAction): BoutState = actions.fold(this) { bout, action -> bout.handle(action).state }
+
 class ClickerTest {
     private val on = BoutState(Settings(clickerOn = true))
 
@@ -125,8 +127,7 @@ class ClickerTest {
 
 class ClickerTimerKeyTest {
     private val on = Settings(clickerOn = true)
-
-    private fun BoutState.then(vararg actions: RefereeAction) = actions.fold(this) { bout, action -> bout.handle(action).state }
+    private val timerKeys = TimerKey.entries - TimerKey.BACKSPACE
 
     /** The bout after a press of [key], or null while the key keeps its usual meaning. */
     private fun BoutState.press(key: TimerKey, ctrlAltOrMeta: Boolean = false) = actionFor(key, ctrlAltOrMeta)?.let { handle(it) }
@@ -136,7 +137,7 @@ class ClickerTimerKeyTest {
         val counter = Ruleset("Counter", hits = listOf(2, 1))
         listOf(on, on.copy(ruleset = Ruleset.NORDIC_3_2), on.copy(ruleset = counter)).forEach { settings ->
             listOf(BoutState(settings), BoutState(settings).then(RefereeAction.SwapSides)).forEach { bout ->
-                TimerKey.entries.forEach { key ->
+                timerKeys.forEach { key ->
                     val started = bout.press(key)!!
                     assertTrue(started.state.timerRunning, "$key $settings")
                     assertEquals(emptyList(), started.signals, "$key $settings")
@@ -149,9 +150,9 @@ class ClickerTimerKeyTest {
     @Test
     fun `with the switch off, in simple mode or with Ctrl, Alt or Meta held a timer key keeps its usual meaning`() {
         listOf(Settings(), Settings(volumeButtonsOn = true), on.copy(simpleModeOn = true).inEffect).forEach { settings ->
-            TimerKey.entries.forEach { assertNull(BoutState(settings).press(it), "$it $settings") }
+            timerKeys.forEach { assertNull(BoutState(settings).press(it), "$it $settings") }
         }
-        TimerKey.entries.forEach { assertNull(BoutState(on).press(it, ctrlAltOrMeta = true), "$it") }
+        timerKeys.forEach { assertNull(BoutState(on).press(it, ctrlAltOrMeta = true), "$it") }
     }
 
     @Test
@@ -170,7 +171,66 @@ class ClickerTimerKeyTest {
         ).forEach { (where, bout) ->
             assertFalse(bout.timerRunning, where)
             assertFalse(bout.timerCanBeStarted, where)
-            TimerKey.entries.forEach { assertEquals(BoutUpdate(bout, emptyList()), bout.press(it), "$it $where") }
+            timerKeys.forEach { assertEquals(BoutUpdate(bout, emptyList()), bout.press(it), "$it $where") }
         }
+    }
+}
+
+class ClickerUndoKeyTest {
+    private val on = Settings(clickerOn = true)
+
+    /** The bout after a press of Backspace, or null while it keeps its usual meaning. */
+    private fun BoutState.backspace(ctrlAltOrMeta: Boolean = false) = actionFor(TimerKey.BACKSPACE, ctrlAltOrMeta)?.let { handle(it) }
+
+    @Test
+    fun `with the switch on Backspace takes back the most recent entry as Undo does, with no signal, under every ruleset and with sides swapped`() {
+        val counter = Ruleset("Counter", hits = listOf(2, 1))
+        listOf(on, on.copy(ruleset = Ruleset.NORDIC_3_2), on.copy(ruleset = counter)).forEach { settings ->
+            val hit = settings.ruleset.hits.firstOrNull()
+            val entries = Fencer.entries.flatMap { if (hit == null) listOf(RefereeAction.AwardPoint(it)) else listOf(RefereeAction.EnterHit(it, hit), RefereeAction.ConfirmExchange) }
+            listOf(BoutState(settings), BoutState(settings).then(RefereeAction.SwapSides)).forEach { bout ->
+                val scored = bout.then(*entries.toTypedArray())
+                val undone = scored.backspace()!!
+
+                assertEquals(2, scored.log.size, "$settings")
+                assertEquals(scored.handle(RefereeAction.Undo), undone, "$settings")
+                assertEquals(1, undone.state.log.size, "$settings")
+                assertEquals(emptyList(), undone.signals, "$settings")
+            }
+        }
+    }
+
+    @Test
+    fun `with hits entered and not confirmed Backspace clears them and leaves the point log as it was`() {
+        val bout = BoutState(on.copy(ruleset = Ruleset.NORDIC_3_2)).then(RefereeAction.AwardPoint(Fencer.RED), RefereeAction.EnterHit(Fencer.BLUE, 3))
+
+        val cleared = bout.backspace()!!.state
+
+        assertEquals(emptyMap(), cleared.hits)
+        assertEquals(bout.log, cleared.log)
+    }
+
+    @Test
+    fun `Backspace leaves the bout timer as it was`() {
+        val running = BoutState(on).then(RefereeAction.ToggleTimer, RefereeAction.AwardPoint(Fencer.RED))
+        val paused = BoutState(on).then(RefereeAction.AwardPoint(Fencer.RED))
+
+        assertTrue(running.backspace()!!.state.timerRunning)
+        assertFalse(paused.backspace()!!.state.timerRunning)
+    }
+
+    @Test
+    fun `with an empty point log and no hits entered Backspace still works, so the scoreboard takes it, and changes nothing`() {
+        val bout = BoutState(on)
+
+        assertEquals(BoutUpdate(bout, emptyList()), bout.backspace())
+    }
+
+    @Test
+    fun `with the switch off, in simple mode or with Ctrl, Alt or Meta held Backspace keeps its usual meaning`() {
+        listOf(Settings(), Settings(volumeButtonsOn = true), on.copy(simpleModeOn = true).inEffect).forEach { settings ->
+            assertNull(BoutState(settings).then(RefereeAction.AwardPoint(Fencer.RED)).backspace(), "$settings")
+        }
+        assertNull(BoutState(on).then(RefereeAction.AwardPoint(Fencer.RED)).backspace(ctrlAltOrMeta = true))
     }
 }

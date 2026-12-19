@@ -40,18 +40,22 @@ fun BoutState.fencerFor(key: ClickerKey): Fencer? {
     return if ((key == ClickerKey.LEFT) != sidesSwapped) Fencer.RED else Fencer.BLUE
 }
 
-/** A key of a clicker or keyboard that starts and pauses the bout timer, named as on the keyboard. Space is none. */
-enum class TimerKey { F5, ESCAPE, B, FULL_STOP }
+/**
+ * A key of a clicker or keyboard that acts once, when it goes down, under every ruleset, named as on the keyboard: F5,
+ * Escape, B and the full stop start and pause the bout timer, and Backspace undoes. Space is none.
+ */
+enum class TimerKey { F5, ESCAPE, B, FULL_STOP, BACKSPACE }
 
 /**
- * What a press of the timer key does at the moment, or null while it keeps its usual meaning: with the clicker switch on,
- * under every ruleset and with or without Shift held, the tap on the bout timer. Pressed with Ctrl, Alt or Meta held
- * ([ctrlAltOrMeta]) it keeps its usual meaning. A press acts once, when the key goes down, and while this gives an action
- * the scoreboard takes the key, also where the tap does nothing.
+ * What a press of the key does at the moment, or null while it keeps its usual meaning: with the clicker switch on, under
+ * every ruleset and with or without Shift held, the tap on the bout timer, or for Backspace the undo. Pressed with Ctrl,
+ * Alt or Meta held ([ctrlAltOrMeta]) it keeps its usual meaning. A press acts once, when the key goes down, and while this
+ * gives an action the scoreboard takes the key, also where the action does nothing.
  */
 fun BoutState.actionFor(key: TimerKey, ctrlAltOrMeta: Boolean): RefereeAction? = when (key) {
-    TimerKey.F5, TimerKey.ESCAPE, TimerKey.B, TimerKey.FULL_STOP -> RefereeAction.ToggleTimer.takeIf { settings.clickerOn && !ctrlAltOrMeta }
-}
+    TimerKey.F5, TimerKey.ESCAPE, TimerKey.B, TimerKey.FULL_STOP -> RefereeAction.ToggleTimer
+    TimerKey.BACKSPACE -> RefereeAction.Undo
+}.takeIf { settings.clickerOn && !ctrlAltOrMeta }
 
 /** The Clicker switch's line in the settings. */
-const val CLICKER_LINE = "Page Up and Page Down, or the arrow keys, score under a ruleset without hits. F5, Escape, B or the full stop starts and pauses the bout timer."
+const val CLICKER_LINE = "Page Up and Page Down, or the arrow keys, score under a ruleset without hits. F5, Escape, B or the full stop starts and pauses the bout timer. Backspace undoes."

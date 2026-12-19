@@ -17,9 +17,10 @@ internal const val REPEAT_MILLIS = 20L
 
 /**
  * Has the Clicker's keys act on a computer as the bout rules say. A scoring key mirrors its half: a press awards on
- * release, and a hold deducts once when [holdMillis], the hold time of the half, is reached. A timer key acts once, when
- * it goes down. Each function says whether the scoreboard took the key: while [dialogOpen], or with a modifier held, a
- * key keeps its usual meaning. A key that was taken when it went down is taken until it is released.
+ * release, and a hold deducts once when [holdMillis], the hold time of the half, is reached. A timer key, Backspace
+ * included, acts once, when it goes down. Each function says whether the scoreboard took the key: while [dialogOpen],
+ * or with a modifier held, a key keeps its usual meaning. A key that was taken when it went down is taken until it is
+ * released.
  */
 class ClickerKeys(
     private val scope: CoroutineScope,

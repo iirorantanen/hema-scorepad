@@ -90,13 +90,15 @@ class MainActivity : ComponentActivity() {
         KeyEvent.KEYCODE_ESCAPE -> TimerKey.ESCAPE
         KeyEvent.KEYCODE_B -> TimerKey.B
         KeyEvent.KEYCODE_PERIOD -> TimerKey.FULL_STOP
+        KeyEvent.KEYCODE_DEL -> TimerKey.BACKSPACE
         else -> null
     }
 
     /**
-     * Starts and pauses the bout timer with a timer key as a tap on it does, once, when the key goes down, and says whether
-     * it took the key: while the bout rules have it work and this device does not judge, its repeats and release too.
-     * Unhandled, Escape goes back. Android keeps no event of these keys on leaving touch mode, as they move no focus.
+     * Starts and pauses the bout timer with a timer key as a tap on it does, or undoes with Backspace, once, when the key goes
+     * down, and says whether it took the key: while the bout rules have it work and this device does not judge, its repeats
+     * and release too. Unhandled, Escape goes back. Android keeps no event of these keys on leaving touch mode, as they move
+     * no focus.
      */
     private fun time(key: TimerKey, event: KeyEvent): Boolean {
         val action = viewModel.bout.actionFor(key, event.isCtrlPressed || event.isAltPressed || event.isMetaPressed)

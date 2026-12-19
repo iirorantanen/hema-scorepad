@@ -48,6 +48,7 @@ private fun ClickerKeys.take(event: KeyEvent): Boolean {
         Key.Escape -> TimerKey.ESCAPE
         Key.B -> TimerKey.B
         Key.Period -> TimerKey.FULL_STOP
+        Key.Backspace -> TimerKey.BACKSPACE
         else -> return false
     }
     val modified = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
