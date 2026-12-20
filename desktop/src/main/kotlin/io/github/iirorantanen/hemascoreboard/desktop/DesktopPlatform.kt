@@ -2,6 +2,7 @@ package io.github.iirorantanen.hemascoreboard.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import io.github.iirorantanen.hemascoreboard.BLUETOOTH_OFF
 import io.github.iirorantanen.hemascoreboard.Peripheral
 import io.github.iirorantanen.hemascoreboard.Platform
@@ -26,6 +27,9 @@ class DesktopPlatform(private val peripheral: Peripheral<*>? = null) : Platform 
     override val volumeButtons = false
     override val canFollow = false
     override val deviceName = "computer"
+
+    // Off at every launch: nothing about it is stored.
+    override val spectatorWindowSwitch = mutableStateOf(false)
 
     // No permission to ask for, and the app never switches Bluetooth on.
     @Composable

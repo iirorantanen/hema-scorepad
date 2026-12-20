@@ -1,5 +1,6 @@
 package io.github.iirorantanen.hemascoreboard.desktop
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +10,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -19,8 +21,11 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.viewModelScope
@@ -31,6 +36,7 @@ import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
 import io.github.iirorantanen.hemascoreboard.bout.TapKey
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import java.awt.GraphicsEnvironment
 import java.lang.ref.Reference
 
 // The hold time of a half on a computer, Compose's long-press time there, which a hold of a scoring key mirrors.
@@ -77,9 +83,62 @@ private fun FullScreenKey.take(event: KeyEvent, mac: Boolean, switch: () -> Unit
 }
 
 /**
- * The desktop app: the scoreboard in a resizable window, whose shape gives portrait or landscape. It forwards the frames,
- * the keys and what a computer has for leaving the foreground: the window minimised, the computer locked or asleep. A
- * second launch over the same data folder opens nothing and brings this window forward.
+ * Switches the window of [state] between full screen and the last placement other than full screen, maximised or not,
+ * which leaving full screen brings back, however full screen was entered: by F11 or by macOS's green window button.
+ */
+@Composable
+private fun rememberFullScreenSwitch(state: WindowState): () -> Unit {
+    var windowed by remember { mutableStateOf(WindowPlacement.Floating) }
+    LaunchedEffect(state.placement) { if (state.placement != WindowPlacement.Fullscreen) windowed = state.placement }
+    return { state.placement = if (state.placement == WindowPlacement.Fullscreen) windowed else WindowPlacement.Fullscreen }
+}
+
+/** Another window in front gets the release of a key that is down, so the key does nothing more in this one. */
+@Composable
+private fun ClearKeysUnfocused(keys: ClickerKeys, fullScreenKey: FullScreenKey) {
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused) {
+        if (!focused) {
+            keys.clear()
+            fullScreenKey.clear()
+        }
+    }
+}
+
+/**
+ * The spectator window (`GLOSSARY.md`): the bout of the [viewModel] with no controls, for a second screen, opened at the
+ * place of [state], and made [fullScreen] once it shows there. The Clicker's [keys] act on the bout here as in the main
+ * window, and its own full-screen key switches it. Closing it, also by Command-W on macOS, switches the Spectator window
+ * switch off and changes nothing in the bout. Minimising it is no interruption.
+ */
+@Composable
+private fun SpectatorWindow(state: WindowState, fullScreen: Boolean, title: String, icon: Painter, mac: Boolean, keys: ClickerKeys, viewModel: ScoreboardViewModel, platform: DesktopPlatform) {
+    val fullScreenKey = remember { FullScreenKey() }
+    val switchFullScreen = rememberFullScreenSwitch(state)
+    val close = { platform.spectatorWindowSwitch.value = false }
+    Window(onCloseRequest = close, state = state, title = title, icon = icon, onPreviewKeyEvent = {
+        // A Mac closes a window on Command-W through the app's menu bar, which this app has none of.
+        val commandW = mac && it.isMetaPressed && it.key == Key.W && it.type == KeyEventType.KeyDown
+        if (commandW) close()
+        commandW || fullScreenKey.take(it, mac, switchFullScreen) || keys.take(it)
+    }) {
+        // A window takes the full screen of the screen it is on, so a frame of its own first, once it shows there.
+        if (fullScreen) {
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                state.placement = WindowPlacement.Fullscreen
+            }
+        }
+        ClearKeysUnfocused(keys, fullScreenKey)
+        ScoreboardScreen(viewModel, platform, spectatorWindow = true)
+    }
+}
+
+/**
+ * The desktop app: the scoreboard in a resizable window, whose shape gives portrait or landscape, and the spectator window
+ * while its switch is on. It forwards the frames, the keys and what a computer has for leaving the foreground: the main
+ * window minimised, the computer locked or asleep. A second launch over the same data folder opens nothing and brings the
+ * main window forward.
  */
 fun main() {
     val folder = dataFolder(System.getProperty("os.name"), System::getenv, System.getProperty("user.home"))
@@ -111,12 +170,9 @@ fun main() {
     }
     application {
         val state = rememberWindowState()
-        // The last placement other than full screen, maximised or not, which leaving full screen brings back, however it was
-        // entered: by F11 or by macOS's green window button.
-        var windowed by remember { mutableStateOf(state.placement) }
-        LaunchedEffect(state.placement) { if (state.placement != WindowPlacement.Fullscreen) windowed = state.placement }
-        val switchFullScreen = { state.placement = if (state.placement == WindowPlacement.Fullscreen) windowed else WindowPlacement.Fullscreen }
+        val switchFullScreen = rememberFullScreenSwitch(state)
         // The name comes from the build, which names the installers with it (desktop/build.gradle.kts).
+        val name = System.getProperty("scoreboard.name").orEmpty()
         val icon = remember { BitmapPainter(checkNotNull(DesktopPlatform::class.java.getResource("/icon.png")) { "The build wrote no icon.png" }.readBytes().decodeToImageBitmap()) }
         // Locked, or about to sleep where the system says so beforehand.
         var locked by remember { mutableStateOf(false) }
@@ -125,7 +181,7 @@ fun main() {
         Window(onCloseRequest = {
             link?.end()
             exitApplication()
-        }, state = state, title = System.getProperty("scoreboard.name").orEmpty(), icon = icon, onPreviewKeyEvent = {
+        }, state = state, title = name, icon = icon, onPreviewKeyEvent = {
             fullScreenKey.take(it, mac, switchFullScreen) || keys.take(it)
         }) {
             // Minimised or locked, the referee cannot see the scoreboard: the bout timer pauses, as when the Android app leaves
@@ -161,21 +217,26 @@ fun main() {
                     window.toFront()
                 }
             }
+            // The spectator window opens on the first screen the system lists other than this window's, full screen, or with
+            // one screen as an ordinary window at the system's default size and place. Nothing of it is kept between openings.
+            val spectatorOpen = platform.spectatorWindowSwitch.value
+            val otherScreen = remember(spectatorOpen) { GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.firstOrNull { it != window.graphicsConfiguration.device } }
+            val spectatorState = if (spectatorOpen) {
+                rememberWindowState(position = otherScreen?.defaultConfiguration?.bounds?.let { WindowPosition(it.x.dp, it.y.dp) } ?: WindowPosition.PlatformDefault)
+            } else {
+                null
+            }
+            // One for both windows: on Windows the state belongs to the thread, which both share.
             val awake = remember { Awake(window) }
-            LaunchedEffect(state.isMinimized) {
-                // A frame first, so the window is on the display.
-                withFrameNanos { }
-                awake.keep(!state.isMinimized)
+            val shown = !state.isMinimized || spectatorState?.isMinimized == false
+            LaunchedEffect(shown) {
+                // A frame first, so the window is on the display at launch. A minimised one draws none, and has shown already.
+                if (!state.isMinimized) withFrameNanos { }
+                awake.keep(shown)
             }
-            // Another window in front gets the release of a key that is down.
-            val focused = LocalWindowInfo.current.isWindowFocused
-            LaunchedEffect(focused) {
-                if (!focused) {
-                    keys.clear()
-                    fullScreenKey.clear()
-                }
-            }
+            ClearKeysUnfocused(keys, fullScreenKey)
             ScoreboardScreen(viewModel, platform)
+            if (spectatorState != null) SpectatorWindow(spectatorState, otherScreen != null, "$name – Spectator window", icon, mac, keys, viewModel, platform)
         }
     }
     // The hold lasts until the app ends, which this line never comes before.

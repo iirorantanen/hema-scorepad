@@ -1,6 +1,7 @@
 package io.github.iirorantanen.hemascoreboard
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import io.github.iirorantanen.hemascoreboard.bout.AboutText
 
 /**
@@ -19,6 +20,9 @@ interface Platform {
 
     /** Whether Judge a bout and Follow a bout show: where the device can follow a scoreboard, not only host one. */
     val canFollow: Boolean get() = true
+
+    /** The Spectator window switch, which opens and closes the spectator window, where the version has one: the desktop app. */
+    val spectatorWindowSwitch: MutableState<Boolean>? get() = null
 
     /** What the device is called in a line about it: the phone or the computer. */
     val deviceName: String get() = "phone"

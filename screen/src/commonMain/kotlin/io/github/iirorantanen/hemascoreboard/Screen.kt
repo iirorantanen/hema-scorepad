@@ -458,27 +458,40 @@ private fun Modifier.flash(colour: Color?) = drawWithContent {
     if (colour != null) drawRect(colour)
 }
 
-/** True on a judge's device while it follows a scoreboard: a half, the bout timer, Double and Warning take no tap. */
+/**
+ * True on a judge's device while it follows a scoreboard, and in the desktop app's spectator window: a half, the bout
+ * timer, Double and Warning take no tap.
+ */
 private val LocalJudging = staticCompositionLocalOf { false }
 
-/** True on a spectator's device while it follows a scoreboard, beside [LocalJudging]: no zone shows either. */
+/**
+ * True for a spectator's display, beside [LocalJudging]: on a spectator's device while it follows a scoreboard, and in the
+ * spectator window, which is not a spectator but shows the bout as one does. No zone shows either.
+ */
 private val LocalSpectating = staticCompositionLocalOf { false }
+
+/** True in the desktop app's spectator window, beside [LocalSpectating]: the main window alone announces to a screen reader. */
+private val LocalSpectatorWindow = staticCompositionLocalOf { false }
 
 /**
  * Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. While this device
  * judges a scoreboard, it draws that scoreboard's bout instead, with no flash and no settings, where only the zones and
  * Confirm, which make the judge's call, and Swap take a tap. While it follows one as a spectator, nothing takes a tap but
  * Join again and Leave once disconnected. The [platform] is the version of the scoreboard this runs in, and [judges] its
- * link to judges and spectators, or null where it has none, as in the desktop app.
+ * link to judges and spectators, or null where it has none. In the desktop app's [spectatorWindow], it draws this
+ * scoreboard's own bout as a spectator's display does, with the "On deck" line.
  */
 @Composable
-fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, timer: TimerControl, platform: Platform) {
+fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, timer: TimerControl, platform: Platform, spectatorWindow: Boolean = false) {
     // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
     val theme = Theme.STANDARD
     platform.SystemBars(light = theme == Theme.LIGHT)
-    val judging = judges?.judging
-    CompositionLocalProvider(LocalPlatform provides platform, LocalPalette provides theme.palette, LocalJudging provides (judging != null), LocalSpectating provides (judging?.spectating == true)) {
-        if (judges == null || judging == null) {
+    val judging = judges?.judging.takeUnless { spectatorWindow }
+    CompositionLocalProvider(LocalPlatform provides platform, LocalPalette provides theme.palette, LocalJudging provides (judging != null || spectatorWindow), LocalSpectating provides (judging?.spectating == true || spectatorWindow), LocalSpectatorWindow provides spectatorWindow) {
+        if (spectatorWindow) {
+            // No flash, a signal for the referee, and no announcement, which the main window alone makes.
+            ThemedScreen<D>(bout, null, "", {}, results, pool, null, timer)
+        } else if (judges == null || judging == null) {
             ThemedScreen(bout, flash, announcement, onAction, results, pool, judges, timer)
         } else if (judging.filming) {
             platform.FilmABout(judging, judges)
@@ -524,6 +537,8 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
     // Next bout and Record score in the control bar are dimmed while the elimination bout on the scoreboard needs a winner.
     val winnerKnown = pool.needsWinnerText == null
     val judging = judges?.judging
+    // A spectator's display: a spectator's device, or the desktop app's spectator window, which has no judging.
+    val spectating = LocalSpectating.current
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
         // The controls already sit inside the bottom inset, so the halves must not pad for it again.
@@ -544,7 +559,8 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
             // Between the halves, on the line between the scores and the zones, so it covers no zone. A judge's shows also
             // with no hit entered, so a judge who saw nothing can say so.
             val judgeCalls = judging != null && !judging.spectating && judging.bout != null && !judging.disconnected && bout.judgesCall && bout.hitsCanBeEntered
-            if (bout.hits.isNotEmpty() || judgeCalls) {
+            // A spectator's display shows no hits entered and not confirmed.
+            if (!spectating && (bout.hits.isNotEmpty() || judgeCalls)) {
                 ConfirmExchange(bout.hits, judging?.sent == true, onAction, Modifier.align(Alignment.Center).semantics { traversalIndex = 2f })
             }
             // Double on the divider at the top, above Confirm; Swap sides does not move it. A warning control at the top corner of
@@ -601,13 +617,13 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
                 ),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // A judge's device holds Swap alone, which swaps only its own display, and a spectator's nothing.
-            if (judging == null) {
+            // A judge's device holds Swap alone, which swaps only its own display, and a spectator's display nothing.
+            if (judging == null && !spectating) {
                 Control("Undo", UNDO_NAME, outlined = false) { onAction(RefereeAction.Undo) }
                 Control("Log", SHOW_POINT_LOG_NAME, outlined = false) { showLog = true }
             }
-            if (judging?.spectating != true) Control("Swap", SWAP_NAME, outlined = false) { onAction(RefereeAction.SwapSides) }
-            if (judging == null) {
+            if (!spectating) Control("Swap", SWAP_NAME, outlined = false) { onAction(RefereeAction.SwapSides) }
+            if (judging == null && !spectating) {
                 Control(NEW_BOUT_TEXT, NEW_BOUT_NAME, outlined = false) { showNewBoutConfirmation = true }
                 pool.nextBoutName?.let { Control(NEXT_BOUT_TEXT, it, enabled = winnerKnown, outlined = false) { askingNext = Question.NextBout } }
                 pool.recordScoreName?.let { Control(RECORD_SCORE_TEXT, it, enabled = winnerKnown, outlined = false) { askingNext = Question.RecordScore } }
@@ -617,7 +633,7 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
             }
         }
     }
-    if (judging != null) return
+    if (judging != null || spectating) return
     val volumeButtonsScore = bout.volumeButtonsScore
     if (showLog) {
         PointLog(bout, volumeButtonsScore, onAction, onStartTimer = {
@@ -716,7 +732,7 @@ private val dialogNote @Composable get() = dialogText.copy(color = palette.dim)
 
 /**
  * The Simple mode switch, the fencers' names, then three groups: Bout, with the ruleset, the bout length, the point cap, the doubles switch, the warnings switch, Results
- * and Pool; Device, with the flash, sound, volume buttons, Clicker and pause switches; About. In simple mode, only the switch, the bout
+ * and Pool; Device, with the flash, sound, volume buttons, Clicker, pause and spectator window switches; About. In simple mode, only the switch, the bout
  * length, the point cap and About. Closes on a tap outside or back. While [settingsFixed], as for an open pool, the
  * controls the bout rules then ignore are unavailable: simple mode, those of the ruleset, the bout length, the point cap and
  * doubles, and the names while [namesFixed], as for a pool or elimination bout on the scoreboard. [settingsNote] shows under Bout.
@@ -751,7 +767,11 @@ private fun <D> SettingsDialog(
             val open = !settingsFixed
             // Simple mode hides every setting but the bout length, the point cap and About.
             val full = !settings.simpleModeOn
-            Setting(name = SIMPLE_MODE_NAME, on = !full, enabled = open, onSwitch = { onChange(settings.copy(simpleModeOn = it)) })
+            // Simple mode hides the Spectator window switch, so it closes the window: a full-screen one has no close button.
+            Setting(name = SIMPLE_MODE_NAME, on = !full, enabled = open, onSwitch = {
+                if (it) platform.spectatorWindowSwitch?.value = false
+                onChange(settings.copy(simpleModeOn = it))
+            })
             BasicText(text = SIMPLE_MODE_NOTE, style = dialogNote)
             if (full) {
                 BasicText(text = "Fencers", modifier = Modifier.padding(top = 12.dp), style = dialogText)
@@ -848,6 +868,10 @@ private fun <D> SettingsDialog(
                 BasicText(text = CLICKER_LINE, style = dialogNote)
                 Setting(name = PAUSE_TIMER_NAME, on = settings.pauseOn, onSwitch = { onChange(settings.copy(pauseOn = it)) })
                 BasicText(text = PAUSE_TIMER_NOTE, style = dialogNote)
+                platform.spectatorWindowSwitch?.let { open ->
+                    Setting(name = "Spectator window", on = open.value, onSwitch = { open.value = it })
+                    BasicText(text = "Shows the bout, with no controls, in a window of its own for a second screen.", style = dialogNote)
+                }
             }
             Heading("About")
             // The release number, the version name in app/build.gradle.kts. A test build names its commit instead.
@@ -2468,7 +2492,8 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
         if (bout.inLastExchange) {
             BasicText(
                 text = LAST_EXCHANGE_NAME,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                // Not in the spectator window, which would say it a second time.
+                modifier = if (LocalSpectatorWindow.current) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = TextStyle(color = palette.lastExchange, fontSize = 24.sp, fontWeight = FontWeight.Bold),
             )
         }
