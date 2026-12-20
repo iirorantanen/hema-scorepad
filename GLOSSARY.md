@@ -9,7 +9,7 @@ What the referee operates: it keeps the bout, also between app launches, remembe
 _Avoid_: App as a name for what the referee operates, scorepad as a word for the scoreboard, session
 
 **Desktop app**:
-The scoreboard as an app for a computer running Windows, macOS or Linux, installed from an `.msi`, a `.dmg` or a `.deb`, or built from a release's source. It draws the same screen as the Android app, in a window, and differs where a computer does: no vibration, no volume buttons, and no Film a bout. On Linux it hosts judges and spectators over Bluetooth, through BlueZ, but cannot judge or follow a bout; on Windows and macOS it has no judges and no spectators.
+The scoreboard as an app for a computer running Windows, macOS or Linux, installed from an `.msi`, a `.dmg` or a `.deb`, or built from a release's source. It draws the same screen as the Android app, in a window, and differs where a computer does: no vibration, no volume buttons, and no Film a bout. On Linux it hosts judges and spectators over Bluetooth, through BlueZ, but cannot judge or follow a bout; on Windows and macOS it has no judges and no spectators. On every system it can open a spectator window.
 _Avoid_: Desktop version, PC version, computer app, desktop edition
 
 **Edition**:
@@ -97,7 +97,7 @@ The score below 0, from −1 to −9, set by a custom ruleset whose scores go be
 _Avoid_: Minus limit, floor, minimum score
 
 **Settings**:
-The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges and Spectators switches show in the settings too, and are not remembered: they are off at every app launch. My name, the name a judge's device sends the scoreboard it judges, and a referee's phone with Judges on sends the judges holding a place, is a setting too, remembered between app launches and visits. The browser version shows it only with Judge a bout. Like the flash switch, it takes effect at once, also during a bout and while a pool is open: for the scoreboard a phone judges from the next join, and for a referee's judges with the next bout sent, within one second.
+The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges and Spectators switches, and in the desktop app the Spectator window switch, show in the settings too, and are not remembered: they are off at every app launch. My name, the name a judge's device sends the scoreboard it judges, and a referee's phone with Judges on sends the judges holding a place, is a setting too, remembered between app launches and visits. The browser version shows it only with Judge a bout. Like the flash switch, it takes effect at once, also during a bout and while a pool is open: for the scoreboard a phone judges from the next join, and for a referee's judges with the next bout sent, within one second.
 _Avoid_: Preferences, options
 
 **Simple mode**:
@@ -139,6 +139,10 @@ _Avoid_: Pending judge, join request as a name for the judge, PIN or pairing cod
 **Spectator**:
 A person who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth, with no controls. A spectator does not hold a judge's place and enters nothing.
 _Avoid_: Viewer, audience, follower, score board view
+
+**Spectator window**:
+A second window of the desktop app, opened by the Spectator window switch, that shows the bout with no controls for a screen the fencers and the people watching can see. It is not a spectator: it needs no Bluetooth and is not counted under Spectators.
+_Avoid_: Second display, TV view, external display, mirror, audience view
 
 **Video**:
 The film of a bout that an Android phone, or the browser version in a browser that can follow, makes under Film a bout, following the referee's scoreboard as a spectator's phone does, from its rear camera, or in the browser version its only camera where it has no rear one, with the microphone's sound and a strip with the names, the scores and the bout timer drawn in. It is kept in the phone's Movies folder, and in the browser version saved as a download.

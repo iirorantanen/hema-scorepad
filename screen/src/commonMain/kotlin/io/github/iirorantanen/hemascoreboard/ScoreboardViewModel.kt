@@ -308,21 +308,24 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
 
 /**
  * Draws the Scoreboard the [viewModel] holds, in the version of the scoreboard that is the [platform], and tells the view
- * model of each frame while the bout timer or the timer runs.
+ * model of each frame while the bout timer or the timer runs. The desktop app's [spectatorWindow] tells it of none, so no
+ * frame counts twice.
  */
 @Composable
-fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform) {
+fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform, spectatorWindow: Boolean = false) {
     val bout = viewModel.bout
     // While judging, this device's own bout waits untouched, its bout timer with it. The timer counts on frames too.
     val running = (bout.timerRunning || viewModel.timer != null) && viewModel.judges?.judging == null
-    LaunchedEffect(running) {
-        if (!running) {
-            viewModel.stopFrames()
-            return@LaunchedEffect
+    if (!spectatorWindow) {
+        LaunchedEffect(running) {
+            if (!running) {
+                viewModel.stopFrames()
+                return@LaunchedEffect
+            }
+            // Frame times are the clock: each frame tells the Scoreboard how long the last one took. On Android a rotation
+            // cancels this loop without stopping the frames, so the new activity's first frame counts the rotation.
+            while (true) viewModel.frame(withFrameNanos { it })
         }
-        // Frame times are the clock: each frame tells the Scoreboard how long the last one took. On Android a rotation
-        // cancels this loop without stopping the frames, so the new activity's first frame counts the rotation.
-        while (true) viewModel.frame(withFrameNanos { it })
     }
     Screen(
         bout,
@@ -334,5 +337,6 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform) {
         viewModel.judges,
         TimerControl(viewModel.timer, viewModel::startTimer, viewModel::stopTimer),
         platform,
+        spectatorWindow,
     )
 }
