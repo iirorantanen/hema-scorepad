@@ -1,19 +1,33 @@
 package io.github.iirorantanen.hemascoreboard
 
 import android.annotation.SuppressLint
+import android.app.Presentation
+import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.os.Vibrator
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.iirorantanen.hemascoreboard.bout.ClickerKey
 import io.github.iirorantanen.hemascoreboard.bout.Fencer
 import io.github.iirorantanen.hemascoreboard.bout.RefereeAction
@@ -39,16 +53,63 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val spectatorWindowSwitch: SpectatorWindowSwitch by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The referee watches the fencers, not the display: it must not dim or lock while the scoreboard is in front.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val platform = AndroidPlatform(this)
+        val platform = AndroidPlatform(this, spectatorWindowSwitch.on)
         setContent {
             val judging = viewModel.judges?.judging
             // A spectator's display has no Leave while connected, nor has Film a bout: Back leaves.
             BackHandler(enabled = judging?.spectating == true) { viewModel.judges?.leave() }
             ScoreboardScreen(viewModel, platform)
+            SpectatorWindow(platform)
+        }
+    }
+
+    /**
+     * The spectator window (`GLOSSARY.md`): while its switch is on, the bout with no controls on the [platform]'s second
+     * screen, followed as displays connect and disconnect. It takes no key and no focus, and a screen reader on the phone
+     * hears nothing of it. It closes with the activity, so a rotation redraws it, and leaving the foreground leaves it showing.
+     */
+    @Composable
+    private fun SpectatorWindow(platform: AndroidPlatform) {
+        DisposableEffect(Unit) {
+            val displays = getSystemService(DisplayManager::class.java)
+            val findSecondScreen = { platform.secondScreen = displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull() }
+            val listener = object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) = findSecondScreen()
+
+                override fun onDisplayRemoved(displayId: Int) = findSecondScreen()
+
+                override fun onDisplayChanged(displayId: Int) = Unit
+            }
+            findSecondScreen()
+            displays.registerDisplayListener(listener, null)
+            onDispose { displays.unregisterDisplayListener(listener) }
+        }
+        // On older Android a presentation cancels itself when its display changes size or density: it opens again at the new one.
+        var cancelled by remember { mutableIntStateOf(0) }
+        val display = platform.secondScreen.takeIf { platform.spectatorWindowSwitch.value } ?: return
+        DisposableEffect(display.displayId, cancelled) {
+            val activity = this@MainActivity
+            val presentation = Presentation(activity, display)
+            presentation.window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            presentation.setContentView(
+                ComposeView(presentation.context).apply {
+                    // An id of its own, so its saved state does not take the key of the phone's display.
+                    id = View.generateViewId()
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    setViewTreeLifecycleOwner(activity)
+                    setViewTreeSavedStateRegistryOwner(activity)
+                    setContent { ScoreboardScreen(viewModel, platform, spectatorWindow = true) }
+                },
+            )
+            presentation.setOnCancelListener { cancelled++ }
+            presentation.show()
+            onDispose { presentation.dismiss() }
         }
     }
 
@@ -165,4 +226,9 @@ class MainActivity : ComponentActivity() {
         // A rotation also stops the activity, and must not pause the bout timer.
         if (!isChangingConfigurations) viewModel.leaveForeground()
     }
+}
+
+/** The Spectator window switch, kept across a rotation and off at every launch: nothing about it is stored. */
+class SpectatorWindowSwitch : ViewModel() {
+    val on = mutableStateOf(false)
 }

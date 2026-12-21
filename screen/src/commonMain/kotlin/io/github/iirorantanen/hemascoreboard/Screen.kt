@@ -459,7 +459,7 @@ private fun Modifier.flash(colour: Color?) = drawWithContent {
 }
 
 /**
- * True on a judge's device while it follows a scoreboard, and in the desktop app's spectator window: a half, the bout
+ * True on a judge's device while it follows a scoreboard, and in the spectator window: a half, the bout
  * timer, Double and Warning take no tap.
  */
 private val LocalJudging = staticCompositionLocalOf { false }
@@ -470,7 +470,7 @@ private val LocalJudging = staticCompositionLocalOf { false }
  */
 private val LocalSpectating = staticCompositionLocalOf { false }
 
-/** True in the desktop app's spectator window, beside [LocalSpectating]: the main window alone announces to a screen reader. */
+/** True in the spectator window, beside [LocalSpectating]: the main window, or the phone's own display, alone announces to a screen reader. */
 private val LocalSpectatorWindow = staticCompositionLocalOf { false }
 
 /**
@@ -478,7 +478,7 @@ private val LocalSpectatorWindow = staticCompositionLocalOf { false }
  * judges a scoreboard, it draws that scoreboard's bout instead, with no flash and no settings, where only the zones and
  * Confirm, which make the judge's call, and Swap take a tap. While it follows one as a spectator, nothing takes a tap but
  * Join again and Leave once disconnected. The [platform] is the version of the scoreboard this runs in, and [judges] its
- * link to judges and spectators, or null where it has none. In the desktop app's [spectatorWindow], it draws this
+ * link to judges and spectators, or null where it has none. In the [spectatorWindow], it draws this
  * scoreboard's own bout as a spectator's display does, with the "On deck" line.
  */
 @Composable
@@ -537,7 +537,7 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
     // Next bout and Record score in the control bar are dimmed while the elimination bout on the scoreboard needs a winner.
     val winnerKnown = pool.needsWinnerText == null
     val judging = judges?.judging
-    // A spectator's display: a spectator's device, or the desktop app's spectator window, which has no judging.
+    // A spectator's display: a spectator's device, or the spectator window, which has no judging.
     val spectating = LocalSpectating.current
     val (left, right) = if (bout.sidesSwapped) Fencer.BLUE to Fencer.RED else Fencer.RED to Fencer.BLUE
     Column(Modifier.fillMaxSize().background(palette.background).flash(palette.flash.takeIf { flash != null && flash.fencer == null })) {
@@ -870,7 +870,8 @@ private fun <D> SettingsDialog(
                 BasicText(text = PAUSE_TIMER_NOTE, style = dialogNote)
                 platform.spectatorWindowSwitch?.let { open ->
                     Setting(name = "Spectator window", on = open.value, onSwitch = { open.value = it })
-                    BasicText(text = "Shows the bout, with no controls, in a window of its own for a second screen.", style = dialogNote)
+                    BasicText(text = platform.spectatorWindowNote, style = dialogNote)
+                    if (open.value && platform.noSecondScreen) BasicText(text = "No second screen connected.", style = dialogNote)
                 }
             }
             Heading("About")

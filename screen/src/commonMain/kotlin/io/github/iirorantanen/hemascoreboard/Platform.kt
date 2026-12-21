@@ -21,8 +21,14 @@ interface Platform {
     /** Whether Judge a bout and Follow a bout show: where the device can follow a scoreboard, not only host one. */
     val canFollow: Boolean get() = true
 
-    /** The Spectator window switch, which opens and closes the spectator window, where the version has one: the desktop app. */
+    /** The Spectator window switch, which opens and closes the spectator window, where the version has one: the desktop app and the Android app. */
     val spectatorWindowSwitch: MutableState<Boolean>? get() = null
+
+    /** The line under the Spectator window switch, which says where the spectator window shows. */
+    val spectatorWindowNote: String get() = ""
+
+    /** Whether the spectator window has no second screen to show on: with the switch on, a second line under it says so. */
+    val noSecondScreen: Boolean get() = false
 
     /** What the device is called in a line about it: the phone or the computer. */
     val deviceName: String get() = "phone"
