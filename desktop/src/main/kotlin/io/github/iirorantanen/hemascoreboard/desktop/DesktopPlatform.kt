@@ -30,6 +30,7 @@ class DesktopPlatform(private val peripheral: Peripheral<*>? = null) : Platform 
 
     // Off at every launch: nothing about it is stored.
     override val spectatorWindowSwitch = mutableStateOf(false)
+    override val spectatorWindowNote = "Shows the bout, with no controls, in a window of its own for a second screen."
 
     // No permission to ask for, and the app never switches Bluetooth on.
     @Composable

@@ -308,7 +308,7 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
 
 /**
  * Draws the Scoreboard the [viewModel] holds, in the version of the scoreboard that is the [platform], and tells the view
- * model of each frame while the bout timer or the timer runs. The desktop app's [spectatorWindow] tells it of none, so no
+ * model of each frame while the bout timer or the timer runs. The [spectatorWindow] tells it of none, so no
  * frame counts twice.
  */
 @Composable

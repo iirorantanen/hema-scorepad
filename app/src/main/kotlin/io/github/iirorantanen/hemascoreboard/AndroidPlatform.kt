@@ -14,6 +14,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.provider.DocumentsContract
 import android.text.format.DateFormat
+import android.view.Display
 import android.view.KeyEvent
 import android.view.WindowInsetsController
 import androidx.activity.compose.LocalActivity
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,8 +75,18 @@ import io.github.iirorantanen.hemascoreboard.bout.strip
 import java.time.LocalDate
 import java.util.Date
 
-/** The Android app as the Screen's [Platform]: what the Screen asks of Android, through the [activity] that shows it. */
-class AndroidPlatform(private val activity: Activity) : Platform {
+/**
+ * The Android app as the Screen's [Platform]: what the Screen asks of Android, through the [activity] that shows it. The
+ * [spectatorWindowSwitch] outlives the activity across a rotation, and not across a launch.
+ */
+class AndroidPlatform(private val activity: Activity, override val spectatorWindowSwitch: MutableState<Boolean>) : Platform {
+    override val spectatorWindowNote = "Shows the bout, with no controls, on a second screen connected to this phone or tablet."
+
+    /** The second screen the spectator window shows on: the first presentation display Android lists, or null with none. */
+    var secondScreen by mutableStateOf<Display?>(null)
+
+    override val noSecondScreen get() = secondScreen == null
+
     override val vibrates = true
     override val volumeButtons = true
     override val canFilm = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)
