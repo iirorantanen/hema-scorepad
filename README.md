@@ -62,15 +62,16 @@ The desktop app is installed on a computer from the same [latest release](https:
 
 - **Windows**: download `hema-scorepad-<version>.msi` and open it. When Microsoft Defender SmartScreen says "Windows protected your PC", choose "More info" and then "Run anyway".
 - **macOS**, on a Mac with Apple silicon: download `hema-scorepad-<version>.dmg`, open it and drag HEMA Scorepad to Applications. The first launch is refused. Open System Settings, then Privacy & Security, and choose "Open Anyway" beside the line about HEMA Scorepad, once.
-- **Linux**, Debian or Ubuntu on a 64-bit Intel or AMD computer: download `hema-scorepad-<version>.deb` and install it with `sudo apt install ./hema-scorepad-<version>.deb`. On another Linux distribution, Fedora, Arch or openSUSE for example, [build the desktop app](#build-the-desktop-app) from the source of the release.
+- **Linux**, Debian or Ubuntu on a 64-bit Intel or AMD computer: download `hema-scorepad-<version>.deb` and install it with `sudo apt install ./hema-scorepad-<version>.deb`.
+- **Any Linux** on a 64-bit Intel or AMD computer, Fedora, Arch or openSUSE for example: download `hema-scorepad-<version>.AppImage`, make it executable with `chmod +x hema-scorepad-<version>.AppImage` and run it. It installs nothing, so the one file can be carried on a USB stick and run from there. On a Linux computer of another kind, [build the desktop app](#build-the-desktop-app) from the source of the release.
 
-The desktop app does not update itself. Install the next release the same way, over the one installed: the bout, the settings, the results and the pool stay.
+The desktop app does not update itself. Install the next release the same way, over the one installed, or download the next release's AppImage in place of the old file: the bout, the settings, the results and the pool stay.
 
 On Linux the desktop app hosts judges and spectators over Bluetooth. That needs BlueZ, the Bluetooth service most Linux desktops come with, and a Bluetooth LE adapter, and nothing to set: the app asks for no permission. Where either is missing, switching Judges or Spectators on leaves it off with "This computer cannot host judges" or "This computer cannot host spectators", and with Bluetooth off, with "Bluetooth is off"; the app never switches Bluetooth on. The judges' and spectators' phones need a release newer than v1.9: a phone of v1.9 or earlier does not list a Linux scoreboard.
 
 ## Build the desktop app
 
-A Linux distribution the `.deb` does not serve runs the desktop app built from the source of a release. The build makes a folder that holds the app and its own Java runtime, for computers of the kind that built it. The steps are written for Linux; on Windows or macOS the command of step 3 builds the app too.
+A Linux computer that neither the `.deb` nor the AppImage serves runs the desktop app built from the source of a release. The build makes a folder that holds the app and its own Java runtime, for computers of the kind that built it. The steps are written for Linux; on Windows or macOS the command of step 3 builds the app too.
 
 1. Install git, a full JDK 17 or newer with `jpackage`, its jmods and window support, not a headless JDK alone, and the two programs the app calls (step 5). The build needs no Android SDK and no Android Studio, and Gradle's wrapper downloads Gradle itself.
 
@@ -193,6 +194,12 @@ Make the desktop app's installer for the system the build runs on: `packageDeb` 
 ./gradlew :desktop:packageDeb
 ```
 
+Make the AppImage, on 64-bit Intel or AMD Linux. It is written as `desktop/build/compose/binaries/main/AppImage/hema-scorepad-<versionName>.AppImage`. The first build downloads `appimagetool` and AppImage's runtime, each at a pinned release, and stops where a download's SHA-256 is not the one `desktop/build.gradle.kts` names:
+
+```bash
+./gradlew :desktop:packageAppImage
+```
+
 Build the app and install it on a connected device or emulator:
 
 ```bash
@@ -278,7 +285,7 @@ Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/rele
 2. It builds the site with `./gradlew :browser:jsBrowserDistribution`, and then the signed APK. See [ADR 0001](docs/adr/0001-dedicated-release-signing-key.md) for how releases are signed.
 3. It publishes the APK as a GitHub Release.
 4. A second job publishes the site to GitHub Pages, at <https://iirorantanen.github.io/hema-scorepad/>. That job is handed no signing secret.
-5. Three more jobs, one each on a Linux, a Windows and a macOS runner, build the desktop app's `.deb`, `.msi` and `.dmg` with `./gradlew :desktop:packageDeb`, `packageMsi` and `packageDmg`, and add each to the GitHub Release as `hema-scorepad-<version>` with its ending. They are handed no signing secret, and the installers are unsigned ([ADR 0041](docs/adr/0041-a-desktop-app-from-the-android-apps-screen.md)).
+5. Four more jobs, two on a Linux runner and one each on a Windows and a macOS runner, build the desktop app's `.deb`, `.AppImage`, `.msi` and `.dmg` with `./gradlew :desktop:packageDeb`, `packageAppImage`, `packageMsi` and `packageDmg`, and add each to the GitHub Release as `hema-scorepad-<version>` with its ending. They are handed no signing secret, and the four are unsigned ([ADR 0041](docs/adr/0041-a-desktop-app-from-the-android-apps-screen.md), [ADR 0045](docs/adr/0045-an-appimage-for-linux.md)).
 
 A step that fails stops the steps after it, so nothing is published before the check passes, and neither the site nor an installer is published without the APK. An installer whose job fails is missing from the release until that job is run again.
 

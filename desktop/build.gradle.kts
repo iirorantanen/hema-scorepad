@@ -1,4 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 // The desktop app (ADR 0041): the Screen the Android app shares, in a window, with a file store, the sound and the Clicker's keys.
 // It holds no scoring or timing rule.
@@ -109,6 +112,7 @@ compose.desktop {
         jvmArgs += listOf("-Dscoreboard.name=$appName", "-Dscoreboard.release=$release")
 
         // Unsigned installers, one per system, each built on its own system: the .msi, the .dmg and the .deb (README, Install).
+        // The AppImage is not a target format here: Compose's is the app image, which packageAppImage below wraps.
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = appName
@@ -139,4 +143,51 @@ compose.desktop {
             }
         }
     }
+}
+
+// The AppImage (ADR 0045): the app image in one file that any 64-bit Intel or AMD Linux runs, with the .desktop entry
+// (desktop/appimage) and Fiore for a tool that adds it to the menu. appimagetool wraps it with the static type-2 runtime, which
+// needs no libfuse2, and embeds no update information: the app does not update itself (ADR 0041). The address of each of the two,
+// at a pinned release, with the SHA-256 that release gave on 2026-12-21: a download that differs stops the build.
+val appImageTool = "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage" to
+    "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+val appImageRuntime = "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64" to
+    "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+val appDir = tasks.register<Sync>("appDir") {
+    from(tasks.named("createDistributable")) { eachFile { path = path.substringAfter('/') } } // without the folder "HEMA Scorepad"
+    from("appimage")
+    from(icon) { rename { "$identity.png" } }
+    into(layout.buildDirectory.dir("appimage/AppDir"))
+    includeEmptyDirs = false
+    // The runtime's licence texts are read-only, and a copy over one from an earlier build is refused.
+    doFirst { destinationDir.deleteRecursively() }
+}
+tasks.register<Exec>("packageAppImage") {
+    val pins = listOf(appImageTool, appImageRuntime)
+    // Each download under its SHA-256, so a raised pin is a new file.
+    val (tool, runtime) = pins.map { layout.buildDirectory.file("appimage/tools/${it.second}").get().asFile }
+    val output = layout.buildDirectory.file("compose/binaries/main/AppImage/hema-scorepad-$release.AppImage").get().asFile
+    inputs.files(appDir)
+    inputs.property("pins", pins.map { it.second })
+    outputs.file(output)
+    doFirst {
+        check(System.getProperty("os.name") == "Linux" && System.getProperty("os.arch") == "amd64") { "The AppImage is built on 64-bit Intel or AMD Linux" }
+        output.parentFile.mkdirs()
+        tool.parentFile.mkdirs()
+        for ((address, sha256) in pins) {
+            val file = tool.resolveSibling(sha256)
+            fun found() = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+            // A file a stopped download left is fetched again.
+            if (!file.exists() || found() != sha256) uri(address).toURL().openStream().use { Files.copy(it, file.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+            if (found() != sha256) {
+                file.delete()
+                throw GradleException("$address has SHA-256 ${found()}, not the pinned $sha256")
+            }
+        }
+        tool.setExecutable(true)
+    }
+    // appimagetool is an AppImage itself: extracted, it runs where FUSE is missing, as on the release runner.
+    environment("APPIMAGE_EXTRACT_AND_RUN", "1")
+    environment("ARCH", "x86_64")
+    commandLine(tool, "--runtime-file", runtime, appDir.get().destinationDir, output)
 }

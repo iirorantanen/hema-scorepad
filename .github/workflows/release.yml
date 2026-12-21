@@ -88,7 +88,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/hema-scorepad-*.apk \
             --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
 
-  # The desktop app's installers (ADR 0041), unsigned, each built on its own system and added to the GitHub Release beside the APK.
+  # The desktop app's installers (ADR 0041) and its AppImage (ADR 0045), unsigned, each built on its own system and added to the GitHub Release beside the APK.
   # It runs once the check has passed and the GitHub Release exists. A system whose build fails leaves the release without
   # that installer, and running its job again adds it.
   desktop:
@@ -98,6 +98,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-24.04, task: packageDeb, kind: deb }
+          - { os: ubuntu-24.04, task: packageAppImage, kind: AppImage } # ADR 0045
           - { os: windows-2025, task: packageMsi, kind: msi }
           - { os: macos-15, task: packageDmg, kind: dmg } # Apple silicon
     runs-on: ${{ matrix.os }}

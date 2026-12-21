@@ -1,0 +1,3 @@
+#!/bin/sh
+# What an AppImage starts: the launcher of the app image, found beside this file wherever the AppImage is mounted or extracted.
+exec "$(dirname "$(readlink -f "$0")")/bin/HEMA Scorepad" "$@"

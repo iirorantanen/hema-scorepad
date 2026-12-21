@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=HEMA Scorepad
+Comment=Scoreboard for one bout of HEMA sparring
+Exec=AppRun
+Icon=io.github.iirorantanen.hemascoreboard
+Terminal=false
+Categories=Utility;

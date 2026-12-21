@@ -9,7 +9,7 @@ What the referee operates: it keeps the bout, also between app launches, remembe
 _Avoid_: App as a name for what the referee operates, scorepad as a word for the scoreboard, session
 
 **Desktop app**:
-The scoreboard as an app for a computer running Windows, macOS or Linux, installed from an `.msi`, a `.dmg` or a `.deb`, or built from a release's source. It draws the same screen as the Android app, in a window, and differs where a computer does: no vibration, no volume buttons, and no Film a bout. On Linux it hosts judges and spectators over Bluetooth, through BlueZ, but cannot judge or follow a bout; on Windows and macOS it has no judges and no spectators. On every system it can open a spectator window beside its main window, the one the referee scores in, whose minimising is an interruption.
+The scoreboard as an app for a computer running Windows, macOS or Linux, installed from an `.msi`, a `.dmg`, a `.deb` or an `.AppImage`, or built from a release's source. It draws the same screen as the Android app, in a window, and differs where a computer does: no vibration, no volume buttons, and no Film a bout. On Linux it hosts judges and spectators over Bluetooth, through BlueZ, but cannot judge or follow a bout; on Windows and macOS it has no judges and no spectators. On every system it can open a spectator window beside its main window, the one the referee scores in, whose minimising is an interruption.
 _Avoid_: Desktop version, PC version, computer app, desktop edition
 
 **Edition**:
