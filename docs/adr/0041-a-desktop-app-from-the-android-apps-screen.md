@@ -13,7 +13,7 @@ A referee on a computer had only the browser version, and a browser cannot accep
 
 **The desktop app** (module `desktop`) is the window and what a computer has in place of a phone's: the Clicker's keys from the window, a minimised window, a locked computer and a sleep as leaving the foreground, and each system's own way of keeping the display awake. It holds no scoring or timing rule.
 
-**Released as unsigned installers.** The Gradle build makes an `.msi`, a `.dmg` and a `.deb`, each on its own system, named HEMA Scorepad (ADR 0004) and numbered with the Android app's `versionName`, the one literal a release raises (ADR 0005). The Release workflow builds the three on GitHub's runners and adds them to the GitHub Release. The identity is `io.github.iirorantanen.hemascoreboard`, the Android app's application ID (ADR 0003): the macOS bundle identifier, the name of the Debian package, and the name of the folder the app saves in. On Windows, where an installer has no such name, a fixed upgrade code plays its part. The app does not update itself.
+**Released as unsigned installers.** The Gradle build makes an `.msi`, a `.dmg` and a `.deb`, each on its own system, named HEMA Scorepad (ADR 0004) and numbered with the Android app's `versionName`, the one literal a release raises (ADR 0005). The Release workflow builds the three on GitHub's runners and adds them to the GitHub Release. The identity is `io.github.iirorantanen.hemascorepad`, the Android app's application ID (ADR 0003, ADR 0046): the macOS bundle identifier, the name of the Debian package, and the name of the folder the app saves in. On Windows, where an installer has no such name, a fixed upgrade code plays its part. The app does not update itself.
 
 ## Considered Options
 

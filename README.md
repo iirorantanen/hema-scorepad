@@ -67,6 +67,8 @@ The desktop app is installed on a computer from the same [latest release](https:
 
 The desktop app does not update itself. Install the next release the same way, over the one installed, or download the next release's AppImage in place of the old file: the bout, the settings, the results and the pool stay.
 
+A release newer than v1.9 carries a new identity ([ADR 0046](docs/adr/0046-the-identifiers-carry-the-name-hema-scorepad.md)) and installs as a new app, which does not see the bout, the settings, the results or the pool that v1.9 or older saved. On Android it installs next to the older app, which stays until it is uninstalled. On a computer it starts with an empty folder, and the older folder stays where it is. Its `.deb` has a package name of its own, so remove the package of v1.9 or older before installing it.
+
 On Linux the desktop app hosts judges and spectators over Bluetooth. That needs BlueZ, the Bluetooth service most Linux desktops come with, and a Bluetooth LE adapter, and nothing to set: the app asks for no permission. Where either is missing, switching Judges or Spectators on leaves it off with "This computer cannot host judges" or "This computer cannot host spectators", and with Bluetooth off, with "Bluetooth is off"; the app never switches Bluetooth on. The judges' and spectators' phones need a release newer than v1.9: a phone of v1.9 or earlier does not list a Linux scoreboard.
 
 ## Build the desktop app
@@ -108,7 +110,7 @@ A Linux computer that neither the `.deb` nor the AppImage serves runs the deskto
 
 5. The app calls two programs when it runs: `xdg-screensaver`, from `xdg-utils`, to keep the display awake during a bout, and `dbus-monitor`, from the D-Bus tools that step 1 names, to notice that the computer is locked. Without the first the display may sleep during a bout, and without the second locking the computer does not pause the bout timer.
 
-6. To update, build the next release the same way and replace the folder with the new one. The bout, the settings, the results and the pool stay, as the app saves them in `$XDG_DATA_HOME/io.github.iirorantanen.hemascoreboard`, or in `~/.local/share/io.github.iirorantanen.hemascoreboard` where `XDG_DATA_HOME` is unset.
+6. To update, build the next release the same way and replace the folder with the new one. The bout, the settings, the results and the pool stay, as the app saves them in `$XDG_DATA_HOME/io.github.iirorantanen.hemascorepad`, or in `~/.local/share/io.github.iirorantanen.hemascorepad` where `XDG_DATA_HOME` is unset. A build of v1.9 or older saved in a folder of another name, which a later release does not read ([ADR 0046](docs/adr/0046-the-identifiers-carry-the-name-hema-scorepad.md)).
 
 ## Browser version
 
@@ -206,7 +208,7 @@ Build the app and install it on a connected device or emulator:
 ./gradlew :app:installDebug
 ```
 
-This installs a test build: "Test Scorepad", with the application ID `io.github.iirorantanen.hemascoreboard.test`. It installs next to the released app as an app of its own, so it does not see the bout or the settings the released app saved. Its settings show "Test build" where a release shows its number.
+This installs a test build: "Test Scorepad", with the application ID `io.github.iirorantanen.hemascorepad.test`. It installs next to the released app as an app of its own, so it does not see the bout or the settings the released app saved. Its settings show "Test build" where a release shows its number.
 
 Every push to `development` makes a test build once the check has passed, and a second job of the [Check workflow](.github/workflows/check.yml) publishes it on GitHub Releases as the only file of the pre-release tagged `test-build`, titled "Test build <short commit>", in place of the one before. <https://github.com/iirorantanen/hema-scorepad/releases/download/test-build/hema-scorepad-test.apk> therefore downloads the newest published test build, and needs no login. The pre-release is never marked as the latest release, so the link under Install still opens the newest release. A push whose check fails publishes nothing and leaves the earlier test build there. Only that second job holds a token that writes to the repository, and it builds nothing: it takes the APK the check built.
 
@@ -214,7 +216,7 @@ Obtainium follows the test builds when the repository's address is added to it a
 
 Each test build is also downloaded from its run of the Check workflow, under Artifacts, as `hema-scorepad-test-<short commit>.apk`, for 14 days; that download needs a GitHub login. A test build's settings show "Test build" and the first seven characters of the commit. Test builds from GitHub and from a development machine are signed with the same debug key, `app/debug.keystore`, so one installs over the other. A pull request makes no test build.
 
-The Android app has two editions, each an app of its own with its own bout and settings, so a device holds both. The main edition, `io.github.iirorantanen.hemascoreboard`, is the one above and under Install, from F-Droid and GitHub Releases. The Play edition, `io.github.iirorantanen.hemascoreboard.play`, is for Google Play, where it is not yet: it is the same app with the same label, icon and version, and it will have no Deluxe ([ADR 0008](docs/adr/0008-play-edition-is-a-separate-app.md)). The code reads the edition from `BuildConfig.PLAY_EDITION`. Both editions are build types in [`app/build.gradle.kts`](app/build.gradle.kts), so the main edition's tasks and files are the ones above. The Play edition's test build, "Test Scorepad Play", with the application ID `io.github.iirorantanen.hemascoreboard.play.test`, installs next to both editions and the main edition's test build, signed with the same debug key:
+The Android app has two editions, each an app of its own with its own bout and settings, so a device holds both. The main edition, `io.github.iirorantanen.hemascorepad`, is the one above and under Install, from F-Droid and GitHub Releases. The Play edition, `io.github.iirorantanen.hemascorepad.play`, is for Google Play, where it is not yet: it is the same app with the same label, icon and version, and it will have no Deluxe ([ADR 0008](docs/adr/0008-play-edition-is-a-separate-app.md)). The code reads the edition from `BuildConfig.PLAY_EDITION`. Both editions are build types in [`app/build.gradle.kts`](app/build.gradle.kts), so the main edition's tasks and files are the ones above. The Play edition's test build, "Test Scorepad Play", with the application ID `io.github.iirorantanen.hemascorepad.play.test`, installs next to both editions and the main edition's test build, signed with the same debug key:
 
 ```bash
 ./gradlew :app:installPlayDebug
@@ -223,7 +225,7 @@ The Android app has two editions, each an app of its own with its own bout and s
 Build the Play edition's bundle, signed with the upload key, which Google Play takes in place of the release key. It is written to `app/build/outputs/bundle/play/app-play.aab`, and stays unsigned without the four upload key values, which can also be set as the environment variables `ORG_GRADLE_PROJECT_playUploadStoreFile` and so on. The release key's values never sign the bundle, and the upload key's never sign the main edition's APK:
 
 ```bash
-./gradlew :app:bundlePlay -PplayUploadStoreFile=/path/to/play-upload.jks -PplayUploadStorePassword=… -PplayUploadKeyAlias=hema-scoreboard-play-upload-key -PplayUploadKeyPassword=…
+./gradlew :app:bundlePlay -PplayUploadStoreFile=/path/to/play-upload.jks -PplayUploadStorePassword=… -PplayUploadKeyAlias=hema-scorepad-play-upload-key -PplayUploadKeyPassword=…
 ```
 
 The repository owner creates the upload key once with [`scripts/setup-play-upload-key.sh`](scripts/setup-play-upload-key.sh). It checks `gh` before it generates anything, refuses to overwrite an existing `play-upload.jks`, which git ignores, asks for the password without echoing it, and stores the keystore, its password and its alias as the repository secrets `PLAY_UPLOAD_KEYSTORE_BASE64`, `PLAY_UPLOAD_KEYSTORE_PASSWORD`, `PLAY_UPLOAD_KEY_ALIAS` and `PLAY_UPLOAD_KEY_PASSWORD`. Keep a copy of the keystore and its password: a lost upload key is replaced through Google Play.
@@ -343,7 +345,7 @@ The four workflows depend on repository settings, and Review needs none besides 
 
 The store listing for F-Droid is in [`fastlane/metadata/android/en-US/`](fastlane/metadata/android/en-US/): the name, the short and the full description, the icon and the phone screenshots F-Droid shows for the app. F-Droid reads them from the source of the release it publishes. The descriptions are drawn from the [behaviour reference](docs/behaviour.md), and the screenshots are taken on the emulator ([`docs/agents/emulator.md`](docs/agents/emulator.md)).
 
-[`docs/fdroid/io.github.iirorantanen.hemascoreboard.yml`](docs/fdroid/io.github.iirorantanen.hemascoreboard.yml) is a draft of the build recipe F-Droid keeps for the app in its `fdroiddata` repository. From it F-Droid rebuilds each `v*` tag and publishes the APK of that release from GitHub Releases only when the rebuild matches it, signature aside ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). Its build entry holds placeholders until the recipe is submitted.
+[`docs/fdroid/io.github.iirorantanen.hemascorepad.yml`](docs/fdroid/io.github.iirorantanen.hemascorepad.yml) is a draft of the build recipe F-Droid keeps for the app in its `fdroiddata` repository. From it F-Droid rebuilds each `v*` tag and publishes the APK of that release from GitHub Releases only when the rebuild matches it, signature aside ([ADR 0005](docs/adr/0005-fdroid-publishes-the-release-signed-apk.md)). Its build entry holds placeholders until the recipe is submitted.
 
 The artwork is in [`docs/brand/`](docs/brand/):
 

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.iirorantanen.hemascoreboard.probe"
+    namespace = "io.github.iirorantanen.hemascorepad.probe"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }

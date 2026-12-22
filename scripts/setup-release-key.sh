@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 keystore=release.jks # covered by .gitignore
 # Not a plain word: GitHub masks every secret's value wherever it appears in a workflow log.
-key_alias=hema-scoreboard-release-key
+key_alias=hema-scorepad-release-key
 
 if [ -e "$keystore" ]; then
   echo "$keystore already exists. Refusing to overwrite what may be the only copy of the release key." >&2
@@ -33,7 +33,7 @@ fi
 RELEASE_PASSWORD="$password" keytool -genkeypair \
   -keystore "$keystore" -storepass:env RELEASE_PASSWORD \
   -alias "$key_alias" -keyalg RSA -keysize 4096 -validity 10000 \
-  -dname "CN=HEMA Scoreboard"
+  -dname "CN=HEMA Scorepad"
 
 base64 < "$keystore" | gh secret set RELEASE_KEYSTORE_BASE64
 printf %s "$password" | gh secret set RELEASE_KEYSTORE_PASSWORD

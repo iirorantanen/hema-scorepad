@@ -4,6 +4,8 @@ The app installs on Android 8.0 (API 26) and newer. The PRD in issue #1 leaves t
 
 The application ID is `io.github.iirorantanen.hemascoreboard`: the repository owner's GitHub Pages domain reversed, followed by the app's name. Android treats a build with a different application ID as a different app, and every release since v0.1 carries this one, so the ID stays.
 
+- ADR 0046 supersedes this ID: from release 1.10 the application ID is `io.github.iirorantanen.hemascorepad` (#366).
+
 ## Considered Options
 
 Minimum Android version:

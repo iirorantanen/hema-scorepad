@@ -2,6 +2,8 @@
 
 Google Play signs every app it distributes, with a key it generates or with a copy of the publisher's own key. The Play edition therefore has its own application ID, `io.github.iirorantanen.hemascoreboard.play`, and Play generates and holds its signing key. Each upload is signed with an upload key made for Play, not with the release key. The release key ([ADR 0001](0001-dedicated-release-signing-key.md)) is never copied to Google, and the main edition on F-Droid and GitHub Releases ([ADR 0005](0005-fdroid-publishes-the-release-signed-apk.md)) stays as it is.
 
+- ADR 0046 supersedes this ID: the Play edition's application ID is `io.github.iirorantanen.hemascorepad.play` (#366).
+
 ## Considered Options
 
 - **The same application ID, with a copy of the release key uploaded to Play**: a referee moves between Play, F-Droid and GitHub Releases without an uninstall, but Google holds the release key for good.

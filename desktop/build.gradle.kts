@@ -29,7 +29,7 @@ dependencies {
 // The name (ADR 0004) of the installers, the installed app and its window, and the scoreboard's identity on a computer, the
 // Android app's application ID (ADR 0003).
 val appName = "HEMA Scorepad"
-val identity = "io.github.iirorantanen.hemascoreboard"
+val identity = "io.github.iirorantanen.hemascorepad"
 
 // The release number: the Android app's versionName, the one literal scripts/release.sh raises (ADR 0005).
 val release = checkNotNull(Regex("""versionName = "(.*)"""").find(rootProject.file("app/build.gradle.kts").readText())) {
@@ -107,7 +107,7 @@ sourceSets.main { resources.srcDir(texts) }
 
 compose.desktop {
     application {
-        mainClass = "io.github.iirorantanen.hemascoreboard.desktop.MainKt"
+        mainClass = "io.github.iirorantanen.hemascorepad.desktop.MainKt"
         // The window's title, and the release number the settings show in an installed app (Main.kt, DesktopPlatform.kt).
         jvmArgs += listOf("-Dscoreboard.name=$appName", "-Dscoreboard.release=$release")
 
