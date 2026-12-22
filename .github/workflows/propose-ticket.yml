@@ -27,6 +27,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # The action installs the Claude Code of its own latest release, which can be too old to know the latest Opus.
+      # Before the checkout, so the installer runs in an empty directory.
+      - name: Latest Claude Code
+        run: |
+          set -o pipefail
+          curl -fsSL --retry 3 https://claude.ai/install.sh | bash -s latest
+
       - uses: actions/checkout@v7
         with:
           ref: development
@@ -41,6 +48,7 @@ jobs:
         with:
           # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          path_to_claude_code_executable: /home/runner/.local/bin/claude
           prompt: Propose one ticket with the propose-ticket skill.
           # The run reads the repository and creates one ticket. "--permission-mode default" makes the allow list
           # strict: a call that no rule covers is denied. In auto mode, the action's own default, a safety review can
