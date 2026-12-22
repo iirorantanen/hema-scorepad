@@ -18,13 +18,13 @@ plugins {
 fun releaseInput(name: String): String? = providers.gradleProperty(name).orNull
 
 android {
-    namespace = "io.github.iirorantanen.hemascoreboard"
+    namespace = "io.github.iirorantanen.hemascorepad"
     compileSdk {
         version = release(37) { minorApiLevel = 1 } // Compose 1.13 needs 37.1
     }
 
     defaultConfig {
-        applicationId = "io.github.iirorantanen.hemascoreboard" // the same in every release (ADR 0003)
+        applicationId = "io.github.iirorantanen.hemascorepad" // the same in every release from 1.10 (ADR 0046)
         minSdk = 26 // first level with VibrationEffect, so vibration needs no legacy branch (ADR 0003)
         targetSdk = 36
         // Literals, one per line: F-Droid reads them from this file without running Gradle (ADR 0005). Those of the latest

@@ -5,24 +5,24 @@ cd "$(dirname "$0")/.."
 SDK=$(sed -n 's/^sdk.dir=//p' local.properties)
 [ -n "$SDK" ] || { echo "local.properties has no sdk.dir" >&2; exit 1; }
 ADB=$SDK/platform-tools/adb
-APP=io.github.iirorantanen.hemascoreboard.test # the test build that installDebug installs
-ACTIVITY=$APP/io.github.iirorantanen.hemascoreboard.MainActivity
+APP=io.github.iirorantanen.hemascorepad.test # the test build that installDebug installs
+ACTIVITY=$APP/io.github.iirorantanen.hemascorepad.MainActivity
 # A leading 2 addresses the second device. It has its own virtual device: the emulator runs a virtual device once, unless
 # every instance of it is read-only, and the first device keeps what it stores. A leading 11 addresses the Android 11
 # device, on a system image of its own, for what Android 8 to 11 does differently.
 LEAD=
-AVD=hema-scoreboard
+AVD=hema-scorepad
 PORT=5554
 IMAGE="system-images;android-36;default;x86_64"
-OWN_IMAGE=hema-scoreboard # the virtual device whose first boot in GitHub Actions downloads IMAGE
+OWN_IMAGE=hema-scorepad # the virtual device whose first boot in GitHub Actions downloads IMAGE
 if [ "${1:-}" = 2 ]; then
     LEAD=2
-    AVD=hema-scoreboard-2
+    AVD=hema-scorepad-2
     PORT=5556
     shift
 elif [ "${1:-}" = 11 ]; then
     LEAD=11
-    AVD=hema-scoreboard-11
+    AVD=hema-scorepad-11
     PORT=5558
     IMAGE="system-images;android-30;default;x86_64"
     OWN_IMAGE=$AVD
@@ -94,7 +94,7 @@ ble)
         "$ADB" -s $SERIAL shell cmd bluetooth_manager wait-for-state:STATE_ON >/dev/null
         "$ADB" -s $SERIAL install -r -g probe/build/outputs/apk/debug/probe-debug.apk >/dev/null # -g grants its Bluetooth permissions
     done
-    PROBE=io.github.iirorantanen.hemascoreboard.probe/.Probe
+    PROBE=io.github.iirorantanen.hemascorepad.probe/.Probe
     "$ADB" -s emulator-5556 shell am instrument -w -e role advertise $PROBE >probe/build/advertise.txt &
     sleep 2 # the advertising starts before the scan
     "$ADB" -s emulator-5554 shell am instrument -w -e role scan $PROBE | tee probe/build/scan.txt

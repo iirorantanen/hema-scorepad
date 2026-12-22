@@ -12,5 +12,5 @@
     <!-- Instruments itself: `am instrument` runs it in the probe's own process, with the probe's permissions. -->
     <instrumentation
         android:name=".Probe"
-        android:targetPackage="io.github.iirorantanen.hemascoreboard.probe" />
+        android:targetPackage="io.github.iirorantanen.hemascorepad.probe" />
 </manifest>

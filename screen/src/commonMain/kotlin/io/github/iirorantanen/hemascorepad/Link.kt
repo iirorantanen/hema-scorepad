@@ -1,0 +1,136 @@
+package io.github.iirorantanen.hemascorepad
+
+import io.github.iirorantanen.hemascorepad.bout.BoutState
+import io.github.iirorantanen.hemascorepad.bout.Fencer
+import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
+import io.github.iirorantanen.hemascorepad.bout.JudgeList
+import io.github.iirorantanen.hemascorepad.bout.MAX_JUDGES
+import io.github.iirorantanen.hemascorepad.bout.WaitingJudge
+import io.github.iirorantanen.hemascorepad.bout.readAdvertised
+import io.github.iirorantanen.hemascorepad.bout.readAdvertisedName
+
+/** The line under Judges, and under Spectators, on a [device], the phone or the computer, that cannot host them. */
+fun cannotHost(device: String) = "This $device cannot host judges"
+fun cannotHostSpectators(device: String) = "This $device cannot host spectators"
+
+/** The line in place of what was switched on or opened, where Bluetooth is off. */
+const val BLUETOOTH_OFF = "Bluetooth is off"
+
+/**
+ * A scoreboard with Judges or Spectators on, as a judge's or spectator's device finds it nearby, with which of the two is
+ * on. One of another release shows in both lists, as what it has on cannot be read.
+ */
+class NearbyScoreboard<D>(val device: D, val number: Int, val full: Boolean, val sameRelease: Boolean, val judges: Boolean, val spectators: Boolean)
+
+/**
+ * The scoreboard a scan result of [device] tells of: read from its [serviceData], whatever its name, or where it has none
+ * from its local [name] (ADR 0042). Null when neither tells of one, and the result is skipped.
+ */
+fun <D> nearbyScoreboard(device: D, serviceData: ByteArray?, name: String?): NearbyScoreboard<D>? {
+    val data = (if (serviceData != null) readAdvertised(serviceData) else name?.let(::readAdvertisedName)) ?: return null
+    // The version comes first in every release; the rest is read as this release writes it.
+    val sameRelease = data.version == JUDGE_LINK_VERSION
+    // A scoreboard of another release shows in both lists, as Different release.
+    return NearbyScoreboard(
+        device,
+        number = data.number,
+        full = data.judges >= MAX_JUDGES,
+        sameRelease = sameRelease,
+        judges = !sameRelease || data.judgesOn,
+        spectators = !sameRelease || data.spectatorsOn,
+    )
+}
+
+/**
+ * The scoreboard a judge's device follows: its [number], the identifier this device joins it with, held in memory only
+ * until Leave, its bout once one arrived, the judge's own side arrangement, the line that shows in place of "Judging
+ * scoreboard <number>" while the device does not follow it, the hits the judge entered for the exchange in progress,
+ * whether the judge sent them as the call, the [code] the scoreboard gave while the judge waits for the referee, and
+ * My name as it was on joining, which the settings, closed while joined, cannot change. The [refereeName] came with the
+ * bout, held in memory only, until the link drops. A [spectating] device follows the bout in the referee's side arrangement,
+ * and enters nothing. A [filming] one is a spectator's device under Film a bout (ADR 0038), whose Swap leaves the strip
+ * [flipped] against the referee's side arrangement.
+ */
+data class Judging(
+    val number: Int,
+    val id: String,
+    val myName: String = "",
+    val spectating: Boolean = false,
+    val filming: Boolean = false,
+    val flipped: Boolean = false,
+    val bout: BoutState? = null,
+    val refereeName: String? = null,
+    val sidesSwapped: Boolean? = null,
+    val away: String? = null,
+    val hits: Map<Fencer, Int> = emptyMap(),
+    val sent: Boolean = false,
+    val code: Int? = null,
+) {
+    val disconnected: Boolean get() = away != null
+
+    /** The bout as the judge's display shows it, with the judge's hits, or null before the first arrived. */
+    val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped, hits = hits)
+}
+
+/** The scoreboard's side of the [Link], which [ScoreboardLink] fills in, where each member is described. [D] is a device of the link. */
+interface Hosting<D> {
+    val number: Int?
+    val judgesOn: Boolean
+    val spectatorsOn: Boolean
+    val spectators: Set<D>
+    val judges: JudgeList<D>
+    var onJudges: (Set<Int>) -> Unit
+    var onCall: (Int, String) -> Unit
+    val cannotHost: Boolean
+
+    fun host(bout: BoutState)
+
+    fun hostSpectators(bout: BoutState)
+
+    fun stopHosting()
+
+    fun stopSpectators()
+
+    fun remove(number: Int)
+
+    fun accept(judge: WaitingJudge<D>)
+
+    fun refuse(judge: WaitingJudge<D>)
+
+    fun publish(bout: BoutState)
+}
+
+/**
+ * The link between a referee's scoreboard and the judges' and spectators' devices, as the Screen and the view model use
+ * it. The Android app fills it in over Bluetooth LE, where each member is described, and the desktop app on Linux its
+ * scoreboard's side over BlueZ (ADR 0044).
+ * [D] is a device of the link.
+ */
+interface Link<D> : Hosting<D> {
+    val nearby: Map<String, NearbyScoreboard<D>>
+    val judging: Judging?
+
+    fun scan()
+
+    fun stopScan()
+
+    fun join(scoreboard: NearbyScoreboard<D>, myName: String)
+
+    fun spectate(scoreboard: NearbyScoreboard<D>, filming: Boolean = false)
+
+    fun joinAgain()
+
+    fun swap()
+
+    fun enterHit(fencer: Fencer, hit: Int)
+
+    fun sendCall()
+
+    fun leave()
+
+    fun leaveForeground()
+
+    fun returnToForeground()
+
+    fun end()
+}

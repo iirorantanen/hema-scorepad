@@ -19,5 +19,6 @@ Site address:
 ## Consequences
 
 - The application ID `io.github.iirorantanen.hemascoreboard` ([ADR 0003](0003-minimum-android-version-and-application-id.md)), the Kotlin package, the release key alias and the name in the signing certificate ([ADR 0001](0001-dedicated-release-signing-key.md)) keep the working title. A new application ID or a new key makes the next release a different app.
+  - ADR 0046 supersedes this consequence: from release 1.10 the application ID, the Kotlin package, the key aliases and the certificates' names carry the name HEMA Scorepad (#366).
 - The address breaks when the repository is renamed or transferred, or when the owner's GitHub username changes.
 - Every project site of the owner shares the origin `iirorantanen.github.io`. The browser version shares that origin's local storage with them, so its storage keys carry a prefix of their own.

@@ -16,13 +16,13 @@ If either file is missing, **ask the maintainer before downloading**: the two pa
 SDK=$(sed -n 's/^sdk.dir=//p' local.properties); yes | $SDK/cmdline-tools/latest/bin/sdkmanager emulator "system-images;android-36;default;x86_64"
 ```
 
-If `$SDK/emulator/emulator -list-avds` does not print `hema-scoreboard`, create the virtual device:
+If `$SDK/emulator/emulator -list-avds` does not print `hema-scorepad`, create the virtual device:
 
 ```bash
-SDK=$(sed -n 's/^sdk.dir=//p' local.properties); echo no | $SDK/cmdline-tools/latest/bin/avdmanager create avd --name hema-scoreboard --package "system-images;android-36;default;x86_64" --device pixel_8
+SDK=$(sed -n 's/^sdk.dir=//p' local.properties); echo no | $SDK/cmdline-tools/latest/bin/avdmanager create avd --name hema-scorepad --package "system-images;android-36;default;x86_64" --device pixel_8
 ```
 
-Done when `$SDK/emulator/emulator -list-avds` prints `hema-scoreboard`.
+Done when `$SDK/emulator/emulator -list-avds` prints `hema-scorepad`. The virtual devices of the names before ADR 0046 are no longer used and can be deleted.
 
 In GitHub Actions, begin at step 3: on the first boot of a run, `scripts/emulator.sh boot` does steps 1 and 2 itself, which adds about 35 seconds. Its virtual device is a `pixel_7` where the runner's tools have no `pixel_8`. The display is the same size, 1080 by 2400 at 420 dpi, and bounds are read from step 5 on every machine, never carried over from another.
 
@@ -58,7 +58,7 @@ scripts/emulator.sh install
 
 Done when it prints `Installed on 1 device.` and `Status: ok`.
 
-The app installed is the test build, `io.github.iirorantanen.hemascoreboard.test`, named "Test Scorepad". The scoreboard keeps the bout and the settings between app launches, and they survive an emulator restart. A check that starts from 0–0 and the default settings begins with:
+The app installed is the test build, `io.github.iirorantanen.hemascorepad.test`, named "Test Scorepad". The scoreboard keeps the bout and the settings between app launches, and they survive an emulator restart. A check that starts from 0–0 and the default settings begins with:
 
 ```bash
 scripts/emulator.sh fresh
@@ -135,7 +135,7 @@ With the slider hidden, the first press only shows it and the second changes the
 A vibration is recorded when it ends, and signals given close together play one after another. The read comes after the last signal has finished: one second after a single point. `Signal.kt` in the bout module holds the lengths of the longer signals and the pause between two signals.
 
 ```bash
-scripts/emulator.sh adb shell dumpsys vibrator_manager | grep io.github.iirorantanen.hemascoreboard.test | sort | tail -1
+scripts/emulator.sh adb shell dumpsys vibrator_manager | grep io.github.iirorantanen.hemascorepad.test | sort | tail -1
 ```
 
 The dump groups vibrations by usage, and `sort` puts them back in time order. In the line:
@@ -198,7 +198,7 @@ scripts/emulator.sh 2 adb shell input tap <x> <y>
 scripts/emulator.sh 2 stop
 ```
 
-The second device is `emulator-5556`, the first `emulator-5554`. With both running, `scripts/emulator.sh adb devices` lists both, and `install` without the `2` still prints `Installed on 1 device.`. Stopping one leaves the other running. The second device has a virtual device of its own, `hema-scoreboard-2`, as the emulator runs one virtual device once: its first boot creates it from the system image of step 1, with no download. Bounds read on one device hold on the other, as the displays are the same size.
+The second device is `emulator-5556`, the first `emulator-5554`. With both running, `scripts/emulator.sh adb devices` lists both, and `install` without the `2` still prints `Installed on 1 device.`. Stopping one leaves the other running. The second device has a virtual device of its own, `hema-scorepad-2`, as the emulator runs one virtual device once: its first boot creates it from the system image of step 1, with no download. Bounds read on one device hold on the other, as the displays are the same size.
 
 ### The two over Bluetooth LE
 
@@ -226,7 +226,7 @@ Done when it exits 0, with `scan: connected` and `advertise: connected`. The add
 Four judges need more devices than the runner holds, so the probe stands in for a scoreboard they filled. Once `ble` has installed it, this advertises on the second device for 60 seconds what the app's scoreboard 4444 with four judges advertises:
 
 ```bash
-scripts/emulator.sh 2 adb shell am instrument -w -e role full io.github.iirorantanen.hemascoreboard.probe/.Probe
+scripts/emulator.sh 2 adb shell am instrument -w -e role full io.github.iirorantanen.hemascorepad.probe/.Probe
 ```
 
 Judge a bout on the first device then lists "Scoreboard 4444" with "Full: four judges". The fields are those `JudgeLink.kt` advertises; a change there changes `full` in `Probe.kt` too. `-e role named` advertises the same scoreboard by its local name, "4444541", in place of service data, as the desktop app on macOS and Linux is to (ADR 0042), and Judge a bout lists it the same way. The name is in the form `advertisedName` in the bout module writes, so a change to that form changes `named` in `Probe.kt` too. It sets the second device's Bluetooth name to that, and the name stays until the device is wiped.
@@ -249,7 +249,7 @@ scripts/emulator.sh 11 display
 scripts/emulator.sh 11 stop
 ```
 
-It is `emulator-5558`, with the virtual device `hema-scoreboard-11` on the system image `system-images;android-30;default;x86_64`, the same display as the others. In GitHub Actions its first boot downloads that image and creates the virtual device, as the first device's does with its own. Elsewhere the image is a download like step 1's, after a yes:
+It is `emulator-5558`, with the virtual device `hema-scorepad-11` on the system image `system-images;android-30;default;x86_64`, the same display as the others. In GitHub Actions its first boot downloads that image and creates the virtual device, as the first device's does with its own. Elsewhere the image is a download like step 1's, after a yes:
 
 ```bash
 SDK=$(sed -n 's/^sdk.dir=//p' local.properties); yes | $SDK/cmdline-tools/latest/bin/sdkmanager "system-images;android-30;default;x86_64"

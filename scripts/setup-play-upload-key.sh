@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 keystore=play-upload.jks # covered by .gitignore
 # Not a plain word: GitHub masks every secret's value wherever it appears in a workflow log.
-key_alias=hema-scoreboard-play-upload-key
+key_alias=hema-scorepad-play-upload-key
 
 if [ -e "$keystore" ]; then
   echo "$keystore already exists. Refusing to overwrite what may be the only copy of the upload key." >&2
@@ -33,7 +33,7 @@ fi
 UPLOAD_PASSWORD="$password" keytool -genkeypair \
   -keystore "$keystore" -storepass:env UPLOAD_PASSWORD \
   -alias "$key_alias" -keyalg RSA -keysize 4096 -validity 10000 \
-  -dname "CN=HEMA Scoreboard Play upload"
+  -dname "CN=HEMA Scorepad Play upload"
 
 base64 < "$keystore" | gh secret set PLAY_UPLOAD_KEYSTORE_BASE64
 printf %s "$password" | gh secret set PLAY_UPLOAD_KEYSTORE_PASSWORD

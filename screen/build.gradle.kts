@@ -11,7 +11,7 @@ plugins {
 
 kotlin {
     androidLibrary {
-        namespace = "io.github.iirorantanen.hemascoreboard.screen"
+        namespace = "io.github.iirorantanen.hemascorepad.screen"
         // As the Android app's (app/build.gradle.kts).
         compileSdk {
             version = release(37) { minorApiLevel = 1 }
