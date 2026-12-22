@@ -38,6 +38,13 @@ jobs:
       # another attempt number.
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
     steps:
+      # The action installs the Claude Code of its own latest release, which can be too old to know the latest Opus.
+      # Before the checkout, so the installer runs in an empty directory.
+      - name: Latest Claude Code
+        run: |
+          set -o pipefail
+          curl -fsSL --retry 3 https://claude.ai/install.sh | bash -s latest
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }} # the commits of the pull request, not their merge into development
@@ -50,6 +57,7 @@ jobs:
         with:
           # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          path_to_claude_code_executable: /home/runner/.local/bin/claude
           prompt: "Review pull request ${{ github.event.pull_request.number }} with the review-pull-request skill. The address of this run: ${{ env.RUN_URL }}"
           # The action refuses a run that a bot started, and the Claude GitHub App opens the pull request of a Work
           # ticket run.

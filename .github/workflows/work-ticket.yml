@@ -76,6 +76,13 @@ jobs:
     # still waits for a check then can no longer merge, and a step below fails it.
     timeout-minutes: 120
     steps:
+      # The action installs the Claude Code of its own latest release, which can be too old to know the latest Opus.
+      # Before the checkout, so the installer runs in an empty directory.
+      - name: Latest Claude Code
+        run: |
+          set -o pipefail
+          curl -fsSL --retry 3 https://claude.ai/install.sh | bash -s latest
+
       - uses: actions/checkout@v7
         with:
           ref: development # the skill, the code and the base of the factory/ branch
@@ -126,6 +133,7 @@ jobs:
         with:
           # The maintainer's Claude subscription. No other secret is named in this workflow, so the run can read none.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          path_to_claude_code_executable: /home/runner/.local/bin/claude
           prompt: ${{ inputs.ticket && format('Work ticket {0} with the work-ticket skill.', inputs.ticket) || 'Take the next ticket with the work-ticket skill.' }}
           # mattpocock-skills: tdd, code-review and pr, which the skill calls. ponytail: its hook starts every session and
           # subagent with the rule of the smallest complete change.
