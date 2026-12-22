@@ -137,7 +137,7 @@ compose.desktop {
                 iconFile.set(project.file("icon.ico"))
                 // An .msi takes three numbers, and the release number has two or three.
                 msiPackageVersion = (release.split(".") + listOf("0", "0")).take(3).joinToString(".")
-                // The same in every release, as the application ID is on Android (ADR 0003): an install of a later release replaces this one.
+                // The same in every release, also across the new identity of 1.10 (ADR 0046): an install of a later release replaces this one.
                 upgradeUuid = "6c021171-7db0-41ba-ae28-cd5da117e7b1"
                 menu = true
             }
