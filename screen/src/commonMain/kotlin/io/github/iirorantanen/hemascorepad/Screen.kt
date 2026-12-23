@@ -274,6 +274,7 @@ import io.github.iirorantanen.hemascorepad.bout.Way
 import io.github.iirorantanen.hemascorepad.bout.WithdrawEntry
 import io.github.iirorantanen.hemascorepad.bout.YOUR_ROLE
 import io.github.iirorantanen.hemascorepad.bout.addHit
+import io.github.iirorantanen.hemascorepad.bout.addProblem
 import io.github.iirorantanen.hemascorepad.bout.addSharedPoolName
 import io.github.iirorantanen.hemascorepad.bout.asking
 import io.github.iirorantanen.hemascorepad.bout.canAdd
@@ -340,7 +341,6 @@ import io.github.iirorantanen.hemascorepad.bout.removeHitName
 import io.github.iirorantanen.hemascorepad.bout.renameProblem
 import io.github.iirorantanen.hemascorepad.bout.reportFileName
 import io.github.iirorantanen.hemascorepad.bout.reportText
-import io.github.iirorantanen.hemascorepad.bout.roleProblem
 import io.github.iirorantanen.hemascorepad.bout.rolesFor
 import io.github.iirorantanen.hemascorepad.bout.rowName
 import io.github.iirorantanen.hemascorepad.bout.scoreText
@@ -1349,13 +1349,11 @@ private fun PoolDialog(
     // The table order editor opens in place of the pool, with no pool open.
     var tableOrderEditing by rememberSaveable(stateSaver = tableOrderEditingSaver) { mutableStateOf<TableOrderEditing?>(null) }
     if (addingShared && (pools.isEmpty() || tournament != null && elimination == null)) {
-        // A pool handed back takes no role: the tournament has its own.
-        val waitsForRole = if (tournament == null) roleProblem(role, tournament = false) else null
         AddShared(
             ADD_SHARED_POOL,
             read = { control.onReadShared(it).let { reading -> reading.line to reading.canAdd } },
             volumeButtonsScore,
-            waitsFor = waitsForRole,
+            waitsFor = { addProblem(control.onReadShared(it), role) },
             choice = { if (tournament == null) RoleChoice(tournament = false, role, onRole) },
             onAdd = {
                 asking = null
@@ -2238,13 +2236,14 @@ private fun AddShared(
     words: AddSharedText,
     read: (String) -> Pair<String, Boolean>,
     volumeButtonsScore: Boolean,
-    waitsFor: String? = null,
+    waitsFor: (String) -> String? = { null },
     choice: @Composable () -> Unit = {},
     onAdd: (String) -> Unit,
     onClose: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     val (line, adds) = read(text)
+    val problem = waitsFor(text)
     ScoreboardDialog(volumeButtonsScore, onClose) {
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = words.title, style = dialogTitle)
@@ -2268,10 +2267,10 @@ private fun AddShared(
                 style = dialogNote,
             )
             choice()
-            if (adds && waitsFor != null) BasicText(text = waitsFor, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+            if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Control("Cancel", words.cancel, onClick = onClose)
-                Control("Add", words.add, enabled = adds && waitsFor == null) {
+                Control("Add", words.add, enabled = adds && problem == null) {
                     onAdd(text)
                     onClose()
                 }

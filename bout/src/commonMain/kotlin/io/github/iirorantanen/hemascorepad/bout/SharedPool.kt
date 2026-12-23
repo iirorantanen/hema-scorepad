@@ -67,6 +67,9 @@ sealed interface SharedPoolReading {
 /** Whether Add takes the pool read: one to add, or one of the open tournament handed back. */
 val SharedPoolReading.canAdd: Boolean get() = this is SharedPoolReading.Adds || this is SharedPoolReading.HandedBack
 
+/** Why Add waits with the [role] chosen though the [reading] [canAdd], or null when it does not. A pool handed back takes no role: the tournament has its own. */
+fun addProblem(reading: SharedPoolReading, role: Role?): String? = if (reading is SharedPoolReading.Adds) roleProblem(role, tournament = false) else null
+
 /** Reads [text], the whole shared pool text or its pool line alone. */
 fun readSharedPool(text: String): SharedPoolReading {
     val line = text.lines().map { it.trim() }.lastOrNull { it.startsWith(SHARED_POOL_MARK) } ?: return SharedPoolReading.NotASharedPool

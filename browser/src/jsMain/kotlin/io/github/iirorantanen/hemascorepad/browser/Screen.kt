@@ -175,6 +175,7 @@ import io.github.iirorantanen.hemascorepad.bout.Way
 import io.github.iirorantanen.hemascorepad.bout.YOUR_ROLE
 import io.github.iirorantanen.hemascorepad.bout.actionFor
 import io.github.iirorantanen.hemascorepad.bout.addHit
+import io.github.iirorantanen.hemascorepad.bout.addProblem
 import io.github.iirorantanen.hemascorepad.bout.addSharedPoolName
 import io.github.iirorantanen.hemascorepad.bout.canAdd
 import io.github.iirorantanen.hemascorepad.bout.countTexts
@@ -240,7 +241,6 @@ import io.github.iirorantanen.hemascorepad.bout.removeHitName
 import io.github.iirorantanen.hemascorepad.bout.renameProblem
 import io.github.iirorantanen.hemascorepad.bout.reportFileName
 import io.github.iirorantanen.hemascorepad.bout.reportText
-import io.github.iirorantanen.hemascorepad.bout.roleProblem
 import io.github.iirorantanen.hemascorepad.bout.rolesFor
 import io.github.iirorantanen.hemascorepad.bout.rowName
 import io.github.iirorantanen.hemascorepad.bout.scoreText
@@ -2009,10 +2009,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     fun drawReading() {
         val reading = scoreboard.sharedPoolReading(sharedField.value)
         element("shared-pool-line").textContent = if (sharedField.value.isBlank()) ADD_SHARED_POOL.prompt else reading.line
-        // A pool handed back takes no role: the tournament has its own.
-        val takesRole = scoreboard.tournament == null
-        val waitsFor = if (takesRole && reading.canAdd) roleProblem(role, tournament = false) else null
-        element("shared-pool-role").hidden = !takesRole
+        val waitsFor = addProblem(reading, role)
+        element("shared-pool-role").hidden = scoreboard.tournament != null
         element("shared-pool-role-problem").apply {
             hidden = waitsFor == null
             textContent = waitsFor.orEmpty()
