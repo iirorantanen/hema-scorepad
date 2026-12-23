@@ -8,6 +8,7 @@ import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_TEXT
 import io.github.iirorantanen.hemascorepad.bout.JudgeList
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
+import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
 import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
 import io.github.iirorantanen.hemascorepad.bout.MAX_JUDGES
@@ -142,6 +143,9 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
     private var text = ByteArray(0)
     private var textForJudges = ByteArray(0)
 
+    /** The "On deck" line, or empty for none, which a spectator's device alone reads, on [LINK_ON_DECK] (ADR 0049). */
+    private var onDeck = ""
+
     private fun write(bout: BoutState) {
         text = bout.judgeText().encodeToByteArray()
         textForJudges = bout.judgeText(bout.nextSettings.myName).encodeToByteArray()
@@ -152,6 +156,9 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
 
     /** The bout as each judge's device last got it. */
     private val sent = mutableMapOf<D, ByteArray>()
+
+    /** The "On deck" line each spectator's device was last told to read, empty for none. One that joins is told in any case: it can still show an old line. */
+    private val sentOnDeck = mutableMapOf<D, String>()
 
     /** The judges' devices with a notification on its way. */
     private val notifying = mutableSetOf<D>()
@@ -275,8 +282,10 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         place(judges.refuse(judge.code))
     }
 
-    /** Sends the referee's [bout] to the judges and spectators when what they see of it changed. */
-    override fun publish(bout: BoutState) {
+    /** Sends the referee's [bout] to the judges and spectators when what they see of it changed, and has the spectators read the [onDeck] line, null for none, when that did. */
+    override fun publish(bout: BoutState, onDeck: String?) {
+        // Kept also with Spectators off, for when it is switched on.
+        this.onDeck = onDeck.orEmpty()
         if (number == null) return
         // Choosing another ruleset ends every request to join: the judge's device shows "Disconnected".
         val ruleset = bout.nextSettings.inEffect.ruleset
@@ -303,25 +312,33 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
 
     /**
      * Where a notification cannot go to one device alone: [READ_TEXT] to every device subscribed, once what any judge,
-     * spectator or device let go would be sent has changed. Each then reads its own value (ADR 0044).
+     * spectator or device let go would be sent, or the "On deck" line a spectator reads, has changed. Each then reads its own
+     * value (ADR 0044).
      */
     private fun sendRead() {
         val values = (connected + spectators + judges.waiting.map { it.device } + lettingGo.keys).associateWith { checkNotNull(valueFor(it)) }
-        if (values.all { (device, value) -> sent[device].contentEquals(value) }) return
+        if (values.all { (device, value) -> sent[device].contentEquals(value) } && spectators.all { sentOnDeck[it] == onDeck }) return
         sent.clear()
         sent += values
+        sentOnDeck += spectators.associateWith { onDeck }
         peripheral.notifyAll(READ_TEXT.encodeToByteArray())
     }
 
     // One notification at a time to each judge or spectator: the next goes once the last is sent, with the bout as it is then.
-    // A device let go is told once.
+    // A spectator's device is told to read the "On deck" line, by READ_TEXT, once the bout is sent. A device let go is told once.
     private fun sendBout(device: D) {
         if (!peripheral.notifiesOneDevice) return sendRead()
         if (device in lettingGo) return
         val text = valueFor(device) ?: return
-        if (device in notifying || sent[device].contentEquals(text)) return
-        if (!peripheral.notify(device, text)) return
-        sent[device] = text
+        if (device in notifying) return
+        if (!sent[device].contentEquals(text)) {
+            if (!peripheral.notify(device, text)) return
+            sent[device] = text
+        } else {
+            if (device !in spectators || sentOnDeck[device] == onDeck) return
+            if (!peripheral.notify(device, READ_TEXT.encodeToByteArray())) return
+            sentOnDeck[device] = onDeck
+        }
         notifying += device
     }
 
@@ -349,11 +366,12 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
 
     /**
      * What a read of [characteristic] by [device] answers. What the scoreboard advertises reads the same for every device.
-     * The bout characteristic reads what [device] is notified on it, and nothing for a device it notifies nothing (ADR 0043).
+     * The "On deck" line reads for a spectator alone. The bout characteristic reads what [device] is notified on it, and nothing for a device it notifies nothing (ADR 0043).
      * A device let go with a reason, where a notification cannot go to one device alone, has its link dropped once it read it.
      */
     fun read(device: D, characteristic: String): ByteArray {
         if (characteristic == LINK_ROLES) return advertised
+        if (characteristic == LINK_ON_DECK) return if (device in spectators) onDeck.encodeToByteArray() else ByteArray(0)
         val value = valueFor(device) ?: return ByteArray(0)
         if (!peripheral.notifiesOneDevice && device in lettingGo) peripheral.later(READ_SENT_MILLIS) { if (device in lettingGo) peripheral.drop(device) }
         return value
@@ -387,6 +405,7 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
             if (spectatorsOn) {
                 spectators += device
                 sent -= device
+                sentOnDeck -= device
                 notifying -= device
                 sendBout(device)
             } else {
@@ -413,10 +432,13 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         sendBout(device)
     }
 
-    /** Takes the notification to [device] as sent, or as failed where not [delivered]: a bout that did not arrive goes again. */
+    /** Takes the notification to [device] as sent, or as failed where not [delivered]: a bout that did not arrive goes again, and so does being told to read. */
     fun notified(device: D, delivered: Boolean) {
         notifying -= device
-        if (!delivered) sent -= device
+        if (!delivered) {
+            sent -= device
+            sentOnDeck -= device
+        }
         sendBout(device)
     }
 
@@ -426,6 +448,7 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         watching -= device
         lettingGo -= device
         sent -= device
+        sentOnDeck -= device
         notifying -= device
         if (device in spectators) spectators -= device
         val dropped = judges.drop(device)

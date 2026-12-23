@@ -157,7 +157,7 @@ A view of the bout with no controls, for a screen the fencers and the people wat
 _Avoid_: Second display, TV view, external display, mirror, audience view
 
 **Judge link**:
-What a referee's scoreboard and the devices of its judges and spectators send each other over Bluetooth: the scoreboard's number, the bout, the waiting codes and the calls. A release speaks one judge link. A device shows a scoreboard that speaks another as "Different release" and does not join it.
+What a referee's scoreboard and the devices of its judges and spectators send each other over Bluetooth: the scoreboard's number, the bout, the bout on deck for spectators, the waiting codes and the calls. A release speaks one judge link. A device shows a scoreboard that speaks another as "Different release" and does not join it.
 _Avoid_: Protocol, connection, pairing, judge connection
 
 **Video**:
@@ -333,7 +333,7 @@ Recording the score of the pool bout on the scoreboard and opening the first bou
 _Avoid_: Next match, continue
 
 **On deck**:
-The bout that follows the pool or elimination bout on the scoreboard: the one Next bout would open. Shown on the scoreboard below the bout timer.
+The bout that follows the pool or elimination bout on the scoreboard: the one Next bout would open. Shown below the bout timer on the scoreboard and on a spectator's display.
 _Avoid_: Next up, in the hole
 
 **Pool table**:

@@ -603,17 +603,15 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
         if (bout.settings.timerOn) Timer(bout, onAction) else bout.exchangeCountText?.let { ExchangeCount(it, Modifier.padding(8.dp)) }
-        // One line, so a long one is cut rather than taking height from the halves.
-        if (judging == null) {
-            pool.onDeckText?.let {
-                BasicText(
-                    text = it,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                    style = dialogText.copy(textAlign = TextAlign.Center),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        // One line, so a long one is cut rather than taking height from the halves. While following, the referee's line alone.
+        (if (judging == null) pool.onDeckText else judging.onDeck)?.let {
+            BasicText(
+                text = it,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                style = dialogText.copy(textAlign = TextAlign.Center),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (judging == null && judges != null && (judges.judges.places.isNotEmpty() || judges.judges.waiting.isNotEmpty()) && bout.judgesCall) JudgesLine(bout, judges.judges, onAction)
         // A spectator's display shows the line only while it does not follow the scoreboard.

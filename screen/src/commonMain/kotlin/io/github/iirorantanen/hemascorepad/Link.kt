@@ -49,7 +49,8 @@ fun <D> nearbyScoreboard(device: D, serviceData: ByteArray?, name: String?): Nea
  * My name as it was on joining, which the settings, closed while joined, cannot change. The [refereeName] came with the
  * bout, held in memory only, until the link drops. A [spectating] device follows the bout in the referee's side arrangement,
  * and enters nothing. A [filming] one is a spectator's device under Film a bout (ADR 0038), whose Swap leaves the strip
- * [flipped] against the referee's side arrangement.
+ * [flipped] against the referee's side arrangement. A spectating device alone gets [onDeck], the referee's "On deck" line,
+ * or null for none.
  */
 data class Judging(
     val number: Int,
@@ -65,6 +66,7 @@ data class Judging(
     val hits: Map<Fencer, Int> = emptyMap(),
     val sent: Boolean = false,
     val code: Int? = null,
+    val onDeck: String? = null,
 ) {
     val disconnected: Boolean get() = away != null
 
@@ -97,7 +99,7 @@ interface Hosting<D> {
 
     fun refuse(judge: WaitingJudge<D>)
 
-    fun publish(bout: BoutState)
+    fun publish(bout: BoutState, onDeck: String?)
 }
 
 /**

@@ -6,16 +6,23 @@ import kotlin.test.assertEquals
 private val bout = BoutState(Settings()).judgeText()
 
 /** A judge's or spectator's device on the link, as [BoutReads] runs it: the requests it starts and the values it takes. */
-private class Device(webBluetooth: Boolean = false) {
+private class Device(webBluetooth: Boolean = false, spectating: Boolean = false) {
     var reads = 0
+    var onDeckReads = 0
     val calls = mutableListOf<String>()
     val taken = mutableListOf<String>()
+    val onDeck = mutableListOf<String?>()
     val reader = BoutReads(
         webBluetooth,
         startRead = {
             reads++
             true
         },
+        startOnDeckRead = {
+            if (spectating) onDeckReads++
+            spectating
+        },
+        takeOnDeck = { onDeck += it },
         take = { taken += it.decodeToString() },
     )
 
@@ -192,5 +199,70 @@ class BoutReadsTest {
         device.read(waitingText(37))
 
         assertEquals(listOf(bout), device.taken)
+    }
+
+    @Test
+    fun `a spectator's device reads the On deck line after the bout, once subscribed and when told to read`() {
+        val device = Device(spectating = true)
+        device.reader.subscribed()
+        assertEquals(0, device.onDeckReads)
+        device.read(bout)
+        assertEquals(1, device.onDeckReads)
+
+        // Told again during the read of the line: the bout goes first, then the line, each one request at a time.
+        device.notified(READ_TEXT)
+        assertEquals(1, device.reads)
+        device.reader.onDeckRead("On deck: Anna – Bertil".encodeToByteArray())
+        assertEquals(2, device.reads)
+        assertEquals(1, device.onDeckReads)
+        device.read(bout)
+        device.reader.onDeckRead(ByteArray(0))
+
+        assertEquals(2, device.onDeckReads)
+        assertEquals(listOf("On deck: Anna – Bertil", null), device.onDeck)
+    }
+
+    @Test
+    fun `a bout notified during the read of the On deck line is taken, and a read of the line that failed leaves the last`() {
+        val device = Device(webBluetooth = true, spectating = true)
+        device.reader.subscribed()
+        device.read(waitingText(37))
+
+        device.notified(bout)
+        device.reader.onDeckRead(null)
+
+        assertEquals(listOf(waitingText(37), bout), device.taken)
+        assertEquals(emptyList(), device.onDeck)
+        device.notified(READ_TEXT)
+        assertEquals(2, device.reads)
+    }
+
+    @Test
+    fun `a device that reads no bout, as one the scoreboard let go, does not read the On deck line, and keeps the last`() {
+        val device = Device(spectating = true)
+        device.reader.subscribed()
+        device.read(bout)
+        device.reader.onDeckRead("On deck: Bronze match".encodeToByteArray())
+
+        device.notified(READ_TEXT)
+        device.read("")
+        device.notified(READ_TEXT)
+        device.reader.read(null)
+
+        assertEquals(1, device.onDeckReads)
+        assertEquals(listOf<String?>("On deck: Bronze match"), device.onDeck)
+    }
+
+    @Test
+    fun `a device whose read of the On deck line does not start, as on a v1_9 scoreboard, follows the bout`() {
+        val device = Device()
+        device.reader.subscribed()
+        device.read(bout)
+
+        device.notified(READ_TEXT)
+        device.read(bout)
+
+        assertEquals(2, device.reads)
+        assertEquals(listOf(bout, bout), device.taken)
     }
 }

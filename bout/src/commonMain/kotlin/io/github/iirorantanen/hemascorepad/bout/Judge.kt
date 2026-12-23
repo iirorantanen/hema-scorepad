@@ -30,6 +30,12 @@ const val LINK_SPECTATOR = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4a"
 /** What the scoreboard tells of itself, as [advertisedBytes] writes it, readable by any device: the same five bytes as the scan response's service data, which a web page cannot read. */
 const val LINK_ROLES = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4b"
 
+/**
+ * The line [onDeckText] writes, readable by a spectator's device: empty with nothing on deck, and for any other device. Read
+ * after subscribing to [LINK_BOUT], and again on [READ_TEXT] (ADR 0049). A v1.9 scoreboard has no such characteristic.
+ */
+const val LINK_ON_DECK = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d4c"
+
 /** The settings' control that finds a scoreboard to follow as a spectator, and its name for a screen reader. */
 const val FOLLOW_A_BOUT = "Follow a bout"
 const val FOLLOW_A_BOUT_NAME = "Find a scoreboard to follow"
@@ -144,7 +150,7 @@ fun waitingCode(text: String): Int? {
 /** What the scoreboard sends a waiting judge's device it lets go because every number is held. */
 const val JUDGES_FULL_TEXT = "$JUDGE_LINK_VERSION full"
 
-/** What the scoreboard notifies a judge's or spectator's device to have it read [LINK_BOUT], which answers with that device's own value (ADR 0043). */
+/** What the scoreboard notifies a judge's or spectator's device to have it read [LINK_BOUT], which answers with that device's own value (ADR 0043), and a spectator's [LINK_ON_DECK] too. */
 const val READ_TEXT = "$JUDGE_LINK_VERSION read"
 
 /**
