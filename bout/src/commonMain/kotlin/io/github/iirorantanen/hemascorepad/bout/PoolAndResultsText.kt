@@ -130,8 +130,26 @@ fun Pool.recordedText(place: Int): String? = scores[place]?.let { score ->
     }
 }
 
+private const val ON_THE_SCOREBOARD = "On the scoreboard: "
+
+// "3–2", Red first.
+private fun BoutState.scorePair() = Fencer.entries.joinToString("–") { scoreText(score(it)) }
+
 /** The line under the bout on the scoreboard in the bout order: "On the scoreboard: 1–0". */
-fun BoutState.onScoreboardText(): String = "On the scoreboard: " + Fencer.entries.joinToString("–") { scoreText(score(it)) }
+fun BoutState.onScoreboardText(): String = ON_THE_SCOREBOARD + scorePair()
+
+/**
+ * The tournament view's line naming the tournament's bout on the scoreboard, with its pool or its elimination round: "On the
+ * scoreboard: Pool B, Anna – Bertil", and once it has begun its score, "On the scoreboard: Semifinals, Anna – Ben, 3–2". Null
+ * on a plain bout or with no tournament open.
+ */
+fun Scoreboard.onScoreboardText(): String? {
+    val open = tournament ?: return null
+    val where = open.elimination?.let { it.onScoreboard?.let(it::heading) }
+        ?: open.pools.indexOfFirst { it.onScoreboard != null }.takeIf { it >= 0 }?.let { "Pool ${'A' + it}" }
+        ?: return null
+    return "$ON_THE_SCOREBOARD$where, ${plainPair(bout.names)}" + if (bout.begun) ", ${bout.scorePair()}" else ""
+}
 
 /** The line the questions that record a pool bout's score add when both fencers reached the warning limit, and not the double limit. */
 private const val WARNING_LIMIT_BOTH_NOTE = "\nLost by both: the warning limit was reached."

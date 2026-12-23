@@ -22,6 +22,7 @@ import io.github.iirorantanen.hemascorepad.bout.TableOrder
 import io.github.iirorantanen.hemascorepad.bout.needsWinnerText
 import io.github.iirorantanen.hemascorepad.bout.nextBoutName
 import io.github.iirorantanen.hemascorepad.bout.onDeckText
+import io.github.iirorantanen.hemascorepad.bout.onScoreboardText
 import io.github.iirorantanen.hemascorepad.bout.recordScoreName
 import io.github.iirorantanen.hemascorepad.bout.text
 import kotlinx.coroutines.channels.Channel
@@ -100,6 +101,10 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
     var onDeckText by mutableStateOf(scoreboard.onDeckText())
         private set
 
+    /** The tournament view's line naming the tournament's bout on the scoreboard, or null with none, as Compose state. */
+    var onScoreboardText by mutableStateOf(scoreboard.onScoreboardText())
+        private set
+
     /** The table orders the referee can choose, as Compose state. */
     var tableOrders by mutableStateOf(scoreboard.tableOrders)
         private set
@@ -124,6 +129,7 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
         nextBoutName = scoreboard.nextBoutName()
         recordScoreName = scoreboard.recordScoreName()
         onDeckText = scoreboard.onDeckText()
+        onScoreboardText = scoreboard.onScoreboardText()
         pools = scoreboard.pools
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore
@@ -345,7 +351,7 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform, spectat
         viewModel.announcement,
         viewModel::handle,
         KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
-        PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem, viewModel.role, viewModel::changeRole),
+        PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel.onScoreboardText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem, viewModel.role, viewModel::changeRole),
         viewModel.judges,
         TimerControl(viewModel.timer, viewModel::startTimer, viewModel::stopTimer),
         platform,

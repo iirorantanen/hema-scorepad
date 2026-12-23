@@ -118,6 +118,8 @@ class WarningLimitInEliminationTest {
         assertEquals("David", elimination.winner(0))
         assertEquals("Anna", elimination.loser(0))
         assertEquals("4–2, Anna disqualified", elimination.recordedText(0))
+        assertEquals("Anna against David, recorded 4–2, Anna disqualified", elimination.boutText(0))
+        assertEquals("Final, not yet decided", elimination.boutText(3))
         // Recording in the elimination asks nothing more.
         assertNull(scoreboard.withdrawalAsked)
     }

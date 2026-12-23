@@ -20,6 +20,7 @@ import io.github.iirorantanen.hemascorepad.bout.CHANGE_ROLE_NAME
 import io.github.iirorantanen.hemascorepad.bout.CLICKER_LINE
 import io.github.iirorantanen.hemascorepad.bout.CLOSE_POOL_NAME
 import io.github.iirorantanen.hemascorepad.bout.CLOSE_RESULTS_NAME
+import io.github.iirorantanen.hemascorepad.bout.CLOSE_TOURNAMENT_VIEW_NAME
 import io.github.iirorantanen.hemascorepad.bout.CONFIRM_THE_EXCHANGE
 import io.github.iirorantanen.hemascorepad.bout.COUNT_UP_NAME
 import io.github.iirorantanen.hemascorepad.bout.COUNT_UP_NOTE
@@ -41,6 +42,7 @@ import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMIT_NAME
 import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.EXPORT_REPORT
+import io.github.iirorantanen.hemascorepad.bout.Elimination
 import io.github.iirorantanen.hemascorepad.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascorepad.bout.FILMING_MARK
 import io.github.iirorantanen.hemascorepad.bout.FILM_A_BOUT
@@ -93,6 +95,7 @@ import io.github.iirorantanen.hemascorepad.bout.NO_RESULTS
 import io.github.iirorantanen.hemascorepad.bout.ONE_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.OPEN_POOL_NAME
 import io.github.iirorantanen.hemascorepad.bout.OPEN_SETTINGS_NAME
+import io.github.iirorantanen.hemascorepad.bout.OPEN_TOURNAMENT_VIEW_NAME
 import io.github.iirorantanen.hemascorepad.bout.PAUSE_TIMER_NAME
 import io.github.iirorantanen.hemascorepad.bout.PAUSE_TIMER_NOTE
 import io.github.iirorantanen.hemascorepad.bout.PLACINGS_HEADING
@@ -101,6 +104,7 @@ import io.github.iirorantanen.hemascorepad.bout.POINT_CAP_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.POINT_LOG_COPIED
 import io.github.iirorantanen.hemascorepad.bout.POOL_TABLE_HEADING
+import io.github.iirorantanen.hemascorepad.bout.Pool
 import io.github.iirorantanen.hemascorepad.bout.PoolRow
 import io.github.iirorantanen.hemascorepad.bout.Question
 import io.github.iirorantanen.hemascorepad.bout.QuestionText
@@ -153,6 +157,7 @@ import io.github.iirorantanen.hemascorepad.bout.THEN_BY_NAME
 import io.github.iirorantanen.hemascorepad.bout.TIMER_DOWN_NAME
 import io.github.iirorantanen.hemascorepad.bout.TIMER_TITLE
 import io.github.iirorantanen.hemascorepad.bout.TIMER_UP_NAME
+import io.github.iirorantanen.hemascorepad.bout.TOURNAMENT_VIEW
 import io.github.iirorantanen.hemascorepad.bout.TableKey
 import io.github.iirorantanen.hemascorepad.bout.TableOrder
 import io.github.iirorantanen.hemascorepad.bout.TableOutcome
@@ -179,6 +184,7 @@ import io.github.iirorantanen.hemascorepad.bout.actionFor
 import io.github.iirorantanen.hemascorepad.bout.addHit
 import io.github.iirorantanen.hemascorepad.bout.addProblem
 import io.github.iirorantanen.hemascorepad.bout.addSharedPoolName
+import io.github.iirorantanen.hemascorepad.bout.boutText
 import io.github.iirorantanen.hemascorepad.bout.canAdd
 import io.github.iirorantanen.hemascorepad.bout.countTexts
 import io.github.iirorantanen.hemascorepad.bout.deductName
@@ -231,12 +237,14 @@ import io.github.iirorantanen.hemascorepad.bout.onDeckText
 import io.github.iirorantanen.hemascorepad.bout.onScoreboardText
 import io.github.iirorantanen.hemascorepad.bout.pairText
 import io.github.iirorantanen.hemascorepad.bout.passedReading
+import io.github.iirorantanen.hemascorepad.bout.picture
 import io.github.iirorantanen.hemascorepad.bout.placingText
 import io.github.iirorantanen.hemascorepad.bout.pointLogTitle
 import io.github.iirorantanen.hemascorepad.bout.points
 import io.github.iirorantanen.hemascorepad.bout.readSharedRuleset
 import io.github.iirorantanen.hemascorepad.bout.reading
 import io.github.iirorantanen.hemascorepad.bout.recordScoreName
+import io.github.iirorantanen.hemascorepad.bout.recordedCountText
 import io.github.iirorantanen.hemascorepad.bout.recordedText
 import io.github.iirorantanen.hemascorepad.bout.removeFencerName
 import io.github.iirorantanen.hemascorepad.bout.removeHitName
@@ -251,6 +259,7 @@ import io.github.iirorantanen.hemascorepad.bout.shareDescription
 import io.github.iirorantanen.hemascorepad.bout.shareText
 import io.github.iirorantanen.hemascorepad.bout.sharedText
 import io.github.iirorantanen.hemascorepad.bout.showsTablePoints
+import io.github.iirorantanen.hemascorepad.bout.showsTournamentView
 import io.github.iirorantanen.hemascorepad.bout.startPoolName
 import io.github.iirorantanen.hemascorepad.bout.startPoolText
 import io.github.iirorantanen.hemascorepad.bout.startProblem
@@ -300,6 +309,8 @@ import org.w3c.files.Blob
 import org.w3c.files.BlobPropertyBag
 import kotlin.js.Date
 import kotlin.js.json
+import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.time.Duration.Companion.milliseconds
 
 /** The browser's ResizeObserver, which Kotlin's DOM declarations lack. */
@@ -558,6 +569,10 @@ private fun fillTexts() {
     text("take-back", TAKE_BACK)
     text("hand-back", HAND_BACK)
     text("add-shared-pool", ADD_SHARED_POOL.title)
+    text("open-tournament-view", TOURNAMENT_VIEW)
+    name("open-tournament-view", OPEN_TOURNAMENT_VIEW_NAME)
+    text("tournament-title", TOURNAMENT_VIEW)
+    name("close-tournament-view", CLOSE_TOURNAMENT_VIEW_NAME)
     text("export-report", EXPORT_REPORT)
     name("close-pool", CLOSE_POOL_NAME)
     text("edit-names-title", EDIT_NAMES)
@@ -590,7 +605,10 @@ fun showScreen(scoreboard: Scoreboard) {
     var film: Film? = null
     var flipped = false
     // This browser's own bout, never the one it judges or follows.
-    val spectatorWindow = SpectatorWindow({ draw(scoreboard.bout, scoreboard, page = it) }) { drawSetting("spectator-window", false) }
+    val spectatorWindow = SpectatorWindow({
+        draw(scoreboard.bout, scoreboard, page = it)
+        drawTournamentWindow(scoreboard, it)
+    }) { drawSetting("spectator-window", false) }
     // A reload loses only what a bout that has not begun leaves unstored: hits entered and an open dialog. The pool or
     // tournament is stored. A reload while judging or following would drop the link mid-bout, and one with the spectator
     // window open would close it.
@@ -1436,6 +1454,175 @@ private fun Element.appendNameField(idPrefix: String, index: Int, name: String, 
     field.oninput = { onInput(field.value) }
 }
 
+/** The [texts] of the counts of a row of the pool table or the ranking, said once, in the name, when not counted. */
+private fun Element.appendCounts(row: PoolRow, texts: List<String>) =
+    texts.forEach {
+        appendElement("td") {
+            textContent = it
+            if (!row.counted) setAttribute("aria-hidden", "true")
+        }
+    }
+
+/** Fills [table], index.html's pool table or a copy of it, with the pool table of [pool]. */
+private fun drawPoolTable(table: Element, pool: Pool) {
+    val rows = table.querySelector("tbody")!!
+    rows.clear()
+    pool.table.forEach { row ->
+        rows.appendElement("tr") {
+            appendElement("th") {
+                setAttribute("scope", "row")
+                textContent = row.name
+                row.noteText()?.let { note ->
+                    setAttribute("aria-label", row.nameText() + if (row.counted) "" else ", $BOUTS_NOT_COUNTED")
+                    appendElement("span") {
+                        className = "note under-name"
+                        textContent = note
+                    }
+                }
+            }
+            appendCounts(row, texts = pool.countTexts(row))
+        }
+    }
+    table.querySelector(".table-points-head").unsafeCast<HTMLElement>().hidden = !pool.showsTablePoints
+    table.querySelector(".doubles-head").unsafeCast<HTMLElement>().hidden = !pool.countsDoubles
+}
+
+/**
+ * Draws the tournament view in [view], shown already as it is measured: the bout on the scoreboard and the one on deck, then
+ * the [tournament]'s pools' tables, or from Start elimination its rounds and its placings. It has no control.
+ */
+private fun drawTournamentView(view: HTMLElement, scoreboard: Scoreboard, tournament: Tournament) {
+    view.clear()
+    listOfNotNull(scoreboard.onScoreboardText(), scoreboard.onDeckText()).forEach { line -> view.appendElement("p") { textContent = line } }
+    val elimination = tournament.elimination
+    if (elimination == null) {
+        view.appendElement("div") {
+            className = "view-pools"
+            tournament.pools.forEachIndexed { index, pool ->
+                appendElement("section") {
+                    appendElement("h2") { textContent = "Pool ${'A' + index}" }
+                    appendElement("p") { textContent = pool.recordedCountText() }
+                    if (pool.handedOver) appendElement("p") { textContent = HANDED_OVER_NOTE }
+                    val table = ownerDocument!!.importNode(element("pool-table"), true).unsafeCast<Element>()
+                    table.removeAttribute("id")
+                    drawPoolTable(table, pool)
+                    append(table)
+                }
+            }
+        }
+        return
+    }
+    view.appendElement("div") {
+        className = "view-rounds"
+        appendRounds(elimination)
+    }
+    tournament.placings?.let { placings ->
+        view.appendElement("h2") { textContent = PLACINGS_HEADING }
+        val list = view.appendElement("ol") {
+            className = "view-placings"
+            placings.forEachIndexed { index, name -> appendElement("li") { appendRead("Place ${index + 1}, $name", "span").textContent = placingText(index + 1, name) } }
+        }.unsafeCast<HTMLElement>()
+        // As many columns as the width holds of the longest placing, in em as the text size can change after this.
+        val size = window.getComputedStyle(list).fontSize.removeSuffix("px").toDouble()
+        val widest = list.children.asList().maxOf { it.getBoundingClientRect().width }
+        list.style.setProperty("column-width", "${widest / size + 0.1}em")
+    }
+}
+
+/** Appends [text], which a screen reader reads in place of what shows, and returns the element for what shows, a [shown]. */
+private fun Element.appendRead(text: String, shown: String): Element {
+    appendElement("span") {
+        className = "read"
+        textContent = text
+    }
+    return appendElement(shown) { setAttribute("aria-hidden", "true") }
+}
+
+/** The rounds of [elimination] as columns, where its picture has them, with a line from each bout to the one its winner goes on to, and the bout on the scoreboard outlined. */
+private fun Element.appendRounds(elimination: Elimination) {
+    val picture = elimination.picture
+    val at = picture.flatMap { round -> round.bouts.map { it.place to (round.column to it.row) } }.toMap()
+    val columns = picture.maxOf { it.column }
+
+    // The style sheet's grid has a column for the lines between two rounds', so the round at column 1 stands in its third.
+    fun template(round: String) = (0..columns).joinToString(" 1.35em ") { round }
+    appendElement("div") {
+        if (elimination.lostBy.isNotEmpty()) className = "score-below"
+        setAttribute("style", "--rows: ${at.values.maxOf { it.second } + 0.5}; --cut-columns: ${template("minmax(0, auto)")}; grid-template-columns: ${template("max-content")}")
+        picture.forEach { round ->
+            appendElement("section") {
+                appendElement("h2") {
+                    setAttribute("style", "grid-column: ${2 * round.column + 1}; --row: ${round.bouts.first().row}")
+                    appendElement("span") { textContent = round.heading }
+                }
+                appendElement("ol") {
+                    round.bouts.forEach { (place, row) ->
+                        appendElement("li") {
+                            if (place == elimination.onScoreboard) className = "on-scoreboard"
+                            setAttribute("style", "grid-column: ${2 * round.column + 1}; --row: $row")
+                            appendRead(elimination.boutText(place), "div").apply {
+                                appendElement("div") {
+                                    elimination.entrants(place).forEach { (fencer, name) ->
+                                        appendElement("span") {
+                                            if (name != null) className = fencer.id
+                                            textContent = elimination.seededText(name, place)
+                                        }
+                                    }
+                                }
+                                elimination.recordedText(place)?.let { recorded -> appendElement("span") { textContent = recorded } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        at.forEach { (place, from) ->
+            val (column, row) = at[elimination.winnerGoesTo(place)] ?: return@forEach
+            appendElement("div") {
+                className = if (row < from.second) "view-line out up" else "view-line out"
+                setAttribute("style", "grid-column: ${2 * from.first + 2} / ${2 * column + 1}; --row: ${minOf(row, from.second)}; --rise: ${abs(row - from.second)}")
+            }
+            appendElement("div") {
+                className = "view-line in"
+                setAttribute("style", "grid-column: ${2 * column}; --row: $row")
+            }
+        }
+    }
+}
+
+// The text sizes the tournament view is tried at in the spectator window, as the Android app's: the first a 15th of the
+// window's shorter side, each 5% below the one before, and the one from which on a name that does not fit is cut.
+private const val LARGEST_VIEW_TEXT = 1 / 15.0
+private const val VIEW_SIZES = 80
+private const val CUTS_NAMES_FROM = 35
+
+/**
+ * In the spectator window's [page], the tournament view in the bout's place while the bout rules have it show, all of it at
+ * the largest text size that fits.
+ */
+private fun drawTournamentWindow(scoreboard: Scoreboard, page: Document) {
+    val tournament = scoreboard.tournament?.takeIf(scoreboard.bout::showsTournamentView)
+    page.querySelector("main")!!.unsafeCast<HTMLElement>().hidden = tournament != null
+    val view = element("tournament-view", page)
+    view.hidden = tournament == null
+    if (tournament == null) return
+    drawTournamentView(view, scoreboard, tournament)
+    val largest = minOf(view.clientWidth, view.clientHeight) * LARGEST_VIEW_TEXT
+    fun fits(step: Int): Boolean {
+        view.style.fontSize = "${largest * 0.95.pow(step)}px"
+        view.classList.toggle("cut", step >= CUTS_NAMES_FROM)
+        return view.scrollHeight <= view.clientHeight && (step >= CUTS_NAMES_FROM || view.scrollWidth <= view.clientWidth)
+    }
+    // A smaller size never fits worse, so halving the steps finds the largest that fits.
+    var low = 0
+    var high = VIEW_SIZES
+    while (low < high) {
+        val step = (low + high) / 2
+        if (fits(step)) high = step else low = step + 1
+    }
+    fits(high)
+}
+
 /** What the pool's question dialog asks: a [Question] of the pool, or to delete the recorded score [DeleteScore.named] at [DeleteScore.place]. */
 private sealed interface PoolAsked {
     data class Of(val question: Question) : PoolAsked
@@ -1571,14 +1758,6 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
     }
-    // The [texts] of the counts of a row of the pool table or the ranking, said once, in the name, when not counted.
-    fun Element.appendCounts(row: PoolRow, texts: List<String>) =
-        texts.forEach {
-            appendElement("td") {
-                textContent = it
-                if (!row.counted) setAttribute("aria-hidden", "true")
-            }
-        }
     fun ask(words: QuestionText, asking: PoolAsked) {
         element("pool-question-title").textContent = words.title
         element("pool-question-text").apply {
@@ -1658,7 +1837,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                             // A bout that does not open keeps its colours: it is not yet decided, or the next bout is recorded.
                             className = if (opens) "pool-bout" else "pool-bout fixed"
                             if (!opens) setAttribute("disabled", "")
-                            setAttribute("aria-label", (if (opens) "Open the bout " else "") + against + elimination.warningsText(place) + recorded?.let { ", recorded $it" }.orEmpty())
+                            setAttribute("aria-label", (if (opens) "Open the bout " else "") + elimination.boutText(place))
                             appendElement("span") {
                                 Fencer.entries.forEachIndexed { index, fencer ->
                                     if (index > 0) append(" – ")
@@ -1750,6 +1929,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             hidden = open?.letter == null
             setAttribute("aria-label", open?.letter?.let(::handBackName).orEmpty())
         }
+        element("open-tournament-view").hidden = tournament == null
         element("export-report").apply {
             hidden = pools.isEmpty()
             setAttribute("aria-label", exportReportName(tournament != null))
@@ -1867,26 +2047,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
                 }
             }
         }
-        val table = element("pool-table").querySelector("tbody") as HTMLElement
-        table.clear()
-        open.table.forEach { row ->
-            table.appendElement("tr") {
-                appendElement("th") {
-                    setAttribute("scope", "row")
-                    textContent = row.name
-                    row.noteText()?.let { note ->
-                        setAttribute("aria-label", row.nameText() + if (row.counted) "" else ", $BOUTS_NOT_COUNTED")
-                        appendElement("span") {
-                            className = "note under-name"
-                            textContent = note
-                        }
-                    }
-                }
-                appendCounts(row, texts = open.countTexts(row))
-            }
-        }
-        element("table-points-head").hidden = !open.showsTablePoints
-        element("doubles-head").hidden = !open.countsDoubles
+        drawPoolTable(element("pool-table"), open)
         // The pool's table order, fixed until the pool or tournament ends.
         element("pool-table-order-label").textContent = TABLE_ORDER_NAME
         drawTableOrderChoice(element("pool-table-orders"), "pool-table-order", enabled = false) {}
@@ -2007,6 +2168,19 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         element("pool-title").focus()
     }
     element("end-pool").onclick = { ask(Question.End) }
+    // The tournament view of the tournament as stored now. One another tab ended has none, and its control goes with it.
+    val tournamentView = dialog("tournament-dialog")
+    element("open-tournament-view").onclick = {
+        val open = scoreboard.tournament
+        if (open == null) {
+            draw()
+            onChange()
+            element("pool-title").focus()
+        } else {
+            tournamentView.showModal()
+            drawTournamentView(element("tournament-view"), scoreboard, open)
+        }
+    }
     // Downloads the Pool report or the Tournament report, sending nothing anywhere. The pool or tournament is read from the
     // store at the click, so a score another tab recorded is in it; where another tab ended it, or a single pool is
     // no longer the one drawn, nothing downloads and the dialog shows what is stored.

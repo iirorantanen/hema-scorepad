@@ -337,8 +337,9 @@ dialog button:disabled { color: var(--disabled); }
 .switch input:focus-visible, .choice:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
 /* The text, the settings, the results or the names scroll between the title and Close or Save, so those stay in reach. */
 #licences-dialog[open], #licences-dialog > div, #privacy-dialog[open], #privacy-dialog > div, #manual-dialog[open], #manual-dialog > div, #settings-dialog[open], #settings-dialog > div,
-#results-dialog[open], #results-dialog > div, #pool-dialog[open], #pool-dialog > div, #edit-names-dialog[open], #edit-names-dialog > div { display: flex; flex-direction: column; }
-#licences-dialog > div, #privacy-dialog > div, #manual-dialog > div, #settings-dialog > div, #results-dialog > div, #pool-dialog > div, #edit-names-dialog > div { min-height: 0; }
+#results-dialog[open], #results-dialog > div, #pool-dialog[open], #pool-dialog > div, #edit-names-dialog[open], #edit-names-dialog > div,
+#tournament-dialog[open], #tournament-dialog > div { display: flex; flex-direction: column; }
+#licences-dialog > div, #privacy-dialog > div, #manual-dialog > div, #settings-dialog > div, #results-dialog > div, #pool-dialog > div, #edit-names-dialog > div, #tournament-dialog > div { min-height: 0; }
 /* A result: its date, time and ruleset, then a line per fencer, the name wrapping clear of the score, and the doubles. */
 #result-list { margin: 0; padding: 0; list-style: none; }
 #result-list li { padding-top: 12px; }
@@ -375,10 +376,56 @@ dialog button:disabled { color: var(--disabled); }
 /* A fencer in Withdraw a fencer, and a role under Change, the full width. */
 #withdraw-list button, #role-list button { width: calc(100% - 8px); }
 /* Columns as narrow as their widest value, so 8 names keep room beside seven of them on a phone in portrait. A long name wraps. */
-#pool-table, #ranking-table { width: 100%; margin-top: 8px; border-collapse: collapse; }
-#pool-table th, #pool-table td, #ranking-table th, #ranking-table td { padding: 4px 0; font-weight: normal; }
-#pool-table th[scope="row"], #pool-table thead th:first-child, #ranking-table th[scope="row"], #ranking-table thead th:first-child { text-align: start; overflow-wrap: anywhere; }
-#pool-table td, #pool-table thead th + th, #ranking-table td, #ranking-table thead th + th { width: 1px; white-space: nowrap; padding-inline-start: 0.375em; text-align: center; }
+.pool-table, #ranking-table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+.pool-table th, .pool-table td, #ranking-table th, #ranking-table td { padding: 4px 0; font-weight: normal; }
+.pool-table th[scope="row"], .pool-table thead th:first-child, #ranking-table th[scope="row"], #ranking-table thead th:first-child { text-align: start; overflow-wrap: anywhere; }
+.pool-table td, .pool-table thead th + th, #ranking-table td, #ranking-table thead th + th { width: 1px; white-space: nowrap; padding-inline-start: 0.375em; text-align: center; }
+/* The tournament view, as the Android app draws it, every size in em: the spectator window gives it the text size that fits.
+   In the dialog it scrolls, the rounds sideways too. */
+#tournament-dialog { width: fit-content; max-width: calc(100% - 32px); }
+/* It stands in place of the pool, which stays open under it as it was, as the settings do under the pool. */
+dialog:has(~ #tournament-dialog[open]) { visibility: hidden; }
+.tournament-view p { margin: 0; padding-top: 0.45em; }
+.tournament-view h2 { margin: 0; padding-top: 1.35em; color: var(--dim); font-size: 0.78em; }
+.view-pools { display: flex; flex-wrap: wrap; column-gap: 1.35em; }
+.view-pools p { padding-top: 0; }
+.view-rounds { overflow-x: auto; padding-top: 0.65em; touch-action: pan-x pan-y; }
+/* A column per round with one between for the lines, 1.35em wide. Everything stands in one row of the grid, put in its place
+   by its margin: Screen.kt sets --row, the middle of a bout counted in --pitch, the height of a bout and the gap under it. */
+.view-rounds > div { --bout: 3em; --pitch: 3.65em; display: grid; justify-content: start; align-items: start; height: calc(var(--pitch) * var(--rows)); }
+/* Once a bout was lost at a warning limit, the scores, too long beside the names, have a line of their own. */
+.view-rounds > .score-below { --bout: 4.25em; --pitch: 4.9em; }
+.view-rounds section, .view-rounds ol { display: contents; }
+.view-rounds h2, .view-rounds li, .view-line { grid-row: 1; box-sizing: border-box; }
+.view-rounds h2 { display: flex; align-items: end; height: calc(var(--pitch) / 2); margin-top: calc(var(--pitch) * (var(--row) - 0.5) - var(--bout) / 2); padding: 0 0 0.1em; font-size: 1em; white-space: nowrap; }
+.view-rounds h2 span { overflow: hidden; text-overflow: ellipsis; font-size: 0.78em; }
+.view-rounds li { position: relative; list-style: none; height: var(--bout); margin-top: calc(var(--pitch) * var(--row) - var(--bout) / 2); padding: 0.25em 0.45em; background: var(--background); line-height: 1.25em; white-space: nowrap; }
+.view-rounds li.on-scoreboard { box-shadow: inset 0 0 0 2px var(--text); }
+.view-rounds li > div { display: flex; align-items: center; justify-content: space-between; gap: 0.45em; }
+.view-rounds .score-below li > div { display: block; }
+.view-rounds li > div > div { min-width: 0; }
+/* The name is cut, never the score beside it. */
+.view-rounds li > div > span { flex: none; }
+.view-rounds li > div span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.view-line { margin-top: calc(var(--pitch) * var(--row)); border: 0 solid var(--divider); }
+/* From a bout to halfway to the round its winner goes on to, then up or down to the height of the bout there. */
+.view-line.out { height: calc(var(--pitch) * var(--rise) + 2px); margin-inline-end: 0.675em; border-width: 2px 2px 0 0; }
+.view-line.out.up { border-width: 0 2px 2px 0; }
+/* The rest of the way into that bout. */
+.view-line.in { justify-self: end; width: calc(0.675em + 2px); border-top-width: 2px; }
+.view-placings { margin: 0; padding: 0; list-style: none; column-gap: 1.35em; }
+.view-placings li { position: relative; width: max-content; max-width: 100%; padding-top: 0.45em; break-inside: avoid; overflow-wrap: anywhere; }
+/* What a screen reader reads in place of what shows. */
+.read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* The spectator window: all of it in sight in the middle, with no scrolling. */
+.spectating { position: fixed; inset: 0; border: 16px solid var(--surface); overflow: hidden; background: var(--surface); container-type: inline-size; display: grid; justify-content: safe center; align-content: safe center; }
+.spectating .view-rounds { overflow: visible; }
+.spectating .view-placings { width: 100cqw; }
+.spectating th[scope="row"], .spectating .view-placings li { white-space: nowrap; }
+/* At a small size already, a name that does not fit is cut. */
+.cut .view-rounds > div { grid-template-columns: var(--cut-columns) !important; }
+.cut th[scope="row"] { max-width: calc(100cqw - 13em); overflow: hidden; text-overflow: ellipsis; }
+.cut .view-placings li { overflow: hidden; text-overflow: ellipsis; }
 /* Next bout's question puts the next bout's names on a line of their own. */
 #pool-question-text { white-space: pre-line; }
 .scroll { min-height: 0; overflow-y: auto; }
