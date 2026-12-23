@@ -352,6 +352,10 @@ _Avoid_: Prompt, alert, dialog as a name for a question
 Two to four pools run together, followed by an elimination: the fencers are dealt into the pools at the start and ranked across them in the ranking, and the top of the ranking go on to the elimination. Its pools share one table order, fixed at its start.
 _Avoid_: Competition, event
 
+**Pool report**:
+The text file the referee exports of an open single pool, or of an added shared pool: its pool table from the bouts recorded so far.
+_Avoid_: Results, export file
+
 **Tournament report**:
 The text file the referee exports of an open tournament: its placings once they show, then its ranking from the bouts recorded so far.
 _Avoid_: Results, export file

@@ -208,6 +208,10 @@ private fun TableOrder.pointsSaid(row: PoolRow): String = if (shown && row.count
 /** Whether the pool table shows the column TP, table points, before W: under a custom table order. */
 val Pool.showsTablePoints: Boolean get() = tableOrder.shown
 
+/** The column names of the pool table, each above its count in [countTexts]. */
+val Pool.tableHeads: List<String>
+    get() = listOfNotNull("TP".takeIf { showsTablePoints }, "W", "T", "L", "+", "−", "±", "D".takeIf { countsDoubles })
+
 /**
  * The counts of [row] of the pool table as [countTexts] gives them, with its table points first where [showsTablePoints]
  * and its doubles last, the column D, where the pool [Pool.countsDoubles], "–" there too while its bouts do not count.
@@ -233,7 +237,7 @@ fun Tournament.tablePointsSaid(row: PoolRow): String = tableOrder.pointsSaid(row
 /** The name of a row of the pool table, as a screen reader says it: "Anna", "Anna, withdrawn", "Anna, withdrawn, 2 warnings". */
 fun PoolRow.nameText(): String = listOfNotNull(name, noteText()?.lowercase()).joinToString(", ")
 
-/** What a screen reader and the Tournament report say in place of the counts of a row whose bouts do not count. */
+/** What a screen reader, the Pool report and the Tournament report say in place of the counts of a row whose bouts do not count. */
 const val BOUTS_NOT_COUNTED = "bouts not counted"
 
 /** The note under the name in a row of the ranking: "Pool A", or "Pool B, withdrawn" for a withdrawn fencer. */

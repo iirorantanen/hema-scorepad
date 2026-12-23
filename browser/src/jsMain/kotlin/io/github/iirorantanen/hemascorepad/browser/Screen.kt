@@ -40,7 +40,6 @@ import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMIT_NAME
 import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.EXPORT_REPORT
-import io.github.iirorantanen.hemascorepad.bout.EXPORT_REPORT_NAME
 import io.github.iirorantanen.hemascorepad.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascorepad.bout.FILMING_MARK
 import io.github.iirorantanen.hemascorepad.bout.FILM_A_BOUT
@@ -196,6 +195,7 @@ import io.github.iirorantanen.hemascorepad.bout.entryText
 import io.github.iirorantanen.hemascorepad.bout.exchangeCountText
 import io.github.iirorantanen.hemascorepad.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascorepad.bout.exchangeLimitText
+import io.github.iirorantanen.hemascorepad.bout.exportReportName
 import io.github.iirorantanen.hemascorepad.bout.fencerFor
 import io.github.iirorantanen.hemascorepad.bout.fencerNameFieldName
 import io.github.iirorantanen.hemascorepad.bout.formatText
@@ -542,7 +542,6 @@ private fun fillTexts() {
     text("hand-back", HAND_BACK)
     text("add-shared-pool", ADD_SHARED_POOL.title)
     text("export-report", EXPORT_REPORT)
-    name("export-report", EXPORT_REPORT_NAME)
     name("close-pool", CLOSE_POOL_NAME)
     text("edit-names-title", EDIT_NAMES)
     name("keep-names", KEEP_NAMES)
@@ -1663,12 +1662,15 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             hidden = !handedOver || elimination != null
             setAttribute("aria-label", takeBackName(letter))
         }
-        // A shared pool added here is handed back beside End pool.
+        // A shared pool added here is handed back, before Export report.
         element("hand-back").apply {
             hidden = open?.letter == null
             setAttribute("aria-label", open?.letter?.let(::handBackName).orEmpty())
         }
-        element("export-report").hidden = tournament == null
+        element("export-report").apply {
+            hidden = pools.isEmpty()
+            setAttribute("aria-label", exportReportName(tournament != null))
+        }
         element("end-pool").apply {
             hidden = pools.isEmpty()
             textContent = endPoolText(tournament != null)
@@ -1895,16 +1897,18 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         element("pool-title").focus()
     }
     element("end-pool").onclick = { ask(Question.End) }
-    // Downloads the Tournament report, sending nothing anywhere. The tournament is read from the store at the click, so a
-    // score another tab recorded is in it; with the tournament ended in another tab, the pool is drawn again without it.
+    // Downloads the Pool report or the Tournament report, sending nothing anywhere. The pool or tournament is read from the
+    // store at the click, so a score another tab recorded is in it; where another tab ended it, nothing downloads and the
+    // dialog is drawn again with no pool open.
     element("export-report").onclick = {
-        val open = scoreboard.tournament
-        if (open == null) {
+        val now = Date()
+        val date = "${now.getFullYear()}-${"${now.getMonth() + 1}".padStart(2, '0')}-${"${now.getDate()}".padStart(2, '0')}"
+        val tournament = scoreboard.tournament
+        val report = tournament?.reportText(date) ?: scoreboard.pool?.reportText(date)
+        if (report == null) {
             draw()
         } else {
-            val now = Date()
-            val date = "${now.getFullYear()}-${"${now.getMonth() + 1}".padStart(2, '0')}-${"${now.getDate()}".padStart(2, '0')}"
-            download(Blob(arrayOf(open.reportText(date)), BlobPropertyBag("text/plain")), reportFileName(date))
+            download(Blob(arrayOf(report), BlobPropertyBag("text/plain")), reportFileName(date, tournament != null))
         }
     }
     // Hand over and Hand back go to the browser's share sheet or, where it has none, are copied, as Share does for a
