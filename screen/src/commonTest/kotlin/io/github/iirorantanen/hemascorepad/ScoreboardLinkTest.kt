@@ -516,6 +516,24 @@ class ScoreboardLinkReadTest {
     }
 
     @Test
+    fun `a spectator let go between its reads of the bout and of the On deck line reads the last line, until its link drops`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+        spectate("spectator")
+        link.publish(bout, "On deck: Anna – Bertil")
+        val readOnDeck = { link.read("spectator", LINK_ON_DECK).decodeToString() }
+
+        link.stopSpectators()
+        link.publish(bout, "On deck: Cecilia – David")
+
+        assertEquals("On deck: Anna – Bertil", readOnDeck())
+
+        link.dropped("spectator")
+
+        assertEquals("", readOnDeck())
+    }
+
+    @Test
     fun `with no spectator, a change of the On deck line tells no device`() {
         link.host(bout)
         accept("judge")

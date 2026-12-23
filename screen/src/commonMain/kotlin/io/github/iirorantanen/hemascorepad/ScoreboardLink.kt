@@ -366,12 +366,13 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
 
     /**
      * What a read of [characteristic] by [device] answers. What the scoreboard advertises reads the same for every device.
-     * The "On deck" line reads for a spectator alone. The bout characteristic reads what [device] is notified on it, and nothing for a device it notifies nothing (ADR 0043).
+     * The "On deck" line reads for a spectator alone, and for one let go as it was last told to read it, until its link drops:
+     * an empty line would take the last one off its display (ADR 0049). The bout characteristic reads what [device] is notified on it, and nothing for a device it notifies nothing (ADR 0043).
      * A device let go with a reason, where a notification cannot go to one device alone, has its link dropped once it read it.
      */
     fun read(device: D, characteristic: String): ByteArray {
         if (characteristic == LINK_ROLES) return advertised
-        if (characteristic == LINK_ON_DECK) return if (device in spectators) onDeck.encodeToByteArray() else ByteArray(0)
+        if (characteristic == LINK_ON_DECK) return (if (device in spectators) onDeck else sentOnDeck[device].orEmpty()).encodeToByteArray()
         val value = valueFor(device) ?: return ByteArray(0)
         if (!peripheral.notifiesOneDevice && device in lettingGo) peripheral.later(READ_SENT_MILLIS) { if (device in lettingGo) peripheral.drop(device) }
         return value
