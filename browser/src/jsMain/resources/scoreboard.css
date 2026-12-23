@@ -360,8 +360,15 @@ dialog button:disabled { color: var(--disabled); }
 .under-name { display: block; }
 /* Edit names, Withdraw a fencer, End pool and Close wrap on a narrow phone, Close at the end. */
 #pool-dialog form { flex-wrap: wrap; }
-/* A fencer in Withdraw a fencer, the full width. */
-#withdraw-list button { width: calc(100% - 8px); }
+/* Beside a role that wraps, Change keeps its width. */
+#change-role { flex: none; }
+/* On a phone on its side the title, the role, the choice of pools and the controls leave the bouts no height: all of the pool scrolls. */
+@media (height < 480px) {
+  #pool-dialog > div { overflow-y: auto; }
+  #pool-dialog .scroll { flex: none; }
+}
+/* A fencer in Withdraw a fencer, and a role under Change, the full width. */
+#withdraw-list button, #role-list button { width: calc(100% - 8px); }
 /* Columns as narrow as their widest value, so 8 names keep room beside seven of them on a phone in portrait. A long name wraps. */
 #pool-table, #ranking-table { width: 100%; margin-top: 8px; border-collapse: collapse; }
 #pool-table th, #pool-table td, #ranking-table th, #ranking-table td { padding: 4px 0; font-weight: normal; }

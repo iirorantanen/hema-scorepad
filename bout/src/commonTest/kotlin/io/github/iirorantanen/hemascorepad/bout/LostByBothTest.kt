@@ -157,7 +157,7 @@ class LostByBothTest {
         val scoreboard = pool(store = store)
         scoreboard.award(2, 1)
         scoreboard.recordScore()
-        val stored = store.pool!!
+        val stored = store.pool!!.removeSuffix("\nrole referee")
         assertTrue(stored.endsWith("\nscore 0 2 1"))
 
         val read = Scoreboard(InMemoryBoutStore(store.text, store.results, stored)) {}.pool!!

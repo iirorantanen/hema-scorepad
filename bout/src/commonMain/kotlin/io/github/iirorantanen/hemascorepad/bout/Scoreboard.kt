@@ -347,14 +347,31 @@ class Scoreboard(
 
     /**
      * Starts a pool of [names] as entered, or with more than one [pools] a tournament of them dealt into the pools, when
-     * none is open and [poolNamesProblem] finds none, with a copy of the settings for the next new bout. A pool, or each
-     * pool of a tournament, takes a copy of the chosen [tableOrder].
+     * none is open and [startProblem] finds no problem, with a copy of the settings for the next new bout. A pool, or each pool of a tournament, takes a copy of the chosen [tableOrder].
      */
-    fun startPool(names: List<String>, pools: Int = 1) {
-        if (this.pools.isNotEmpty() || pools !in 1..MOST_POOLS || poolNamesProblem(names, pools) != null) return
+    fun startPool(names: List<String>, pools: Int, role: Role?) {
+        if (this.pools.isNotEmpty() || pools !in 1..MOST_POOLS || startProblem(names, pools, role) != null) return
         val kept = names.map { cleanedName(it)!! }
         val order = tableOrder
-        if (pools == 1) keepPool(Pool(kept, bout.nextSettings, tableOrder = order)) else keepTournament(Tournament.dealt(kept, pools, bout.nextSettings, order).copy(mark = newMark()))
+        if (pools == 1) {
+            keepPool(Pool(kept, bout.nextSettings, tableOrder = order, role = role))
+        } else {
+            keepTournament(Tournament.dealt(kept, pools, bout.nextSettings, order).copy(mark = newMark(), role = role))
+        }
+    }
+
+    /** The role chosen for the pool or tournament open, or null with none open or for one stored without a role. */
+    val role: Role?
+        get() = when (val open = tournament) {
+            null -> pool?.role
+            else -> open.role
+        }
+
+    /** Gives the pool or tournament open the [role], one of [rolesFor] it, until it ends, during the elimination too. Nothing else changes. */
+    fun changeRole(role: Role) {
+        val tournament = tournament
+        if (roleProblem(role, tournament != null) != null) return
+        if (tournament != null) keepTournament(tournament.copy(role = role)) else pool?.let { keepPool(it.copy(role = role)) }
     }
 
     /**
@@ -391,19 +408,19 @@ class Scoreboard(
     }
 
     /**
-     * Takes the shared pool in [text], as [sharedPoolReading] reads it. With no pool or tournament open, it runs as a single
-     * pool does, under the settings it came with, its ruleset a copy the custom rulesets do not take; End pool brings back
+     * Takes the shared pool in [text], as [sharedPoolReading] reads it. With no pool or tournament open, and a [role] that
+     * [roleProblem] finds none with, it runs as a single pool does, under the settings it came with, its ruleset a copy the custom rulesets do not take; End pool brings back
      * the referee's own ruleset, bout length, point cap and doubles switch. A pool of the open tournament handed back, until
      * the elimination starts, replaces that pool's recorded scores, their doubles where the pool [Pool.countsDoubles], and its
      * withdrawals, and ends its hand-over. A bout of it on
      * the scoreboard stays the pool bout, unless the return withdraws one of its fencers, as [withdraw] leaves it.
      */
-    fun addSharedPool(text: String) {
+    fun addSharedPool(text: String, role: Role?) {
         when (val reading = sharedPoolReading(text)) {
-            is SharedPoolReading.Adds -> if (pools.isEmpty()) {
+            is SharedPoolReading.Adds -> if (pools.isEmpty() && roleProblem(role, tournament = false) == null) {
                 val added = reading.pool
                 val own = bout.nextSettings
-                keepPool(added.copy(settings = added.settings.fixed(own).copy(simpleModeOn = own.simpleModeOn), shared = reading.from.copy(own = own)))
+                keepPool(added.copy(settings = added.settings.fixed(own).copy(simpleModeOn = own.simpleModeOn), shared = reading.from.copy(own = own), role = role))
             }
             is SharedPoolReading.HandedBack -> if (elimination == null) {
                 val pools = pools

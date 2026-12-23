@@ -74,6 +74,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -121,6 +122,7 @@ import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_RULESET
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_TABLE_ORDER
+import io.github.iirorantanen.hemascorepad.bout.CHANGE_ROLE_NAME
 import io.github.iirorantanen.hemascorepad.bout.CLICKER_LINE
 import io.github.iirorantanen.hemascorepad.bout.CLOSE_POOL_NAME
 import io.github.iirorantanen.hemascorepad.bout.CLOSE_RESULTS_NAME
@@ -169,6 +171,7 @@ import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT_NAME
 import io.github.iirorantanen.hemascorepad.bout.JudgeList
 import io.github.iirorantanen.hemascorepad.bout.KEEP_NAMES
+import io.github.iirorantanen.hemascorepad.bout.KEEP_ROLE
 import io.github.iirorantanen.hemascorepad.bout.KEEP_RULESET
 import io.github.iirorantanen.hemascorepad.bout.KEEP_TABLE_ORDER
 import io.github.iirorantanen.hemascorepad.bout.LAST_EXCHANGE_EARLIER_NAME
@@ -269,6 +272,7 @@ import io.github.iirorantanen.hemascorepad.bout.WITHDRAW_FENCER_NAME
 import io.github.iirorantanen.hemascorepad.bout.WITHDRAW_NO_ONE
 import io.github.iirorantanen.hemascorepad.bout.Way
 import io.github.iirorantanen.hemascorepad.bout.WithdrawEntry
+import io.github.iirorantanen.hemascorepad.bout.YOUR_ROLE
 import io.github.iirorantanen.hemascorepad.bout.addHit
 import io.github.iirorantanen.hemascorepad.bout.addSharedPoolName
 import io.github.iirorantanen.hemascorepad.bout.asking
@@ -327,7 +331,6 @@ import io.github.iirorantanen.hemascorepad.bout.passedReading
 import io.github.iirorantanen.hemascorepad.bout.placingText
 import io.github.iirorantanen.hemascorepad.bout.pointLogTitle
 import io.github.iirorantanen.hemascorepad.bout.points
-import io.github.iirorantanen.hemascorepad.bout.poolNamesProblem
 import io.github.iirorantanen.hemascorepad.bout.readSharedRuleset
 import io.github.iirorantanen.hemascorepad.bout.reading
 import io.github.iirorantanen.hemascorepad.bout.recordScoreName
@@ -337,6 +340,8 @@ import io.github.iirorantanen.hemascorepad.bout.removeHitName
 import io.github.iirorantanen.hemascorepad.bout.renameProblem
 import io.github.iirorantanen.hemascorepad.bout.reportFileName
 import io.github.iirorantanen.hemascorepad.bout.reportText
+import io.github.iirorantanen.hemascorepad.bout.roleProblem
+import io.github.iirorantanen.hemascorepad.bout.rolesFor
 import io.github.iirorantanen.hemascorepad.bout.rowName
 import io.github.iirorantanen.hemascorepad.bout.scoreText
 import io.github.iirorantanen.hemascorepad.bout.scoreboardText
@@ -348,6 +353,7 @@ import io.github.iirorantanen.hemascorepad.bout.shownAs
 import io.github.iirorantanen.hemascorepad.bout.showsTablePoints
 import io.github.iirorantanen.hemascorepad.bout.startPoolName
 import io.github.iirorantanen.hemascorepad.bout.startPoolText
+import io.github.iirorantanen.hemascorepad.bout.startProblem
 import io.github.iirorantanen.hemascorepad.bout.startTimerAvailable
 import io.github.iirorantanen.hemascorepad.bout.stepControlName
 import io.github.iirorantanen.hemascorepad.bout.stepHit
@@ -373,13 +379,16 @@ import io.github.iirorantanen.hemascorepad.bout.warningLimitDescription
 import io.github.iirorantanen.hemascorepad.bout.warningLimitText
 import io.github.iirorantanen.hemascorepad.bout.warningsText
 import io.github.iirorantanen.hemascorepad.bout.way
+import io.github.iirorantanen.hemascorepad.bout.whereOffered
 import io.github.iirorantanen.hemascorepad.bout.withBelowZero
 import io.github.iirorantanen.hemascorepad.bout.withThenBy
 import io.github.iirorantanen.hemascorepad.bout.withWay
 import io.github.iirorantanen.hemascorepad.bout.withdrawList
+import io.github.iirorantanen.hemascorepad.bout.yourRoleText
 import kotlin.math.floor
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import io.github.iirorantanen.hemascorepad.bout.Role as BoutRole
 
 /**
  * The colours of a theme. [surface] is behind the dialogs, Confirm, Double and an unlit zone, [dim] the controls and notes,
@@ -525,6 +534,8 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
     // Here, not in the pool, so the names entered for a pool not yet started stay when the pool closes.
     var poolNames by rememberSaveable(stateSaver = enteredNamesSaver) { mutableStateOf(List(FEWEST_IN_POOL) { "" }) }
     var poolCount by rememberSaveable { mutableStateOf(1) }
+    // The role chosen for a start and for Add shared pool, none at first, here for the same reason.
+    var role by rememberSaveable { mutableStateOf<BoutRole?>(null) }
     // The count going on to the elimination, 8 at first, here for the same reason.
     var goingOn by rememberSaveable { mutableStateOf(8) }
     // The elimination's format, single at first, here for the same reason.
@@ -652,7 +663,7 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
             // A bout opened from the pool shows on the scoreboard.
-            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, poolCount, { poolCount = it }, goingOn, { goingOn = it }, doubleElimination, { doubleElimination = it }, volumeButtonsScore, onOpened = {
+            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, poolCount, { poolCount = it }, role, { role = it }, goingOn, { goingOn = it }, doubleElimination, { doubleElimination = it }, volumeButtonsScore, onOpened = {
                 showPool = false
                 showSettings = false
             }) { showPool = false }
@@ -1179,14 +1190,14 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
  * bout asks whether to withdraw after the warning limit disqualified them, and its answer; handing a pool of the tournament
  * to another scoreboard, which gives its shared pool text, taking it back, and adding a shared pool from its text, or taking
  * a pool of the tournament handed back, as the Scoreboard reads the text; handing a shared pool back, which gives its text;
- * and the table orders to choose from, the one of the pool open or chosen, the custom ones, choosing, saving and deleting
- * one, and why a name cannot be saved.
+ * the table orders to choose from, the one of the pool open or chosen, the custom ones, choosing, saving and deleting
+ * one, and why a name cannot be saved; and the role in the pool or tournament open, or null, and changing it.
  */
 class PoolControl(
     val pools: List<Pool>,
     val tournament: Tournament?,
     val canRecord: Boolean,
-    val onStart: (names: List<String>, pools: Int) -> Unit,
+    val onStart: (names: List<String>, pools: Int, role: BoutRole?) -> Unit,
     val onOpen: (place: Int, pool: Int) -> Unit,
     val onDeleteScore: (place: Int, pool: Int) -> Unit,
     val nextBoutName: String?,
@@ -1204,7 +1215,7 @@ class PoolControl(
     val onAnswerWithdrawal: (withdraw: Boolean) -> Unit,
     val onHandOver: (pool: Int) -> String?,
     val onTakeBack: (pool: Int) -> Unit,
-    val onAddShared: (text: String) -> Unit,
+    val onAddShared: (text: String, role: BoutRole?) -> Unit,
     val onReadShared: (text: String) -> SharedPoolReading,
     val onHandBack: () -> String?,
     val tableOrders: List<TableOrder>,
@@ -1214,6 +1225,8 @@ class PoolControl(
     val onSaveTableOrder: (order: TableOrder, replacing: TableOrder?) -> Unit,
     val onDeleteTableOrder: (TableOrder) -> Unit,
     val tableOrderNameProblem: (name: String, editing: TableOrder?) -> String?,
+    val role: BoutRole?,
+    val onChangeRole: (BoutRole) -> Unit,
 )
 
 // What the pool asks about besides its questions and the bout at a place in the order.
@@ -1255,9 +1268,9 @@ private val questionSaver = Saver<Question?, String>(
 private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
 
 /**
- * The pool, in place of the settings. With no pool open: the count of pools, 1 to 4, a name field per fencer, 3 to 8 per
- * pool, and Start pool, or Start tournament for more than one pool, unavailable with a line saying why while the names
- * cannot start one. With a pool open: the bout order, each bout by its names in
+ * The pool, in place of the settings. With no pool open: the count of pools, 1 to 4, the choice of a role, a name field per
+ * fencer, 3 to 8 per pool, and Start pool, or Start tournament for more than one pool, unavailable with a line saying why
+ * while the names cannot start one or no role is chosen. With a pool open: the role with Change, then the bout order, each bout by its names in
  * their colours with its recorded score, or dimmed and "Not counted", and the bout on the scoreboard with its score and
  * Record score; then the pool table, Edit names, Withdraw a fencer, Export report, which saves the Pool report through the
  * system's save dialog, and End pool. A tap on a bout that counts opens it, after the
@@ -1268,7 +1281,7 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * Tournament report. A shared pool added here has Hand back before Export report.
  * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
- * Only the names, the bout order and the tables scroll, so Close stays in reach.
+ * Only the names, the bout order and the tables scroll, so Close stays in reach, except on a phone on its side.
  */
 @Composable
 private fun PoolDialog(
@@ -1278,6 +1291,8 @@ private fun PoolDialog(
     onEnter: (List<String>) -> Unit,
     count: Int,
     onCount: (Int) -> Unit,
+    role: BoutRole?,
+    onRole: (BoutRole?) -> Unit,
     goingOn: Int,
     onGoingOn: (Int) -> Unit,
     double: Boolean,
@@ -1306,6 +1321,8 @@ private fun PoolDialog(
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
     var question by rememberSaveable(stateSaver = questionSaver) { mutableStateOf<Question?>(null) }
     var listing by rememberSaveable { mutableStateOf(false) }
+    // Whether the roles Change opens are, in place of the pool.
+    var changingRole by rememberSaveable { mutableStateOf(false) }
     // Outside the dialog, which a question replaces, so the pool comes back where the referee scrolled to.
     val scroll = rememberScrollState()
     fun open(place: Int) {
@@ -1332,17 +1349,22 @@ private fun PoolDialog(
     // The table order editor opens in place of the pool, with no pool open.
     var tableOrderEditing by rememberSaveable(stateSaver = tableOrderEditingSaver) { mutableStateOf<TableOrderEditing?>(null) }
     if (addingShared && (pools.isEmpty() || tournament != null && elimination == null)) {
+        // A pool handed back takes no role: the tournament has its own.
+        val waitsForRole = if (tournament == null) roleProblem(role, tournament = false) else null
         AddShared(
             ADD_SHARED_POOL,
             read = { control.onReadShared(it).let { reading -> reading.line to reading.canAdd } },
             volumeButtonsScore,
+            waitsFor = waitsForRole,
+            choice = { if (tournament == null) RoleChoice(tournament = false, role, onRole) },
             onAdd = {
                 asking = null
                 question = null
                 listing = false
+                changingRole = false
                 // The pool shown is the one added, or the one handed back.
                 chosen = (control.onReadShared(it) as? SharedPoolReading.HandedBack)?.index ?: 0
-                control.onAddShared(it)
+                control.onAddShared(it, role)
             },
         ) { addingShared = false }
         return
@@ -1353,6 +1375,13 @@ private fun PoolDialog(
     }
     question?.let { open ->
         AskQuestion(open, control, volumeButtonsScore) { question = null }
+        return
+    }
+    if (changingRole && pools.isNotEmpty()) {
+        ChangeRole(control.role, tournament != null, volumeButtonsScore, onChoose = {
+            control.onChangeRole(it)
+            changingRole = false
+        }) { changingRole = false }
         return
     }
     if (listing) {
@@ -1397,10 +1426,18 @@ private fun PoolDialog(
         }
         return
     }
+    // On a phone on its side the title, the role, the choice of pools and the controls leave the bouts no height: all of the pool scrolls.
+    val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).then(if (short) Modifier.verticalScroll(scroll) else Modifier).padding(16.dp)) {
             BasicText(text = pool?.letter?.let { "Pool $it" } ?: "Pool", style = dialogTitle)
-            val problem = poolNamesProblem(entered, count)
+            val problem = startProblem(entered, count, role)
+            if (pools.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(text = yourRoleText(control.role), modifier = Modifier.weight(1f), style = dialogText)
+                    Control("Change", CHANGE_ROLE_NAME) { changingRole = true }
+                }
+            }
             if (tournament != null) {
                 FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup()) {
                     pools.indices.forEach { index -> Choice("Pool ${'A' + index}", selected = index == shown) { chosen = index } }
@@ -1408,12 +1445,18 @@ private fun PoolDialog(
                     Choice("Elimination", selected = showsElimination) { chosen = pools.size + 1 }
                 }
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+            Column(if (short) Modifier else Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
                 if (pools.isEmpty()) {
                     BasicText(text = "Pools", modifier = Modifier.padding(top = 12.dp), style = dialogText)
                     FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
-                        (1..MOST_POOLS).forEach { Choice("$it", selected = it == count) { onCount(it) } }
+                        (1..MOST_POOLS).forEach {
+                            Choice("$it", selected = it == count) {
+                                onCount(it)
+                                onRole(role.whereOffered(tournament = it > 1))
+                            }
+                        }
                     }
+                    RoleChoice(tournament = count > 1, role, onRole)
                     BasicText(text = TABLE_ORDER_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
                     TableOrderChoice(control)
                     val chosen = control.tableOrder
@@ -1606,8 +1649,9 @@ private fun PoolDialog(
                         asking = null
                         question = null
                         listing = false
+                        changingRole = false
                         chosen = 0
-                        control.onStart(entered, count)
+                        control.onStart(entered, count, role)
                     }
                     Control(ADD_SHARED_POOL.title, addSharedPoolName(tournament = false)) { addingShared = true }
                 } else {
@@ -1652,6 +1696,27 @@ private fun Modifier.holdOpensNothing() = pointerInput(Unit) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             event.changes.filter { it.changedToUp() && it.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis }.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
+    }
+}
+
+/** The choice of a role before a start, a [tournament]'s or a pool's: the [role] chosen selected, or none. */
+@Composable
+private fun RoleChoice(tournament: Boolean, role: BoutRole?, onRole: (BoutRole) -> Unit) {
+    BasicText(text = YOUR_ROLE, modifier = Modifier.padding(top = 12.dp), style = dialogText)
+    FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+        rolesFor(tournament).forEach { Choice(it.label, selected = it == role) { onRole(it) } }
+    }
+}
+
+/** The roles of an open pool or [tournament], under its [role] now. Cancel, a tap outside and back close them with no change. */
+@Composable
+private fun ChangeRole(role: BoutRole?, tournament: Boolean, volumeButtonsScore: Boolean, onChoose: (BoutRole) -> Unit, onDismiss: () -> Unit) {
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            BasicText(text = yourRoleText(role), style = dialogTitle)
+            rolesFor(tournament).forEach { Control(it.label, it.label, modifier = Modifier.fillMaxWidth()) { onChoose(it) } }
+            Control("Cancel", KEEP_ROLE, modifier = Modifier.padding(top = 12.dp), onClick = onDismiss)
+        }
     }
 }
 
@@ -2164,11 +2229,20 @@ private fun TableOrderEditor(editing: TableOrderEditing, control: PoolControl, v
 
 /**
  * Add shared ruleset, in place of the settings, or Add shared pool, in place of the pool, in their [words]: a field for the
- * pasted text, the line [read] makes of it, and Add, available while [read] says the text holds one to add. Cancel, a tap
- * outside and back return without adding.
+ * pasted text, the line [read] makes of it, the [choice] Add also needs, if any, and Add, available while [read] says the
+ * text holds one to add and nothing is left to choose, which [waitsFor] then says. Cancel, a tap outside and back return
+ * without adding.
  */
 @Composable
-private fun AddShared(words: AddSharedText, read: (String) -> Pair<String, Boolean>, volumeButtonsScore: Boolean, onAdd: (String) -> Unit, onClose: () -> Unit) {
+private fun AddShared(
+    words: AddSharedText,
+    read: (String) -> Pair<String, Boolean>,
+    volumeButtonsScore: Boolean,
+    waitsFor: String? = null,
+    choice: @Composable () -> Unit = {},
+    onAdd: (String) -> Unit,
+    onClose: () -> Unit,
+) {
     var text by rememberSaveable { mutableStateOf("") }
     val (line, adds) = read(text)
     ScoreboardDialog(volumeButtonsScore, onClose) {
@@ -2193,9 +2267,11 @@ private fun AddShared(words: AddSharedText, read: (String) -> Pair<String, Boole
                 modifier = Modifier.padding(top = 12.dp),
                 style = dialogNote,
             )
+            choice()
+            if (adds && waitsFor != null) BasicText(text = waitsFor, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Control("Cancel", words.cancel, onClick = onClose)
-                Control("Add", words.add, enabled = adds) {
+                Control("Add", words.add, enabled = adds && waitsFor == null) {
                     onAdd(text)
                     onClose()
                 }

@@ -125,8 +125,20 @@ The two fencer identities. A fencer keeps their colour for the whole bout, which
 _Avoid_: Left/right, fencer 1/fencer 2
 
 **Referee**:
-The person operating the scoreboard from the sideline while watching the fencers, shown to the judges by the name under My name when their device has one.
+The person operating the scoreboard from the sideline while watching the fencers, shown to the judges by the name under My name when their device has one. Where the table or a tournament manager operates the scoreboard, what the documents and the display say of the referee's actions applies to them. Referee is also one of the three roles.
 _Avoid_: User, scorekeeper
+
+**Role**:
+What the person at a scoreboard is in a pool or tournament, chosen before it starts: Referee, Table or Tournament manager. It names the person and changes no control. It is kept with the pool or tournament and sent nowhere. A plain bout has none. The roles a scoreboard advertises over Bluetooth are something else: whether its Judges and Spectators switches are on.
+_Avoid_: Mode, permission, account, pool manager
+
+**Table**:
+The role of a person who enters what the referee and the judges announce. It is not the pool table and not a table order.
+_Avoid_: Scorekeeper, scorer, desk
+
+**Tournament manager**:
+The role of a person who runs a tournament without refereeing or scoring at a table, such as one who hands every pool over and collects the scores. Offered for a tournament only.
+_Avoid_: Organiser, admin, pool manager
 
 **Judge**:
 An assistant to the referee who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth once the referee accepts them, and enters a call for each exchange. A judge does not run the bout: the referee's device holds it. Under a ruleset with hits. A judge is known by a number, and by the name under My name when their device has one. A judge whose device drops out keeps their number until they join again or the referee removes them.

@@ -24,4 +24,5 @@ ADR 0009's "Names are personal data on the device" holds: My name is saved only 
 - The browser version has no judges, shows no My name, and never writes the line.
   - Since ADR 0039 the browser version judges a scoreboard in Chrome, still with no My name: it joins with no name until #317.
   - Since #317 the browser version shows My name, sends it as a judge, and saves it as the Android app does.
+- Since #368 the judge's line reads "Judging scoreboard 1234, run by Anna", as Anna can be at the table and referee nothing (ADR 0048).
 - The same setting names a phone as a judge and as a referee: the line under it says "Shown to your judges, and sent to the scoreboard you judge."

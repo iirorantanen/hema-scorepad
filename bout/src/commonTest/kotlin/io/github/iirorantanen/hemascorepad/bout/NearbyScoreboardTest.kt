@@ -68,7 +68,7 @@ class NearbyScoreboardTest {
     @Test
     fun `the joined line says why the judge does not follow, the code to wait under, or the scoreboard and its referee`() {
         assertEquals("Judging scoreboard 4821", joinedText(4821, away = null, code = null, refereeName = null))
-        assertEquals("Judging scoreboard 4821, refereed by Anna", joinedText(4821, away = null, code = null, refereeName = "Anna"))
+        assertEquals("Judging scoreboard 4821, run by Anna", joinedText(4821, away = null, code = null, refereeName = "Anna"))
         assertEquals("Waiting for the referee · Code 37", joinedText(4821, away = null, code = 37, refereeName = null))
         assertEquals("Looking for scoreboard 4821", joinedText(4821, away = lookingText(4821), code = null, refereeName = "Anna"))
         assertEquals("Scoreboard 4821 not found", joinedText(4821, away = notFoundText(4821), code = null, refereeName = null))
