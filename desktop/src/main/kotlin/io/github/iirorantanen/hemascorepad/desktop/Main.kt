@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.awt.awtEventOrNull
@@ -82,17 +83,6 @@ private fun FullScreenKey.take(event: KeyEvent, mac: Boolean, switch: () -> Unit
     return isKey
 }
 
-/**
- * Switches the window of [state] between full screen and the last placement other than full screen, maximised or not,
- * which leaving full screen brings back, however full screen was entered: by F11 or by macOS's green window button.
- */
-@Composable
-private fun rememberFullScreenSwitch(state: WindowState): () -> Unit {
-    var windowed by remember { mutableStateOf(WindowPlacement.Floating) }
-    LaunchedEffect(state.placement) { if (state.placement != WindowPlacement.Fullscreen) windowed = state.placement }
-    return { state.placement = if (state.placement == WindowPlacement.Fullscreen) windowed else WindowPlacement.Fullscreen }
-}
-
 /** Another window in front gets the release of a key that is down, so the key does nothing more in this one. */
 @Composable
 private fun ClearKeysUnfocused(keys: ClickerKeys, fullScreenKey: FullScreenKey) {
@@ -114,21 +104,16 @@ private fun ClearKeysUnfocused(keys: ClickerKeys, fullScreenKey: FullScreenKey) 
 @Composable
 private fun SpectatorWindow(state: WindowState, fullScreen: Boolean, title: String, icon: Painter, mac: Boolean, keys: ClickerKeys, viewModel: ScoreboardViewModel, platform: DesktopPlatform) {
     val fullScreenKey = remember { FullScreenKey() }
-    val switchFullScreen = rememberFullScreenSwitch(state)
+    val scope = rememberCoroutineScope()
+    val follower = remember { WindowFollower(saved = null, scope, mac) }
     val close = { platform.spectatorWindowSwitch.value = false }
     Window(onCloseRequest = close, state = state, title = title, icon = icon, onPreviewKeyEvent = {
         // A Mac closes a window on Command-W through the app's menu bar, which this app has none of.
         val commandW = mac && it.isMetaPressed && it.key == Key.W && it.type == KeyEventType.KeyDown
         if (commandW) close()
-        commandW || fullScreenKey.take(it, mac, switchFullScreen) || keys.take(it)
+        commandW || fullScreenKey.take(it, mac, follower::switchFullScreen) || keys.take(it)
     }) {
-        // A window takes the full screen of the screen it is on, so a frame of its own first, once it shows there.
-        if (fullScreen) {
-            LaunchedEffect(Unit) {
-                withFrameNanos { }
-                state.placement = WindowPlacement.Fullscreen
-            }
-        }
+        LaunchedEffect(Unit) { follower.follow(window, state, fullScreen) }
         ClearKeysUnfocused(keys, fullScreenKey)
         ScoreboardScreen(viewModel, platform, spectatorWindow = true)
     }
@@ -169,8 +154,11 @@ fun main() {
         viewModel.returnToForeground()
     }
     application {
-        val state = rememberWindowState()
-        val switchFullScreen = rememberFullScreenSwitch(state)
+        // The window as it was when the app last ended, or none where its screen is gone and at the first launch.
+        val saved = remember { readWindow(folder, GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration.bounds }) }
+        val state = remember { saved?.toWindowState() ?: WindowState() }
+        val scope = rememberCoroutineScope()
+        val follower = remember { WindowFollower(saved, scope, mac) { writeWindow(folder, it) } }
         // The name comes from the build, which names the installers with it (desktop/build.gradle.kts).
         val name = System.getProperty("scoreboard.name").orEmpty()
         val icon = remember { BitmapPainter(checkNotNull(DesktopPlatform::class.java.getResource("/icon.png")) { "The build wrote no icon.png" }.readBytes().decodeToImageBitmap()) }
@@ -179,11 +167,13 @@ fun main() {
         val toldOfSleep = remember { watchAway { locked = it } }
         // Closing drops the links of the judges and spectators, as closing the Android app does.
         Window(onCloseRequest = {
+            follower.record()
             link?.end()
             exitApplication()
         }, state = state, title = name, icon = icon, onPreviewKeyEvent = {
-            fullScreenKey.take(it, mac, switchFullScreen) || keys.take(it)
+            fullScreenKey.take(it, mac, follower::switchFullScreen) || keys.take(it)
         }) {
+            LaunchedEffect(Unit) { follower.follow(window, state, fullScreen = saved?.placement == WindowPlacement.Fullscreen) }
             // Minimised or locked, the referee cannot see the scoreboard: the bout timer pauses, as when the Android app leaves
             // the foreground. Another window in front changes nothing, as a referee may keep one beside the scoreboard.
             val away = state.isMinimized || locked

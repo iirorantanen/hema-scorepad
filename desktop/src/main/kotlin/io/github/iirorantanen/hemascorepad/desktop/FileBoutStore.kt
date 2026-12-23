@@ -19,20 +19,27 @@ fun dataFolder(os: String, env: (String) -> String?, home: String): File = when 
     else -> File(env("XDG_DATA_HOME")?.takeIf { it.isNotEmpty() } ?: "$home/.local/share", IDENTITY)
 }
 
+/** The text of the file [name] in [folder], or null where there is none or it cannot be read. */
+internal fun readText(folder: File, name: String): String? = runCatching { File(folder, name).readText() }.getOrNull()
+
+/**
+ * Writes [text] as the file [name] in [folder]: beside the file and moved over it, so a write cut short leaves the text of the
+ * write before. A write that fails, as on a full disk, is dropped: the app goes on, with the text kept as the last write that worked.
+ */
+internal fun writeText(folder: File, name: String, text: String) {
+    runCatching {
+        folder.mkdirs()
+        val beside = File(folder, "$name.new")
+        beside.writeText(text)
+        Files.move(beside.toPath(), File(folder, name).toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
 /** The Scoreboard's bout text, results text, pool text and table orders text, each kept as a file in [folder]. */
 class FileBoutStore(private val folder: File) : BoutStore {
-    private fun read(name: String): String? = runCatching { File(folder, name).readText() }.getOrNull()
+    private fun read(name: String): String? = readText(folder, name)
 
-    // Written beside the file and moved over it, so a write cut short leaves the text of the write before.
-    // A write that fails, as on a full disk, is dropped: the bout goes on, as kept as the last write that worked.
-    private fun write(name: String, text: String) {
-        runCatching {
-            folder.mkdirs()
-            val beside = File(folder, "$name.new")
-            beside.writeText(text)
-            Files.move(beside.toPath(), File(folder, name).toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        }
-    }
+    private fun write(name: String, text: String) = writeText(folder, name, text)
 
     override fun read(): String? = read("bout.txt")
 
