@@ -31,7 +31,7 @@ class SharedWordsTest {
     }
 
     @Test
-    fun `the spectator window's title tells it apart from the referee's window`() {
+    fun `the spectator window's title tells it apart from the main window`() {
         assertEquals("HEMA Scorepad – Spectator window", spectatorWindowTitle("HEMA Scorepad"))
     }
 
