@@ -9,6 +9,7 @@ import io.github.iirorantanen.hemascorepad.bout.sounded
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.Element
+import org.w3c.dom.Window
 import org.w3c.dom.asList
 
 /** Whether the browser has a vibration interface. Safari on an iPhone has none. The settings' note on it uses this too. */
@@ -107,12 +108,13 @@ private fun light(signal: Signal?) {
 
 /**
  * Keeps the screen awake while the page is visible, where the browser has a wake lock. Where it has none, the screen may lock.
- * The referee watches the fencers, not the display: it must not dim or lock while the scoreboard is in front.
+ * The referee watches the fencers, not the display: it must not dim or lock while the scoreboard is in front. The spectator
+ * window as [shown] keeps it awake the same way.
  */
-fun keepScreenAwake() {
+fun keepScreenAwake(shown: Window = window) {
     // The browser may refuse, in battery saver for example, and refuses a hidden page. The scoreboard works either way.
-    fun request() = window.navigator.asDynamic().wakeLock?.request("screen")?.catch { }
+    fun request() = shown.navigator.asDynamic().wakeLock?.request("screen")?.catch { }
     request()
     // The browser releases the wake lock when the page is hidden, so every return to the page asks again.
-    document.addEventListener("visibilitychange", { request() })
+    shown.document.addEventListener("visibilitychange", { request() })
 }

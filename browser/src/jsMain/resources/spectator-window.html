@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- The spectator window. The referee's page, which opened it, titles it and draws the bout here (SpectatorWindow.kt): this
+     page has no scoreboard of its own, takes no input and reads and writes no storage. A referee's page still on an earlier
+     release can open this one, so the message below stays as it is. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="scoreboard.css">
+</head>
+<body>
+<!-- Asks the referee's page for the bout, also after a reload of this window. -->
+<script>window.opener?.postMessage("draw the bout", location.origin)</script>
+</body>
+</html>

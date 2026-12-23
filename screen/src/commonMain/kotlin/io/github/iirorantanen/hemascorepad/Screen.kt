@@ -233,6 +233,7 @@ import io.github.iirorantanen.hemascorepad.bout.SHOW_POINT_LOG_NAME
 import io.github.iirorantanen.hemascorepad.bout.SHOW_RESULTS_NAME
 import io.github.iirorantanen.hemascorepad.bout.SIMPLE_MODE_NAME
 import io.github.iirorantanen.hemascorepad.bout.SIMPLE_MODE_NOTE
+import io.github.iirorantanen.hemascorepad.bout.SPECTATOR_WINDOW_NAME
 import io.github.iirorantanen.hemascorepad.bout.START_ELIMINATION
 import io.github.iirorantanen.hemascorepad.bout.START_ELIMINATION_NAME
 import io.github.iirorantanen.hemascorepad.bout.START_TIMER
@@ -881,7 +882,7 @@ private fun <D> SettingsDialog(
                 Setting(name = PAUSE_TIMER_NAME, on = settings.pauseOn, onSwitch = { onChange(settings.copy(pauseOn = it)) })
                 BasicText(text = PAUSE_TIMER_NOTE, style = dialogNote)
                 platform.spectatorWindowSwitch?.let { open ->
-                    Setting(name = "Spectator window", on = open.value, onSwitch = { open.value = it })
+                    Setting(name = SPECTATOR_WINDOW_NAME, on = open.value, onSwitch = { open.value = it })
                     BasicText(text = platform.spectatorWindowNote, style = dialogNote)
                     if (open.value && platform.noSecondScreen) BasicText(text = "No second screen connected.", style = dialogNote)
                 }

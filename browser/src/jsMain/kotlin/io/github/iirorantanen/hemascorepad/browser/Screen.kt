@@ -126,6 +126,8 @@ import io.github.iirorantanen.hemascorepad.bout.SHOW_POINT_LOG_NAME
 import io.github.iirorantanen.hemascorepad.bout.SHOW_RESULTS_NAME
 import io.github.iirorantanen.hemascorepad.bout.SIMPLE_MODE_NAME
 import io.github.iirorantanen.hemascorepad.bout.SIMPLE_MODE_NOTE
+import io.github.iirorantanen.hemascorepad.bout.SPECTATOR_WINDOW_NAME
+import io.github.iirorantanen.hemascorepad.bout.SPECTATOR_WINDOW_NOTE
 import io.github.iirorantanen.hemascorepad.bout.START_ELIMINATION
 import io.github.iirorantanen.hemascorepad.bout.START_ELIMINATION_NAME
 import io.github.iirorantanen.hemascorepad.bout.START_FILMING
@@ -283,6 +285,7 @@ import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.dom.appendElement
 import kotlinx.dom.clear
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLCanvasElement
@@ -308,10 +311,10 @@ private external class ResizeObserver(callback: () -> Unit) {
 private val Fencer.id get() = name.lowercase()
 
 /** The warning control on the fencer's half. */
-private fun warningControl(fencer: Fencer) = element("${fencer.id}-warning")
+private fun warningControl(fencer: Fencer, page: Document = document) = element("${fencer.id}-warning", page)
 
 /** The zones of the fencer's half, in its part below the score. */
-private fun zonesOf(fencer: Fencer) = element("${fencer.id}-zones").firstElementChild as HTMLElement
+private fun zonesOf(fencer: Fencer, page: Document = document) = element("${fencer.id}-zones", page).firstElementChild.unsafeCast<HTMLElement>()
 
 /**
  * Has a screen reader say [text], in the live region of index.html. The same words as the last differ by a no-break space
@@ -325,7 +328,8 @@ fun announce(text: String) {
 /** The class of the body in index.html that gives the theme's colours. */
 private val Theme.className get() = name.lowercase().replace('_', '-')
 
-private fun element(id: String) = document.getElementById(id) as HTMLElement
+/** The element of [page]. One of the spectator window is no HTMLElement to a cast in this window's code, so its type goes unchecked. */
+private fun element(id: String, page: Document = document) = page.getElementById(id)!!.unsafeCast<HTMLElement>()
 
 /** The field in the settings where the referee enters the fencer's name. */
 private fun nameField(fencer: Fencer) = element("${fencer.id}-name") as HTMLInputElement
@@ -494,6 +498,8 @@ private fun fillTexts() {
     name("pool", OPEN_POOL_NAME)
     text("pause-name", PAUSE_TIMER_NAME)
     text("pause-note", PAUSE_TIMER_NOTE)
+    text("spectator-window-name", SPECTATOR_WINDOW_NAME)
+    text("spectator-window-note", SPECTATOR_WINDOW_NOTE)
     // The release build has written its number here.
     if (element("release").textContent.isNullOrEmpty()) text("release", TEST_BUILD_TEXT)
     text("made-by", MADE_BY_TEXT)
@@ -583,10 +589,21 @@ fun showScreen(scoreboard: Scoreboard) {
     // The camera of Film a bout while the filming screen shows, and whether its Swap has flipped the strip.
     var film: Film? = null
     var flipped = false
+    // This browser's own bout, never the one it judges or follows.
+    val spectatorWindow = SpectatorWindow({ draw(scoreboard.bout, scoreboard, page = it) }) { drawSetting("spectator-window", false) }
     // A reload loses only what a bout that has not begun leaves unstored: hits entered and an open dialog. The pool or
-    // tournament is stored. A reload while judging or following would drop the link mid-bout.
+    // tournament is stored. A reload while judging or following would drop the link mid-bout, and one with the spectator
+    // window open would close it.
     val switchRelease = switchReleaseWhen {
-        link.judging == null && spectator.following == null && !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null
+        link.judging == null && spectator.following == null && !spectatorWindow.isOpen && !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null
+    }
+
+    // Draws this browser's own bout, here and in the spectator window, which simple mode closes.
+    fun drawOwn() {
+        draw(scoreboard.bout, scoreboard)
+        // Simple mode hides the switch.
+        if (scoreboard.bout.nextSettings.simpleModeOn) spectatorWindow.close()
+        spectatorWindow.drawBout()
     }
     fun handle(action: RefereeAction) {
         // While following a scoreboard, no tap, click, hold or key changes anything.
@@ -601,7 +618,8 @@ fun showScreen(scoreboard: Scoreboard) {
             }
             return
         }
-        draw(scoreboard.handle(action), scoreboard)
+        scoreboard.handle(action)
+        drawOwn()
         switchRelease()
     }
     val settings = dialog("settings-dialog")
@@ -722,7 +740,8 @@ fun showScreen(scoreboard: Scoreboard) {
         confirmation.showModal()
     }
     fun openPoolBout(place: Int, pool: Int?) {
-        draw(if (pool == null) scoreboard.openEliminationBout(place) else scoreboard.openPoolBout(place, pool), scoreboard)
+        if (pool == null) scoreboard.openEliminationBout(place) else scoreboard.openPoolBout(place, pool)
+        drawOwn()
         // The bout opened shows on the scoreboard.
         listOf("pool-dialog", "settings-dialog").forEach { (element(it) as HTMLDialogElement).close() }
         switchRelease()
@@ -742,7 +761,7 @@ fun showScreen(scoreboard: Scoreboard) {
             }
         },
         onChange = {
-            draw(scoreboard.bout, scoreboard)
+            drawOwn()
             switchRelease()
         },
     )
@@ -788,6 +807,19 @@ fun showScreen(scoreboard: Scoreboard) {
     change("doubles-switch") { copy(doublesOn = !doublesOn) }
     change("warnings-switch") { copy(warningsOn = !warningsOn) }
     change("simple-mode-switch") { copy(simpleModeOn = !simpleModeOn) }
+    // Off whenever the page loads: a browser can bring a switch back as it was before a reload.
+    drawSetting("spectator-window", false)
+    val spectatorWindowBlocked = element("spectator-window-blocked")
+    element("spectator-window-switch").onchange = {
+        spectatorWindowBlocked.textContent = ""
+        if (spectatorWindow.isOpen) {
+            spectatorWindow.close()
+        } else if (!spectatorWindow.open()) {
+            drawSetting("spectator-window", false)
+            spectatorWindowBlocked.textContent = "The browser blocked the window. Allow pop-ups for this page."
+        }
+    }
+    settings.addEventListener("close", { spectatorWindowBlocked.textContent = "" })
     // Follow a bout, only where the browser has Web Bluetooth. Follow shows the scoreboard joined in place of this browser's bout.
     element("follow").hidden = !hasBluetooth
     element("follow-a-bout").apply {
@@ -854,7 +886,7 @@ fun showScreen(scoreboard: Scoreboard) {
             judging != null -> draw(judging.shown ?: placeholder, scoreboard, judging)
             following != null -> draw(following.bout ?: placeholder, scoreboard, following = following)
             else -> {
-                draw(scoreboard.bout, scoreboard)
+                drawOwn()
                 switchRelease()
             }
         }
@@ -894,7 +926,10 @@ fun showScreen(scoreboard: Scoreboard) {
             link.hide()
             when {
                 spectator.following != null -> spectator.pageHidden()
-                link.judging == null -> draw(scoreboard.leaveForeground(), scoreboard)
+                link.judging == null -> {
+                    scoreboard.leaveForeground()
+                    drawOwn()
+                }
             }
         }
     })
@@ -906,7 +941,7 @@ fun showScreen(scoreboard: Scoreboard) {
         observe(main)
         observe(page)
     }
-    draw(scoreboard.bout, scoreboard)
+    drawOwn()
     // The timer's count up.
     fun drawTimerPassed() {
         scoreboard.timer?.let { timerPassed.textContent = it.passedReading() }
@@ -932,8 +967,14 @@ fun showScreen(scoreboard: Scoreboard) {
         val timing = scoreboard.timer != null
         // While judging or following, the page's own bout timer waits, and the time does not count.
         if (awayFrom == null && link.judging == null && spectator.following == null && (scoreboard.bout.timerRunning || timing)) {
-            drawTimer(scoreboard.elapse((now - last).milliseconds))
+            val bout = scoreboard.elapse((now - last).milliseconds)
+            drawTimer(bout)
+            spectatorWindow.page?.let { drawTimer(bout, it) }
             drawTimerPassed()
+        }
+        if (spectatorWindow.closedByItself) {
+            spectatorWindow.close()
+            switchRelease()
         }
         last = now
         window.requestAnimationFrame(::frame)
@@ -972,22 +1013,25 @@ private fun drawFilming(film: Film?, following: Following?, flipped: Boolean) {
  * for a pool or elimination bout on the scoreboard. The [judging] page draws the judged bout with the judge's zones and
  * Confirm, which make the judge's call, the line of the scoreboard judged, and Swap alone in the control bar. A spectator's page draws
  * the bout it is [following] the same way in the referee's side arrangement, with no control bar, and a line with Join
- * again and Leave only while it does not follow the scoreboard.
+ * again and Leave only while it does not follow the scoreboard. The [page] of the spectator window draws the page's own
+ * bout as a followed one, with "On deck".
  */
-private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = null, following: Following? = null) {
-    // The bout of a scoreboard judged or followed, whose scores, Double and Warning controls take no tap.
-    val remote = judging != null || following != null
+private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = null, following: Following? = null, page: Document = document) {
+    fun element(id: String) = element(id, page)
+    val spectating = following != null || page != document
+    // A bout whose scores, Double and Warning controls take no tap: of a scoreboard judged or followed, or in the spectator window.
+    val remote = judging != null || spectating
     // A spectator's display has no zones. A judge's zones take a tap only while the judge can still make the call.
-    val hits = if (following != null) emptyList() else bout.settings.ruleset.hits
+    val hits = if (spectating) emptyList() else bout.settings.ruleset.hits
     val hitsCanBeEntered = if (judging == null) bout.hitsCanBeEntered else judging.calls && !judging.sent
     // Under hit points a deduction takes a hit point.
     val point = bout.settings.ruleset.deductedName
-    element("controls").hidden = following != null
+    element("controls").hidden = spectating
     Fencer.entries.forEach { fencer ->
         val score = scoreText(bout.score(fencer))
         val name = bout.names[fencer]
         val half = element(fencer.id)
-        val scoreButton = half.firstElementChild as HTMLElement
+        val scoreButton = half.firstElementChild!!
         // Only what the bout rules take is named; aria-disabled, not disabled, keeps a control with neither in the tab order.
         val deduct = "hold to deduct $point from ${fencer.label}".takeIf { !remote && bout.pointCanBeDeducted(fencer) }
         val award = "award a point".takeIf { !remote && bout.pointCanBeAwarded(fencer) }
@@ -1008,7 +1052,7 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
             if (field.value.trim() != name.orEmpty()) field.value = name.orEmpty()
             field.disabled = scoreboard.namesFixed
         }
-        warningControl(fencer).apply {
+        warningControl(fencer, page).apply {
             val warnings = bout.warnings(fencer)
             hidden = !bout.settings.warningsOn
             textContent = "Warning $warnings"
@@ -1018,7 +1062,8 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
         }
         // The style sheet sizes the digits to fit the score's part of the half.
         half.style.setProperty("--digits", score.length.toString())
-        val zones = zonesOf(fencer)
+        // The spectator window has none.
+        val zones = zonesOf(fencer, page)
         (0 until zones.children.length).map { zones.children.item(it) as HTMLElement }.forEach { zone ->
             val hit = zone.textContent!!.toInt()
             val lit = bout.hits[fencer] == hit
@@ -1032,7 +1077,7 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
     // A judge's Confirm shows also with no hit entered, so a judge who saw nothing can say so. Once sent it reads Sent and takes no press.
     val confirm = element("confirm-exchange")
     val sent = judging?.sent == true
-    confirm.hidden = if (judging == null) bout.hits.isEmpty() else !judging.calls
+    confirm.hidden = if (judging == null) spectating || bout.hits.isEmpty() else !judging.calls
     confirm.textContent = if (sent) SENT else "Confirm"
     val confirmName = when {
         sent -> SENT
@@ -1063,19 +1108,20 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
     if (element("score-row").firstElementChild!!.id != left.id) {
         listOf(element(left.id), element("${left.id}-zones")).forEach { it.parentElement!!.prepend(it) }
         element("double").apply {
-            before(warningControl(left))
-            after(warningControl(right))
+            before(warningControl(left, page))
+            after(warningControl(right, page))
         }
     }
     // Drawn whole, as the judged bout and the page's own can share a name and differ in the rest.
     element("timer").removeAttribute("aria-label")
-    drawTimer(bout, remote)
+    drawTimer(bout, page, remote)
     element("exchange-count").apply {
         hidden = bout.exchangeCountText == null
         textContent = bout.exchangeCountText.orEmpty()
         classList.toggle("toggles-timer", !remote && bout.settings.timerOn)
     }
-    val onDeck = scoreboard.onDeckText().takeUnless { remote }
+    // Of the page's own bout, so not beside a bout judged or followed.
+    val onDeck = scoreboard.onDeckText().takeIf { judging == null && following == null }
     element("on-deck").apply {
         hidden = onDeck == null
         textContent = onDeck.orEmpty()
@@ -1104,12 +1150,15 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
     // Next bout, and Record score in its place, each with its screen reader name, dimmed while the elimination bout on the
     // scoreboard needs a winner.
     mapOf("next-bout" to scoreboard.nextBoutName(), "record-score" to scoreboard.recordScoreName()).forEach { (id, name) ->
-        (element(id) as HTMLButtonElement).apply {
+        element(id).unsafeCast<HTMLButtonElement>().apply {
             hidden = name == null || remote
             disabled = scoreboard.needsWinner
             if (name != null) setAttribute("aria-label", name)
         }
     }
+    // The style sheet gives each theme's colours by its class on the body: the page's own theme, whichever bout it draws.
+    // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read scoreboard.bout.settings.theme with #77.
+    Theme.entries.forEach { theme -> page.body!!.classList.toggle(theme.className, theme == Theme.STANDARD) }
     // The settings do not open while judging or following, and keep the page's own bout.
     if (remote) return
     val pool = scoreboard.pools.firstOrNull { it.onScoreboard != null }
@@ -1160,9 +1209,6 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
     drawSetting("pause", bout.nextSettings.pauseOn)
     drawSetting("doubles", bout.nextSettings.doublesOn)
     drawSetting("warnings", bout.nextSettings.warningsOn)
-    // The style sheet gives each theme's colours by its class on the body.
-    // shortcut: the settings offer no theme until Deluxe can be bought (#144), so a saved one is ignored; read bout.settings.theme with #77.
-    Theme.entries.forEach { theme -> document.body!!.classList.toggle(theme.className, theme == Theme.STANDARD) }
 }
 
 /**
@@ -2366,17 +2412,22 @@ private fun drawRulesetEditor(bout: BoutState, draft: Ruleset, replacing: Rulese
     }
 }
 
-/** The bout timer of [bout], which as the bout of a scoreboard the page remote or follows ([remote]) starts, pauses and corrects nothing. */
-private fun drawTimer(bout: BoutState, remote: Boolean = false) {
+/**
+ * The bout timer of [bout] on [page], which as the bout of a scoreboard the page judges or follows, or in the spectator
+ * window ([remote]), starts, pauses and corrects nothing.
+ */
+private fun drawTimer(bout: BoutState, page: Document = document, remote: Boolean = page != document) {
+    fun element(id: String) = element(id, page)
     val timer = element("timer")
     element("bout-timer").hidden = !bout.settings.timerOn
     // Before the name check below: +5 from a paused 2:59.5, which reads 3:00, to the bout length leaves the name as it was.
     for ((id, add) in listOf("timer-down" to false, "timer-up" to true)) {
-        val step = element(id) as HTMLButtonElement
+        val step = element(id).unsafeCast<HTMLButtonElement>()
         step.hidden = remote || !bout.timerCorrectionOffered
         step.disabled = !bout.timerCanBeCorrected(add)
     }
-    (element("start-timer") as HTMLButtonElement).disabled = !bout.startTimerAvailable
+    // In the point log, which opens only on the page's own bout.
+    if (!remote) (element("start-timer") as HTMLButtonElement).disabled = !bout.startTimerAvailable
     val reading = bout.reading(bout.timeRemaining)
     val canBeStarted = !remote && bout.timerCanBeStarted
     val name = bout.timerName + (if (bout.inLastExchange) ", last exchange" else "") +
@@ -2395,8 +2446,8 @@ private fun drawTimer(bout: BoutState, remote: Boolean = false) {
     timer.classList.toggle("running", bout.timerRunning)
     val lastExchange = element("last-exchange")
     // Written only when "Last exchange" shows or goes, so a screen reader says it once, as the Android app's live region
-    // does, also when a step's announcement of the reading came in between.
-    if (lastExchange.hidden == bout.inLastExchange) element("announcement").textContent = if (bout.inLastExchange) lastExchange.textContent else ""
+    // does, also when a step's announcement of the reading came in between. The spectator window announces nothing.
+    if (page == document && lastExchange.hidden == bout.inLastExchange) element("announcement").textContent = if (bout.inLastExchange) lastExchange.textContent else ""
     lastExchange.hidden = !bout.inLastExchange
     timer.lastElementChild!!.textContent = reading
 }
