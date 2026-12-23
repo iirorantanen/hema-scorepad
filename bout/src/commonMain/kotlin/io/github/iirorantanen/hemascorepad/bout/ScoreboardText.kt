@@ -90,7 +90,7 @@ const val PAUSE_TIMER_NOTE = "Each point, hit, deduction, double and warning pau
 /** The switch that opens and closes the spectator window. */
 const val SPECTATOR_WINDOW_NAME = "Spectator window"
 
-/** The title of the spectator window on a computer, beside the referee's window titled [name]. */
+/** The title of the spectator window on a computer, beside the main window titled [name]. */
 fun spectatorWindowTitle(name: String): String = "$name – $SPECTATOR_WINDOW_NAME"
 
 /** The note under the Spectator window switch on a computer, in the desktop app and the browser version. */
