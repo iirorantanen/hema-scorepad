@@ -170,6 +170,7 @@ https://github.com/iirorantanen/hema-scorepad/releases/latest
 It follows the same bout rules and has the same display and controls: click where a phone is tapped, and hold the mouse button where a phone is held. A wide window shows the display as a phone on its side does, a tall one as an upright phone does. It differs in these ways:
 
 - F11 makes the scoreboard full screen, and F11 again brings back the window. On a Mac, press Control-Command-F.
+- The window opens where it was closed, at the same size, and full screen if it was.
 - Opening the app again while it is open brings back the open window, as it was, and opens no second one.
 - It can show the bout, with no controls, on a second screen, such as a TV or a projector in the hall: switch on Spectator window in the settings. The window opens full screen on the other screen; with one screen, it opens as a window you can move. Close it, or switch the switch off, to take it away.
 - No vibration. Switch on Flash to see each signal on the display, and Sound to hear the last exchange and the end of the bout.
