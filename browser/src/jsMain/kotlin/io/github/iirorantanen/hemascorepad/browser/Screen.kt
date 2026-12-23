@@ -1403,6 +1403,9 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     var double = FORMAT_CHOICES.first()
     // The pool shown, the count of pools for the ranking, or one more for the elimination.
     var chosen = 0
+
+    // The names of the single pool drawn, or null while the dialog shows none: another tab may have replaced it since.
+    var drawnPool: List<String>? = null
     fun shown() = if (scoreboard.tournament == null) 0 else chosen.coerceIn(0, scoreboard.pools.size + 1)
     // What the question open asks, which its confirm does; and the pool drawn again, once draw is declared below.
     var asked: PoolAsked? = null
@@ -1640,6 +1643,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         val pools = scoreboard.pools
         val tournament = scoreboard.tournament
         val elimination = tournament?.elimination
+        drawnPool = if (tournament == null) pools.singleOrNull()?.names else null
         val shown = shown()
         val open = pools.getOrNull(shown)
         val showsElimination = tournament != null && shown == pools.size + 1
@@ -1898,14 +1902,15 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     }
     element("end-pool").onclick = { ask(Question.End) }
     // Downloads the Pool report or the Tournament report, sending nothing anywhere. The pool or tournament is read from the
-    // store at the click, so a score another tab recorded is in it; where another tab ended it, nothing downloads and the
-    // dialog is drawn again with no pool open.
+    // store at the click, so a score another tab recorded is in it; where another tab ended it, or a single pool is
+    // no longer the one drawn, nothing downloads and the dialog shows what is stored.
     element("export-report").onclick = {
         val now = Date()
         val date = "${now.getFullYear()}-${"${now.getMonth() + 1}".padStart(2, '0')}-${"${now.getDate()}".padStart(2, '0')}"
         val tournament = scoreboard.tournament
-        val report = tournament?.reportText(date) ?: scoreboard.pool?.reportText(date)
-        if (report == null) {
+        val single = scoreboard.pool
+        val report = tournament?.reportText(date) ?: single?.reportText(date)
+        if (report == null || single?.names != drawnPool) {
             draw()
         } else {
             download(Blob(arrayOf(report), BlobPropertyBag("text/plain")), reportFileName(date, tournament != null))
