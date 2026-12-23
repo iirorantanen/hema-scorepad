@@ -6,8 +6,10 @@ import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_TEXT
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
+import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
 import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
+import io.github.iirorantanen.hemascorepad.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascorepad.bout.MAX_JUDGES
 import io.github.iirorantanen.hemascorepad.bout.READ_TEXT
 import io.github.iirorantanen.hemascorepad.bout.RefereeAction
@@ -207,8 +209,8 @@ class ScoreboardLinkTest {
         val started = bout.handle(RefereeAction.ToggleTimer).state
         val scored = started.handle(RefereeAction.AwardPoint(Fencer.RED)).state
 
-        link.publish(started)
-        link.publish(scored)
+        link.publish(started, null)
+        link.publish(scored, null)
         assertEquals(listOf("spectator" to bout.judgeText()), peripheral.notified)
 
         link.notified("spectator", true)
@@ -224,6 +226,95 @@ class ScoreboardLinkTest {
         link.notified("spectator", false)
 
         assertEquals(List(2) { "spectator" to bout.judgeText() }, peripheral.notified)
+    }
+
+    private fun readOnDeck(device: String) = link.read(device, LINK_ON_DECK).decodeToString()
+
+    @Test
+    fun `a spectator is told to read the On deck line when it changes and the bout does not, and when it goes`() {
+        link.hostSpectators(bout)
+        spectate("spectator")
+        link.notified("spectator", true)
+        // Told on joining also with no line, as a device that joins again can still show an old one.
+        assertEquals("spectator" to READ_TEXT, peripheral.notified.last())
+        assertEquals("", readOnDeck("spectator"))
+        link.notified("spectator", true)
+        peripheral.notified.clear()
+
+        link.publish(bout, "On deck: Anna – Bertil")
+        assertEquals(listOf("spectator" to READ_TEXT), peripheral.notified)
+        assertEquals("On deck: Anna – Bertil", readOnDeck("spectator"))
+        link.notified("spectator", true)
+        link.publish(bout, "On deck: Anna – Bertil")
+        assertEquals(1, peripheral.notified.size)
+
+        link.publish(bout, null)
+        assertEquals(List(2) { "spectator" to READ_TEXT }, peripheral.notified)
+        assertEquals("", readOnDeck("spectator"))
+    }
+
+    @Test
+    fun `a spectator who joins is sent the bout, then told to read the On deck line`() {
+        link.publish(bout, "On deck: Bronze match")
+        link.hostSpectators(bout)
+        spectate("spectator")
+        link.notified("spectator", true)
+        link.notified("spectator", true)
+
+        assertEquals(listOf("spectator" to bout.judgeText(), "spectator" to READ_TEXT), peripheral.notified)
+        assertEquals("On deck: Bronze match", readOnDeck("spectator"))
+
+        link.dropped("spectator")
+        assertEquals("", readOnDeck("spectator"))
+        spectate("spectator")
+        link.notified("spectator", true)
+
+        assertEquals("spectator" to READ_TEXT, peripheral.notified.last())
+        assertEquals("On deck: Bronze match", readOnDeck("spectator"))
+    }
+
+    @Test
+    fun `being told that the On deck line went goes again where it failed`() {
+        link.publish(bout, "On deck: Bronze match")
+        link.hostSpectators(bout)
+        spectate("spectator")
+        repeat(2) { link.notified("spectator", true) }
+        peripheral.notified.clear()
+
+        link.publish(bout, null)
+        link.notified("spectator", false)
+        link.notified("spectator", true)
+
+        assertEquals(listOf(READ_TEXT, bout.judgeText(), READ_TEXT), peripheral.notified.map { it.second })
+    }
+
+    @Test
+    fun `a judge, waiting or holding a place, is never sent the On deck line`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+        accept("judge")
+        ask("waiting")
+        link.notified("waiting", true)
+        peripheral.notified.clear()
+
+        link.publish(bout, "On deck: Anna – Bertil")
+
+        assertTrue(peripheral.notified.isEmpty())
+        listOf("judge", "waiting", "stranger").forEach { assertEquals("", readOnDeck(it)) }
+    }
+
+    @Test
+    fun `the longest On deck line arrives whole`() {
+        val name = "語".repeat(LONGEST_NAME)
+        val longest = "On deck: Second chance final, $name – $name"
+        link.hostSpectators(bout)
+        spectate("spectator")
+
+        link.publish(bout, longest)
+
+        assertEquals(longest, readOnDeck("spectator"))
+        // An attribute of a GATT service holds 512 bytes.
+        assertTrue(link.read("spectator", LINK_ON_DECK).size <= 512)
     }
 
     @Test
@@ -264,7 +355,7 @@ class ScoreboardLinkTest {
         accept("judge")
         ask("waiting")
 
-        link.publish(bout.copy(nextSettings = bout.nextSettings.copy(ruleset = Ruleset.NORDIC_3_2)))
+        link.publish(bout.copy(nextSettings = bout.nextSettings.copy(ruleset = Ruleset.NORDIC_3_2)), null)
 
         assertEquals(listOf("waiting" to ""), peripheral.letGo)
         assertTrue(link.judges.waiting.isEmpty())
@@ -377,8 +468,8 @@ class ScoreboardLinkReadTest {
         peripheral.notifiedAll.clear()
         val scored = bout.handle(RefereeAction.AwardPoint(Fencer.RED)).state
 
-        link.publish(scored)
-        link.publish(scored)
+        link.publish(scored, null)
+        link.publish(scored, null)
 
         assertEquals(listOf(READ_TEXT), peripheral.notifiedAll)
         assertTrue(peripheral.notified.isEmpty())
@@ -401,6 +492,41 @@ class ScoreboardLinkReadTest {
     }
 
     @Test
+    fun `a change of the On deck line alone tells every device to read, and a spectator alone reads it`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+        accept("judge")
+        ask("waiting")
+        spectate("spectator")
+        peripheral.notifiedAll.clear()
+        val readOnDeck = { device: String -> link.read(device, LINK_ON_DECK).decodeToString() }
+
+        link.publish(bout, "On deck: Anna – Bertil")
+        link.publish(bout, "On deck: Anna – Bertil")
+
+        assertEquals(listOf(READ_TEXT), peripheral.notifiedAll)
+        assertEquals("On deck: Anna – Bertil", readOnDeck("spectator"))
+        listOf("judge", "waiting", "stranger").forEach { assertEquals("", readOnDeck(it)) }
+
+        link.publish(bout, null)
+
+        assertEquals(List(2) { READ_TEXT }, peripheral.notifiedAll)
+        assertEquals("", readOnDeck("spectator"))
+        assertTrue(peripheral.notified.isEmpty())
+    }
+
+    @Test
+    fun `with no spectator, a change of the On deck line tells no device`() {
+        link.host(bout)
+        accept("judge")
+        peripheral.notifiedAll.clear()
+
+        link.publish(bout, "On deck: Anna – Bertil")
+
+        assertTrue(peripheral.notifiedAll.isEmpty())
+    }
+
+    @Test
     fun `refuse, remove, a ruleset change and switching off each drop a link and tell nothing`() {
         link.host(bout)
         link.hostSpectators(bout)
@@ -412,7 +538,7 @@ class ScoreboardLinkReadTest {
 
         link.refuse(link.judges.waiting.first { it.device == "refused" })
         link.remove(1)
-        link.publish(bout.copy(nextSettings = bout.nextSettings.copy(ruleset = Ruleset.NORDIC_3_2)))
+        link.publish(bout.copy(nextSettings = bout.nextSettings.copy(ruleset = Ruleset.NORDIC_3_2)), null)
         link.stopSpectators()
         link.stopHosting()
 

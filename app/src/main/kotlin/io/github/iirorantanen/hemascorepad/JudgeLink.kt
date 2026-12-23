@@ -34,6 +34,7 @@ import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
+import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
 import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
 import io.github.iirorantanen.hemascorepad.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
@@ -55,6 +56,7 @@ private val BOUT = UUID.fromString(LINK_BOUT)
 private val CALL = UUID.fromString(LINK_CALL)
 private val JUDGE = UUID.fromString(LINK_JUDGE)
 private val SPECTATOR = UUID.fromString(LINK_SPECTATOR)
+private val ON_DECK = UUID.fromString(LINK_ON_DECK)
 
 /** What the scoreboard advertises, as [advertisedBytes] writes it, for any device to read: a browser cannot read a scan response. */
 private val ADVERTISED = UUID.fromString(LINK_ROLES)
@@ -99,6 +101,7 @@ private class BluetoothPeripheral(private val context: Context) : Peripheral<Blu
         val judge = BluetoothGattCharacteristic(JUDGE, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE)
         val spectator = BluetoothGattCharacteristic(SPECTATOR, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE)
         val advertised = BluetoothGattCharacteristic(ADVERTISED, BluetoothGattCharacteristic.PROPERTY_READ, BluetoothGattCharacteristic.PERMISSION_READ)
+        val onDeck = BluetoothGattCharacteristic(ON_DECK, BluetoothGattCharacteristic.PROPERTY_READ, BluetoothGattCharacteristic.PERMISSION_READ)
         server = bluetooth.openGattServer(context, serverCallback)?.apply {
             addService(
                 BluetoothGattService(SERVICE.uuid, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
@@ -107,6 +110,7 @@ private class BluetoothPeripheral(private val context: Context) : Peripheral<Blu
                     addCharacteristic(judge)
                     addCharacteristic(spectator)
                     addCharacteristic(advertised)
+                    addCharacteristic(onDeck)
                 },
             )
         }
@@ -330,7 +334,14 @@ class JudgeLink private constructor(private val context: Context, private val ho
         joining = if (judging.spectating) "$JUDGE_LINK_VERSION" else joinText(judging.id, judging.myName)
         val gatt = scoreboard.device.connectGatt(context, false, client, BluetoothDevice.TRANSPORT_LE)
         this.gatt = gatt
-        reads = BoutReads(webBluetooth = false, startRead = { gatt.getService(SERVICE.uuid)?.getCharacteristic(BOUT)?.let(gatt::readCharacteristic) == true }, take = ::take)
+        fun startRead(characteristic: UUID) = gatt.getService(SERVICE.uuid)?.getCharacteristic(characteristic)?.let(gatt::readCharacteristic) == true
+        reads = BoutReads(
+            webBluetooth = false,
+            startRead = { startRead(BOUT) },
+            startOnDeckRead = { judging.spectating && startRead(ON_DECK) },
+            takeOnDeck = { this.judging = this.judging?.copy(onDeck = it) },
+            take = ::take,
+        )
     }
 
     /** The identifier and My name of [judging] as [joinText] writes them, or for a spectator the link version, for the Bluetooth thread. */
@@ -465,7 +476,8 @@ class JudgeLink private constructor(private val context: Context, private val ho
         override fun onCharacteristicRead(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
             @Suppress("DEPRECATION")
             val value = characteristic.value?.copyOf()?.takeIf { status == BluetoothGatt.GATT_SUCCESS }
-            main.post { if (gatt == this@JudgeLink.gatt) reads?.read(value) }
+            val onDeck = characteristic.uuid == ON_DECK
+            main.post { if (gatt == this@JudgeLink.gatt) if (onDeck) reads?.onDeckRead(value) else reads?.read(value) }
         }
     }
 

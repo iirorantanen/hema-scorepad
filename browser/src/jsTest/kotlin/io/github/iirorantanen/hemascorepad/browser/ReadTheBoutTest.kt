@@ -2,6 +2,7 @@ package io.github.iirorantanen.hemascorepad.browser
 
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
+import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
 import io.github.iirorantanen.hemascorepad.bout.READ_TEXT
 import io.github.iirorantanen.hemascorepad.bout.Settings
 import io.github.iirorantanen.hemascorepad.bout.advertisedBytes
@@ -30,6 +31,9 @@ private fun settle() = Promise { resolve, _ -> window.setTimeout({ resolve(Unit)
 private class Scoreboard {
     /** What a read of the bout answers. */
     var answer = ""
+
+    /** What a read of the "On deck" line answers, or null for a scoreboard without it, as v1.9's. */
+    var onDeck: String? = null
     var reads = 0
     private var listener: (dynamic) -> Unit = {}
     private val bout = json()
@@ -53,7 +57,16 @@ private class Scoreboard {
             "writeValueWithResponse" to { _: ByteArray -> Promise.resolve(Unit) },
             "writeValue" to { _: ByteArray -> Promise.resolve(Unit) },
         )
-        val service = json("getCharacteristic" to { uuid: String -> Promise.resolve(if (uuid == LINK_BOUT) bout else other) })
+        val line = json("readValue" to { Promise.resolve(view(onDeck.orEmpty().encodeToByteArray())) })
+        val service = json(
+            "getCharacteristic" to { uuid: String ->
+                when (uuid) {
+                    LINK_BOUT -> Promise.resolve(bout)
+                    LINK_ON_DECK -> if (onDeck == null) Promise.reject(Error("No characteristic")) else Promise.resolve(line)
+                    else -> Promise.resolve(other)
+                }
+            },
+        )
         val server = json("disconnect" to {}, "getPrimaryService" to { _: String -> Promise.resolve(service) })
         server["connect"] = { Promise.resolve(server) }
         val device = json("gatt" to server, "addEventListener" to { _: String, _: dynamic -> })
@@ -110,6 +123,47 @@ class ReadTheBoutTest {
             scoreboard.notify("")
 
             assertEquals("Disconnected", spectator.following?.away)
+        }
+    }
+
+    @Test
+    fun aSpectatorShowsTheOnDeckLineUntilItGoesAndKeepsTheLastOnceDisconnected(): Promise<Unit> {
+        val spectator = Spectator {}
+        scoreboard.answer = BoutState(Settings()).judgeText()
+        scoreboard.onDeck = "On deck: Anna – Bertil"
+        spectator.choose()
+        return settle().then {
+            spectator.follow()
+        }.then { settle() }.then {
+            assertEquals("On deck: Anna – Bertil", spectator.following?.onDeck)
+            scoreboard.onDeck = ""
+            scoreboard.notify(READ_TEXT)
+        }.then { settle() }.then {
+            assertNull(spectator.following?.onDeck)
+            scoreboard.onDeck = "On deck: Bronze match"
+            scoreboard.notify(READ_TEXT)
+        }.then { settle() }.then {
+            scoreboard.notify("")
+
+            assertEquals("Disconnected", spectator.following?.away)
+            assertEquals("On deck: Bronze match", spectator.following?.onDeck)
+        }
+    }
+
+    @Test
+    fun aSpectatorOfAScoreboardWithNoOnDeckLineFollowsTheBout(): Promise<Unit> {
+        val spectator = Spectator {}
+        scoreboard.answer = BoutState(Settings()).judgeText()
+        spectator.choose()
+        return settle().then {
+            spectator.follow()
+        }.then { settle() }.then {
+            scoreboard.notify(READ_TEXT)
+        }.then { settle() }.then {
+            assertEquals(2, scoreboard.reads)
+            assertNotNull(spectator.following?.bout)
+            assertNull(spectator.following?.away)
+            assertNull(spectator.following?.onDeck)
         }
     }
 

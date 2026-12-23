@@ -144,10 +144,11 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
         // a bout. Simple mode switches Spectators off too.
         if (judges != null) {
             viewModelScope.launch {
-                snapshotFlow { bout }.collect {
-                    if (!it.judgesCanConnect) judges.stopHosting()
-                    if (!it.spectatorsCanConnect) judges.stopSpectators()
-                    judges.publish(it)
+                // The "On deck" line can change with the bout unchanged, as when a recorded score is deleted.
+                snapshotFlow { bout to onDeckText }.collect { (bout, onDeck) ->
+                    if (!bout.judgesCanConnect) judges.stopHosting()
+                    if (!bout.spectatorsCanConnect) judges.stopSpectators()
+                    judges.publish(bout, onDeck)
                 }
             }
             judges.onJudges = { handle(RefereeAction.ConnectJudges(it)) }

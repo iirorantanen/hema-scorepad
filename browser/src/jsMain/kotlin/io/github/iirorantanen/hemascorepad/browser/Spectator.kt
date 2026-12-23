@@ -6,6 +6,7 @@ import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.DIFFERENT_RELEASE_TEXT
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
+import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
 import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
 import io.github.iirorantanen.hemascorepad.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
@@ -30,10 +31,10 @@ private const val DISCONNECTED = "Disconnected"
 private fun bytesOf(view: dynamic): ByteArray = Int8Array(view.buffer, view.byteOffset, view.byteLength).unsafeCast<ByteArray>()
 
 /**
- * The scoreboard followed: its [number], its bout once one arrived, and the line that shows while this browser does not
- * follow it, with Join again unless [canJoinAgain] is false.
+ * The scoreboard followed: its [number], its bout once one arrived, the line that shows while this browser does not
+ * follow it, with Join again unless [canJoinAgain] is false, and its "On deck" line, or null for none.
  */
-data class Following(val number: Int, val bout: BoutState? = null, val away: String? = null, val canJoinAgain: Boolean = true)
+data class Following(val number: Int, val bout: BoutState? = null, val away: String? = null, val canJoinAgain: Boolean = true, val onDeck: String? = null)
 
 /**
  * The browser version following a referee's scoreboard in the Android app as a spectator, over Web Bluetooth (ADR 0040).
@@ -252,6 +253,14 @@ class Spectator(private val onChange: () -> Unit) {
         val reads = BoutReads(webBluetooth = true, startRead = {
             bout.readValue().then({ read: dynamic -> if (tried == attempt) this.reads?.read(bytesOf(read)) }, { if (tried == attempt) this.reads?.read(null) })
             true
+        }, startOnDeckRead = {
+            // A v1.9 scoreboard has no such characteristic, and the read fails.
+            device.gatt.getPrimaryService(LINK_SERVICE).then { service: dynamic -> service.getCharacteristic(LINK_ON_DECK) }.then { onDeck: dynamic -> onDeck.readValue() }
+                .then({ read: dynamic -> if (tried == attempt) this.reads?.onDeckRead(bytesOf(read)) }, { if (tried == attempt) this.reads?.onDeckRead(null) })
+            true
+        }, takeOnDeck = {
+            following = following?.copy(onDeck = it)
+            onChange()
         }) { if (tried == attempt) received(it) }
         if (tried == attempt) this.reads = reads
         bout.addEventListener("characteristicvaluechanged", { event: dynamic -> if (tried == attempt) reads.notified(bytesOf(event.target.value)) })

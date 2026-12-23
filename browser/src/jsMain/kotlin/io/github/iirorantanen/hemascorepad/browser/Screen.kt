@@ -1120,8 +1120,8 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
         textContent = bout.exchangeCountText.orEmpty()
         classList.toggle("toggles-timer", !remote && bout.settings.timerOn)
     }
-    // Of the page's own bout, so not beside a bout judged or followed.
-    val onDeck = scoreboard.onDeckText().takeIf { judging == null && following == null }
+    // Of the bout drawn: the page's own, or the one followed, as its scoreboard sent it. A judge's page shows none.
+    val onDeck = if (following != null) following.onDeck else scoreboard.onDeckText().takeIf { judging == null }
     element("on-deck").apply {
         hidden = onDeck == null
         textContent = onDeck.orEmpty()

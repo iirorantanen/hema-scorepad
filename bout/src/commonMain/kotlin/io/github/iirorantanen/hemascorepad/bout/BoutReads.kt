@@ -8,11 +8,22 @@ package io.github.iirorantanen.hemascorepad.bout
  * Chrome, a read also comes as a notification, so the notifications during a read wait for it, and the last of them with
  * the read's value is the read itself; and a notification cut short is read whole, as the browser version did before.
  * [startRead] starts a read, false where it did not start.
+ *
+ * A spectator's device reads [LINK_ON_DECK] after each of those reads that brought a bout (ADR 0049): [startOnDeckRead]
+ * starts it, false where it did not start, as on a judge's device, and [takeOnDeck] takes the line, or null for none.
  */
-class BoutReads(private val webBluetooth: Boolean, private val startRead: () -> Boolean, private val take: (ByteArray) -> Unit) {
+class BoutReads(
+    private val webBluetooth: Boolean,
+    private val startRead: () -> Boolean,
+    private val startOnDeckRead: () -> Boolean = { false },
+    private val takeOnDeck: (String?) -> Unit = {},
+    private val take: (ByteArray) -> Unit,
+) {
     private var reading = false
+    private var readingOnDeck = false
     private var writing = false
     private var readWanted = false
+    private var onDeckWanted = false
     private var overtaken = false
     private var call: (() -> Boolean)? = null
     private val held = mutableListOf<ByteArray>()
@@ -48,7 +59,16 @@ class BoutReads(private val webBluetooth: Boolean, private val startRead: () -> 
         held.clear()
         if (value != null && value.isNotEmpty() && !overtaken && notifications.isEmpty()) take(value)
         overtaken = false
+        // An empty bout is no spectator's: the line would read empty too, and the last one stays.
+        onDeckWanted = value != null && value.isNotEmpty()
         notifications.forEach(::receive)
+        next()
+    }
+
+    /** The read of the "On deck" line came back with [value], or null where it failed, which leaves the last line showing. */
+    fun onDeckRead(value: ByteArray?) {
+        readingOnDeck = false
+        if (value != null) takeOnDeck(value.decodeToString().ifEmpty { null })
         next()
     }
 
@@ -66,7 +86,7 @@ class BoutReads(private val webBluetooth: Boolean, private val startRead: () -> 
     }
 
     private fun next() {
-        if (reading || writing) return
+        if (reading || readingOnDeck || writing) return
         call?.let {
             call = null
             writing = it()
@@ -75,6 +95,9 @@ class BoutReads(private val webBluetooth: Boolean, private val startRead: () -> 
         if (readWanted) {
             readWanted = false
             reading = startRead()
+        } else if (onDeckWanted) {
+            onDeckWanted = false
+            readingOnDeck = startOnDeckRead()
         }
     }
 }

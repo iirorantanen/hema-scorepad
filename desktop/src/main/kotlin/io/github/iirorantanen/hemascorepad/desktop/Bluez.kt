@@ -12,6 +12,7 @@ import io.github.iirorantanen.hemascorepad.bout.Fencer
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
+import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
 import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
 import io.github.iirorantanen.hemascorepad.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
@@ -159,6 +160,7 @@ class BluezPeripheral(private val connect: () -> DBusConnection = { DBusConnecti
         LINK_JUDGE to arrayOf("write"),
         LINK_SPECTATOR to arrayOf("write"),
         LINK_ROLES to arrayOf("read"),
+        LINK_ON_DECK to arrayOf("read"),
     ).mapIndexed { index, (uuid, flags) -> Characteristic("$SERVICE_PATH/char$index", uuid, flags) }
 
     private val service = object : Exported(SERVICE_PATH, SERVICE), GattService1 {
