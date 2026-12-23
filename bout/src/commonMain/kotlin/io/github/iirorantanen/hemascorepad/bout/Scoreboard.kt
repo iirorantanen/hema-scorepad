@@ -408,16 +408,16 @@ class Scoreboard(
     }
 
     /**
-     * Takes the shared pool in [text], as [sharedPoolReading] reads it. With no pool or tournament open, and a [role] that
-     * [roleProblem] finds none with, it runs as a single pool does, under the settings it came with, its ruleset a copy the custom rulesets do not take; End pool brings back
-     * the referee's own ruleset, bout length, point cap and doubles switch. A pool of the open tournament handed back, until
+     * Takes the shared pool in [text], as [sharedPoolReading] reads it. With no pool or tournament open, and
+     * no [addProblem] with the [role], it runs as a single pool does, under the settings it came with, its ruleset a copy the
+     * custom rulesets do not take; End pool brings back the referee's own ruleset, bout length, point cap and doubles switch. A pool of the open tournament handed back, until
      * the elimination starts, replaces that pool's recorded scores, their doubles where the pool [Pool.countsDoubles], and its
      * withdrawals, and ends its hand-over. A bout of it on
      * the scoreboard stays the pool bout, unless the return withdraws one of its fencers, as [withdraw] leaves it.
      */
     fun addSharedPool(text: String, role: Role?) {
         when (val reading = sharedPoolReading(text)) {
-            is SharedPoolReading.Adds -> if (pools.isEmpty() && roleProblem(role, tournament = false) == null) {
+            is SharedPoolReading.Adds -> if (pools.isEmpty() && addProblem(reading, role) == null) {
                 val added = reading.pool
                 val own = bout.nextSettings
                 keepPool(added.copy(settings = added.settings.fixed(own).copy(simpleModeOn = own.simpleModeOn), shared = reading.from.copy(own = own), role = role))

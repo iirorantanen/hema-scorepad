@@ -163,9 +163,13 @@ class RoleTest {
         other.addSharedPool(text, role = null)
         other.addSharedPool(text, Role.TOURNAMENT_MANAGER)
         assertNull(other.pool)
+        assertEquals("Choose your role", addProblem(other.sharedPoolReading(text), Role.TOURNAMENT_MANAGER))
+        assertNull(addProblem(other.sharedPoolReading(text), Role.TABLE))
+        assertNull(addProblem(other.sharedPoolReading("no shared pool"), role = null))
         other.addSharedPool(text, Role.TABLE)
         assertEquals("Your role: Table", yourRoleText(other.role))
 
+        assertNull(addProblem(first.sharedPoolReading(other.handBack()!!), role = null))
         first.addSharedPool(other.handBack()!!, role = null)
         assertEquals(false, first.pools[1].handedOver)
         assertEquals(Role.TOURNAMENT_MANAGER, first.role)
