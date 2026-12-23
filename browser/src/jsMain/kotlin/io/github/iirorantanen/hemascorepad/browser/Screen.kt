@@ -16,6 +16,7 @@ import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.CAMERA_PICTURE_NAME
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_RULESET
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_TABLE_ORDER
+import io.github.iirorantanen.hemascorepad.bout.CHANGE_ROLE_NAME
 import io.github.iirorantanen.hemascorepad.bout.CLICKER_LINE
 import io.github.iirorantanen.hemascorepad.bout.CLOSE_POOL_NAME
 import io.github.iirorantanen.hemascorepad.bout.CLOSE_RESULTS_NAME
@@ -63,6 +64,7 @@ import io.github.iirorantanen.hemascorepad.bout.JOIN_AGAIN
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT_NAME
 import io.github.iirorantanen.hemascorepad.bout.KEEP_NAMES
+import io.github.iirorantanen.hemascorepad.bout.KEEP_ROLE
 import io.github.iirorantanen.hemascorepad.bout.KEEP_RULESET
 import io.github.iirorantanen.hemascorepad.bout.KEEP_TABLE_ORDER
 import io.github.iirorantanen.hemascorepad.bout.LAST_EXCHANGE_EARLIER_NAME
@@ -109,6 +111,7 @@ import io.github.iirorantanen.hemascorepad.bout.RULESET_NAME_FIELD
 import io.github.iirorantanen.hemascorepad.bout.RULESET_NOTE
 import io.github.iirorantanen.hemascorepad.bout.RefereeAction
 import io.github.iirorantanen.hemascorepad.bout.Result
+import io.github.iirorantanen.hemascorepad.bout.Role
 import io.github.iirorantanen.hemascorepad.bout.Ruleset
 import io.github.iirorantanen.hemascorepad.bout.SAVE_NAMES
 import io.github.iirorantanen.hemascorepad.bout.SAVE_RULESET
@@ -169,6 +172,7 @@ import io.github.iirorantanen.hemascorepad.bout.WITHDRAW_FENCER
 import io.github.iirorantanen.hemascorepad.bout.WITHDRAW_FENCER_NAME
 import io.github.iirorantanen.hemascorepad.bout.WITHDRAW_NO_ONE
 import io.github.iirorantanen.hemascorepad.bout.Way
+import io.github.iirorantanen.hemascorepad.bout.YOUR_ROLE
 import io.github.iirorantanen.hemascorepad.bout.actionFor
 import io.github.iirorantanen.hemascorepad.bout.addHit
 import io.github.iirorantanen.hemascorepad.bout.addSharedPoolName
@@ -227,7 +231,6 @@ import io.github.iirorantanen.hemascorepad.bout.passedReading
 import io.github.iirorantanen.hemascorepad.bout.placingText
 import io.github.iirorantanen.hemascorepad.bout.pointLogTitle
 import io.github.iirorantanen.hemascorepad.bout.points
-import io.github.iirorantanen.hemascorepad.bout.poolNamesProblem
 import io.github.iirorantanen.hemascorepad.bout.readSharedRuleset
 import io.github.iirorantanen.hemascorepad.bout.reading
 import io.github.iirorantanen.hemascorepad.bout.recordScoreName
@@ -237,6 +240,8 @@ import io.github.iirorantanen.hemascorepad.bout.removeHitName
 import io.github.iirorantanen.hemascorepad.bout.renameProblem
 import io.github.iirorantanen.hemascorepad.bout.reportFileName
 import io.github.iirorantanen.hemascorepad.bout.reportText
+import io.github.iirorantanen.hemascorepad.bout.roleProblem
+import io.github.iirorantanen.hemascorepad.bout.rolesFor
 import io.github.iirorantanen.hemascorepad.bout.rowName
 import io.github.iirorantanen.hemascorepad.bout.scoreText
 import io.github.iirorantanen.hemascorepad.bout.seededText
@@ -246,6 +251,7 @@ import io.github.iirorantanen.hemascorepad.bout.sharedText
 import io.github.iirorantanen.hemascorepad.bout.showsTablePoints
 import io.github.iirorantanen.hemascorepad.bout.startPoolName
 import io.github.iirorantanen.hemascorepad.bout.startPoolText
+import io.github.iirorantanen.hemascorepad.bout.startProblem
 import io.github.iirorantanen.hemascorepad.bout.startTimerAvailable
 import io.github.iirorantanen.hemascorepad.bout.stepControlName
 import io.github.iirorantanen.hemascorepad.bout.stepHit
@@ -267,10 +273,12 @@ import io.github.iirorantanen.hemascorepad.bout.warningLimitDescription
 import io.github.iirorantanen.hemascorepad.bout.warningLimitText
 import io.github.iirorantanen.hemascorepad.bout.warningsText
 import io.github.iirorantanen.hemascorepad.bout.way
+import io.github.iirorantanen.hemascorepad.bout.whereOffered
 import io.github.iirorantanen.hemascorepad.bout.withBelowZero
 import io.github.iirorantanen.hemascorepad.bout.withThenBy
 import io.github.iirorantanen.hemascorepad.bout.withWay
 import io.github.iirorantanen.hemascorepad.bout.withdrawList
+import io.github.iirorantanen.hemascorepad.bout.yourRoleText
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.dom.appendElement
@@ -527,7 +535,10 @@ private fun fillTexts() {
     name("delete-all-results", DELETE_ALL_RESULTS_NAME)
     name("share-results", SHARE_RESULTS_NAME)
     name("close-results", CLOSE_RESULTS_NAME)
-    // The pool, Edit names and the withdraw list.
+    // The pool, the roles, Edit names and the withdraw list.
+    listOf("pool-role-label", "shared-pool-role-label").forEach { text(it, YOUR_ROLE) }
+    name("change-role", CHANGE_ROLE_NAME)
+    name("keep-role", KEEP_ROLE)
     text("add-fencer", ADD_FENCER)
     text("pool-handed-over", HANDED_OVER_NOTE)
     text("pool-table-heading", POOL_TABLE_HEADING)
@@ -1389,7 +1400,7 @@ private sealed interface PoolAsked {
 /**
  * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in a pool's bout order,
  * or with no pool the elimination's bout at that place, and [onChange] follows each start, record, rename, withdrawal,
- * return and end. The names entered, the count of pools and the count going on stay while the page is open. With a tournament
+ * return and end. The names entered, the count of pools, the role chosen and the count going on stay while the page is open. With a tournament
  * open, a choice of Pool A, Pool B, …, Ranking and Elimination shows one of them.
  */
 private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) -> Unit, onChange: () -> Unit) {
@@ -1397,6 +1408,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     val question = dialog("pool-question")
     val entered = MutableList(FEWEST_IN_POOL) { "" }
     var count = 1
+    // The role chosen for a start and for Add shared pool, none at first.
+    var role: Role? = null
     // The count going on chosen, 8 at first, or 4 where 8 is not offered.
     var goingOn = 8
     // The elimination's format, single at first.
@@ -1411,12 +1424,28 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     var asked: PoolAsked? = null
     var redraw = {}
     fun drawProblem() {
-        val problem = poolNamesProblem(entered, count)
+        val problem = startProblem(entered, count, role)
         element("pool-problem").apply {
             hidden = problem == null
             textContent = problem.orEmpty()
         }
         (element("start-pool") as HTMLButtonElement).disabled = problem != null
+    }
+
+    // The roles offered in [group] for a pool, or for a [tournament], the one chosen checked. Rebuilt only when the roles
+    // offered change, so a choice keeps the focus.
+    fun drawRoleChoice(group: HTMLElement, name: String, tournament: Boolean, onChoose: () -> Unit) {
+        val roles = rolesFor(tournament)
+        if (group.children.length != roles.size) {
+            group.clear()
+            roles.forEach { offered ->
+                choice(group, name, offered.label).onchange = {
+                    role = offered
+                    onChoose()
+                }
+            }
+        }
+        roles.forEachIndexed { index, offered -> (group.children.item(index)!!.firstElementChild as HTMLInputElement).checked = offered == role }
     }
 
     // The table orders in [group], the chosen one, or the pool's, checked; each choice unavailable unless [enabled]. Rebuilt
@@ -1482,6 +1511,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             textContent = startPoolText(count)
             setAttribute("aria-label", startPoolName(count))
         }
+        drawRoleChoice(element("pool-roles"), "pool-role", tournament = count > 1) { drawProblem() }
         drawProblem()
         drawTableOrderEntry()
     }
@@ -1490,6 +1520,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             checked = pools == count
             onchange = {
                 count = pools
+                role = role.whereOffered(tournament = pools > 1)
                 drawNames()
             }
         }
@@ -1654,6 +1685,8 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             setAttribute("aria-label", addSharedPoolName(tournament != null))
         }
         element("pool-title").textContent = open?.letter?.let { "Pool $it" } ?: "Pool"
+        element("your-role").hidden = pools.isEmpty()
+        element("your-role-text").textContent = yourRoleText(scoreboard.role)
         val handedOver = open?.handedOver == true
         element("pool-handed-over").hidden = !handedOver
         // A pool of the tournament is handed over beside Withdraw a fencer, and taken back in its place.
@@ -1859,6 +1892,33 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         onChange()
         element("pool-title").focus()
     }
+    // The roles Change opens, of the pool or tournament as stored now. One another tab ended has no role to change, and
+    // Change, which has the focus, goes with it.
+    val roleDialog = dialog("role-dialog")
+    fun drawRole() {
+        draw()
+        onChange()
+        if (scoreboard.pools.isEmpty()) element("pool-title").focus()
+    }
+    element("change-role").onclick = {
+        if (scoreboard.pools.isEmpty()) {
+            drawRole()
+        } else {
+            element("role-title").textContent = yourRoleText(scoreboard.role)
+            val list = element("role-list")
+            list.clear()
+            rolesFor(tournament = scoreboard.tournament != null).forEach { offered ->
+                list.appendElement("div") {
+                    (appendElement("button") { textContent = offered.label } as HTMLElement).onclick = {
+                        scoreboard.changeRole(offered)
+                        roleDialog.close()
+                        drawRole()
+                    }
+                }
+            }
+            roleDialog.showModal()
+        }
+    }
     val withdrawList = dialog("withdraw-dialog")
     // The withdraw list of the pool shown, as the bout module gives it. Its question reads the stored pool again, as
     // another tab may have recorded a bout of the fencer's since the list opened.
@@ -1894,7 +1954,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     }
     element("start-pool").onclick = {
         // The Scoreboard starts nothing while a pool is open, as one another tab started: draw then shows that pool.
-        scoreboard.startPool(entered, count)
+        scoreboard.startPool(entered, count, role)
         chosen = 0
         draw()
         onChange()
@@ -1949,11 +2009,20 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     fun drawReading() {
         val reading = scoreboard.sharedPoolReading(sharedField.value)
         element("shared-pool-line").textContent = if (sharedField.value.isBlank()) ADD_SHARED_POOL.prompt else reading.line
-        (element("confirm-shared-pool") as HTMLButtonElement).disabled = !reading.canAdd
+        // A pool handed back takes no role: the tournament has its own.
+        val takesRole = scoreboard.tournament == null
+        val waitsFor = if (takesRole && reading.canAdd) roleProblem(role, tournament = false) else null
+        element("shared-pool-role").hidden = !takesRole
+        element("shared-pool-role-problem").apply {
+            hidden = waitsFor == null
+            textContent = waitsFor.orEmpty()
+        }
+        (element("confirm-shared-pool") as HTMLButtonElement).disabled = !reading.canAdd || waitsFor != null
     }
     sharedField.oninput = { drawReading() }
     element("add-shared-pool").onclick = {
         sharedField.value = ""
+        drawRoleChoice(element("shared-pool-roles"), "shared-pool-role", tournament = false) { drawReading() }
         drawReading()
         sharedPool.showModal()
     }
@@ -1961,11 +2030,15 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     element("confirm-shared-pool").onclick = {
         // The pool shown is the one added, or the one handed back.
         chosen = (scoreboard.sharedPoolReading(sharedField.value) as? SharedPoolReading.HandedBack)?.index ?: 0
-        scoreboard.addSharedPool(sharedField.value)
+        scoreboard.addSharedPool(sharedField.value, role)
         draw()
         onChange()
     }
-    sharedPool.addEventListener("close", { if (pool.open) element("pool-title").focus() })
+    sharedPool.addEventListener("close", {
+        // The role chosen there is the one for a start too.
+        draw()
+        if (pool.open) element("pool-title").focus()
+    })
     // Next bout in the control bar asks here too, with the pool closed. Once another tab recorded the bouts left, Next bout hides.
     element("next-bout").onclick = { ask(Question.NextBout) }
     element("record-score").onclick = { ask(Question.RecordScore) }

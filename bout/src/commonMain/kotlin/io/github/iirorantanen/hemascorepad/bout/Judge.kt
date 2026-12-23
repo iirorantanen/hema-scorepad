@@ -214,9 +214,9 @@ fun judgeProblem(bytes: ByteArray, rejoining: Boolean): String? {
     }
 }
 
-/** The line of the scoreboard a judge's device joined: [away], why it does not follow the scoreboard, or the code it waits under, or the scoreboard and its referee's name. */
+/** The line of the scoreboard a judge's device joined: [away], why it does not follow the scoreboard, or the code it waits under, or the scoreboard and the name under My name of whoever runs it, in any role. */
 fun joinedText(number: Int, away: String?, code: Int?, refereeName: String?): String =
-    away ?: code?.let { "Waiting for the referee · Code $it" } ?: ("Judging scoreboard $number" + refereeName?.let { ", refereed by $it" }.orEmpty())
+    away ?: code?.let { "Waiting for the referee · Code $it" } ?: ("Judging scoreboard $number" + refereeName?.let { ", run by $it" }.orEmpty())
 
 /** The line while Join again looks for the scoreboard of [number]. */
 fun lookingText(number: Int): String = "Looking for scoreboard $number"

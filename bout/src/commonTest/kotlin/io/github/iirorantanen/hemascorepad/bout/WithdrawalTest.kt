@@ -186,7 +186,7 @@ class WithdrawalTest {
 
         assertEquals(scoreboard.pool, nextLaunch.pool)
         assertEquals(setOf("Bertil", "David"), nextLaunch.pool!!.withdrawn)
-        assertTrue(store.pool!!.endsWith("\nscore 0 1 5\nwithdrawn Bertil\nwithdrawn David"))
+        assertTrue(store.pool!!.endsWith("\nscore 0 1 5\nwithdrawn Bertil\nwithdrawn David\nrole referee"))
         nextLaunch.endPool()
         nextLaunch.startPool(names)
         assertEquals(emptySet(), Scoreboard(store) {}.pool!!.withdrawn)
@@ -200,11 +200,11 @@ class WithdrawalTest {
         scoreboard.handle(RefereeAction.NewBout)
         val settings = store.pool!!.lines().first()
         val before = "$settings\n-\nname Anna\nname Bertil\nname Cecilia\nname David\nscore 0 1 5"
-        assertEquals(before, store.pool)
+        assertEquals("$before\nrole referee", store.pool)
 
         scoreboard.withdraw("David")
         scoreboard.returnToPool("David")
-        assertEquals(before, store.pool)
+        assertEquals("$before\nrole referee", store.pool)
 
         val read = Scoreboard(InMemoryBoutStore(store.text, store.results, before)) {}.pool!!
         assertEquals(emptySet(), read.withdrawn)

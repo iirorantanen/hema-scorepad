@@ -24,10 +24,11 @@ internal fun Tournament.sharedPoolText(index: Int): String = pools[index].shared
  * The pool as Pool [letter] of the tournament with the [mark], as a shared pool: a line naming it and HEMA Scorepad, then
  * the pool on one line, starting with the version mark. The pool keeps its names in the order dealt, which give its bout
  * order, its recorded scores with who lost a bout at a warning limit or by both, a bout's warnings and its doubles, its withdrawals,
- * and the settings the tournament fixes for its pools apart from simple mode. A bout on the scoreboard is not in it.
+ * and the settings the tournament fixes for its pools apart from simple mode. A bout on the scoreboard is not in it, nor
+ * is the role, which v1.9 would not read.
  */
 internal fun Pool.sharedText(letter: Char, mark: String): String {
-    val sent = copy(settings = settings.fixed(Settings()).copy(simpleModeOn = false), onScoreboard = null, handedOver = false, shared = null)
+    val sent = copy(settings = settings.fixed(Settings()).copy(simpleModeOn = false), onScoreboard = null, handedOver = false, shared = null, role = null)
     return "Pool $letter of a tournament, for HEMA Scorepad\n$SHARED_POOL_MARK$SHARED_POOL_VERSION $letter $mark ${Base64.UrlSafe.encode(sent.toText().encodeToByteArray())}"
 }
 

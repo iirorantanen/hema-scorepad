@@ -465,7 +465,7 @@ class EliminationTest {
         scoreboard.startElimination(4)
         scoreboard.fence(0, 3, 1)
         val (first, second) = scoreboard.elimination.seeds
-        val stored = store.pool!!
+        val stored = store.pool!!.removeSuffix("\nrole referee")
         assertTrue(stored.endsWith("\nelimination\n0\nseed $first\nseed $second\nseed ${scoreboard.seed(3)}\nseed ${scoreboard.seed(4)}\nscore 0 3 1"))
 
         listOf(

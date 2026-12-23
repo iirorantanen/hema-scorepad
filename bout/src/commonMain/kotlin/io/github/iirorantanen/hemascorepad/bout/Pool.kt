@@ -99,6 +99,8 @@ data class Pool internal constructor(
     val tableOrder: TableOrder = TableOrder.WINS,
     /** The doubles of each recorded bout, by its place in the [order], where the pool [countsDoubles]: one count per bout. */
     val doubles: Map<Int, Int> = emptyMap(),
+    /** The role at this scoreboard, or null for a pool stored without one, as v1.9 stored it, and for a pool of a tournament, which has its own ([Tournament.role]). */
+    internal val role: Role? = null,
 ) {
     /**
      * Whether the [table] counts each fencer's doubles: under a table order with "Fewest doubles" among its keys, in a pool
@@ -218,7 +220,8 @@ data class Pool internal constructor(
 // the order entered, so a pool with none is stored as before. Last, a line "handed over" for a pool of a tournament with
 // another scoreboard, and for a shared pool added here a line "shared <letter> <mark> <the referee's own settings>", so a
 // pool with neither is stored as before (ADR 0025). Last, for a pool under a custom table order, a line "order <its words>",
-// so a pool under Wins is stored as before (ADR 0030).
+// so a pool under Wins is stored as before (ADR 0030). Last, for a pool with a role, a line "role <its word>", which a pool
+// of a tournament never has (ADR 0048).
 
 private const val LOST_WORD = "lost"
 private const val WITHDRAWN_WORD = "withdrawn"
@@ -275,6 +278,7 @@ internal fun Pool.toText(): String = (
             HANDED_OVER_LINE.takeIf { handedOver },
             shared?.let { "$SHARED_WORD ${it.letter} ${it.mark} ${it.own.toText()}" },
             tableOrder.takeIf { it != TableOrder.WINS }?.let { "$ORDER_WORD ${it.toWords()}" },
+            role?.line,
         )
     ).joinToString("\n")
 
@@ -288,7 +292,8 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
         val (withdrawnLines, afterWithdrawn) = otherLines.partition { it.startsWith("$WITHDRAWN_WORD ") }
         val (orderLines, afterOrder) = afterWithdrawn.partition { it.startsWith("$ORDER_WORD ") }
         val (sharedLines, afterShared) = afterOrder.partition { it.startsWith("$SHARED_WORD ") }
-        val scoreLines = afterShared.filter { it != HANDED_OVER_LINE }
+        val (roleLines, afterRole) = afterShared.partition { it.startsWith("$ROLE_WORD ") }
+        val scoreLines = afterRole.filter { it != HANDED_OVER_LINE }
         val shared = sharedLines.lastOrNull()?.let { line ->
             val (_, letter, mark, own) = line.split(' ', limit = 4)
             SharedFrom(letter.single(), mark, readSettings(own))
@@ -310,6 +315,7 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
             shared = shared,
             tableOrder = orderLines.map { readTableOrder(it.removePrefix("$ORDER_WORD ")) }.lastOrNull() ?: TableOrder.WINS,
             doubles = recorded.mapNotNull { (place, line) -> line.doubles?.let { place to it } }.toMap(),
+            role = roleLines.map(::readRole).lastOrNull(),
         ).also { pool ->
             require((pool.scores.keys + listOfNotNull(pool.onScoreboard)).all { it in pool.order.indices })
             // Withdrawn while more than two were in, so at least two stay.

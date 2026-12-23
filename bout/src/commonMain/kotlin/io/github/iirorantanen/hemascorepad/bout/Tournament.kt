@@ -25,6 +25,8 @@ data class Tournament internal constructor(
      * tournament kept by a build before the mark, until a pool of it is first handed over.
      */
     internal val mark: String? = null,
+    /** The role at this scoreboard, or null for a tournament stored without one, as v1.9 stored it. */
+    internal val role: Role? = null,
 ) {
     /**
      * "Pool B is with another scoreboard", naming the first pool [Pool.handedOver], or null while none is. The elimination
@@ -102,7 +104,8 @@ data class Tournament internal constructor(
 // an elimination stored without it, single, does not have, then a line "seed <name>" per seed from seed 1, and a line
 // "score <place> <red> <blue>" per recorded score, with " red" or " blue" for a bout lost by that fencer at a warning
 // limit, and last, for a bout with [Elimination.warnings], "warnings:<red>,<blue>", as a pool bout's (ADR 0022, ADR 0023).
-// No line of a pool text is "pool" or "elimination".
+// No line of a pool text is "pool" or "elimination". Last, for a tournament with a role, a line "role <its word>", once for
+// all its pools (ADR 0048).
 
 private const val TOURNAMENT_WORD = "tournament"
 private const val POOL_WORD = "pool"
@@ -116,7 +119,8 @@ internal fun Tournament.toText(): String = (
             listOfNotNull(ELIMINATION_WORD, "${elimination.onScoreboard ?: "-"}", DOUBLE_LINE.takeIf { elimination.double }) +
                 elimination.seeds.map { "seed $it" } +
                 elimination.scores.map { (place, score) -> scoreLine(place, score, elimination.lostBy[place]?.lostWord, elimination.warnings[place]) }
-        }.orEmpty()
+        }.orEmpty() +
+        listOfNotNull(role?.line)
     ).joinToString("\n")
 
 /** The tournament [toText] wrote, or null for no tournament: for no text, a pool's text, or text that is not such a tournament, as one a later release saved may not be. */
@@ -124,7 +128,9 @@ internal fun tournamentFromText(text: String?): Tournament? = if (text == null |
     null
 } else {
     readOrNull {
-        val (head, eliminationText) = text.split("\n$ELIMINATION_WORD\n").also { require(it.size <= 2) }.let { it[0] to it.getOrNull(1) }
+        // Taken off first: it follows the last pool's text, or the elimination's.
+        val roleLine = text.lines().last().takeIf { it.startsWith("$ROLE_WORD ") }
+        val (head, eliminationText) = text.removeSuffix("\n$roleLine").split("\n$ELIMINATION_WORD\n").also { require(it.size <= 2) }.let { it[0] to it.getOrNull(1) }
         val parts = head.split("\n$POOL_WORD\n")
         val headLines = parts[0].lines()
         // The builds before the mark wrote the word alone.
@@ -136,7 +142,7 @@ internal fun tournamentFromText(text: String?): Tournament? = if (text == null |
         val settings = pools[0].settings
         require(pools.map { it.names to it.settings } == Tournament.dealt(names, pools.size, settings).pools.map { it.names to settings })
         require(pools.all { it.tableOrder == pools[0].tableOrder })
-        Tournament(pools, names, mark = mark).let { tournament -> tournament.copy(elimination = eliminationText?.let { tournament.eliminationFromText(it) }) }
+        Tournament(pools, names, mark = mark, role = roleLine?.let(::readRole)).let { tournament -> tournament.copy(elimination = eliminationText?.let { tournament.eliminationFromText(it) }) }
     }
 }
 
