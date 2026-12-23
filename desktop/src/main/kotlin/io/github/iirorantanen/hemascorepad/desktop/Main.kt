@@ -35,6 +35,7 @@ import io.github.iirorantanen.hemascorepad.ScoreboardScreen
 import io.github.iirorantanen.hemascorepad.ScoreboardViewModel
 import io.github.iirorantanen.hemascorepad.bout.ClickerKey
 import io.github.iirorantanen.hemascorepad.bout.TapKey
+import io.github.iirorantanen.hemascorepad.bout.spectatorWindowTitle
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import java.awt.GraphicsEnvironment
@@ -226,7 +227,7 @@ fun main() {
             }
             ClearKeysUnfocused(keys, fullScreenKey)
             ScoreboardScreen(viewModel, platform)
-            if (spectatorState != null) SpectatorWindow(spectatorState, otherScreen != null, "$name – Spectator window", icon, mac, keys, viewModel, platform)
+            if (spectatorState != null) SpectatorWindow(spectatorState, otherScreen != null, spectatorWindowTitle(name), icon, mac, keys, viewModel, platform)
         }
     }
     // The hold lasts until the app ends, which this line never comes before.

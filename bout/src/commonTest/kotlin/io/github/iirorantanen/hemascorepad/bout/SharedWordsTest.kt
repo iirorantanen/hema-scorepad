@@ -31,6 +31,11 @@ class SharedWordsTest {
     }
 
     @Test
+    fun `the spectator window's title tells it apart from the referee's window`() {
+        assertEquals("HEMA Scorepad – Spectator window", spectatorWindowTitle("HEMA Scorepad"))
+    }
+
+    @Test
     fun `About names its maker and shows the GitHub repository and the email address as links`() {
         assertEquals("Made by Iiro Rantanen", MADE_BY_TEXT)
         assertEquals(

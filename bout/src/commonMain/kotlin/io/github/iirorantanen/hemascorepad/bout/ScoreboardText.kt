@@ -87,6 +87,15 @@ const val PAUSE_TIMER_NAME = "Pause the bout timer"
 /** The note under the pause switch. */
 const val PAUSE_TIMER_NOTE = "Each point, hit, deduction, double and warning pauses the bout timer."
 
+/** The switch that opens and closes the spectator window. */
+const val SPECTATOR_WINDOW_NAME = "Spectator window"
+
+/** The title of the spectator window on a computer, beside the referee's window titled [name]. */
+fun spectatorWindowTitle(name: String): String = "$name – $SPECTATOR_WINDOW_NAME"
+
+/** The note under the Spectator window switch on a computer, in the desktop app and the browser version. */
+const val SPECTATOR_WINDOW_NOTE = "Shows the bout, with no controls, in a window of its own for a second screen."
+
 /** What About shows in place of the release number on a test build. */
 const val TEST_BUILD_TEXT = "Test build"
 

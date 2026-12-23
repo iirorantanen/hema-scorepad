@@ -7,6 +7,7 @@ import io.github.iirorantanen.hemascorepad.BLUETOOTH_OFF
 import io.github.iirorantanen.hemascorepad.Peripheral
 import io.github.iirorantanen.hemascorepad.Platform
 import io.github.iirorantanen.hemascorepad.bout.AboutText
+import io.github.iirorantanen.hemascorepad.bout.SPECTATOR_WINDOW_NOTE
 import io.github.iirorantanen.hemascorepad.bout.TEST_BUILD_TEXT
 import io.github.iirorantanen.hemascorepad.file
 import java.awt.FileDialog
@@ -30,7 +31,7 @@ class DesktopPlatform(private val peripheral: Peripheral<*>? = null) : Platform 
 
     // Off at every launch: nothing about it is stored.
     override val spectatorWindowSwitch = mutableStateOf(false)
-    override val spectatorWindowNote = "Shows the bout, with no controls, in a window of its own for a second screen."
+    override val spectatorWindowNote = SPECTATOR_WINDOW_NOTE
 
     // No permission to ask for, and the app never switches Bluetooth on.
     @Composable

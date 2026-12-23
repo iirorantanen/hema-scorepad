@@ -67,7 +67,7 @@ The settings and Simple mode
 
 - Fencers: the Red and Blue fencers' names.
 - Bout: the ruleset, the bout length, "Count up", the point cap, Doubles, Warnings, My name, Judges, Spectators, Judge a bout, Follow a bout, Film a bout, Results and Pool.
-- Device: Flash, Sound, Volume buttons, Clicker, "Pause the bout timer" and, in the Android app and the desktop app, Spectator window.
+- Device: Flash, Sound, Volume buttons, Clicker, "Pause the bout timer" and, in the Android app, the desktop app and the browser version on a computer, Spectator window.
 - About: the release, who made the scoreboard, a link to its GitHub repository and its contact email, then Licences, Privacy and this Manual.
 
 Switching Simple mode on again keeps your own settings behind it, and they come back when it is switched off.
@@ -168,6 +168,7 @@ It follows the same bout rules and has the same display and controls. It differs
 - The sound starts with a tap. A signal given before the first tap since the page opened plays no sound.
 - No volume buttons. The buttons change the volume, and the Clicker's keys still score.
 - No judges and no spectators, but a judge, a spectator or a video in Chrome. The settings show neither Judges nor Spectators. In Chrome they show My name and Judge a bout, which follows a scoreboard of the Android app as a judge and sends the judge's call, as described under Judges above, Follow a bout, which follows one as a spectator, and Film a bout, which films it, as described above; on Linux, Chrome needs chrome://flags/#enable-experimental-web-platform-features switched on. Safari, Firefox and an iPhone have no Judge a bout, no Follow a bout and no Film a bout.
+- On a computer, it can show the bout, with no controls, in a second window for a second screen, such as a TV or a projector in the hall: switch on Spectator window in the settings. If the settings say "The browser blocked the window. Allow pop-ups for this page.", allow them and switch it on again. Drag the window to the second screen and make it full screen with the browser's own key, F11 in most browsers, or Control-Command-F on a Mac. Keep it from covering the scoreboard: a browser can count a covered scoreboard as hidden, which pauses the bout timer. Click the scoreboard again before scoring with the Clicker, as keys pressed in the second window score nothing. Close the window, or switch the switch off, to take it away. A phone or a tablet has no such switch.
 - Full screen only from the home screen. Opened in a browser tab, the scoreboard shares the screen with the address bar.
 - The screen may lock in a browser that cannot keep it awake.
 - Safari clears a site that is not on the home screen. After seven days of Safari use without a visit to the scoreboard, Safari on an iPhone deletes what it stored: the bout, the settings, the results and the pool or tournament. Add the scoreboard to the home screen to keep them.

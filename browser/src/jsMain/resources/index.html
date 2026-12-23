@@ -227,6 +227,12 @@
         <p class="note" id="clicker-line"></p>
         <label class="switch"><span id="pause-name"></span><input type="checkbox" role="switch" id="pause-switch"></label>
         <p class="note" id="pause-note"></p>
+        <!-- Only on a computer (scoreboard.css). Screen.kt words it, and says in the last line that the browser blocked the window. -->
+        <div id="spectator-window">
+          <label class="switch"><span id="spectator-window-name"></span><input type="checkbox" role="switch" id="spectator-window-switch"></label>
+          <p class="note" id="spectator-window-note"></p>
+          <p class="note" id="spectator-window-blocked" role="status"></p>
+        </div>
       </div>
       <h2>About</h2>
       <!-- The release build writes the release number here (browser/build.gradle.kts). Left empty, Screen.kt says it is a test build. -->
