@@ -70,9 +70,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The spectator window (`GLOSSARY.md`): while its switch is on, the bout with no controls on the [platform]'s second
-     * screen, followed as displays connect and disconnect. It takes no key and no focus, and a screen reader on the phone
-     * hears nothing of it. It closes with the activity, so a rotation redraws it, and leaving the foreground leaves it showing.
+     * The spectator window (`GLOSSARY.md`): while its switch is on, the bout, or between a tournament's bouts the
+     * tournament view, with no controls on the [platform]'s second screen, followed as displays connect and
+     * disconnect. It takes no key and no focus, and a screen reader on the phone hears nothing of it. It closes with the
+     * activity, so a rotation redraws it, and leaving the foreground leaves it showing.
      */
     @Composable
     private fun SpectatorWindow(platform: AndroidPlatform) {

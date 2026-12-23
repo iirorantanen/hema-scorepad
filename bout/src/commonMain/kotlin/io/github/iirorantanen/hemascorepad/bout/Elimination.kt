@@ -27,6 +27,8 @@ private val roundHeadings = mapOf(8 to "Last 16", 4 to "Quarterfinals", 2 to "Se
 
 private const val SECOND_CHANCE = "Second chance"
 
+internal const val SECOND_CHANCE_FINAL = "$SECOND_CHANCE final"
+
 /**
  * The rounds of [seeds] fencers in the order of their places. Single: the rounds up to the semifinals, each half the one
  * before, the bronze match and the final. Double: each unbeaten round, then the second-chance rounds it feeds, up to the
@@ -54,7 +56,7 @@ private fun planned(seeds: Int, double: Boolean): List<Planned> {
             secondChance = if (secondChance.isEmpty()) {
                 add("$SECOND_CHANCE $number", pairs(lost(unbeaten)), shown = 1)
             } else {
-                add(if (unbeaten.size == 1) "$SECOND_CHANCE final" else "$SECOND_CHANCE $number", lost(unbeaten).zip(won(secondChance).reversed()), shown = 1)
+                add(if (unbeaten.size == 1) SECOND_CHANCE_FINAL else "$SECOND_CHANCE $number", lost(unbeaten).zip(won(secondChance).reversed()), shown = 1)
                     .let { if (it.size > 1) add("$SECOND_CHANCE ${number + 1}", pairs(won(it)), shown = 1) else it }
             }
         }
@@ -168,6 +170,16 @@ data class Elimination internal constructor(
     }
 
     /**
+     * The place of the bout the winner of the one at [place] goes on to, or null where none follows: the bronze match, and
+     * the final, except a double elimination's while its second bout is needed.
+     */
+    fun winnerGoesTo(place: Int): Int? = if (double && place == final) {
+        (final + 1).takeIf { secondFinalNeeded }
+    } else {
+        places.firstOrNull { From.Bout(place, won = true) in sources[it].toList() }
+    }
+
+    /**
      * The bout that follows the one at [place]: the first other bout, in [places] order, with no recorded score whose
      * fencers are known once that one is recorded, whoever wins it. The final's second bout only while it is needed, as the
      * recorded scores stand.
@@ -276,6 +288,9 @@ fun Elimination.pairText(place: Int): String {
     val bout = bout(place)
     return if (bout == null) "${heading(place)}, not yet decided" else "${bout.getValue(Fencer.RED)} against ${bout.getValue(Fencer.BLUE)}"
 }
+
+/** The bout at [place], as a screen reader reads it: its [pairText], its [warningsText] and its recorded score, "Anna against Bertil, recorded 4–2". */
+fun Elimination.boutText(place: Int): String = pairText(place) + warningsText(place) + recordedText(place)?.let { ", recorded $it" }.orEmpty()
 
 /**
  * The recorded score of the bout at [place]: "4–2", and for a bout [Elimination.lostBy] one fencer "4–2, lost by Anna", or

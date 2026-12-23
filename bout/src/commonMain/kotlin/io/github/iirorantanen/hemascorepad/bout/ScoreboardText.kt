@@ -94,7 +94,7 @@ const val SPECTATOR_WINDOW_NAME = "Spectator window"
 fun spectatorWindowTitle(name: String): String = "$name – $SPECTATOR_WINDOW_NAME"
 
 /** The note under the Spectator window switch on a computer, in the desktop app and the browser version. */
-const val SPECTATOR_WINDOW_NOTE = "Shows the bout, with no controls, in a window of its own for a second screen."
+const val SPECTATOR_WINDOW_NOTE = "Shows the bout, with no controls, in a window of its own for a second screen. Between a tournament's bouts it shows the tournament."
 
 /** What About shows in place of the release number on a test build. */
 const val TEST_BUILD_TEXT = "Test build"

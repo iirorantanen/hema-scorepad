@@ -97,7 +97,7 @@ private fun ClearKeysUnfocused(keys: ClickerKeys, fullScreenKey: FullScreenKey) 
 }
 
 /**
- * The spectator window (`GLOSSARY.md`): the bout of the [viewModel] with no controls, for a second screen, opened at the
+ * The spectator window (`GLOSSARY.md`): the bout of the [viewModel], or the tournament view, with no controls, opened at the
  * place of [state], and made [fullScreen] once it shows there. The Clicker's [keys] act on the bout here as in the main
  * window, and its own full-screen key switches it. Closing it, also by Command-W on macOS, switches the Spectator window
  * switch off and changes nothing in the bout. Minimising it is no interruption.

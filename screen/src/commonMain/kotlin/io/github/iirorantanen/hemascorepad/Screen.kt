@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -64,13 +67,18 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -101,11 +109,14 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.iirorantanen.hemascorepad.bout.ADD_FENCER
 import io.github.iirorantanen.hemascorepad.bout.ADD_HIT_VALUE
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_POOL
@@ -126,6 +137,7 @@ import io.github.iirorantanen.hemascorepad.bout.CHANGE_ROLE_NAME
 import io.github.iirorantanen.hemascorepad.bout.CLICKER_LINE
 import io.github.iirorantanen.hemascorepad.bout.CLOSE_POOL_NAME
 import io.github.iirorantanen.hemascorepad.bout.CLOSE_RESULTS_NAME
+import io.github.iirorantanen.hemascorepad.bout.CLOSE_TOURNAMENT_VIEW_NAME
 import io.github.iirorantanen.hemascorepad.bout.CONFIRM_THE_EXCHANGE
 import io.github.iirorantanen.hemascorepad.bout.COUNT_UP_NAME
 import io.github.iirorantanen.hemascorepad.bout.COUNT_UP_NOTE
@@ -148,6 +160,7 @@ import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMIT_NAME
 import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.EXPORT_REPORT
+import io.github.iirorantanen.hemascorepad.bout.Elimination
 import io.github.iirorantanen.hemascorepad.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascorepad.bout.FILM_A_BOUT
 import io.github.iirorantanen.hemascorepad.bout.FILM_A_BOUT_LINE
@@ -200,6 +213,7 @@ import io.github.iirorantanen.hemascorepad.bout.NO_RESULTS
 import io.github.iirorantanen.hemascorepad.bout.ONE_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.OPEN_POOL_NAME
 import io.github.iirorantanen.hemascorepad.bout.OPEN_SETTINGS_NAME
+import io.github.iirorantanen.hemascorepad.bout.OPEN_TOURNAMENT_VIEW_NAME
 import io.github.iirorantanen.hemascorepad.bout.PAUSE_TIMER_NAME
 import io.github.iirorantanen.hemascorepad.bout.PAUSE_TIMER_NOTE
 import io.github.iirorantanen.hemascorepad.bout.PLACINGS_HEADING
@@ -252,6 +266,7 @@ import io.github.iirorantanen.hemascorepad.bout.THEN_BY_NAME
 import io.github.iirorantanen.hemascorepad.bout.TIMER_DOWN_NAME
 import io.github.iirorantanen.hemascorepad.bout.TIMER_TITLE
 import io.github.iirorantanen.hemascorepad.bout.TIMER_UP_NAME
+import io.github.iirorantanen.hemascorepad.bout.TOURNAMENT_VIEW
 import io.github.iirorantanen.hemascorepad.bout.TableKey
 import io.github.iirorantanen.hemascorepad.bout.TableOrder
 import io.github.iirorantanen.hemascorepad.bout.TableOutcome
@@ -278,6 +293,7 @@ import io.github.iirorantanen.hemascorepad.bout.addHit
 import io.github.iirorantanen.hemascorepad.bout.addProblem
 import io.github.iirorantanen.hemascorepad.bout.addSharedPoolName
 import io.github.iirorantanen.hemascorepad.bout.asking
+import io.github.iirorantanen.hemascorepad.bout.boutText
 import io.github.iirorantanen.hemascorepad.bout.canAdd
 import io.github.iirorantanen.hemascorepad.bout.countTexts
 import io.github.iirorantanen.hemascorepad.bout.deductName
@@ -330,12 +346,14 @@ import io.github.iirorantanen.hemascorepad.bout.noteText
 import io.github.iirorantanen.hemascorepad.bout.onScoreboardText
 import io.github.iirorantanen.hemascorepad.bout.pairText
 import io.github.iirorantanen.hemascorepad.bout.passedReading
+import io.github.iirorantanen.hemascorepad.bout.picture
 import io.github.iirorantanen.hemascorepad.bout.placingText
 import io.github.iirorantanen.hemascorepad.bout.pointLogTitle
 import io.github.iirorantanen.hemascorepad.bout.points
 import io.github.iirorantanen.hemascorepad.bout.readSharedRuleset
 import io.github.iirorantanen.hemascorepad.bout.reading
 import io.github.iirorantanen.hemascorepad.bout.recordScoreName
+import io.github.iirorantanen.hemascorepad.bout.recordedCountText
 import io.github.iirorantanen.hemascorepad.bout.recordedText
 import io.github.iirorantanen.hemascorepad.bout.removeFencerName
 import io.github.iirorantanen.hemascorepad.bout.removeHitName
@@ -352,6 +370,7 @@ import io.github.iirorantanen.hemascorepad.bout.shareText
 import io.github.iirorantanen.hemascorepad.bout.sharedText
 import io.github.iirorantanen.hemascorepad.bout.shownAs
 import io.github.iirorantanen.hemascorepad.bout.showsTablePoints
+import io.github.iirorantanen.hemascorepad.bout.showsTournamentView
 import io.github.iirorantanen.hemascorepad.bout.startPoolName
 import io.github.iirorantanen.hemascorepad.bout.startPoolText
 import io.github.iirorantanen.hemascorepad.bout.startProblem
@@ -387,6 +406,7 @@ import io.github.iirorantanen.hemascorepad.bout.withWay
 import io.github.iirorantanen.hemascorepad.bout.withdrawList
 import io.github.iirorantanen.hemascorepad.bout.yourRoleText
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import io.github.iirorantanen.hemascorepad.bout.Role as BoutRole
@@ -490,7 +510,8 @@ private val LocalSpectatorWindow = staticCompositionLocalOf { false }
  * Confirm, which make the judge's call, and Swap take a tap. While it follows one as a spectator, nothing takes a tap but
  * Join again and Leave once disconnected. The [platform] is the version of the scoreboard this runs in, and [judges] its
  * link to judges and spectators, or null where it has none. In the [spectatorWindow], it draws this
- * scoreboard's own bout as a spectator's display does, with the "On deck" line.
+ * scoreboard's own bout as a spectator's display does, with the "On deck" line, and between a tournament's bouts the
+ * tournament view.
  */
 @Composable
 fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, timer: TimerControl, platform: Platform, spectatorWindow: Boolean = false) {
@@ -499,7 +520,10 @@ fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: 
     platform.SystemBars(light = theme == Theme.LIGHT)
     val judging = judges?.judging.takeUnless { spectatorWindow }
     CompositionLocalProvider(LocalPlatform provides platform, LocalPalette provides theme.palette, LocalJudging provides (judging != null || spectatorWindow), LocalSpectating provides (judging?.spectating == true || spectatorWindow), LocalSpectatorWindow provides spectatorWindow) {
-        if (spectatorWindow) {
+        val tournament = pool.tournament
+        if (spectatorWindow && tournament != null && bout.showsTournamentView(tournament)) {
+            TournamentWindow(tournament, pool)
+        } else if (spectatorWindow) {
             // No flash, a signal for the referee, and no announcement, which the main window alone makes.
             ThemedScreen<D>(bout, null, "", {}, results, pool, null, timer)
         } else if (judges == null || judging == null) {
@@ -728,10 +752,11 @@ fun JoinedLine(judging: Judging, judges: Link<*>, leave: Boolean = true) {
 /**
  * A dialog of the scoreboard. On Android it is a window of its own and gets the key events while it is open, so the activity
  * sees no volume button: while [volumeButtonsScore] the dialog keeps them from changing the volume, and they change nothing in the bout.
+ * A [wide] one is as wide as its content, where another is no wider than the system has a dialog.
  */
 @Composable
-private fun ScoreboardDialog(volumeButtonsScore: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
+private fun ScoreboardDialog(volumeButtonsScore: Boolean, onDismiss: () -> Unit, wide: Boolean = false, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = !wide)) {
         platform.DialogKeys(volumeButtonsScore)
         content()
     }
@@ -1182,7 +1207,7 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
 /**
  * The pools the Scoreboard holds, the tournament's or the pool alone, and the [tournament], or null; whether Record score
  * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, and deleting the recorded
- * score at a place in a pool's order; Next bout's screen reader name, or null while it does not show; Record score's in the control bar, or null while it does not show there; the line naming the bout on deck, or null; the words of a question of the pool,
+ * score at a place in a pool's order; Next bout's screen reader name, or null while it does not show; Record score's in the control bar, or null while it does not show there; the line naming the bout on deck, or null; the tournament view's line naming the tournament's bout on the scoreboard, or null; the words of a question of the pool,
  * or null once it no longer applies, and confirming it; renaming a pool's fencers;
  * the line saying the elimination bout on the scoreboard needs a winner, or null; opening a bout of the elimination;
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
@@ -1202,6 +1227,7 @@ class PoolControl(
     val nextBoutName: String?,
     val recordScoreName: String?,
     val onDeckText: String?,
+    val onScoreboardText: String?,
     val questionText: (Question) -> QuestionText?,
     val onConfirm: (Question) -> Unit,
     val onRename: (from: List<String>, names: List<String>) -> Unit,
@@ -1277,7 +1303,7 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * action, asks before deleting that score. With a tournament open, a choice of Pool A, Pool B, … and
  * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool, with
  * Add shared pool beside it until the elimination starts, and Export report just before it, which then saves the
- * Tournament report. A shared pool added here has Hand back before Export report.
+ * Tournament report, and before that Tournament view, which opens the tournament view in place of the pool. A shared pool added here has Hand back before Export report.
  * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
  * Only the names, the bout order and the tables scroll, so Close stays in reach, except on a phone on its side.
@@ -1322,6 +1348,8 @@ private fun PoolDialog(
     var listing by rememberSaveable { mutableStateOf(false) }
     // Whether the roles Change opens are, in place of the pool.
     var changingRole by rememberSaveable { mutableStateOf(false) }
+    // Whether the tournament view is, in place of the pool.
+    var viewing by rememberSaveable { mutableStateOf(false) }
     // Outside the dialog, which a question replaces, so the pool comes back where the referee scrolled to.
     val scroll = rememberScrollState()
     fun open(place: Int) {
@@ -1379,6 +1407,10 @@ private fun PoolDialog(
             control.onChangeRole(it)
             changingRole = false
         }) { changingRole = false }
+        return
+    }
+    if (viewing && tournament != null) {
+        TournamentViewDialog(tournament, control, volumeButtonsScore) { viewing = false }
         return
     }
     if (listing) {
@@ -1501,7 +1533,7 @@ private fun PoolDialog(
                                             elimination.opens(place) -> Modifier.clickable(onClickLabel = "Open the bout $against", role = Role.Button) {
                                                 if (bout.begun) asking = place else open(place)
                                             }
-                                            else -> Modifier.clearAndSetSemantics { contentDescription = against + elimination.warningsText(place) + recorded?.let { ", recorded $it" }.orEmpty() }
+                                            else -> Modifier.clearAndSetSemantics { contentDescription = elimination.boutText(place) }
                                         },
                                     )
                                     .border(1.dp, palette.disabled)
@@ -1534,13 +1566,7 @@ private fun PoolDialog(
                     }
                     tournament.placings?.let { placings ->
                         Heading(PLACINGS_HEADING)
-                        placings.forEachIndexed { index, name ->
-                            BasicText(
-                                text = placingText(index + 1, name),
-                                modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { contentDescription = "Place ${index + 1}, $name" },
-                                style = dialogText,
-                            )
-                        }
+                        placings.forEachIndexed { index, name -> Placing(index + 1, name) }
                     }
                 } else if (pool == null) {
                     Heading("Ranking")
@@ -1622,13 +1648,7 @@ private fun PoolDialog(
                         }
                     }
                     Heading(POOL_TABLE_HEADING)
-                    val heads = pool.tableHeads
-                    val widths = columnWidths(listOf(heads) + pool.table.map { pool.countTexts(it) })
-                    PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
-                    pool.table.forEach { row ->
-                        val description = "${row.nameText()}: ${pool.tablePointsSaid(row)}${row.said()}${pool.doublesSaid(row)}"
-                        PoolTableRow(row.name, pool.countTexts(row), widths, Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
-                    }
+                    PoolTable(pool)
                     // The pool's table order, fixed until the pool or tournament ends.
                     BasicText(text = TABLE_ORDER_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
                     TableOrderChoice(control, enabled = false)
@@ -1669,6 +1689,7 @@ private fun PoolDialog(
                     if (tournament != null && elimination == null && !showsElimination) {
                         Control(ADD_SHARED_POOL.title, addSharedPoolName(tournament = true)) { addingShared = true }
                     }
+                    if (tournament != null) Control(TOURNAMENT_VIEW, OPEN_TOURNAMENT_VIEW_NAME) { viewing = true }
                     Control(EXPORT_REPORT, exportReportName(tournament != null)) {
                         reportDate = platform.today()
                         saveReport(reportFileName(reportDate, tournament != null))
@@ -1733,6 +1754,277 @@ private fun PoolRow.said(ranked: Boolean = false, tablePoints: String = "") = wh
         "$won won, $tied tied, $lost lost, ${scoreText(scored)} points scored, ${scoreText(received)} received, difference ${differenceText()}"
 }
 
+/** The pool table of the [pool], under its column names: a row per fencer. */
+@Composable
+private fun PoolTable(pool: Pool) {
+    val heads = pool.tableHeads
+    val widths = columnWidths(listOf(heads) + pool.table.map { pool.countTexts(it) })
+    PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
+    pool.table.forEach { row ->
+        val description = "${row.nameText()}: ${pool.tablePointsSaid(row)}${row.said()}${pool.doublesSaid(row)}"
+        PoolTableRow(row.name, pool.countTexts(row), widths, Modifier.clearAndSetSemantics { contentDescription = description }, row.noteText())
+    }
+}
+
+/** The lines a name takes in the tournament view: one in the spectator window, cut where it does not fit, and in a dialog as many as it needs. */
+private val nameLines: Int @Composable get() = if (LocalSpectatorWindow.current) 1 else Int.MAX_VALUE
+
+// Between two pools, two columns of placings and two rounds, whose lines take it.
+private val viewGap = 24.dp
+
+/** How many columns [each] wide the [width] holds, with a gap between two, and at least one. */
+private fun columnsAcross(width: Dp, each: Dp) = ((width + viewGap) / (each + viewGap)).toInt().coerceAtLeast(1)
+
+/**
+ * The tournament view, in place of the pool, on as much of the display as it needs: Close is its only control. The picture
+ * scrolls, its rounds sideways too, so Close stays in reach. A tap outside and back close it too.
+ */
+@Composable
+private fun TournamentViewDialog(tournament: Tournament, control: PoolControl, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
+    // Of the display, not of the dialog's own window.
+    val display = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+    ScoreboardDialog(volumeButtonsScore, onDismiss, wide = true) {
+        Column(Modifier.sizeIn(maxWidth = display.width - 32.dp, maxHeight = display.height - 64.dp).background(palette.surface).padding(16.dp)) {
+            BasicText(text = TOURNAMENT_VIEW, style = dialogTitle)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                TournamentPicture(tournament, control, width = display.width - 64.dp, cut = false)
+            }
+            Control("Close", CLOSE_TOURNAMENT_VIEW_NAME, modifier = Modifier.align(Alignment.End).padding(top = 12.dp), onClick = onDismiss)
+        }
+    }
+}
+
+// The text sizes the tournament view is tried at in the spectator window: the first a 15th of the screen's shorter side,
+// whatever its density, and each 5% below the one before.
+private const val LARGEST_TEXT = 1 / 15f
+private const val SIZES = 80
+
+// From this size on, about 12 pixels on a screen of 1920 by 1080, a name that does not fit is cut rather than all of the text made smaller.
+private const val CUTS_NAMES_FROM = 35
+
+/** The tournament view in the spectator window, all of it at the largest size that fits, with no control and no scrolling. */
+@Composable
+private fun TournamentWindow(tournament: Tournament, control: PoolControl) {
+    val text = dialogText
+    SubcomposeLayout(Modifier.fillMaxSize().background(palette.surface).safeDrawingPadding().padding(16.dp)) { constraints ->
+        val largest = minOf(constraints.maxWidth, constraints.maxHeight) * LARGEST_TEXT / text.fontSize.toPx()
+
+        fun picture(step: Int) = subcompose(step) {
+            CompositionLocalProvider(LocalDensity provides Density(density * largest * 0.95f.pow(step), fontScale)) {
+                TournamentPicture(tournament, control, width = with(LocalDensity.current) { constraints.maxWidth.toDp() }, cut = step >= CUTS_NAMES_FROM)
+            }
+        }.single().measure(Constraints())
+        // A smaller size never fits worse, so halving the steps finds the largest that fits.
+        var fits: Placeable? = null
+        var low = 0
+        var high = SIZES
+        while (low < high) {
+            val step = (low + high) / 2
+            val picture = picture(step)
+            if (picture.height <= constraints.maxHeight && (picture.width <= constraints.maxWidth || step >= CUTS_NAMES_FROM)) {
+                fits = picture
+                high = step
+            } else {
+                low = step + 1
+            }
+        }
+        val shown = fits ?: picture(SIZES)
+        layout(constraints.maxWidth, constraints.maxHeight) { shown.place((constraints.maxWidth - shown.width) / 2, (constraints.maxHeight - shown.height) / 2) }
+    }
+}
+
+/**
+ * The picture of the [tournament] for a [width]: the bout on the scoreboard and the one on deck, then its pools' tables, or
+ * from Start elimination its rounds and its placings. In the spectator window, the names keep their whole width, which can
+ * be more than the [width], unless they are [cut].
+ */
+@Composable
+private fun TournamentPicture(tournament: Tournament, control: PoolControl, width: Dp, cut: Boolean) {
+    val elimination = tournament.elimination
+    Column {
+        listOfNotNull(control.onScoreboardText, control.onDeckText).forEach {
+            BasicText(text = it, modifier = Modifier.widthIn(max = width).padding(top = 8.dp), style = dialogText)
+        }
+        if (elimination == null) {
+            PoolTables(tournament.pools, width, cut)
+        } else {
+            if (LocalSpectatorWindow.current) {
+                Rounds(elimination, width.takeIf { cut })
+            } else {
+                Box(Modifier.padding(top = 12.dp).widthIn(max = width).horizontalScroll(rememberScrollState())) { Rounds(elimination, null) }
+            }
+            tournament.placings?.let { Placings(it, width) }
+        }
+    }
+}
+
+/** Every pool of a tournament with its count of bouts recorded and its pool table, side by side as far as the [width] holds them. */
+@Composable
+private fun PoolTables(pools: List<Pool>, width: Dp, cut: Boolean) {
+    // As wide as the widest pool needs, so the tables stand in columns.
+    val natural = pools.map { pool ->
+        val counts = columnWidths(listOf(pool.tableHeads) + pool.table.map { pool.countTexts(it) })
+        val names = columnWidths(pool.table.flatMap { listOf(listOf(it.name), listOf(it.noteText().orEmpty())) })
+        val lines = columnWidths(listOf(listOf(pool.recordedCountText()), listOf(HANDED_OVER_NOTE)))
+        maxOf((names + counts).fold(0.dp, Dp::plus), lines.single())
+    }.max()
+    val each = if (cut || !LocalSpectatorWindow.current) minOf(natural, width) else natural
+    val across = columnsAcross(width, each).coerceAtMost(pools.size)
+    pools.indices.chunked(across).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(viewGap)) {
+            row.forEach { index ->
+                val pool = pools[index]
+                // A screen reader reads each pool to its end before the one beside it.
+                Column(Modifier.width(each).semantics { isTraversalGroup = true }) {
+                    Heading("Pool ${'A' + index}")
+                    BasicText(text = pool.recordedCountText(), style = dialogText)
+                    if (pool.handedOver) BasicText(text = HANDED_OVER_NOTE, style = dialogText)
+                    PoolTable(pool)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The rounds of the [elimination] as columns, where its picture has them, with a line from each bout to the one its winner
+ * goes on to, and the bout on the scoreboard outlined. Its names are cut where they do not fit the [width], if one is given.
+ */
+@Composable
+private fun Rounds(elimination: Elimination, width: Dp?) {
+    val palette = palette
+    val picture = elimination.picture
+    val measurer = rememberTextMeasurer()
+    val text = dialogText
+    val headingText = headingStyle
+    val density = LocalDensity.current
+    // A score with who lost at a warning limit is too long to stand beside the names: every bout then has a line for it.
+    val scoreBelow = elimination.lostBy.isNotEmpty()
+    fun names(place: Int) = elimination.entrants(place).values.map { elimination.seededText(it, place) }
+    // Each column's width by its longest names, score and heading, and the height of a line, by the tallest script.
+    val (natural, line) = remember(elimination, text, density) {
+        with(density) {
+            fun width(text: String, style: TextStyle) = measurer.measure(text, style).size.width.toDp() + 1.dp
+            val widths = picture.groupBy { it.column }.toList().sortedBy { it.first }.map { (_, rounds) ->
+                val places = rounds.flatMap { it.bouts }.map { it.place }
+                val name = places.flatMap(::names).maxOf { width(it, text) }
+                val score = places.maxOf { place -> elimination.recordedText(place)?.let { width(it, text) } ?: 0.dp }
+                val bout = 16.dp + if (scoreBelow) maxOf(name, score) else name + score + if (score > 0.dp) 8.dp else 0.dp
+                maxOf(bout, rounds.maxOf { width(it.heading, headingText) })
+            }
+            widths to picture.flatMap { it.bouts }.flatMap { names(it.place) }.maxOf { measurer.measure(it, text).size.height }.toDp()
+        }
+    }
+    val gaps = viewGap * (natural.size - 1)
+    val widths = if (width != null && natural.fold(gaps, Dp::plus) > width) {
+        // The columns narrower than an equal share leave the rest of theirs to the wider ones.
+        var left = width - gaps
+        var sharing = natural.size
+        natural.sorted().forEach {
+            if (it * sharing <= left) {
+                left -= it
+                sharing--
+            }
+        }
+        natural.map { minOf(it, left / sharing) }
+    } else {
+        natural
+    }
+    val lefts = widths.runningFold(0.dp) { left, it -> left + it + viewGap }
+    val height = line * (if (scoreBelow) 3 else 2) + 8.dp
+    val row = height + 12.dp
+    val at = picture.flatMap { round -> round.bouts.map { it.place to (round.column to row * it.row.toFloat()) } }.toMap()
+    Box(
+        Modifier
+            .size(lefts.last() - viewGap, row * (picture.flatMap { it.bouts }.maxOf { it.row }.toFloat() + 0.5f))
+            .semantics { isTraversalGroup = true }
+            .drawBehind {
+                at.forEach { (place, from) ->
+                    val to = elimination.winnerGoesTo(place)?.let(at::getValue) ?: return@forEach
+                    val bend = (lefts[to.first] - viewGap / 2).toPx()
+                    val corners = listOf(
+                        Offset((lefts[from.first] + widths[from.first]).toPx(), from.second.toPx()),
+                        Offset(bend, from.second.toPx()),
+                        Offset(bend, to.second.toPx()),
+                        Offset(lefts[to.first].toPx(), to.second.toPx()),
+                    )
+                    corners.zipWithNext().forEach { (start, end) -> drawLine(palette.divider, start, end, 2.dp.toPx(), StrokeCap.Square) }
+                }
+            },
+    ) {
+        picture.forEachIndexed { index, round ->
+            // A screen reader reads round by round, as Pool has them.
+            Box(
+                Modifier.matchParentSize().semantics {
+                    isTraversalGroup = true
+                    traversalIndex = index.toFloat()
+                },
+            ) {
+                val left = lefts[round.column]
+                Box(Modifier.absoluteOffset(left, row * (round.bouts.first().row.toFloat() - 0.5f) - height / 2).height(row / 2).padding(bottom = 2.dp), contentAlignment = Alignment.BottomStart) {
+                    BasicText(text = round.heading, modifier = Modifier.widthIn(max = widths[round.column]).semantics { heading() }, style = headingText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                round.bouts.forEach { (place, _) ->
+                    val recorded = elimination.recordedText(place)
+                    Row(
+                        Modifier
+                            .absoluteOffset(left, at.getValue(place).second - height / 2)
+                            .size(widths[round.column], height)
+                            .clearAndSetSemantics { contentDescription = elimination.boutText(place) }
+                            .background(palette.background)
+                            .then(if (place == elimination.onScoreboard) Modifier.border(2.dp, palette.text) else Modifier)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            elimination.entrants(place).forEach { (fencer, name) ->
+                                BasicText(
+                                    text = elimination.seededText(name, place),
+                                    style = text.copy(color = if (name != null) palette.colour(fencer) else palette.text),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (scoreBelow && recorded != null) BasicText(text = recorded, style = text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (!scoreBelow && recorded != null) BasicText(text = recorded, style = text, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The [placings], in as many columns as the [width] holds, each read to its end before the next. */
+@Composable
+private fun Placings(placings: List<String>, width: Dp) {
+    Heading(PLACINGS_HEADING)
+    val texts = placings.mapIndexed { index, name -> placingText(index + 1, name) }
+    val each = minOf(columnWidths(texts.map(::listOf)).single(), width)
+    val across = columnsAcross(width, each)
+    Row(horizontalArrangement = Arrangement.spacedBy(viewGap)) {
+        // Rounded up, so no placing is left over.
+        placings.indices.chunked((placings.size + across - 1) / across).forEach { column ->
+            Column(Modifier.width(each).semantics { isTraversalGroup = true }) {
+                column.forEach { Placing(it + 1, placings[it]) }
+            }
+        }
+    }
+}
+
+/** The row of [Placings] and of Elimination in the pool at [place], from 1. */
+@Composable
+private fun Placing(place: Int, name: String) {
+    BasicText(
+        text = placingText(place, name),
+        modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { contentDescription = "Place $place, $name" },
+        style = dialogText,
+        maxLines = nameLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
 /**
  * A row of the pool table or the ranking: the fencer's [name], wrapping where it is long, with its [note] under it, as
  * "Withdrawn", then the [values] in columns of the [widths].
@@ -1741,7 +2033,7 @@ private fun PoolRow.said(ranked: Boolean = false, tablePoints: String = "") = wh
 private fun PoolTableRow(name: String?, values: List<String>, widths: List<Dp>, modifier: Modifier, note: String? = null) {
     Row(modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.weight(1f).padding(end = 4.dp)) {
-            BasicText(text = name.orEmpty(), style = dialogText)
+            BasicText(text = name.orEmpty(), style = dialogText, maxLines = nameLines, overflow = TextOverflow.Ellipsis)
             if (note != null) BasicText(text = note, style = dialogNote)
         }
         values.zip(widths).forEach { (value, width) ->
@@ -2409,13 +2701,15 @@ private fun Choice(label: String, selected: Boolean, enabled: Boolean = true, de
     )
 }
 
+private val headingStyle @Composable get() = dialogNote.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
 /** The heading of a group of the settings: smaller than a setting's name, and grey. */
 @Composable
 private fun Heading(text: String) {
     BasicText(
         text = text,
         modifier = Modifier.padding(top = 24.dp).semantics { heading() },
-        style = dialogNote.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+        style = headingStyle,
     )
 }
 

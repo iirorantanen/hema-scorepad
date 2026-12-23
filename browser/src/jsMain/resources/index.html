@@ -446,9 +446,10 @@
         <h2>Bouts</h2>
         <ol id="pool-bouts"></ol>
         <h2 id="pool-table-heading"></h2>
-        <table id="pool-table">
+        <!-- The tournament view shows a copy of it for each pool. -->
+        <table id="pool-table" class="pool-table">
           <!-- TP, table points, shows only under a custom table order. -->
-          <thead><tr><th aria-label="fencer"></th><th id="table-points-head" aria-label="table points" hidden>TP</th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th><th aria-label="difference">±</th><th id="doubles-head" aria-label="doubles" hidden>D</th></tr></thead>
+          <thead><tr><th aria-label="fencer"></th><th class="table-points-head" aria-label="table points" hidden>TP</th><th aria-label="won">W</th><th aria-label="tied">T</th><th aria-label="lost">L</th><th aria-label="points scored">+</th><th aria-label="points received">−</th><th aria-label="difference">±</th><th class="doubles-head" aria-label="doubles" hidden>D</th></tr></thead>
           <tbody></tbody>
         </table>
         <!-- The pool's table order, fixed until the pool or tournament ends. Screen.kt fills it as the choice above. -->
@@ -490,10 +491,19 @@
       <button type="button" id="take-back"></button>
       <button type="button" id="hand-back"></button>
       <button type="button" id="add-shared-pool"></button>
+      <button type="button" id="open-tournament-view"></button>
       <button type="button" id="export-report"></button>
       <button type="button" id="end-pool"></button>
       <button id="close-pool">Close</button>
     </form>
+  </div>
+</dialog>
+<!-- Opens over the pool with a tournament open, as wide as the picture needs. Screen.kt draws the picture, here and in the spectator window. -->
+<dialog id="tournament-dialog" aria-labelledby="tournament-title">
+  <div>
+    <h1 id="tournament-title" tabindex="-1" autofocus></h1>
+    <div id="tournament-view" class="tournament-view scroll"></div>
+    <form method="dialog"><button id="close-tournament-view">Close</button></form>
   </div>
 </dialog>
 <!-- Opens over the pool with no pool open, as the ruleset editor opens over the settings. Screen.kt words it from the bout

@@ -3,6 +3,7 @@ package io.github.iirorantanen.hemascorepad.browser
 import io.github.iirorantanen.hemascorepad.bout.spectatorWindowTitle
 import kotlinx.browser.document
 import kotlinx.browser.window
+import kotlinx.dom.appendElement
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.MessageEvent
@@ -11,7 +12,8 @@ import org.w3c.dom.asList
 
 /**
  * The spectator window (`GLOSSARY.md`) of this tab: spectator-window.html in a window of its own, where [draw] draws this
- * tab's own bout on a copy of index.html's main, taken before main has a zone. [onClose] follows each closing.
+ * tab's own bout on a copy of index.html's main, taken before main has a zone, or the tournament view in an element of its
+ * own. [onClose] follows each closing.
  */
 class SpectatorWindow(private val draw: (Document) -> Unit, private val onClose: () -> Unit) {
     // The referee's page alone announces a change to a screen reader.
@@ -39,7 +41,13 @@ class SpectatorWindow(private val draw: (Document) -> Unit, private val onClose:
                 page = from.document.also {
                     it.title = spectatorWindowTitle(document.title)
                     it.body!!.append(it.importNode(main, true))
+                    it.body!!.appendElement("div") {
+                        id = "tournament-view"
+                        className = "tournament-view spectating"
+                    }
                 }
+                // The tournament view takes the size that fits the window.
+                from.addEventListener("resize", { drawBout() })
                 keepScreenAwake(from)
                 drawBout()
             }

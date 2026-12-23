@@ -153,7 +153,7 @@ A person who follows the bout on their own device, connected to the referee's sc
 _Avoid_: Viewer, audience, follower, score board view
 
 **Spectator window**:
-A view of the bout with no controls, for a screen the fencers and the people watching can see, opened by the Spectator window switch: in the desktop app a second window, in the Android app a second screen connected to the phone or tablet, and in the browser version on a computer a second browser window. It is not a spectator: it needs no Bluetooth and is not counted under Spectators.
+A view of the bout, and between a tournament's bouts of the tournament, with no controls, for a screen the fencers and the people watching can see, opened by the Spectator window switch: in the desktop app a second window, in the Android app a second screen connected to the phone or tablet, and in the browser version on a computer a second browser window. It is not a spectator: it needs no Bluetooth and is not counted under Spectators.
 _Avoid_: Second display, TV view, external display, mirror, audience view
 
 **Judge link**:
@@ -333,7 +333,7 @@ Recording the score of the pool bout on the scoreboard and opening the first bou
 _Avoid_: Next match, continue
 
 **On deck**:
-The bout that follows the pool or elimination bout on the scoreboard: the one Next bout would open. Shown below the bout timer on the scoreboard and on a spectator's display.
+The bout that follows the pool or elimination bout on the scoreboard: the one Next bout would open. Shown below the bout timer on the scoreboard and on a spectator's display, and at the top of the tournament view.
 _Avoid_: Next up, in the hole
 
 **Pool table**:
@@ -367,6 +367,10 @@ _Avoid_: Competition, event
 **Pool report**:
 The text file the referee exports of an open single pool, or of an added shared pool: its pool table from the bouts recorded so far.
 _Avoid_: Results, export file
+
+**Tournament view**:
+One picture of an open tournament with no controls but Close: its pools' tables, then its elimination's rounds as columns, then its placings, with the bout on the scoreboard and the bout on deck at the top. Opened from Pool, and shown by the spectator window between bouts.
+_Avoid_: Bracket, overview, dashboard
 
 **Tournament report**:
 The text file the referee exports of an open tournament: its placings once they show, then its ranking from the bouts recorded so far.

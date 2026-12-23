@@ -80,7 +80,7 @@ import java.util.Date
  * [spectatorWindowSwitch] outlives the activity across a rotation, and not across a launch.
  */
 class AndroidPlatform(private val activity: Activity, override val spectatorWindowSwitch: MutableState<Boolean>) : Platform {
-    override val spectatorWindowNote = "Shows the bout, with no controls, on a second screen connected to this phone or tablet."
+    override val spectatorWindowNote = "Shows the bout, with no controls, on a second screen connected to this phone or tablet. Between a tournament's bouts that screen shows the tournament."
 
     /** The second screen the spectator window shows on: the first presentation display Android lists, or null with none. */
     var secondScreen by mutableStateOf<Display?>(null)

@@ -91,7 +91,7 @@ private const val NEXT_BOUT_NAME = "Record the score and open the next bout"
 private fun Scoreboard.otherPoolText(pool: Int) = if (pools[pool].onScoreboard == null) "Pool ${'A' + pool}, " else ""
 
 // A bout's names plainly, Red first: "Anna – Bertil".
-private fun plainPair(names: Map<Fencer, String>) = Fencer.entries.joinToString(" – ") { names.getValue(it) }
+internal fun plainPair(names: Map<Fencer, String>) = Fencer.entries.joinToString(" – ") { names.getValue(it) }
 
 // Next bout's question: "Next:" names the bout it opens plainly, Red first, after its pool's letter where it is in another
 // pool, or after its elimination round.
