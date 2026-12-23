@@ -164,6 +164,6 @@ class TournamentReportTest {
 
     @Test
     fun `the report's suggested file name carries the date of export`() {
-        assertEquals("hema-scorepad-tournament-2026-12-15.txt", reportFileName(date))
+        assertEquals("hema-scorepad-tournament-2026-12-15.txt", reportFileName(date, tournament = true))
     }
 }

@@ -146,7 +146,6 @@ import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMITS
 import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMIT_NAME
 import io.github.iirorantanen.hemascorepad.bout.EXCHANGE_LIMIT_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.EXPORT_REPORT
-import io.github.iirorantanen.hemascorepad.bout.EXPORT_REPORT_NAME
 import io.github.iirorantanen.hemascorepad.bout.FEWEST_IN_POOL
 import io.github.iirorantanen.hemascorepad.bout.FILM_A_BOUT
 import io.github.iirorantanen.hemascorepad.bout.FILM_A_BOUT_LINE
@@ -298,6 +297,7 @@ import io.github.iirorantanen.hemascorepad.bout.entryText
 import io.github.iirorantanen.hemascorepad.bout.exchangeCountText
 import io.github.iirorantanen.hemascorepad.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascorepad.bout.exchangeLimitText
+import io.github.iirorantanen.hemascorepad.bout.exportReportName
 import io.github.iirorantanen.hemascorepad.bout.fencerNameFieldName
 import io.github.iirorantanen.hemascorepad.bout.formatText
 import io.github.iirorantanen.hemascorepad.bout.handBackName
@@ -355,6 +355,7 @@ import io.github.iirorantanen.hemascorepad.bout.stepName
 import io.github.iirorantanen.hemascorepad.bout.stepped
 import io.github.iirorantanen.hemascorepad.bout.steppedPoints
 import io.github.iirorantanen.hemascorepad.bout.steppedWarningCost
+import io.github.iirorantanen.hemascorepad.bout.tableHeads
 import io.github.iirorantanen.hemascorepad.bout.tablePointsSaid
 import io.github.iirorantanen.hemascorepad.bout.tablePointsText
 import io.github.iirorantanen.hemascorepad.bout.takeBackName
@@ -1221,7 +1222,7 @@ private const val ASK_EDIT_NAMES = -5
 // ASK_DELETE minus a place in the order asks to delete that bout's recorded score.
 private const val ASK_DELETE = -100
 
-// The pool's note when the Tournament report could not be saved: only the Android app and the desktop app have a write that can fail (ADR 0026).
+// The pool's note when the Pool report or the Tournament report could not be saved: only the Android app and the desktop app have a write that can fail (ADR 0026).
 private const val REPORT_NOT_SAVED = "The report could not be saved."
 
 // The question of the pool open stays across a rotation, as its kind and the fencer's name for a withdrawal or a return,
@@ -1258,12 +1259,13 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * pool, and Start pool, or Start tournament for more than one pool, unavailable with a line saying why while the names
  * cannot start one. With a pool open: the bout order, each bout by its names in
  * their colours with its recorded score, or dimmed and "Not counted", and the bout on the scoreboard with its score and
- * Record score; then the pool table, Edit names, Withdraw a fencer and End pool. A tap on a bout that counts opens it, after the
+ * Record score; then the pool table, Edit names, Withdraw a fencer, Export report, which saves the Pool report through the
+ * system's save dialog, and End pool. A tap on a bout that counts opens it, after the
  * new-bout question when the bout on the scoreboard has begun; a hold on one with a recorded score, or the accessibility
  * action, asks before deleting that score. With a tournament open, a choice of Pool A, Pool B, … and
  * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool, with
- * Add shared pool beside it until the elimination starts, and Export report just before it, which saves the Tournament
- * report through the system's save dialog. A shared pool added here has Hand back beside End pool.
+ * Add shared pool beside it until the elimination starts, and Export report just before it, which then saves the
+ * Tournament report. A shared pool added here has Hand back before Export report.
  * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
  * Only the names, the bout order and the tables scroll, so Close stays in reach.
@@ -1320,9 +1322,9 @@ private fun PoolDialog(
     var reportNotSaved by rememberSaveable { mutableStateOf(false) }
     // Taken when the dialog opens, so the file's name and its "Exported" line give the same day.
     var reportDate by rememberSaveable { mutableStateOf("") }
-    val saveReport = platform.rememberSaveReport({ control.tournament?.reportText(reportDate) }) { reportNotSaved = it }
-    // The note belongs to the tournament it was about.
-    LaunchedEffect(tournament == null) { if (tournament == null) reportNotSaved = false }
+    val saveReport = platform.rememberSaveReport({ control.tournament?.reportText(reportDate) ?: control.pools.singleOrNull()?.reportText(reportDate) }) { reportNotSaved = it }
+    // The note belongs to the pool or tournament it was about.
+    LaunchedEffect(pools.isEmpty()) { if (pools.isEmpty()) reportNotSaved = false }
     // A pool with another scoreboard shows its bouts and pool table as the elimination leaves a pool: none opens.
     val handedOver = pool?.handedOver == true
     // Add shared pool opens in place of the pool, with no pool open, or in a tournament until the elimination starts.
@@ -1580,7 +1582,7 @@ private fun PoolDialog(
                         }
                     }
                     Heading(POOL_TABLE_HEADING)
-                    val heads = listOfNotNull("TP".takeIf { pool.showsTablePoints }) + listOf("W", "T", "L", "+", "−", "±") + listOfNotNull("D".takeIf { pool.countsDoubles })
+                    val heads = pool.tableHeads
                     val widths = columnWidths(listOf(heads) + pool.table.map { pool.countTexts(it) })
                     PoolTableRow(null, heads, widths, Modifier.clearAndSetSemantics { })
                     pool.table.forEach { row ->
@@ -1593,7 +1595,7 @@ private fun PoolDialog(
                 }
             }
             if (sharedPoolCopied) BasicText(text = SHARED_POOL_COPIED, modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
-            if (reportNotSaved && tournament != null) {
+            if (reportNotSaved && pools.isNotEmpty()) {
                 BasicText(text = REPORT_NOT_SAVED, modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
             }
             // Close stays at the end, after Start pool, or the pool's controls, which wrap on a narrow phone.
@@ -1626,11 +1628,9 @@ private fun PoolDialog(
                     if (tournament != null && elimination == null && !showsElimination) {
                         Control(ADD_SHARED_POOL.title, addSharedPoolName(tournament = true)) { addingShared = true }
                     }
-                    if (tournament != null) {
-                        Control(EXPORT_REPORT, EXPORT_REPORT_NAME) {
-                            reportDate = platform.today()
-                            saveReport(reportFileName(reportDate))
-                        }
+                    Control(EXPORT_REPORT, exportReportName(tournament != null)) {
+                        reportDate = platform.today()
+                        saveReport(reportFileName(reportDate, tournament != null))
                     }
                     Control(endPoolText(tournament != null), endPoolName(tournament != null)) { question = Question.End }
                 }

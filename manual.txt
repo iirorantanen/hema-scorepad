@@ -109,6 +109,8 @@ Tap any bout to open it again and record it again. To delete a score recorded on
 
 To withdraw a fencer from the pool, tap Withdraw a fencer and then the fencer. Their bouts not yet fenced are not fenced. While each of their bouts has a recorded score, all of them count; otherwise none of them counts. "Return <name>" in the same list brings them back.
 
+To keep the pool table, tap Export report, just before End pool, at any time while the pool is open. It saves the Pool report, a text file named for the day, such as hema-scorepad-pool-2026-12-22.txt: the pool table from the bouts recorded so far, in its order, with each fencer's counts. On Android and in the desktop app, choose the folder in the save dialog; the browser version downloads the file. The report holds no bouts, and exporting changes nothing in the pool. A pool added with Add shared pool has it too.
+
 The pool is kept on the device until End pool, also when the scoreboard is closed and opened again. End pool clears it.
 
 A tournament of several pools and its elimination

@@ -42,7 +42,7 @@ interface Platform {
     /** The moment a result was kept, in the device's own date and time formats. */
     fun keptAt(epochMilliseconds: Long): String
 
-    /** Today as yyyy-mm-dd, the day of export of a Tournament report. */
+    /** Today as yyyy-mm-dd, the day of export of a Pool report or a Tournament report. */
     fun today(): String
 
     /** Sends [text] where the referee chooses, through the device's share sheet, and gives false. Where the device has none, copies it and gives true. */
