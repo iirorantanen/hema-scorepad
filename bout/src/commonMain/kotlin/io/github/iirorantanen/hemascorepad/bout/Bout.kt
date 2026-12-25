@@ -312,7 +312,7 @@ data class LoggedPoint(
     val hits: Map<Fencer, Int> = emptyMap(),
     /** A double: no fencer and no hits, and [points] gained by each fencer. */
     val double: Boolean = false,
-    /** An exchange under a ruleset where each fencer's hit counts: each fencer with a hit gained it. */
+    /** An exchange with a hit under a ruleset where each fencer's hit counts: each fencer with a hit gained it. */
     val eachHitCounts: Boolean = false,
     /** A warning for the fencer: no hits, and [points] 0, or the points the ruleset's warning cost took from the fencer. */
     val warning: Boolean = false,
@@ -377,7 +377,8 @@ private fun exchangeEntry(hits: Map<Fencer, Int>, ruleset: Ruleset, timeRemainin
         val entry = LoggedPoint(hits.keys.singleOrNull(), timeRemaining, (red - blueHit).coerceAtLeast(0), (blue - redHit).coerceAtLeast(0), points = 0, hits = hits)
         return entry.copy(hitPointsLost = hitPointsLost(red, blue, entry))
     }
-    if (ruleset.eachHitCounts) {
+    // With no hit, as judges' calls can combine to, nobody gained: the entry of no points below.
+    if (ruleset.eachHitCounts && hits.isNotEmpty()) {
         val alone = hits.keys.singleOrNull()
         return LoggedPoint(alone, timeRemaining, red + redHit, blue + blueHit, points = alone?.let { hits.getValue(it) } ?: 0, hits = hits, eachHitCounts = true)
     }
