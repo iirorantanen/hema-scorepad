@@ -166,15 +166,21 @@ class CallTest {
     }
 
     @Test
-    fun `where each fencer's hit counts, an exchange combined to no hit is stored as v1_9 stored it, and brought back as No points`() {
+    fun `where each fencer's hit counts, an exchange combined to no hit stored by v1_9 is brought back as No points, and is stored the same way now`() {
+        // Written by v1.9, the first release with calls under every ruleset with hits.
+        val settings = "180000000000 true 10 true CUSTOM false false false false 3,2 true 180000000000 true 10 true Both%20count STANDARD " +
+            "false 0 3 false false false false 10 false 10 2 false 0 1 1 1 false 3 false false 3 false false -3 false"
+        val exchange = "exchange 180000000000 0 0 - - 0 3 - 1 - - 2 - -"
+        val stored = "$settings\n$settings\n180000000000 false false\n$exchange\n" +
+            "ruleset 3,2 true 180000000000 true 10 true Both%20count 0 3 false 10 false 10 2 false 0 1 1 1 3 false false 3 false false -3 false"
+
+        val back = Scoreboard(InMemoryBoutStore(stored)) {}.bout
+        assertEquals(NO_HIT_ENTRY, back.entryText(back.log.single()))
+
         val bout = Refereeing(1, 2, ruleset = Ruleset("Both count", hits = listOf(3, 2), eachHitCounts = true))
         bout.combineToNoHit()
-
-        val text = bout.bout.toText()
-        assertEquals("exchange 180000000000 0 0 - - 0 3 - 1 - - 2 - -", text.lines().single { it.startsWith("exchange ") })
-        val back = checkNotNull(BoutState.fromText(text))
-        assertEquals(NO_HIT_ENTRY, back.entryText(back.log.single()))
-        assertEquals(text, back.toText())
+        assertEquals(bout.bout.log, back.log)
+        assertEquals(listOf(exchange, exchange), listOf(back, bout.bout).map { it.toText().lines().single { line -> line.startsWith("exchange ") } })
     }
 
     @Test
