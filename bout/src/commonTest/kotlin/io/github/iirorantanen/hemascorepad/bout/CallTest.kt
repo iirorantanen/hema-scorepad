@@ -5,10 +5,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** A scoreboard under [ruleset], Nordic 3–2 unless given, its signals, and [judges] connected. */
+/** A scoreboard under [ruleset], Nordic 3–2 unless given, its signals and announcements, and [judges] connected. */
 private class Refereeing(vararg judges: Int, val store: InMemoryBoutStore = InMemoryBoutStore(), ruleset: Ruleset = Ruleset.NORDIC_3_2) {
     val signals = mutableListOf<Signal>()
-    val scoreboard = Scoreboard(store) { signals += it }
+    val said = mutableListOf<String>()
+    val scoreboard = Scoreboard(store, announce = { said += it }) { signals += it }
 
     init {
         scoreboard.handle(RefereeAction.ChangeSettings(Settings(ruleset = Ruleset.NORDIC_3_2, doublesOn = true)))
@@ -28,9 +29,21 @@ private class Refereeing(vararg judges: Int, val store: InMemoryBoutStore = InMe
         val entered = hits.entries.fold(judged) { it, (fencer, hit) -> it.handle(RefereeAction.EnterHit(fencer, hit)).state }
         scoreboard.handle(RefereeAction.SendCall(judge, entered.callText()))
     }
+
+    /** The referee's Red 3 against no hit from judges 1 and 2, confirmed. */
+    fun combineToNoHit() {
+        referee(RefereeAction.EnterHit(Fencer.RED, 3))
+        judge(1, noHit)
+        judge(2, noHit)
+        referee(RefereeAction.ConfirmExchange)
+    }
 }
 
 private val noHit = emptyMap<Fencer, Int>()
+
+/** The point log entry [Refereeing.combineToNoHit] gives. */
+private const val NO_HIT_ENTRY =
+    "3:00  No points\nHits: Red no hit, Blue no hit\nReferee: Red 3, Blue no hit\nJudge 1: Red no hit, Blue no hit\nJudge 2: Red no hit, Blue no hit"
 
 class CallTest {
     @Test
@@ -98,11 +111,7 @@ class CallTest {
     @Test
     fun `an exchange combined to no hit for both fencers stands as No points with its calls, and gives no signal`() {
         val bout = Refereeing(1, 2)
-        bout.referee(RefereeAction.EnterHit(Fencer.RED, 3))
-        bout.judge(1, noHit)
-        bout.judge(2, noHit)
-
-        bout.referee(RefereeAction.ConfirmExchange)
+        bout.combineToNoHit()
 
         val entry = bout.bout.log.single()
         assertEquals("No points", entry.label())
@@ -118,10 +127,54 @@ class CallTest {
             ),
         )
         // The point log gives the hits line too, for the calls under it.
-        assertEquals(
-            "3:00  No points\nHits: Red no hit, Blue no hit\nReferee: Red 3, Blue no hit\nJudge 1: Red no hit, Blue no hit\nJudge 2: Red no hit, Blue no hit",
-            bout.bout.entryText(entry),
+        assertEquals(NO_HIT_ENTRY, bout.bout.entryText(entry))
+    }
+
+    @Test
+    fun `under each way of scoring hits, an exchange combined to no hit reads and is announced as No points, and gives no signal`() {
+        // Each way with the score both fencers start with.
+        val ways = mapOf(
+            Ruleset("Higher minus lower", hits = listOf(3, 2)) to 0,
+            Ruleset("Both count", hits = listOf(3, 2), eachHitCounts = true) to 0,
+            Ruleset("Health", hits = listOf(3, 2), hitPoints = true) to 10,
+            Ruleset("Lower", hits = listOf(3, 2), lowerLoses = true) to 0,
         )
+        for ((ruleset, score) in ways) {
+            val bout = Refereeing(1, 2, ruleset = ruleset)
+            bout.combineToNoHit()
+
+            assertEquals(NO_HIT_ENTRY, bout.bout.entryText(bout.bout.log.single()), ruleset.label)
+            assertEquals(
+                "3:00  No points (Red no hit, Blue no hit; Referee: Red 3, Blue no hit; Judge 1: Red no hit, Blue no hit; Judge 2: Red no hit, Blue no hit)  ·  Red $score – Blue $score",
+                bout.bout.shareText().lines().last(),
+                ruleset.label,
+            )
+            assertEquals(emptyList(), bout.signals, ruleset.label)
+
+            bout.referee(RefereeAction.Undo)
+            assertEquals(listOf("No points. Red $score, Blue $score", "Undone: No points. Red $score, Blue $score"), bout.said, ruleset.label)
+        }
+    }
+
+    @Test
+    fun `where each fencer's hit counts, an exchange combined to no hit that reaches the exchange limit is announced as No points, then the limit`() {
+        val bout = Refereeing(1, 2, ruleset = Ruleset("Both count", hits = listOf(3, 2), eachHitCounts = true, exchangeLimit = 1, exchangeLimitOn = true))
+        bout.combineToNoHit()
+
+        assertEquals(listOf("No points. Red 0, Blue 0. Exchange limit reached"), bout.said)
+        assertEquals(listOf(Signal.END_OF_BOUT), bout.signals)
+    }
+
+    @Test
+    fun `where each fencer's hit counts, an exchange combined to no hit is stored as v1_9 stored it, and brought back as No points`() {
+        val bout = Refereeing(1, 2, ruleset = Ruleset("Both count", hits = listOf(3, 2), eachHitCounts = true))
+        bout.combineToNoHit()
+
+        val text = bout.bout.toText()
+        assertEquals("exchange 180000000000 0 0 - - 0 3 - 1 - - 2 - -", text.lines().single { it.startsWith("exchange ") })
+        val back = checkNotNull(BoutState.fromText(text))
+        assertEquals(NO_HIT_ENTRY, back.entryText(back.log.single()))
+        assertEquals(text, back.toText())
     }
 
     @Test
