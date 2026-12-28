@@ -157,7 +157,7 @@ A view of the bout, and between a tournament's bouts of the tournament, with no 
 _Avoid_: Second display, TV view, external display, mirror, audience view
 
 **Joined scoreboard**:
-A scoreboard that another one, which runs a tournament, has accepted into it over Bluetooth, at its request and under the role its person chose. It holds one of four places until it leaves or is removed, also while its link is down, and can be given one pool of the tournament at a time, which it runs as its own. It goes on with its own bout, judges and spectators. It is not a judge or a spectator.
+A scoreboard that another one, which runs a tournament, has accepted into it over Bluetooth, at its request and under the role its person chose. It holds one of four places, also while its link is down, until it leaves, is removed or the tournament's scoreboard stops letting scoreboards join, and can be given one pool of the tournament at a time, which it runs as its own. It goes on with its own bout, judges and spectators. It is not a judge or a spectator.
 _Avoid_: Client, slave, second scoreboard, joined device, station
 
 **Judge link**:
