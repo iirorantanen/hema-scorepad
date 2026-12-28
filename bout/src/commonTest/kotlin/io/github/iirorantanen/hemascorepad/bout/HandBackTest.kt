@@ -233,7 +233,8 @@ class HandBackTest {
         assertEquals(setOf("Fencer 5"), b.withdrawn)
         assertEquals(setOf(0, 1), b.scores.keys)
         assertFalse(b.handedOver)
-        assertEquals(names, first.tournament!!.names)
+        // Fencer 2 won, the tied in the order entered, Fencer 11 lost, and Fencer 5's bouts do not count.
+        assertEquals(listOf(2, 1, 3, 4, 6, 7, 8, 9, 10, 12, 11, 5).map { "Fencer $it" }, first.tournament!!.ranking.map { it.row.name })
     }
 
     @Test
@@ -325,7 +326,7 @@ class HandBackTest {
         first.addSharedPool(text)
 
         assertEquals(listOf("Fencer 2", "Fencer 5", "Fencer 8", "Fencer 11"), first.b().names)
-        assertEquals(names, first.tournament!!.names)
+        assertEquals(listOf(2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 12, 11).map { "Fencer $it" }, first.tournament!!.ranking.map { it.row.name })
     }
 
     @Test
