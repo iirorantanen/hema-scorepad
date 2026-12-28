@@ -8,6 +8,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class HandBackTest {
     // In 3 pools: A Fencer 1, 6, 7, 12; B Fencer 2, 5, 8, 11; C Fencer 3, 4, 9, 10.
@@ -182,6 +183,191 @@ class HandBackTest {
         assertFalse(first.canRecordScore)
     }
 
+    private fun Scoreboard.correct(from: String, to: String, pool: Int = 0) =
+        pools[pool].names.let { names -> rename(names, names.map { if (it == from) to else it }) }
+
+    // The line under the field for [text], without the marks that keep each name's direction apart.
+    private fun Scoreboard.lineFor(text: String) = sharedPoolReading(text).line.filterNot { it in "\u2068\u2069" }
+
+    @Test
+    fun `a name corrected on the other scoreboard comes back with the scores, in the same place`() {
+        val store = InMemoryBoutStore()
+        val first = tournament(store)
+        val other = other(first)
+        other.fence(place = 1, red = 2, blue = 0)
+        other.correct("Fencer 5", "Anna")
+        val text = other.handBack()!!
+
+        assertEquals("Pool B: 4 fencers, 2 of 6 bouts recorded\nFencer 5 becomes Anna", first.lineFor(text))
+        assertTrue(first.sharedPoolReading(text).canAdd)
+        first.addSharedPool(text)
+
+        val b = first.b()
+        assertEquals(listOf("Fencer 2", "Anna", "Fencer 8", "Fencer 11"), b.names)
+        assertEquals(mapOf(Fencer.RED to "Anna", Fencer.BLUE to "Fencer 8"), b.order[1])
+        assertEquals(setOf(0, 1), b.scores.keys)
+        assertFalse(b.handedOver)
+        assertEquals(1, b.table.first { it.name == "Anna" }.won)
+        // Anna and Fencer 2 won their one bout by 2, Fencer 2 with more points; Fencers 1, 3 and 4 are tied in the order entered.
+        assertEquals(listOf("Fencer 2", "Anna", "Fencer 1", "Fencer 3", "Fencer 4"), first.tournament!!.ranking.map { it.row.name }.take(5))
+        assertEquals(first.tournament, scoreboard(store).tournament)
+    }
+
+    @Test
+    fun `a returned name alike to one in another pool leaves the pool its own names, and the scores and withdrawals are taken`() {
+        val first = tournament()
+        val other = other(first)
+        other.fence(place = 1, red = 2, blue = 0)
+        other.correct("Fencer 2", "Anna")
+        other.correct("Fencer 5", "fencer 6")
+        other.correct("Fencer 8", "FENCER 3")
+        other.withdraw("fencer 6")
+        val text = other.handBack()!!
+
+        assertEquals("Pool B: 4 fencers, 2 of 6 bouts recorded\nThe names stay as they are: fencer 6 is also in Pool A", first.lineFor(text))
+        assertTrue(first.sharedPoolReading(text).canAdd)
+        first.addSharedPool(text)
+
+        val b = first.b()
+        assertEquals(listOf("Fencer 2", "Fencer 5", "Fencer 8", "Fencer 11"), b.names)
+        assertEquals(setOf("Fencer 5"), b.withdrawn)
+        assertEquals(setOf(0, 1), b.scores.keys)
+        assertFalse(b.handedOver)
+        assertEquals(names, first.tournament!!.names)
+    }
+
+    @Test
+    fun `each changed name is in the line, in the order dealt, a change of case too, and with none there is no second line`() {
+        val first = tournament()
+        val other = other(first)
+        assertEquals("Pool B: 4 fencers, 1 of 6 bouts recorded", first.lineFor(other.handBack()!!))
+
+        other.correct("Fencer 8", "Bertil")
+        other.correct("Fencer 2", "FENCER 2")
+
+        assertEquals("Pool B: 4 fencers, 1 of 6 bouts recorded\nFencer 2 becomes FENCER 2, Fencer 8 becomes Bertil", first.lineFor(other.handBack()!!))
+    }
+
+    @Test
+    fun `a corrected fencer keeps their place among tied rows of the pool table and the ranking`() {
+        val first = tournament()
+        val other = other(first)
+        other.correct("Fencer 5", "Zoe")
+        other.correct("Fencer 8", "Aaron")
+
+        first.addSharedPool(other.handBack()!!)
+
+        assertEquals(listOf("Fencer 2", "Zoe", "Aaron", "Fencer 11"), first.b().table.map { it.name })
+        assertEquals(
+            listOf("Fencer 2", "Fencer 1", "Fencer 3", "Fencer 4", "Zoe", "Fencer 6", "Fencer 7", "Aaron", "Fencer 9", "Fencer 10", "Fencer 12", "Fencer 11"),
+            first.tournament!!.ranking.map { it.row.name },
+        )
+    }
+
+    @Test
+    fun `another tab's bout of a corrected fencer stays there as a plain bout with its names and score`() {
+        val store = InMemoryBoutStore()
+        val first = tournament(store)
+        val other = other(first)
+        other.correct("Fencer 5", "Anna")
+        first.takeBack(1)
+        val tab = scoreboard(store)
+        tab.openPoolBout(1, pool = 1)
+        tab.handle(RefereeAction.AwardPoint(Fencer.RED))
+
+        first.addSharedPool(other.handBack()!!)
+
+        assertEquals(mapOf(Fencer.RED to "Fencer 5", Fencer.BLUE to "Fencer 8"), tab.bout.names)
+        assertEquals(1, tab.bout.score(Fencer.RED))
+        assertNull(tab.b().onScoreboard)
+        assertFalse(tab.canRecordScore)
+    }
+
+    @Test
+    fun `a fencer renamed and withdrawn on the other scoreboard comes back withdrawn under the new name`() {
+        val first = tournament()
+        val other = other(first)
+        other.withdraw("Fencer 11")
+        other.correct("Fencer 11", "Anna")
+
+        first.addSharedPool(other.handBack()!!)
+
+        assertEquals(setOf("Anna"), first.b().withdrawn)
+        assertEquals("Anna", first.b().names[3])
+    }
+
+    @Test
+    fun `two names swapped on the other scoreboard come back swapped, with every recorded score in its place`() {
+        val store = InMemoryBoutStore()
+        val first = tournament(store)
+        val other = other(first)
+        val swapped = listOf("Fencer 11", "Fencer 5", "Fencer 8", "Fencer 2")
+        other.rename(other.pool!!.names, swapped)
+        val text = other.handBack()!!
+
+        assertEquals("Pool B: 4 fencers, 1 of 6 bouts recorded\nFencer 2 becomes Fencer 11, Fencer 11 becomes Fencer 2", first.lineFor(text))
+        first.addSharedPool(text)
+
+        assertEquals(swapped, first.b().names)
+        assertEquals(mapOf(Fencer.RED to "Fencer 11", Fencer.BLUE to "Fencer 2"), first.b().order[0])
+        assertEquals(mapOf(0 to mapOf(Fencer.RED to 3, Fencer.BLUE to 1)), first.b().scores)
+        assertEquals(first.tournament, scoreboard(store).tournament)
+    }
+
+    @Test
+    fun `the text's names stand over a name corrected here after Take back`() {
+        val first = tournament()
+        val text = first.handOver(1)!!
+        first.takeBack(1)
+        first.correct("Fencer 5", "Anna", pool = 1)
+
+        assertEquals("Pool B: 4 fencers, 1 of 6 bouts recorded\nAnna becomes Fencer 5", first.lineFor(text))
+        first.addSharedPool(text)
+
+        assertEquals(listOf("Fencer 2", "Fencer 5", "Fencer 8", "Fencer 11"), first.b().names)
+        assertEquals(names, first.tournament!!.names)
+    }
+
+    @Test
+    fun `a bout of a corrected fencer on this scoreboard takes the name and stays the pool bout, or a plain bout where the return withdraws them`() {
+        val signals = mutableListOf<Signal>()
+        val store = InMemoryBoutStore()
+        val first = tournament(store)
+        val other = other(first)
+        other.correct("Fencer 5", "Anna")
+        first.takeBack(1)
+        val here = Scoreboard(store) { signals += it }
+        here.openPoolBout(1, pool = 1)
+        here.handle(RefereeAction.AwardPoint(Fencer.RED))
+        here.openPoolBout(1, pool = 1)
+        here.handle(RefereeAction.ToggleTimer)
+        here.elapse(30.seconds)
+        here.handle(RefereeAction.AwardPoint(Fencer.BLUE))
+        val before = here.bout
+        signals.clear()
+
+        here.addSharedPool(other.handBack()!!)
+
+        assertEquals(before.copy(names = mapOf(Fencer.RED to "Anna", Fencer.BLUE to "Fencer 8")), here.bout)
+        assertEquals(emptyList(), signals)
+        assertEquals(1, here.b().onScoreboard)
+        // The result kept before the return keeps the name it was fenced under.
+        assertEquals("Fencer 5", here.results.first().names[Fencer.RED])
+        val launched = scoreboard(store)
+        assertEquals(here.bout.names, launched.bout.names)
+        assertEquals(1, launched.b().onScoreboard)
+        here.recordScore()
+        assertEquals(mapOf(Fencer.RED to 0, Fencer.BLUE to 1), here.b().scores[1])
+
+        other.correct("Anna", "Annika")
+        other.withdraw("Annika")
+        here.addSharedPool(other.handBack()!!)
+
+        assertEquals(mapOf(Fencer.RED to "Annika", Fencer.BLUE to "Fencer 8"), here.bout.names)
+        assertNull(here.b().onScoreboard)
+        assertFalse(here.canRecordScore)
+    }
+
     @Test
     fun `text of another tournament, or of no pool of this one, is refused and changes nothing`() {
         val first = tournament()
@@ -195,9 +381,8 @@ class HandBackTest {
             second.handOver(1)!!,
             // This tournament's mark, a letter no pool of it has.
             b.sharedText('D', mark),
-            // Pool B's letter with names Pool B does not have.
-            first.tournament!!.pools[0].sharedText('B', mark),
-            b.copy(names = b.names.reversed()).sharedText('B', mark),
+            // Pool B's letter with another count of fencers.
+            Pool(b.names.take(3), b.settings).sharedText('B', mark),
         ).forEach { text ->
             assertEquals(SharedPoolReading.FromAnotherTournament, first.sharedPoolReading(text), text)
             first.addSharedPool(text)

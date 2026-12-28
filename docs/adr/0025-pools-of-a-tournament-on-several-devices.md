@@ -27,3 +27,4 @@ Base64 holds no space, line break or character a messenger changes, so the names
 - A handed-over pool's bouts neither open nor record there, and no fencer of it is withdrawn, returned or renamed, until Take back.
 - The ruleset of an added shared pool is a copy in the bout (ADR 0012). It is not added to the custom rulesets.
 - The mark is there for #212, so a pool handed back finds its tournament.
+- A pool handed back is matched by the tournament's mark, the pool's letter and its count of fencers, and its names come with it by place, so a name corrected on the other scoreboard comes back with the scores (#389).
