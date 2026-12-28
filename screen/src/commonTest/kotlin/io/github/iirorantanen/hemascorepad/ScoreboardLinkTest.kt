@@ -1,23 +1,31 @@
 package io.github.iirorantanen.hemascorepad
 
 import io.github.iirorantanen.hemascorepad.bout.BoutState
+import io.github.iirorantanen.hemascorepad.bout.BoutStore
 import io.github.iirorantanen.hemascorepad.bout.Fencer
+import io.github.iirorantanen.hemascorepad.bout.JOINED_TEXT
 import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_TEXT
+import io.github.iirorantanen.hemascorepad.bout.LEAVE_TEXT
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
 import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
 import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
+import io.github.iirorantanen.hemascorepad.bout.LINK_TOURNAMENT
 import io.github.iirorantanen.hemascorepad.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascorepad.bout.MAX_JUDGES
+import io.github.iirorantanen.hemascorepad.bout.PoolReads
 import io.github.iirorantanen.hemascorepad.bout.READ_TEXT
 import io.github.iirorantanen.hemascorepad.bout.RefereeAction
+import io.github.iirorantanen.hemascorepad.bout.Role
 import io.github.iirorantanen.hemascorepad.bout.Ruleset
+import io.github.iirorantanen.hemascorepad.bout.Scoreboard
 import io.github.iirorantanen.hemascorepad.bout.Settings
 import io.github.iirorantanen.hemascorepad.bout.advertisedBytes
 import io.github.iirorantanen.hemascorepad.bout.advertisedName
 import io.github.iirorantanen.hemascorepad.bout.joinText
+import io.github.iirorantanen.hemascorepad.bout.joinTournamentText
 import io.github.iirorantanen.hemascorepad.bout.judgeText
 import io.github.iirorantanen.hemascorepad.bout.waitingText
 import kotlin.test.Test
@@ -97,6 +105,27 @@ private class FakePeripheral(override val notifiesOneDevice: Boolean = true) : P
 }
 
 private val bout = BoutState(Settings(myName = "Anna"))
+
+/** A scoreboard, storing nothing, with a tournament of two pools open. */
+private fun tournament() = Scoreboard(
+    object : BoutStore {
+        override fun read() = null
+
+        override fun write(text: String) = Unit
+
+        override fun readResults() = null
+
+        override fun writeResults(text: String) = Unit
+
+        override fun readPool() = null
+
+        override fun writePool(text: String) = Unit
+
+        override fun readTableOrders() = null
+
+        override fun writeTableOrders(text: String) = Unit
+    },
+) {}.apply { startPool((1..16).map { "Fencer $it" }, pools = 2, Role.REFEREE) }
 
 class ScoreboardLinkTest {
     private val peripheral = FakePeripheral()
@@ -418,6 +447,139 @@ class ScoreboardLinkTest {
         assertFalse(peripheral.opened)
     }
 
+    /** [device] joins the tournament as the Table, waiting for the referee, or back in the place it holds. */
+    private fun joinTournament(device: String, pool: String? = null) {
+        link.wrote(device, LINK_TOURNAMENT, joinTournamentText(device, Role.TABLE, pool, "Cecilia"))
+        link.subscribed(device)
+    }
+
+    private fun acceptScoreboard(device: String) {
+        joinTournament(device)
+        link.acceptScoreboard(link.scoreboards.list.waiting.single { it.device == device })
+        repeat(2) { link.notified(device, true) }
+    }
+
+    private fun told(device: String) = peripheral.notified.last { it.first == device }.second
+
+    @Test
+    fun `the three switches share the number, and each switches off alone`() {
+        link.host(bout)
+        link.hostSpectators(bout)
+        link.hostScoreboards(bout)
+        accept("judge")
+        spectate("spectator")
+        acceptScoreboard("scoreboard")
+        val number = link.number!!
+        assertContentEquals(advertisedBytes(1, number, judgesOn = true, spectatorsOn = true, scoreboardsOn = true), peripheral.advertising)
+
+        link.stopScoreboards()
+
+        assertEquals(listOf("scoreboard" to ""), peripheral.letGo)
+        assertTrue(link.scoreboards.list.places.isEmpty())
+        assertEquals(setOf("spectator"), link.spectators)
+        assertContentEquals(advertisedBytes(1, number, judgesOn = true, spectatorsOn = true), peripheral.advertising)
+
+        link.hostScoreboards(bout)
+        acceptScoreboard("scoreboard")
+        link.stopHosting()
+        link.stopSpectators()
+
+        assertEquals(number, link.number)
+        assertEquals("scoreboard", link.scoreboards.list.places.getValue(1).device)
+        link.stopScoreboards()
+        assertNull(link.number)
+        assertFalse(peripheral.opened)
+    }
+
+    @Test
+    fun `a scoreboard that joins the tournament waits under a code, and once accepted is sent no bout`() {
+        link.hostScoreboards(bout)
+        joinTournament("scoreboard")
+        val waiting = link.scoreboards.list.waiting.single()
+        assertEquals(waitingText(waiting.code), told("scoreboard"))
+        link.notified("scoreboard", true)
+
+        link.acceptScoreboard(waiting)
+        link.publish(bout.handle(RefereeAction.AwardPoint(Fencer.RED)).state, "On deck: Anna – Bertil")
+
+        assertEquals(listOf(waitingText(waiting.code), JOINED_TEXT), peripheral.notified.map { it.second })
+        assertEquals("", readOnDeck("scoreboard"))
+        assertTrue(link.judges.places.isEmpty() && link.spectators.isEmpty())
+    }
+
+    @Test
+    fun `a scoreboard asking while Scoreboards can join is off is dropped`() {
+        link.host(bout)
+
+        joinTournament("scoreboard")
+
+        assertEquals(listOf("scoreboard"), peripheral.dropped)
+        assertTrue(link.scoreboards.devices.isEmpty())
+    }
+
+    @Test
+    fun `a fifth scoreboard is let go as full, and has a place to ask for once one is removed`() {
+        link.hostScoreboards(bout)
+        (1..4).forEach { acceptScoreboard("$it") }
+
+        joinTournament("fifth")
+
+        assertEquals(listOf("fifth" to JUDGES_FULL_TEXT), peripheral.letGo)
+        link.removeScoreboard(2)
+        assertEquals("2" to "", peripheral.letGo.last())
+        joinTournament("fifth")
+        assertEquals("fifth", link.scoreboards.list.waiting.single().device)
+    }
+
+    @Test
+    fun `a scoreboard keeps its place while the host is away, and is back in it with no acceptance`() {
+        link.hostScoreboards(bout)
+        acceptScoreboard("scoreboard")
+
+        link.leaveForeground()
+        assertNull(link.scoreboards.list.places.getValue(1).device)
+        link.returnToForeground()
+        assertTrue(link.scoreboardsOn)
+        joinTournament("scoreboard")
+
+        assertEquals("scoreboard", link.scoreboards.list.places.getValue(1).device)
+        assertEquals(JOINED_TEXT, told("scoreboard"))
+
+        link.wrote("scoreboard", LINK_TOURNAMENT, LEAVE_TEXT)
+        assertTrue(link.scoreboards.list.places.isEmpty())
+    }
+
+    @Test
+    fun `a device that goes on to judge or to follow over the same link is no longer connected as a joined scoreboard`() {
+        link.host(bout)
+        link.hostScoreboards(bout)
+        acceptScoreboard("device")
+
+        ask("device")
+
+        assertNull(link.scoreboards.list.places.getValue(1).device)
+        assertEquals(waitingText(link.judges.waiting.single().code), told("device"))
+
+        joinTournament("device")
+
+        assertTrue(link.judges.waiting.isEmpty())
+        assertEquals("device", link.scoreboards.list.places.getValue(1).device)
+    }
+
+    @Test
+    fun `the hosting of scoreboards ends with the tournament and leaves the judges`() {
+        val scoreboard = tournament()
+        link.host(bout)
+        link.hostScoreboards(bout)
+        link.follow(scoreboard.tournament)
+        assertTrue(link.scoreboardsOn)
+
+        link.follow(null)
+
+        assertFalse(link.scoreboardsOn)
+        assertTrue(link.judgesOn)
+    }
+
     @Test
     fun `a device that cannot advertise cannot host`() {
         peripheral.canAdvertise = false
@@ -615,6 +777,71 @@ class ScoreboardLinkReadTest {
         assertNull(link.judges.places.getValue(1).device)
         assertTrue(link.spectators.isEmpty())
         assertEquals("", readBout("judge"))
+    }
+
+    /** [device] joins the tournament and the referee accepts it. */
+    private fun joinTournament(device: String) {
+        link.wrote(device, LINK_TOURNAMENT, joinTournamentText(device, Role.TABLE, null, device))
+        link.acceptScoreboard(link.scoreboards.list.waiting.single { it.device == device })
+    }
+
+    /** What [device] gathers of a pool as a joined scoreboard does, told to read by [READ_TEXT] alone. */
+    private fun poolAt(device: String): String? {
+        var pool: String? = null
+        lateinit var reads: PoolReads
+        val answers = mutableListOf<() -> Unit>()
+        reads = PoolReads(
+            startRead = { answers.add { reads.read(link.read(device, LINK_BOUT)) } },
+            startPartRead = { answers.add { reads.partRead(link.read(device, LINK_TOURNAMENT)) } },
+            startWrite = { text ->
+                answers.add {
+                    link.wrote(device, LINK_TOURNAMENT, text)
+                    reads.wrote(true)
+                }
+            },
+            take = {},
+            takePool = { pool = it },
+            fail = {},
+        )
+        reads.subscribed()
+        while (answers.isNotEmpty()) answers.removeAt(0)()
+        return pool
+    }
+
+    @Test
+    fun `a pool reaches the scoreboard it is given to and no other device, though every device is told to read`() {
+        val scoreboard = tournament()
+        link.host(bout)
+        link.hostSpectators(bout)
+        link.hostScoreboards(bout)
+        accept("judge")
+        spectate("spectator")
+        joinTournament("given")
+        joinTournament("other")
+        peripheral.notifiedAll.clear()
+        val text = scoreboard.handOver(1)!!
+
+        link.give(1, 1, text)
+
+        assertEquals(listOf(READ_TEXT), peripheral.notifiedAll)
+        assertEquals(text, poolAt("given"))
+        listOf("other", "judge", "spectator", "stranger").forEach { device ->
+            assertNull(poolAt(device), device)
+            // Nor by asking for the parts it was not told of.
+            link.wrote(device, LINK_TOURNAMENT, "5 part 1 1")
+            assertEquals("", link.read(device, LINK_TOURNAMENT).decodeToString(), device)
+        }
+        assertEquals(JOINED_TEXT, readBout("other"))
+        assertEquals(bout.judgeText("Anna"), readBout("judge"))
+        assertEquals(bout.judgeText(), readBout("spectator"))
+        assertTrue(peripheral.notified.isEmpty())
+
+        // Taken back, no part of it reads any more.
+        scoreboard.takeBack(1)
+        link.follow(scoreboard.tournament)
+        link.wrote("given", LINK_TOURNAMENT, "5 part 1 1")
+        assertEquals("", link.read("given", LINK_TOURNAMENT).decodeToString())
+        assertEquals(JOINED_TEXT, readBout("given"))
     }
 
     @Test

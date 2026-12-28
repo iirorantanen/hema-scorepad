@@ -1,6 +1,6 @@
 package io.github.iirorantanen.hemascorepad.bout
 
-/** What the person at the scoreboard is in a pool or tournament, chosen before it starts. It changes no control and is sent nowhere (ADR 0048). */
+/** What the person at the scoreboard is in a pool or tournament, chosen before it starts. It changes no control (ADR 0048), and is sent nowhere but by a scoreboard that joins a tournament, to the one that hosts it (ADR 0050). */
 enum class Role(val label: String) {
     REFEREE("Referee"),
     TABLE("Table"),

@@ -122,6 +122,8 @@ import io.github.iirorantanen.hemascorepad.bout.ADD_HIT_VALUE
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_POOL
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_RULESET
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_RULESET_NAME
+import io.github.iirorantanen.hemascorepad.bout.AS_TEXT
+import io.github.iirorantanen.hemascorepad.bout.AS_TEXT_NAME
 import io.github.iirorantanen.hemascorepad.bout.AboutLink
 import io.github.iirorantanen.hemascorepad.bout.AboutText
 import io.github.iirorantanen.hemascorepad.bout.AddSharedText
@@ -179,11 +181,15 @@ import io.github.iirorantanen.hemascorepad.bout.HIT_POINTS_NAME
 import io.github.iirorantanen.hemascorepad.bout.HIT_POINTS_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.HIT_POINTS_WAY_NAME
 import io.github.iirorantanen.hemascorepad.bout.JOIN_AGAIN
+import io.github.iirorantanen.hemascorepad.bout.JOIN_A_TOURNAMENT
+import io.github.iirorantanen.hemascorepad.bout.JOIN_A_TOURNAMENT_NAME
 import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT_NAME
+import io.github.iirorantanen.hemascorepad.bout.JoinedScoreboards
 import io.github.iirorantanen.hemascorepad.bout.JudgeList
 import io.github.iirorantanen.hemascorepad.bout.KEEP_NAMES
+import io.github.iirorantanen.hemascorepad.bout.KEEP_POOL
 import io.github.iirorantanen.hemascorepad.bout.KEEP_ROLE
 import io.github.iirorantanen.hemascorepad.bout.KEEP_RULESET
 import io.github.iirorantanen.hemascorepad.bout.KEEP_TABLE_ORDER
@@ -192,6 +198,7 @@ import io.github.iirorantanen.hemascorepad.bout.LAST_EXCHANGE_LATER_NAME
 import io.github.iirorantanen.hemascorepad.bout.LAST_EXCHANGE_NAME
 import io.github.iirorantanen.hemascorepad.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascorepad.bout.LEAVE_NAME
+import io.github.iirorantanen.hemascorepad.bout.LEAVE_TOURNAMENT_NAME
 import io.github.iirorantanen.hemascorepad.bout.LONGEST_MY_NAME
 import io.github.iirorantanen.hemascorepad.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascorepad.bout.LOSING_SCORES
@@ -237,6 +244,7 @@ import io.github.iirorantanen.hemascorepad.bout.Ruleset
 import io.github.iirorantanen.hemascorepad.bout.SAVE_NAMES
 import io.github.iirorantanen.hemascorepad.bout.SAVE_RULESET
 import io.github.iirorantanen.hemascorepad.bout.SAVE_TABLE_ORDER
+import io.github.iirorantanen.hemascorepad.bout.SCOREBOARDS_CAN_JOIN
 import io.github.iirorantanen.hemascorepad.bout.SEND_THE_CALL
 import io.github.iirorantanen.hemascorepad.bout.SENT
 import io.github.iirorantanen.hemascorepad.bout.SHARED_POOL_COPIED
@@ -295,6 +303,7 @@ import io.github.iirorantanen.hemascorepad.bout.addSharedPoolName
 import io.github.iirorantanen.hemascorepad.bout.asking
 import io.github.iirorantanen.hemascorepad.bout.boutText
 import io.github.iirorantanen.hemascorepad.bout.canAdd
+import io.github.iirorantanen.hemascorepad.bout.canBeJoined
 import io.github.iirorantanen.hemascorepad.bout.countTexts
 import io.github.iirorantanen.hemascorepad.bout.deductName
 import io.github.iirorantanen.hemascorepad.bout.deductText
@@ -330,6 +339,7 @@ import io.github.iirorantanen.hemascorepad.bout.isolatedName
 import io.github.iirorantanen.hemascorepad.bout.joinAgainName
 import io.github.iirorantanen.hemascorepad.bout.joinScoreboardName
 import io.github.iirorantanen.hemascorepad.bout.joinedText
+import io.github.iirorantanen.hemascorepad.bout.joinedTournamentText
 import io.github.iirorantanen.hemascorepad.bout.label
 import io.github.iirorantanen.hemascorepad.bout.lastExchangeDescription
 import io.github.iirorantanen.hemascorepad.bout.lastExchangeText
@@ -360,6 +370,7 @@ import io.github.iirorantanen.hemascorepad.bout.removeHitName
 import io.github.iirorantanen.hemascorepad.bout.renameProblem
 import io.github.iirorantanen.hemascorepad.bout.reportFileName
 import io.github.iirorantanen.hemascorepad.bout.reportText
+import io.github.iirorantanen.hemascorepad.bout.roleProblem
 import io.github.iirorantanen.hemascorepad.bout.rolesFor
 import io.github.iirorantanen.hemascorepad.bout.rowName
 import io.github.iirorantanen.hemascorepad.bout.scoreText
@@ -686,7 +697,7 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
             // A bout opened from the pool shows on the scoreboard.
-            showPool -> PoolDialog(bout, pool, poolNames, { poolNames = it }, poolCount, { poolCount = it }, role, { role = it }, goingOn, { goingOn = it }, doubleElimination, { doubleElimination = it }, volumeButtonsScore, onOpened = {
+            showPool -> PoolDialog(bout, pool, judges, poolNames, { poolNames = it }, poolCount, { poolCount = it }, role, { role = it }, goingOn, { goingOn = it }, doubleElimination, { doubleElimination = it }, volumeButtonsScore, onOpened = {
                 showPool = false
                 showSettings = false
             }) { showPool = false }
@@ -875,7 +886,8 @@ private fun <D> SettingsDialog(
                     // Not fixed by a pool, as the warnings switch is not.
                     BasicText(text = MY_NAME, modifier = Modifier.padding(top = 12.dp), style = dialogText)
                     NameBox(settings.myName, LONGEST_MY_NAME, MY_NAME, enabled = true, Modifier.fillMaxWidth().padding(top = 4.dp)) { onChange(settings.copy(myName = it)) }
-                    BasicText(text = "Shown to your judges, and sent to the scoreboard you judge.", style = dialogNote)
+                    // The desktop app joins nothing, but its referee's judges see the name.
+                    BasicText(text = if (platform.canFollow) "Shown to your judges, and sent to the scoreboard you judge or whose tournament you join." else "Shown to your judges, and sent to the scoreboard you judge.", style = dialogNote)
                     if (bout.judgesCanConnect) Judges(bout, judges)
                     Spectators(bout, judges)
                     // Each opens in place of the settings, as Licences does.
@@ -998,18 +1010,103 @@ private fun Spectators(bout: BoutState, judges: Link<*>) {
     (problem ?: cannotHost.takeIf { judges.cannotHost })?.let { BasicText(text = it, style = dialogNote) }
 }
 
-/** What a device joins a scoreboard as, by the [title] of its list of scoreboards: a judge's, a spectator's, or the phone that films the bout, which joins as a spectator's does. */
-private enum class Joining(val title: String, val verb: String) { JUDGE(JUDGE_A_BOUT, "Judge"), FOLLOW(FOLLOW_A_BOUT, "Follow"), FILM(FILM_A_BOUT, "Film") }
+/**
+ * Scoreboards can join, in Pool while a tournament is open whose elimination has not started: the switch, the scoreboard's
+ * number while it is on, each joined scoreboard with Remove, each asking to join with Accept and Refuse, and why it could
+ * not be switched on.
+ */
+@Composable
+private fun <D> ScoreboardsCanJoin(bout: BoutState, tournament: Tournament, judges: Link<D>) {
+    var problem by remember { mutableStateOf<String?>(null) }
+    val cannotHost = cannotHostScoreboards(platform.deviceName)
+    val start = platform.rememberHosting(cannotHost, { problem = it }) {
+        problem = null
+        judges.hostScoreboards(bout)
+    }
+    val number = judges.number
+    Setting(name = SCOREBOARDS_CAN_JOIN, on = judges.scoreboardsOn, onSwitch = { if (it) start() else judges.stopScoreboards() })
+    if (judges.scoreboardsOn && number != null) {
+        BasicText(text = scoreboardText(number), style = dialogText)
+        val joined = judges.scoreboards
+        joined.list.places.keys.forEach { place ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                BasicText(text = joined.listedAs(place, tournament), modifier = Modifier.weight(1f), style = dialogNote)
+                Control("Remove", "Remove ${joined.shownAs(place)}") { judges.removeScoreboard(place) }
+            }
+        }
+        joined.list.waiting.forEach { waiting ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                BasicText(text = joined.asking(waiting), modifier = Modifier.weight(1f), style = dialogNote)
+                Control("Accept", "Accept ${joined.askingName(waiting)}") { judges.acceptScoreboard(waiting) }
+                Control("Refuse", "Refuse ${joined.askingName(waiting)}") { judges.refuseScoreboard(waiting) }
+            }
+        }
+    }
+    (problem ?: cannotHost.takeIf { judges.cannotHost })?.let { BasicText(text = it, style = dialogNote) }
+}
+
+/** The tournament [joined], in Pool: what this scoreboard waits for, or why it is not connected, then with Join again, and Leave. */
+@Composable
+private fun TournamentLine(joined: JoinedTournament, hasPool: Boolean, onJoinAgain: () -> Unit, onLeave: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(
+            text = joinedTournamentText(joined.number, joined.away, joined.code, joined.accepted, hasPool),
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            style = dialogText,
+        )
+        if (joined.away != null) Control(JOIN_AGAIN, joinAgainName(joined.number), onClick = onJoinAgain)
+        Control("Leave", LEAVE_TOURNAMENT_NAME, onClick = onLeave)
+    }
+}
+
+/** Where Hand over sends the pool at [index]: each of the [joined] scoreboards that can be given one, or as text. Cancel, a tap outside and back keep it here. */
+@Composable
+private fun HandOverChoice(index: Int, joined: JoinedScoreboards<*>, volumeButtonsScore: Boolean, onScoreboard: (number: Int) -> Unit, onText: () -> Unit, onDismiss: () -> Unit) {
+    ScoreboardDialog(volumeButtonsScore, onDismiss) {
+        Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            BasicText(text = "$HAND_OVER Pool ${'A' + index}", style = dialogTitle)
+            joined.free.forEach { number ->
+                val name = joined.shownAs(number)
+                Control(name, "$HAND_OVER to $name", modifier = Modifier.fillMaxWidth()) { onScoreboard(number) }
+            }
+            Control(AS_TEXT, AS_TEXT_NAME, modifier = Modifier.fillMaxWidth(), onClick = onText)
+            Control("Cancel", KEEP_POOL, modifier = Modifier.padding(top = 12.dp), onClick = onDismiss)
+        }
+    }
+}
+
+/**
+ * What a device joins a scoreboard as, by the [title] of its list of scoreboards: a judge's, a spectator's, the phone that
+ * films the bout, which joins as a spectator's does, or a scoreboard that joins its tournament. The list holds the
+ * scoreboards that have the switch [on].
+ */
+private enum class Joining(val title: String, val verb: String, val on: (NearbyScoreboard<*>) -> Boolean) {
+    JUDGE(JUDGE_A_BOUT, "Judge", { it.judges }),
+    FOLLOW(FOLLOW_A_BOUT, "Follow", { it.spectators }),
+    FILM(FILM_A_BOUT, "Film", { it.spectators }),
+    TOURNAMENT(JOIN_A_TOURNAMENT, "Join", { it.scoreboards }),
+}
 
 /**
  * Judge a bout, in place of the settings: the scoreboards with Judges on nearby, each by its number. One that is full or
  * speaks another link version shows why, and cannot be joined. A tap on another joins it, sending [myName], and [onJoined] follows.
  * Joining as a spectator, Follow a bout instead: the scoreboards with Spectators on, never full, and a tap follows one as a spectator.
  * Film a bout is Follow a bout that first asks for what filming needs too, and a refusal shows its line in place of the list.
+ * Join a tournament, in place of the pool, has the choice of a [role] above the list, and joins none before one is chosen.
  */
 @Composable
-private fun <D> FindScoreboard(judges: Link<D>, joining: Joining, myName: String, volumeButtonsScore: Boolean, onJoined: () -> Unit, onDismiss: () -> Unit) {
-    val following = joining != Joining.JUDGE
+private fun <D> FindScoreboard(
+    judges: Link<D>,
+    joining: Joining,
+    myName: String,
+    volumeButtonsScore: Boolean,
+    onJoined: () -> Unit,
+    role: BoutRole? = null,
+    onRole: (BoutRole) -> Unit = {},
+    onDismiss: () -> Unit,
+) {
+    val tournament = joining == Joining.TOURNAMENT
+    val noRole = if (tournament) roleProblem(role, tournament = false) else null
     var problem by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
     val start = platform.rememberFinding(filming = joining == Joining.FILM, onProblem = { problem = it }) { ready = true }
@@ -1026,24 +1123,35 @@ private fun <D> FindScoreboard(judges: Link<D>, joining: Joining, myName: String
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = joining.title, style = dialogTitle)
+            if (tournament) RoleChoice(tournament = false, role, onRole)
+            noRole?.let { BasicText(text = it, modifier = Modifier.padding(top = 12.dp), style = dialogNote) }
             problem?.let { BasicText(text = it, modifier = Modifier.padding(top = 12.dp), style = dialogNote) }
             // With Location off its line takes the place of the list.
             val noLocation = ready && !locationOn
             // None before the permissions are given: a refusal leaves no scoreboard of an earlier look to tap.
-            val nearby = if (noLocation || !ready) emptyList() else judges.nearby.values.filter { if (following) it.spectators else it.judges }.sortedBy { it.number }
+            val nearby = if (noLocation || !ready) emptyList() else judges.nearby.values.filter(joining.on).sortedBy { it.number }
             if (noLocation) BasicText(text = "Switch on Location to find scoreboards", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             if (problem == null && !noLocation && nearby.isEmpty()) {
-                BasicText(text = "Looking for scoreboards with ${if (following) "Spectators" else "Judges"} on", modifier = Modifier.padding(top = 12.dp), style = dialogNote)
+                val looking = when (joining) {
+                    Joining.JUDGE -> "Looking for scoreboards with Judges on"
+                    Joining.FOLLOW, Joining.FILM -> "Looking for scoreboards with Spectators on"
+                    Joining.TOURNAMENT -> "Looking for tournaments nearby"
+                }
+                BasicText(text = looking, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             }
             nearby.forEach { scoreboard ->
                 val why = when {
                     !scoreboard.sameRelease -> DIFFERENT_RELEASE_TEXT
-                    scoreboard.full && !following -> JUDGES_FULL_LINE
+                    scoreboard.full && joining == Joining.JUDGE -> JUDGES_FULL_LINE
                     else -> null
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Control(scoreboardText(scoreboard.number), joinScoreboardName(joining.verb, scoreboard.number), enabled = why == null) {
-                        if (following) judges.spectate(scoreboard, filming = joining == Joining.FILM) else judges.join(scoreboard, myName)
+                    Control(scoreboardText(scoreboard.number), joinScoreboardName(joining.verb, scoreboard.number), enabled = why == null && noRole == null) {
+                        when (joining) {
+                            Joining.JUDGE -> judges.join(scoreboard, myName)
+                            Joining.FOLLOW, Joining.FILM -> judges.spectate(scoreboard, filming = joining == Joining.FILM)
+                            Joining.TOURNAMENT -> role?.let { judges.joinTournament(scoreboard, it, myName) }
+                        }
                         onJoined()
                     }
                     why?.let { BasicText(text = it, style = dialogNote) }
@@ -1212,7 +1320,7 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
  * the line saying the elimination bout on the scoreboard needs a winner, or null; opening a bout of the elimination;
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
  * bout asks whether to withdraw after the warning limit disqualified them, and its answer; handing a pool of the tournament
- * to another scoreboard, which gives its shared pool text, taking it back, and adding a shared pool from its text, or taking
+ * to another scoreboard, which gives its shared pool text, or to the joined scoreboard of a number, taking it back, and adding a shared pool from its text, or taking
  * a pool of the tournament handed back, as the Scoreboard reads the text; handing a shared pool back, which gives its text;
  * the table orders to choose from, the one of the pool open or chosen, the custom ones, choosing, saving and deleting
  * one, and why a name cannot be saved; and the role in the pool or tournament open, or null, and changing it.
@@ -1239,6 +1347,7 @@ class PoolControl(
     val withdrawalAsked: String?,
     val onAnswerWithdrawal: (withdraw: Boolean) -> Unit,
     val onHandOver: (pool: Int) -> String?,
+    val onHandOverTo: (pool: Int, number: Int) -> Unit,
     val onTakeBack: (pool: Int) -> Unit,
     val onAddShared: (text: String, role: BoutRole?) -> Unit,
     val onReadShared: (text: String) -> SharedPoolReading,
@@ -1307,11 +1416,14 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
  * Only the names, the bout order and the tables scroll, so Close stays in reach, except on a phone on its side.
+ * Over the link of [judges], where the version has one: Scoreboards can join on top of a tournament until the elimination
+ * starts, and Join a tournament beside Add shared pool. A tournament joined shows first, and with no pool in place of a start.
  */
 @Composable
-private fun PoolDialog(
+private fun <D> PoolDialog(
     bout: BoutState,
     control: PoolControl,
+    judges: Link<D>?,
     entered: List<String>,
     onEnter: (List<String>) -> Unit,
     count: Int,
@@ -1373,6 +1485,16 @@ private fun PoolDialog(
     val handedOver = pool?.handedOver == true
     // Add shared pool opens in place of the pool, with no pool open, or in a tournament until the elimination starts.
     var addingShared by rememberSaveable { mutableStateOf(false) }
+    // Join a tournament opens in place of the pool, with no pool open and none joined.
+    var findingTournament by rememberSaveable { mutableStateOf(false) }
+    val joined = judges?.joined
+    if (findingTournament && judges != null && pools.isEmpty() && joined == null) {
+        val close = { findingTournament = false }
+        FindScoreboard(judges, Joining.TOURNAMENT, bout.nextSettings.myName, volumeButtonsScore, onJoined = close, role = role.whereOffered(tournament = false), onRole = onRole, onDismiss = close)
+        return
+    }
+    // The pool Hand over asks where to send, while a scoreboard that joined can be given one.
+    var handingOver by rememberSaveable { mutableStateOf<Int?>(null) }
     // The table order editor opens in place of the pool, with no pool open.
     var tableOrderEditing by rememberSaveable(stateSaver = tableOrderEditingSaver) { mutableStateOf<TableOrderEditing?>(null) }
     if (addingShared && (pools.isEmpty() || tournament != null && elimination == null)) {
@@ -1407,6 +1529,25 @@ private fun PoolDialog(
             control.onChangeRole(it)
             changingRole = false
         }) { changingRole = false }
+        return
+    }
+    val handing = handingOver
+    if (handing != null && judges != null && elimination == null && pools.getOrNull(handing)?.handedOver == false && tournament != null) {
+        val close = { handingOver = null }
+        HandOverChoice(
+            handing,
+            judges.scoreboards,
+            volumeButtonsScore,
+            onScoreboard = {
+                close()
+                control.onHandOverTo(handing, it)
+            },
+            onText = {
+                close()
+                control.onHandOver(handing)?.let(::share)
+            },
+            onDismiss = close,
+        )
         return
     }
     if (viewing && tournament != null) {
@@ -1461,6 +1602,9 @@ private fun PoolDialog(
         Column(Modifier.fillMaxWidth().background(palette.surface).then(if (short) Modifier.verticalScroll(scroll) else Modifier).padding(16.dp)) {
             BasicText(text = pool?.letter?.let { "Pool $it" } ?: "Pool", style = dialogTitle)
             val problem = startProblem(entered, count, role)
+            if (joined != null) {
+                TournamentLine(joined, pools.isNotEmpty(), { judges.joinTournamentAgain(control.role ?: joined.role, bout.nextSettings.myName) }, judges::leaveTournament)
+            }
             if (pools.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     BasicText(text = yourRoleText(control.role), modifier = Modifier.weight(1f), style = dialogText)
@@ -1475,7 +1619,10 @@ private fun PoolDialog(
                 }
             }
             Column(if (short) Modifier else Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
-                if (pools.isEmpty()) {
+                if (judges != null && tournament?.canBeJoined == true) ScoreboardsCanJoin(bout, tournament, judges)
+                if (pools.isEmpty() && joined != null) {
+                    // The pool comes from the tournament joined: nothing starts here.
+                } else if (pools.isEmpty()) {
                     BasicText(text = "Pools", modifier = Modifier.padding(top = 12.dp), style = dialogText)
                     FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                         (1..MOST_POOLS).forEach {
@@ -1583,7 +1730,7 @@ private fun PoolDialog(
                         }
                     }
                 } else {
-                    if (handedOver) BasicText(text = HANDED_OVER_NOTE, modifier = Modifier.padding(top = 8.dp), style = dialogText)
+                    if (handedOver) BasicText(text = judges?.scoreboards?.handedOverText(shown) ?: HANDED_OVER_NOTE, modifier = Modifier.padding(top = 8.dp), style = dialogText)
                     Heading("Bouts")
                     pool.order.forEachIndexed { place, names ->
                         val current = place == pool.onScoreboard
@@ -1660,7 +1807,7 @@ private fun PoolDialog(
             }
             // Close stays at the end, after Start pool, or the pool's controls, which wrap on a narrow phone.
             FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                if (pools.isEmpty()) {
+                if (pools.isEmpty() && joined == null) {
                     Control(startPoolText(count), startPoolName(count), enabled = problem == null) {
                         // A question saved for a pool that is gone, as after Android restored the app, must not open on the new one.
                         asking = null
@@ -1671,7 +1818,8 @@ private fun PoolDialog(
                         control.onStart(entered, count, role)
                     }
                     Control(ADD_SHARED_POOL.title, addSharedPoolName(tournament = false)) { addingShared = true }
-                } else {
+                    if (judges != null && platform.canFollow) Control(JOIN_A_TOURNAMENT, JOIN_A_TOURNAMENT_NAME) { findingTournament = true }
+                } else if (pools.isNotEmpty()) {
                     // A fencer is renamed or withdrawn in the pool shown, and a pool of a tournament handed over or taken
                     // back. End pool, which loses the pool, goes last.
                     if (pool != null && elimination == null && handedOver) {
@@ -1680,7 +1828,9 @@ private fun PoolDialog(
                         Control(EDIT_NAMES, EDIT_NAMES_NAME) { asking = ASK_EDIT_NAMES }
                         Control(WITHDRAW_FENCER, WITHDRAW_FENCER_NAME) { listing = true }
                         if (tournament != null) {
-                            Control(HAND_OVER, handOverName('A' + shown)) { control.onHandOver(shown)?.let(::share) }
+                            Control(HAND_OVER, handOverName('A' + shown)) {
+                                if (judges?.scoreboards?.free.isNullOrEmpty()) control.onHandOver(shown)?.let(::share) else handingOver = shown
+                            }
                         }
                         pool.letter?.let { letter ->
                             Control(HAND_BACK, handBackName(letter)) { control.onHandBack()?.let(::share) }

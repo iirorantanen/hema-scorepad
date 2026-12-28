@@ -9,7 +9,7 @@ const val JUDGE_LINK_VERSION = 5
 // The scoreboard's GATT service and its characteristics, as the Android app opens them and a judge's or spectator's
 // device, in the Android app or in Chrome, finds them. Every release keeps the service, so "Different release" can show.
 
-/** What a scoreboard with Judges or Spectators on advertises, and a judge's or spectator's device looks for. */
+/** What a scoreboard with Judges, Spectators or Scoreboards can join on advertises, and a device that joins it looks for. */
 const val LINK_SERVICE = "6d1c9a0e-3b1f-4f5e-9a51-1e0b7c2f8d46"
 
 /**
@@ -136,7 +136,7 @@ fun joinText(id: String, myName: String): String = if (myName.isEmpty()) id else
 fun readJoin(text: String): Pair<String, String?> = text.substringBefore('\n') to sentName(text.substringAfter('\n', ""))
 
 /** A name under My name another phone sent, kept as My name keeps it, or null for none. */
-private fun sentName(name: String): String? = cutName(name.filterNot { it.category == CharCategory.FORMAT }, LONGEST_MY_NAME).ifEmpty { null }
+internal fun sentName(name: String): String? = cutName(name.filterNot { it.category == CharCategory.FORMAT }, LONGEST_MY_NAME).ifEmpty { null }
 
 /** What the scoreboard sends a waiting judge's device: the code it shows. */
 fun waitingText(code: Int): String = "$JUDGE_LINK_VERSION wait $code"
@@ -154,27 +154,30 @@ const val JUDGES_FULL_TEXT = "$JUDGE_LINK_VERSION full"
 const val READ_TEXT = "$JUDGE_LINK_VERSION read"
 
 /**
- * What a scoreboard with Judges or Spectators on tells a judge's or spectator's device before it joins: in its scan
+ * What a scoreboard with Judges, Spectators or Scoreboards can join on tells a device before it joins: in its scan
  * response, and in a characteristic a browser reads, which cannot read a scan response. The link version, the count of
- * judges holding a place, gone ones included, the number, which the device shows the scoreboard by, and which of Judges
- * and Spectators is on.
+ * judges holding a place, gone ones included, the number, which the device shows the scoreboard by, and which of the three
+ * is on.
  */
-data class Advertised(val version: Int, val judges: Int, val number: Int, val judgesOn: Boolean, val spectatorsOn: Boolean)
+data class Advertised(val version: Int, val judges: Int, val number: Int, val judgesOn: Boolean, val spectatorsOn: Boolean, val scoreboardsOn: Boolean = false)
 
-// The bits of the roles byte.
+// The bits of the roles byte. The local name has one digit for them, so there is no room for a fourth. v1.9 passes over the third.
 private const val JUDGES_BIT = 1
 private const val SPECTATORS_BIT = 2
+private const val SCOREBOARDS_BIT = 4
 
-/** The roles of the bytes and of the local name: which of Judges and Spectators is on, as its bits. */
-private fun roles(judgesOn: Boolean, spectatorsOn: Boolean): Int = (if (judgesOn) JUDGES_BIT else 0) or (if (spectatorsOn) SPECTATORS_BIT else 0)
+/** The roles of the bytes and of the local name: which of Judges, Spectators and Scoreboards can join is on, as its bits. */
+private fun roles(judgesOn: Boolean, spectatorsOn: Boolean, scoreboardsOn: Boolean): Int =
+    (if (judgesOn) JUDGES_BIT else 0) or (if (spectatorsOn) SPECTATORS_BIT else 0) or (if (scoreboardsOn) SCOREBOARDS_BIT else 0)
 
-private fun advertised(version: Int, judges: Int, number: Int, roles: Int) = Advertised(version, judges, number, roles and JUDGES_BIT != 0, roles and SPECTATORS_BIT != 0)
+private fun advertised(version: Int, judges: Int, number: Int, roles: Int) =
+    Advertised(version, judges, number, roles and JUDGES_BIT != 0, roles and SPECTATORS_BIT != 0, roles and SCOREBOARDS_BIT != 0)
 
 /** The five bytes of [Advertised], as this release writes them: the version first, as every release keeps it. */
-fun advertisedBytes(judges: Int, number: Int, judgesOn: Boolean, spectatorsOn: Boolean): ByteArray =
-    byteArrayOf(JUDGE_LINK_VERSION.toByte(), judges.toByte(), (number shr 8).toByte(), number.toByte(), roles(judgesOn, spectatorsOn).toByte())
+fun advertisedBytes(judges: Int, number: Int, judgesOn: Boolean, spectatorsOn: Boolean, scoreboardsOn: Boolean = false): ByteArray =
+    byteArrayOf(JUDGE_LINK_VERSION.toByte(), judges.toByte(), (number shr 8).toByte(), number.toByte(), roles(judgesOn, spectatorsOn, scoreboardsOn).toByte())
 
-/** The scoreboard [bytes] tell of, read as this release writes them, or null when they are too short to hold its number. A missing roles byte has neither on. */
+/** The scoreboard [bytes] tell of, read as this release writes them, or null when they are too short to hold its number. A missing roles byte has none on. */
 fun readAdvertised(bytes: ByteArray): Advertised? {
     if (bytes.size < 4) return null
     return advertised(bytes[0].toInt(), bytes[1].toInt() and 0xff, (bytes[2].toInt() and 0xff shl 8) or (bytes[3].toInt() and 0xff), bytes.getOrNull(4)?.toInt() ?: 0)
@@ -185,8 +188,8 @@ fun readAdvertised(bytes: ByteArray): Advertised? {
  * the link version, the count of judges and the roles digit, as decimal digits with nothing between. "1234523" is
  * scoreboard 1234, link version 5, two judges, Judges and Spectators on.
  */
-fun advertisedName(judges: Int, number: Int, judgesOn: Boolean, spectatorsOn: Boolean): String =
-    "$number$JUDGE_LINK_VERSION$judges${roles(judgesOn, spectatorsOn)}"
+fun advertisedName(judges: Int, number: Int, judgesOn: Boolean, spectatorsOn: Boolean, scoreboardsOn: Boolean = false): String =
+    "$number$JUDGE_LINK_VERSION$judges${roles(judgesOn, spectatorsOn, scoreboardsOn)}"
 
 /** The scoreboard a local name [advertisedName] wrote tells of, the digits between the number and the last two being the version, or null for any other name, and for a version too long for an Int. */
 fun readAdvertisedName(name: String): Advertised? {

@@ -17,7 +17,7 @@ Base64 holds no space, line break or character a messenger changes, so the names
 
 ## Considered Options
 
-- **A live Bluetooth LE link between scoreboards**, as the judges' link. Refused: it is in the Android app only, it would send the fencers' names over Bluetooth against ADR 0011, and it needs the location permission on Android 8 to 11.
+- **A live Bluetooth LE link between scoreboards**, as the judges' link. Refused: it is in the Android app only, it would send the fencers' names over Bluetooth against ADR 0011, and it needs the location permission on Android 8 to 11. ADR 0050 supersedes this refusal: a scoreboard can join a tournament over Bluetooth LE and be given a pool, and the text stays.
 - **Typing the other pools' scores in by hand** on the scoreboard that started the tournament. Refused: slow and open to typing errors, with no check that the scores belong to that pool.
 - **The pool line in readable words**, as the shared ruleset's. Refused: a name can hold spaces, line breaks and characters a messenger changes, and every later form of the stored pool would need a new version mark.
 

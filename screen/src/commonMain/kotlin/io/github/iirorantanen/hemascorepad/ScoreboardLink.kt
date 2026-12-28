@@ -5,21 +5,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_TEXT
+import io.github.iirorantanen.hemascorepad.bout.JoinedScoreboards
 import io.github.iirorantanen.hemascorepad.bout.JudgeList
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
 import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
 import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
+import io.github.iirorantanen.hemascorepad.bout.LINK_TOURNAMENT
 import io.github.iirorantanen.hemascorepad.bout.MAX_JUDGES
 import io.github.iirorantanen.hemascorepad.bout.READ_TEXT
 import io.github.iirorantanen.hemascorepad.bout.Ruleset
+import io.github.iirorantanen.hemascorepad.bout.Tournament
+import io.github.iirorantanen.hemascorepad.bout.TournamentRequest
 import io.github.iirorantanen.hemascorepad.bout.WaitingJudge
 import io.github.iirorantanen.hemascorepad.bout.advertisedBytes
 import io.github.iirorantanen.hemascorepad.bout.advertisedName
+import io.github.iirorantanen.hemascorepad.bout.canBeJoined
 import io.github.iirorantanen.hemascorepad.bout.connected
 import io.github.iirorantanen.hemascorepad.bout.judgeText
 import io.github.iirorantanen.hemascorepad.bout.readJoin
+import io.github.iirorantanen.hemascorepad.bout.readTournamentRequest
 import io.github.iirorantanen.hemascorepad.bout.waitingText
 import kotlin.random.Random
 
@@ -82,18 +88,19 @@ const val FULL_READ_MILLIS = 5_000L
 private const val READ_SENT_MILLIS = 500L
 
 /**
- * The scoreboard's side of the link between a referee's scoreboard and up to [MAX_JUDGES] judges' devices (ADR 0011), and the
- * spectators' devices beside them (ADR 0036), over a system's [peripheral]: a GATT service whose one characteristic holds
- * the bout and another takes each judge's call, and advertising with the link version, the count of judges holding a
- * place, the scoreboard's number and which of Judges and Spectators is on, which a third characteristic also holds for a
- * browser to read (ADR 0039). Nothing is stored, and nothing reconnects by itself.
+ * The scoreboard's side of the link between a referee's scoreboard and up to [MAX_JUDGES] judges' devices (ADR 0011), the
+ * spectators' devices beside them (ADR 0036), and up to four scoreboards that join its tournament (ADR 0050), over a
+ * system's [peripheral]: a GATT service whose one characteristic holds the bout and another takes each judge's call, and
+ * advertising with the link version, the count of judges holding a place, the scoreboard's number and which of Judges,
+ * Spectators and Scoreboards can join is on, which a third characteristic also holds for a browser to read (ADR 0039).
+ * Nothing is stored, and nothing reconnects by itself.
  */
 class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
-    /** The scoreboard's number while Judges or Spectators is on, or null: one number for both. */
+    /** The scoreboard's number while Judges, Spectators or Scoreboards can join is on, or null: one number for the three. */
     override var number by mutableStateOf<Int?>(null)
         private set
 
-    /** The number drawn the first time Judges or Spectators was switched on, in memory only: Join again finds the scoreboard after a switch goes off and on. */
+    /** The number drawn the first time one of the three was switched on, in memory only: Join again finds the scoreboard after a switch goes off and on. */
     private var kept: Int? = null
 
     override var judgesOn by mutableStateOf(false)
@@ -101,6 +108,19 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
 
     override var spectatorsOn by mutableStateOf(false)
         private set
+
+    override var scoreboardsOn by mutableStateOf(false)
+        private set
+
+    /** The scoreboards holding a place in the tournament, connected or gone, and those asking to join it, with the pool given to each. */
+    override var scoreboards by mutableStateOf(JoinedScoreboards<D>())
+        private set
+
+    /** What each device that asks to join the tournament wrote, until it subscribes. */
+    private val joining = mutableMapOf<D, TournamentRequest.Join>()
+
+    /** The part of its own pool each joined scoreboard asked for last, which it alone reads. Replaced whole, as a read comes on a thread of its own. */
+    private var parts = mapOf<D, ByteArray>()
 
     /** The spectators' devices connected. */
     override var spectators by mutableStateOf(setOf<D>())
@@ -129,7 +149,7 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
     /** The identifier and the name each device wrote, until its link drops. */
     private val ids = mutableMapOf<D, Pair<String, String?>>()
 
-    /** Whether Judges or Spectators could not be switched on, as this device cannot advertise over Bluetooth LE. */
+    /** Whether Judges, Spectators or Scoreboards can join could not be switched on, as this device cannot advertise over Bluetooth LE. */
     override var cannotHost by mutableStateOf(false)
         private set
 
@@ -180,7 +200,14 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         advertise()
     }
 
-    /** Opens the service for [bout] under the kept number, drawn the first time, unless Judges or Spectators already holds one. False where this device cannot advertise. */
+    /** Has scoreboards join the open tournament, beside [bout], under the scoreboard's kept number, drawn the first time. */
+    override fun hostScoreboards(bout: BoutState) {
+        if (scoreboardsOn || !start(bout)) return
+        scoreboardsOn = true
+        advertise()
+    }
+
+    /** Opens the service for [bout] under the kept number, drawn the first time, unless one of the three switches already holds one. False where this device cannot advertise. */
     private fun start(bout: BoutState): Boolean {
         if (number != null) return true
         if (!peripheral.canAdvertise) {
@@ -195,48 +222,63 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         return true
     }
 
-    /** Switches Judges off, disconnects the judges and clears every judge, gone or not. Spectators stays as it is. */
+    /** Switches Judges off, disconnects the judges and clears every judge, gone or not. Spectators and Scoreboards can join stay as they are. */
     override fun stopHosting() {
         if (!judgesOn) return
         judgesOn = false
-        if (!spectatorsOn) return stop()
+        if (!spectatorsOn && !scoreboardsOn) return stop()
         (connected + judges.waiting.map { it.device }).forEach { letGo(it) }
         place(JudgeList())
         advertise()
     }
 
-    /** Switches Spectators off and disconnects every spectator. Judges stays as it is. */
+    /** Switches Spectators off and disconnects every spectator. Judges and Scoreboards can join stay as they are. */
     override fun stopSpectators() {
         if (!spectatorsOn) return
         spectatorsOn = false
-        if (!judgesOn) return stop()
+        if (!judgesOn && !scoreboardsOn) return stop()
         spectators.forEach { letGo(it) }
         spectators = emptySet()
         advertise()
     }
 
-    /** Switches Judges and Spectators off, closes the service and clears every judge, gone or not. */
+    /** Switches Scoreboards can join off, disconnects the joined scoreboards and frees every place. Judges and Spectators stay as they are. */
+    override fun stopScoreboards() {
+        if (!scoreboardsOn) return
+        scoreboardsOn = false
+        if (!judgesOn && !spectatorsOn) return stop()
+        scoreboards.devices.forEach { letGo(it) }
+        scoreboards = JoinedScoreboards()
+        advertise()
+    }
+
+    /** Switches Judges, Spectators and Scoreboards can join off, closes the service and clears every judge and joined scoreboard, gone or not. */
     fun stop() {
         if (number == null) return
         close()
         place(JudgeList())
+        scoreboards = JoinedScoreboards()
         judgesOn = false
         spectatorsOn = false
+        scoreboardsOn = false
         number = null
     }
 
     /**
-     * Stops advertising and disconnects every judge, who shows as gone, holding their number and place, and every
-     * spectator. A waiting judge is let go.
+     * Stops advertising and disconnects every judge and joined scoreboard, who show as gone, holding their number and
+     * place, and every spectator. A waiting judge or scoreboard is let go.
      */
     private fun close() {
         peripheral.stopAdvertising()
-        (connected + judges.waiting.map { it.device } + spectators).forEach { letGo(it) }
+        (connected + judges.waiting.map { it.device } + spectators + scoreboards.devices).forEach { letGo(it) }
         peripheral.close()
         isOpen = false
         ids.clear()
         watching.clear()
+        joining.clear()
+        parts = emptyMap()
         spectators = emptySet()
+        scoreboards = scoreboards.devices.fold(scoreboards) { joined, device -> joined.drop(device) }
         place(JudgeList(judges.places.mapValues { it.value.copy(device = null) }))
     }
 
@@ -282,6 +324,44 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         place(judges.refuse(judge.code))
     }
 
+    // A joined scoreboard has a place, waits for the referee and is let go by the rules of a judge.
+
+    /** Frees the place of the joined scoreboard of [number], and drops its link if it is connected. A pool given to it stays with it. */
+    override fun removeScoreboard(number: Int) {
+        scoreboards.list.places[number]?.device?.let { letGo(it) }
+        scoreboards = scoreboards.remove(number)
+    }
+
+    /** Gives [scoreboard], while still waiting, a place. With four places then held, every other one waiting is let go as full. */
+    override fun acceptScoreboard(scoreboard: WaitingJudge<D>) {
+        val waiting = scoreboards.list.waiting
+        if (scoreboard !in waiting) return
+        scoreboards = scoreboards.accept(scoreboard.code)
+        (waiting - scoreboard - scoreboards.list.waiting.toSet()).forEach { letGo(it.device, JUDGES_FULL_TEXT) }
+        sendBout(scoreboard.device)
+    }
+
+    /** Lets [scoreboard], while still waiting, go, holding no place. */
+    override fun refuseScoreboard(scoreboard: WaitingJudge<D>) {
+        if (scoreboard !in scoreboards.list.waiting) return
+        letGo(scoreboard.device)
+        scoreboards = scoreboards.refuse(scoreboard.code)
+    }
+
+    /** Gives the [pool]th pool of the tournament, as the shared pool [text], to the joined scoreboard of [number], which is told that it waits. */
+    override fun give(number: Int, pool: Int, text: String) = tell(scoreboards.give(number, pool, text))
+
+    /** Follows the open [tournament]: a pool no longer with another scoreboard is given no more, and with none open, or once its elimination started, Scoreboards can join switches off. */
+    override fun follow(tournament: Tournament?) {
+        if (tournament?.canBeJoined == true) tell(scoreboards.following(tournament)) else stopScoreboards()
+    }
+
+    /** Keeps [joined], and tells each scoreboard what changed for it. */
+    private fun tell(joined: JoinedScoreboards<D>) {
+        scoreboards = joined
+        joined.devices.forEach(::sendBout)
+    }
+
     /** Sends the referee's [bout] to the judges and spectators when what they see of it changed, and has the spectators read the [onDeck] line, null for none, when that did. */
     override fun publish(bout: BoutState, onDeck: String?) {
         // Kept also with Spectators off, for when it is switched on.
@@ -300,14 +380,14 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
 
     /**
      * Advertises the link version, the count of judges holding a place, gone ones included, the number, which a judge's or
-     * spectator's device lists the scoreboard by, and which of Judges and Spectators is on: as service data, or as the local
-     * name. A read of [LINK_ROLES] answers the same from then on.
+     * spectator's device lists the scoreboard by, and which of Judges, Spectators and Scoreboards can join is on: as service
+     * data, or as the local name. A read of [LINK_ROLES] answers the same from then on.
      */
     private fun advertise() {
         val number = number ?: return
         if (!isOpen) return
-        advertised = advertisedBytes(judges.places.size, number, judgesOn, spectatorsOn)
-        peripheral.advertise(advertised, advertisedName(judges.places.size, number, judgesOn, spectatorsOn))
+        advertised = advertisedBytes(judges.places.size, number, judgesOn, spectatorsOn, scoreboardsOn)
+        peripheral.advertise(advertised, advertisedName(judges.places.size, number, judgesOn, spectatorsOn, scoreboardsOn))
     }
 
     /**
@@ -316,7 +396,7 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
      * value (ADR 0044).
      */
     private fun sendRead() {
-        val values = (connected + spectators + judges.waiting.map { it.device } + lettingGo.keys).associateWith { checkNotNull(valueFor(it)) }
+        val values = (connected + spectators + judges.waiting.map { it.device } + scoreboards.devices + lettingGo.keys).associateWith { checkNotNull(valueFor(it)) }
         if (values.all { (device, value) -> sent[device].contentEquals(value) } && spectators.all { sentOnDeck[it] == onDeck }) return
         sent.clear()
         sent += values
@@ -357,37 +437,91 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
 
     /**
      * The value [device] is sent on the bout characteristic, worked out here alone: for a device let go, the text it was let
-     * go with, [JUDGES_FULL_TEXT] or empty; the bout for a judge or spectator; the code for a waiting judge; and nothing for
-     * any other device.
+     * go with, [JUDGES_FULL_TEXT] or empty; the bout for a judge or spectator; the code for a waiting judge; for a joined
+     * scoreboard, what it is told of its request and its pool, and no bout; and nothing for any other device.
      */
     private fun valueFor(device: D): ByteArray? = lettingGo[device]
         ?: boutFor(device)
         ?: judges.waiting.firstOrNull { it.device == device }?.let { waitingText(it.code).encodeToByteArray() }
+        ?: scoreboards.told(device)?.encodeToByteArray()
 
     /**
      * What a read of [characteristic] by [device] answers. What the scoreboard advertises reads the same for every device.
      * The "On deck" line reads for a spectator alone, and for one let go as it was last told to read it, until its link drops:
      * an empty line would take the last one off its display (ADR 0049). The bout characteristic reads what [device] is notified on it, and nothing for a device it notifies nothing (ADR 0043).
      * A device let go with a reason, where a notification cannot go to one device alone, has its link dropped once it read it.
+     * [LINK_TOURNAMENT] reads the part of its own pool a joined scoreboard asked for, and nothing for any other device.
      */
     fun read(device: D, characteristic: String): ByteArray {
         if (characteristic == LINK_ROLES) return advertised
+        if (characteristic == LINK_TOURNAMENT) return parts[device] ?: ByteArray(0)
         if (characteristic == LINK_ON_DECK) return (if (device in spectators) onDeck else sentOnDeck[device].orEmpty()).encodeToByteArray()
         val value = valueFor(device) ?: return ByteArray(0)
         if (!peripheral.notifiesOneDevice && device in lettingGo) peripheral.later(READ_SENT_MILLIS) { if (device in lettingGo) peripheral.drop(device) }
         return value
     }
 
-    /** Takes [text], which [device] wrote to [characteristic]. */
+    /**
+     * Takes [text], which [device] wrote to [characteristic]. A write to [LINK_TOURNAMENT] is answered once this returns, so
+     * that the part it asks for is there to read.
+     */
     fun wrote(device: D, characteristic: String, text: String) {
         when (characteristic) {
             LINK_CALL -> numberOf(device)?.let { onCall(it, text) }
-            LINK_JUDGE -> if (isOpen) ids[device] = readJoin(text)
-            LINK_SPECTATOR -> if (isOpen) watching += device
+            LINK_JUDGE -> if (isOpen) {
+                noScoreboard(device)
+                ids[device] = readJoin(text)
+            }
+            LINK_SPECTATOR -> if (isOpen) {
+                noScoreboard(device)
+                watching += device
+            }
+            LINK_TOURNAMENT -> if (!isOpen || !requested(device, readTournamentRequest(text))) return
             else -> return
         }
         // A peripheral that cannot notify one device alone does not say which device subscribed: the write places it.
         if (!peripheral.notifiesOneDevice && characteristic != LINK_CALL) subscribed(device)
+    }
+
+    /** Takes the [request] of a scoreboard on [device], null for none that reads. True where it asks to join, and subscribing is to follow. */
+    private fun requested(device: D, request: TournamentRequest?): Boolean {
+        when (request) {
+            is TournamentRequest.Join -> {
+                // The same device can have judged or followed the bout just before, over a link not yet known to be gone.
+                watching -= device
+                ids -= device
+                spectators -= device
+                val left = judges.drop(device)
+                if (left != judges) place(left)
+                joining[device] = request
+            }
+            is TournamentRequest.Has -> tell(scoreboards.has(device, request.pool))
+            is TournamentRequest.Part -> parts = scoreboards.part(device, request)?.let { parts + (device to it.encodeToByteArray()) } ?: (parts - device)
+            TournamentRequest.Leave -> {
+                scoreboards = scoreboards.leave(device)
+                sent -= device
+            }
+            null -> Unit
+        }
+        return request is TournamentRequest.Join
+    }
+
+    /** Takes [device] as no joined scoreboard's: it goes on as a judge's or spectator's, over a link not yet known to be gone. Its place is held. */
+    private fun noScoreboard(device: D) {
+        joining -= device
+        parts = parts - device
+        scoreboards = scoreboards.drop(device)
+    }
+
+    /** Takes the scoreboard on [device], which subscribed, back in its place, or as waiting for the referee. With four places held it is let go as full. */
+    private fun joined(device: D, join: TournamentRequest.Join) {
+        if (!scoreboardsOn) return peripheral.drop(device)
+        val asked = scoreboards.ask(join, device) ?: return letGo(device, JUDGES_FULL_TEXT)
+        scoreboards = asked
+        // Told again also where it was before, over a link not yet known to be gone.
+        sent -= device
+        notifying -= device
+        sendBout(device)
     }
 
     // A device is the judge once it has written its identifier and subscribes to the bout, and the spectator once it has
@@ -399,6 +533,7 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         // A request that reached the service closed on leaving the foreground joins nothing.
         if (!isOpen) return
         lettingGo -= device
+        joining.remove(device)?.let { return joined(device, it) }
         // A spectator holds no place, and needs no acceptance. One subscribing again, over a new link before the old one is
         // known to be gone, is sent the bout again.
         if (device in watching) {
@@ -443,8 +578,9 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         sendBout(device)
     }
 
-    /** Takes the link of [device] as dropped: a judge shows as gone, holding their place. */
+    /** Takes the link of [device] as dropped: a judge or joined scoreboard shows as gone, holding its place. */
     fun dropped(device: D) {
+        noScoreboard(device)
         ids -= device
         watching -= device
         lettingGo -= device
@@ -456,23 +592,23 @@ class ScoreboardLink<D>(private val peripheral: Peripheral<D>) : Hosting<D> {
         if (dropped != judges) place(dropped)
     }
 
-    /** Takes advertising as failed because this device cannot advertise: Judges and Spectators switch off. */
+    /** Takes advertising as failed because this device cannot advertise: Judges, Spectators and Scoreboards can join switch off. */
     fun cannotAdvertise() {
         stop()
         cannotHost = true
     }
 
     /**
-     * Leaving the foreground drops each link: Judges and Spectators stay on with their number, and the judges show as gone,
-     * but the scoreboard is not advertised; a judge's or spectator's device shows "Disconnected".
+     * Leaving the foreground drops each link: Judges, Spectators and Scoreboards can join stay on with their number, and the
+     * judges and joined scoreboards show as gone, but the scoreboard is not advertised; each of their devices shows "Disconnected".
      */
     fun leaveForeground() {
         if (isOpen) close()
     }
 
     /**
-     * Back in the foreground, a scoreboard with Judges or Spectators on is advertised again under the same number. With
-     * Bluetooth switched off while away, both switch off instead, rather than show on with nobody able to join.
+     * Back in the foreground, a scoreboard with one of the three on is advertised again under the same number. With
+     * Bluetooth switched off while away, they switch off instead, rather than show on with nobody able to join.
      */
     fun returnToForeground() {
         if (number == null || isOpen) return
