@@ -396,8 +396,8 @@ class Scoreboard(
     }
 
     /**
-     * On a scoreboard running a shared pool, its shared pool text with its recorded scores and withdrawals, to hand back
-     * to the scoreboard that started the tournament; or null. Nothing changes here.
+     * On a scoreboard running a shared pool, its shared pool text with its names, recorded scores and withdrawals, to hand
+     * back to the scoreboard that started the tournament; or null. Nothing changes here.
      */
     fun handBack(): String? = pool?.let { pool -> pool.shared?.let { pool.sharedText(it.letter, it.mark) } }
 
@@ -411,9 +411,9 @@ class Scoreboard(
      * Takes the shared pool in [text], as [sharedPoolReading] reads it. With no pool or tournament open, and
      * no [addProblem] with the [role], it runs as a single pool does, under the settings it came with, its ruleset a copy the
      * custom rulesets do not take; End pool brings back the referee's own ruleset, bout length, point cap and doubles switch. A pool of the open tournament handed back, until
-     * the elimination starts, replaces that pool's recorded scores, their doubles where the pool [Pool.countsDoubles], and its
-     * withdrawals, and ends its hand-over. A bout of it on
-     * the scoreboard stays the pool bout, unless the return withdraws one of its fencers, as [withdraw] leaves it.
+     * the elimination starts, replaces that pool's recorded scores, their doubles where the pool [Pool.countsDoubles], its
+     * withdrawals and its names by place, and ends its hand-over. A bout of it on the scoreboard takes the names, as
+     * [rename] gives them, and stays the pool bout, unless the return withdraws one of its fencers, as [withdraw] leaves it.
      */
     fun addSharedPool(text: String, role: Role?) {
         when (val reading = sharedPoolReading(text)) {
@@ -426,10 +426,11 @@ class Scoreboard(
                 val pools = pools
                 val pool = pools[reading.index]
                 val back = reading.pool
-                keepPools(
+                keepRenamed(
                     pools,
                     reading.index,
                     pool.copy(
+                        names = back.names,
                         scores = back.scores,
                         lostByBoth = back.lostByBoth,
                         lostBy = back.lostBy,
@@ -438,7 +439,7 @@ class Scoreboard(
                         doubles = back.doubles.takeIf { pool.countsDoubles }.orEmpty(),
                         withdrawn = back.withdrawn,
                         handedOver = false,
-                        onScoreboard = pool.onScoreboard?.takeIf { place -> pool.order[place].values.none { it in back.withdrawn } },
+                        onScoreboard = pool.onScoreboard?.takeIf { place -> back.order[place].values.none { it in back.withdrawn } },
                     ),
                 )
             }
@@ -737,15 +738,21 @@ class Scoreboard(
         val pool = pools.indexOfFirst { it.names == from }
         val renaming = pools.getOrNull(pool)?.takeIf { !it.handedOver } ?: return
         if (names.size != from.size || renameProblem(pools, pool, names) != null) return
-        val newName = from.zip(names.map { cleanedName(it)!! }).toMap()
-        val renamed = renaming.copy(names = renaming.names.map(newName::getValue), withdrawn = renaming.withdrawn.map(newName::getValue).toSet())
+        keepRenamed(pools, pool, renaming.renamed(names.map { cleanedName(it)!! }))
+    }
+
+    // Keeps [changed] in place of the [index]th of the [pools], with its names, by place, in the tournament's too and in the
+    // pool's bout on the scoreboard, also where [changed] leaves that a plain bout.
+    private fun keepRenamed(pools: List<Pool>, index: Int, changed: Pool) {
+        val before = pools[index]
+        val newName = before.names.zip(changed.names).toMap()
         val tournament = tournament
         if (tournament == null) {
-            keepPool(renamed)
+            keepPool(changed)
         } else {
-            keepTournament(tournament.copy(pools = pools.toMutableList().also { it[pool] = renamed }, names = tournament.names.map { newName[it] ?: it }))
+            keepTournament(tournament.copy(pools = pools.toMutableList().also { it[index] = changed }, names = tournament.names.map { newName[it] ?: it }))
         }
-        renamed.onScoreboard?.let { keep(BoutUpdate(bout.copy(names = renamed.order[it]), emptyList())) }
+        before.onScoreboard?.let { keep(BoutUpdate(bout.copy(names = changed.order[it]), emptyList())) }
     }
 
     /**

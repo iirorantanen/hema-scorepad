@@ -426,8 +426,9 @@ dialog:has(~ #tournament-dialog[open]) { visibility: hidden; }
 .cut .view-rounds > div { grid-template-columns: var(--cut-columns) !important; }
 .cut th[scope="row"] { max-width: calc(100cqw - 13em); overflow: hidden; text-overflow: ellipsis; }
 .cut .view-placings li { overflow: hidden; text-overflow: ellipsis; }
-/* Next bout's question puts the next bout's names on a line of their own. */
-#pool-question-text { white-space: pre-line; }
+/* Next bout's question puts the next bout's names, and Add shared pool a returned pool's changed names, on a line of their own. */
+#pool-question-text, #shared-pool-line { white-space: pre-line; }
+#shared-pool-line { overflow-wrap: anywhere; }
 .scroll { min-height: 0; overflow-y: auto; }
 /* Room between the title and the settings scrolled under it. */
 #settings-title { padding-bottom: 8px; }

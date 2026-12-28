@@ -117,6 +117,9 @@ data class Pool internal constructor(
         mapOf(Fencer.RED to red, Fencer.BLUE to blue)
     }
 
+    /** The pool with [names] in place of its own, by place, its withdrawals following them. */
+    internal fun renamed(names: List<String>): Pool = copy(names = names, withdrawn = withdrawn.map { names[this.names.indexOf(it)] }.toSet())
+
     /** Whether a fencer can be withdrawn: while more than two are still in, so the pool keeps a bout to fence. */
     internal val canWithdraw: Boolean get() = names.size - withdrawn.size > 2
 
