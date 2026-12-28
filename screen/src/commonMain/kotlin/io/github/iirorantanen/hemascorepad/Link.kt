@@ -81,7 +81,7 @@ data class Judging(
 
 /**
  * The tournament this scoreboard joined (ADR 0050), by the [number] of the scoreboard that hosts it, held in memory only
- * until Leave: the identifier this device joins it with, the [role] chosen, which a pool given to it opens under, the [code]
+ * until Leave: the identifier this device joins it with, the [role] chosen last, which a pool given to it opens under, the [code]
  * it waits under, whether the host [accepted] it, and the line that shows while it is not connected.
  */
 data class JoinedTournament(val number: Int, val id: String, val role: Role, val code: Int? = null, val accepted: Boolean = false, val away: String? = null)
@@ -165,11 +165,11 @@ interface Link<D> : Hosting<D> {
 
     fun joinTournament(scoreboard: NearbyScoreboard<D>, role: Role, myName: String)
 
-    fun joinTournamentAgain(role: Role, myName: String)
+    fun joinTournamentAgain(myName: String)
 
     fun leaveTournament()
 
-    fun holdPool(key: String?)
+    fun holdPool(key: String?, role: Role?)
 
     fun leaveForeground()
 

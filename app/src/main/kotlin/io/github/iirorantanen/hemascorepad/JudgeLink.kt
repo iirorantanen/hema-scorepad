@@ -599,12 +599,12 @@ class JudgeLink private constructor(private val context: Context, private val ho
     }
 
     /**
-     * Looks for the scoreboard that hosts the tournament joined, and joins it with the same identifier and the [role] and
+     * Looks for the scoreboard that hosts the tournament joined, and joins it with the same identifier, and the role and
      * [myName] of now: with no acceptance while it holds this device's place. Gives up after ten seconds.
      */
-    override fun joinTournamentAgain(role: Role, myName: String) {
+    override fun joinTournamentAgain(myName: String) {
         dropTournament()
-        val joining = joined?.copy(role = role) ?: return
+        val joining = joined ?: return
         joined = joining.copy(away = lookingText(joining.number))
         look(
             Looking(joining.number, on = { it.scoreboards }, away = { joined = joined?.copy(away = it) }) { found ->
@@ -624,8 +624,12 @@ class JudgeLink private constructor(private val context: Context, private val ho
         }
     }
 
-    /** Tells the host of the tournament joined which pool this device has, by its [key], or null for none, once that changes. */
-    override fun holdPool(key: String?) {
+    /**
+     * Tells the host of the tournament joined which pool this device has, by its [key], or null for none, once that changes.
+     * The [role] the pool is open under, null with none open, stays that of the next join and the next pool after End pool.
+     */
+    override fun holdPool(key: String?, role: Role?) {
+        if (role != null) joined = joined?.copy(role = role)
         if (key == pool) return
         pool = key
         joiner?.reads?.write(hasPoolText(key))
@@ -661,9 +665,10 @@ class JudgeLink private constructor(private val context: Context, private val ho
             take = { if (this == joiner) told(it) },
             takePool = { text ->
                 if (this == joiner) {
-                    val key = onPool(text, joining.role)
+                    val role = joined?.role ?: joining.role
+                    val key = onPool(text, role)
                     // A pool that does not open here, as one a later release wrote, has not arrived.
-                    if (key == null) dropTournament() else holdPool(key)
+                    if (key == null) dropTournament() else holdPool(key, role)
                 }
             },
             fail = ::dropped,

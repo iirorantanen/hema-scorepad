@@ -163,7 +163,7 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
             viewModelScope.launch {
                 snapshotFlow { Triple(pools, tournament, bout.nextSettings.simpleModeOn) }.collect { (pools, tournament, simpleModeOn) ->
                     judges.follow(tournament)
-                    judges.holdPool(scoreboard.sharedPoolKey)
+                    judges.holdPool(scoreboard.sharedPoolKey, scoreboard.role)
                     if (simpleModeOn && pools.isEmpty()) judges.leaveTournament()
                 }
             }

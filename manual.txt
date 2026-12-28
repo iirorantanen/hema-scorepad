@@ -134,7 +134,7 @@ With the other scoreboards nearby, no text has to be sent to hand a pool over. T
 1. In the open tournament, switch on "Scoreboards can join" in Pool. It shows a four-digit number for this scoreboard.
 2. On the other phone, with no pool open and Simple mode off, enter a name under My name in the settings, open Pool, tap Join a tournament, choose Referee or Table, and tap that number.
 3. Both show the same two-digit code, here as "Asking to join: Anna, Table (37)". Tap Accept. Up to four scoreboards can join.
-4. Show a pool, tap Hand over and tap the scoreboard it is for. The pool opens there by itself, and here it reads "With Anna, Table". "As text" shares it as text instead.
+4. Show a pool, tap Hand over and tap the scoreboard it is for. The pool is added there with nothing to paste or confirm, and shows once Pool is opened in the settings. Here it reads "With Anna, Table". "As text" shares it as text instead.
 
 If the link drops, the other scoreboard keeps its pool and its scores, and shows "Disconnected" in Pool: tap Join again there. If the pool here reads "Not arrived", Join again there sends it again. When the pool is done, send its scores back as text with Hand back and Add shared pool, as above; after End pool there, that scoreboard can be given another pool. Remove, beside a scoreboard in Pool, frees its place. Leaving, being removed or losing the link takes no pool away from the other scoreboard. Start elimination ends the joining.
 

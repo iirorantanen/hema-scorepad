@@ -326,11 +326,11 @@ class HostingLink(private val hosting: ScoreboardLink<String>) :
 
     override fun joinTournament(scoreboard: NearbyScoreboard<String>, role: Role, myName: String) = Unit
 
-    override fun joinTournamentAgain(role: Role, myName: String) = Unit
+    override fun joinTournamentAgain(myName: String) = Unit
 
     override fun leaveTournament() = Unit
 
-    override fun holdPool(key: String?) = Unit
+    override fun holdPool(key: String?, role: Role?) = Unit
 
     override fun leaveForeground() = hosting.leaveForeground()
 

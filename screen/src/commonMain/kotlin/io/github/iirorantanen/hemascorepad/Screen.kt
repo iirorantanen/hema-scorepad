@@ -1551,7 +1551,7 @@ private fun <D> PoolDialog(
         return
     }
     if (viewing && tournament != null) {
-        TournamentViewDialog(tournament, control, volumeButtonsScore) { viewing = false }
+        TournamentViewDialog(tournament, control, judges?.scoreboards, volumeButtonsScore) { viewing = false }
         return
     }
     if (listing) {
@@ -1603,7 +1603,7 @@ private fun <D> PoolDialog(
             BasicText(text = pool?.letter?.let { "Pool $it" } ?: "Pool", style = dialogTitle)
             val problem = startProblem(entered, count, role)
             if (joined != null) {
-                TournamentLine(joined, pools.isNotEmpty(), { judges.joinTournamentAgain(control.role ?: joined.role, bout.nextSettings.myName) }, judges::leaveTournament)
+                TournamentLine(joined, pools.isNotEmpty(), { judges.joinTournamentAgain(bout.nextSettings.myName) }, judges::leaveTournament)
             }
             if (pools.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1930,14 +1930,14 @@ private fun columnsAcross(width: Dp, each: Dp) = ((width + viewGap) / (each + vi
  * scrolls, its rounds sideways too, so Close stays in reach. A tap outside and back close it too.
  */
 @Composable
-private fun TournamentViewDialog(tournament: Tournament, control: PoolControl, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
+private fun TournamentViewDialog(tournament: Tournament, control: PoolControl, scoreboards: JoinedScoreboards<*>?, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
     // Of the display, not of the dialog's own window.
     val display = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
     ScoreboardDialog(volumeButtonsScore, onDismiss, wide = true) {
         Column(Modifier.sizeIn(maxWidth = display.width - 32.dp, maxHeight = display.height - 64.dp).background(palette.surface).padding(16.dp)) {
             BasicText(text = TOURNAMENT_VIEW, style = dialogTitle)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                TournamentPicture(tournament, control, width = display.width - 64.dp, cut = false)
+                TournamentPicture(tournament, control, scoreboards, width = display.width - 64.dp, cut = false)
             }
             Control("Close", CLOSE_TOURNAMENT_VIEW_NAME, modifier = Modifier.align(Alignment.End).padding(top = 12.dp), onClick = onDismiss)
         }
@@ -1961,7 +1961,7 @@ private fun TournamentWindow(tournament: Tournament, control: PoolControl) {
 
         fun picture(step: Int) = subcompose(step) {
             CompositionLocalProvider(LocalDensity provides Density(density * largest * 0.95f.pow(step), fontScale)) {
-                TournamentPicture(tournament, control, width = with(LocalDensity.current) { constraints.maxWidth.toDp() }, cut = step >= CUTS_NAMES_FROM)
+                TournamentPicture(tournament, control, scoreboards = null, width = with(LocalDensity.current) { constraints.maxWidth.toDp() }, cut = step >= CUTS_NAMES_FROM)
             }
         }.single().measure(Constraints())
         // A smaller size never fits worse, so halving the steps finds the largest that fits.
@@ -1986,17 +1986,18 @@ private fun TournamentWindow(tournament: Tournament, control: PoolControl) {
 /**
  * The picture of the [tournament] for a [width]: the bout on the scoreboard and the one on deck, then its pools' tables, or
  * from Start elimination its rounds and its placings. In the spectator window, the names keep their whole width, which can
- * be more than the [width], unless they are [cut].
+ * be more than the [width], unless they are [cut]. The [scoreboards] name who has a pool; the window has none, so no
+ * joined scoreboard's name shows to the hall.
  */
 @Composable
-private fun TournamentPicture(tournament: Tournament, control: PoolControl, width: Dp, cut: Boolean) {
+private fun TournamentPicture(tournament: Tournament, control: PoolControl, scoreboards: JoinedScoreboards<*>?, width: Dp, cut: Boolean) {
     val elimination = tournament.elimination
     Column {
         listOfNotNull(control.onScoreboardText, control.onDeckText).forEach {
             BasicText(text = it, modifier = Modifier.widthIn(max = width).padding(top = 8.dp), style = dialogText)
         }
         if (elimination == null) {
-            PoolTables(tournament.pools, width, cut)
+            PoolTables(tournament.pools, scoreboards, width, cut)
         } else {
             if (LocalSpectatorWindow.current) {
                 Rounds(elimination, width.takeIf { cut })
@@ -2010,12 +2011,13 @@ private fun TournamentPicture(tournament: Tournament, control: PoolControl, widt
 
 /** Every pool of a tournament with its count of bouts recorded and its pool table, side by side as far as the [width] holds them. */
 @Composable
-private fun PoolTables(pools: List<Pool>, width: Dp, cut: Boolean) {
+private fun PoolTables(pools: List<Pool>, scoreboards: JoinedScoreboards<*>?, width: Dp, cut: Boolean) {
+    fun handedOverText(index: Int) = scoreboards?.handedOverText(index) ?: HANDED_OVER_NOTE
     // As wide as the widest pool needs, so the tables stand in columns.
-    val natural = pools.map { pool ->
+    val natural = pools.mapIndexed { index, pool ->
         val counts = columnWidths(listOf(pool.tableHeads) + pool.table.map { pool.countTexts(it) })
         val names = columnWidths(pool.table.flatMap { listOf(listOf(it.name), listOf(it.noteText().orEmpty())) })
-        val lines = columnWidths(listOf(listOf(pool.recordedCountText()), listOf(HANDED_OVER_NOTE)))
+        val lines = columnWidths(listOf(listOf(pool.recordedCountText()), listOf(handedOverText(index))))
         maxOf((names + counts).fold(0.dp, Dp::plus), lines.single())
     }.max()
     val each = if (cut || !LocalSpectatorWindow.current) minOf(natural, width) else natural
@@ -2028,7 +2030,7 @@ private fun PoolTables(pools: List<Pool>, width: Dp, cut: Boolean) {
                 Column(Modifier.width(each).semantics { isTraversalGroup = true }) {
                     Heading("Pool ${'A' + index}")
                     BasicText(text = pool.recordedCountText(), style = dialogText)
-                    if (pool.handedOver) BasicText(text = HANDED_OVER_NOTE, style = dialogText)
+                    if (pool.handedOver) BasicText(text = handedOverText(index), style = dialogText)
                     PoolTable(pool)
                 }
             }
