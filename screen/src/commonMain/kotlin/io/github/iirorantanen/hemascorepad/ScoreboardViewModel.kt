@@ -24,6 +24,7 @@ import io.github.iirorantanen.hemascorepad.bout.nextBoutName
 import io.github.iirorantanen.hemascorepad.bout.onDeckText
 import io.github.iirorantanen.hemascorepad.bout.onScoreboardText
 import io.github.iirorantanen.hemascorepad.bout.recordScoreName
+import io.github.iirorantanen.hemascorepad.bout.sharedPoolKey
 import io.github.iirorantanen.hemascorepad.bout.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -157,6 +158,19 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
                     judges.publish(bout, onDeck)
                 }
             }
+            // The tournament this scoreboard hosts for others, and the pool it has of one it joined. In simple mode, which hides
+            // Pool, it leaves a tournament it has no pool of.
+            viewModelScope.launch {
+                snapshotFlow { Triple(pools, tournament, bout.nextSettings.simpleModeOn) }.collect { (pools, tournament, simpleModeOn) ->
+                    judges.follow(tournament)
+                    judges.holdPool(scoreboard.sharedPoolKey)
+                    if (simpleModeOn && pools.isEmpty()) judges.leaveTournament()
+                }
+            }
+            judges.onPool = { text, role ->
+                addSharedPool(text, role)
+                scoreboard.sharedPoolKey
+            }
             judges.onJudges = { handle(RefereeAction.ConnectJudges(it)) }
             judges.onCall = { judge, text -> handle(RefereeAction.SendCall(judge, text)) }
         }
@@ -245,6 +259,11 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
     }
 
     fun handOver(pool: Int): String? = scoreboard.handOver(pool).also { drawPools() }
+
+    /** Hands the [pool]th pool over to the joined scoreboard of [number], while it can be given one. */
+    fun handOverTo(pool: Int, number: Int) {
+        if (judges != null && number in judges.scoreboards.free) handOver(pool)?.let { judges.give(number, pool, it) }
+    }
 
     fun takeBack(pool: Int) {
         scoreboard.takeBack(pool)
@@ -351,7 +370,7 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform, spectat
         viewModel.announcement,
         viewModel::handle,
         KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
-        PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel.onScoreboardText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem, viewModel.role, viewModel::changeRole),
+        PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel.onScoreboardText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::handOverTo, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem, viewModel.role, viewModel::changeRole),
         viewModel.judges,
         TimerControl(viewModel.timer, viewModel::startTimer, viewModel::stopTimer),
         platform,

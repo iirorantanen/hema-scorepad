@@ -6,7 +6,7 @@ At many events the referee and the judges have no device: they announce each exc
 
 **The stored form.** A pool with a role ends with a line of its own, after every other line: `role referee` or `role table`. A tournament ends with one such line, `role referee`, `role table` or `role tournament_manager`, after its last pool or its elimination, and none of its pools has one. A pool or tournament with no such line, as v1.9 stored them, has no role: it reads "Your role: not chosen" and can be given one. A role a release does not know makes the pool or tournament none there, as any line it does not know does.
 
-**Sent nowhere.** A shared pool, handed over or handed back, is written without the line, so v1.9 still reads it and its version mark stays `HSP1`. Judges and spectators are sent nothing of the role, and `JUDGE_LINK_VERSION` is unchanged. The Pool report, the Tournament report, the kept results and the shared point log do not name it. A judge's device words its line "Judging scoreboard 1234, run by Anna", which is true of every role.
+**Sent nowhere.** A shared pool, handed over or handed back, is written without the line, so v1.9 still reads it and its version mark stays `HSP1`. Judges and spectators are sent nothing of the role, and `JUDGE_LINK_VERSION` is unchanged. The Pool report, the Tournament report, the kept results and the shared point log do not name it. A judge's device words its line "Judging scoreboard 1234, run by Anna", which is true of every role. ADR 0050 supersedes "Sent nowhere" in one case: a scoreboard that joins a tournament sends its role to the scoreboard that hosts it.
 
 ## Considered Options
 

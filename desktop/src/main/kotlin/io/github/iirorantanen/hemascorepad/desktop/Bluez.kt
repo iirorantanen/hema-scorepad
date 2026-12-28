@@ -3,6 +3,7 @@
 package io.github.iirorantanen.hemascorepad.desktop
 
 import io.github.iirorantanen.hemascorepad.Hosting
+import io.github.iirorantanen.hemascorepad.JoinedTournament
 import io.github.iirorantanen.hemascorepad.Judging
 import io.github.iirorantanen.hemascorepad.Link
 import io.github.iirorantanen.hemascorepad.NearbyScoreboard
@@ -16,6 +17,8 @@ import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
 import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
 import io.github.iirorantanen.hemascorepad.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
+import io.github.iirorantanen.hemascorepad.bout.LINK_TOURNAMENT
+import io.github.iirorantanen.hemascorepad.bout.Role
 import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.connections.impl.DBusConnection
@@ -161,6 +164,7 @@ class BluezPeripheral(private val connect: () -> DBusConnection = { DBusConnecti
         LINK_SPECTATOR to arrayOf("write"),
         LINK_ROLES to arrayOf("read"),
         LINK_ON_DECK to arrayOf("read"),
+        LINK_TOURNAMENT to arrayOf("read", "write"),
     ).mapIndexed { index, (uuid, flags) -> Characteristic("$SERVICE_PATH/char$index", uuid, flags) }
 
     private val service = object : Exported(SERVICE_PATH, SERVICE), GattService1 {
@@ -193,7 +197,9 @@ class BluezPeripheral(private val connect: () -> DBusConnection = { DBusConnecti
 
         override fun WriteValue(value: ByteArray, options: Map<String, Variant<*>>) {
             val device = deviceOf(options) ?: return
-            SwingUtilities.invokeLater { link?.wrote(device, uuid, value.decodeToString()) }
+            val take = { link?.wrote(device, uuid, value.decodeToString()) ?: Unit }
+            // BlueZ answers the write once this returns: a joined scoreboard then reads the part of the pool it asked for.
+            if (uuid == LINK_TOURNAMENT) SwingUtilities.invokeAndWait(take) else SwingUtilities.invokeLater(take)
         }
 
         // The link does not need to know: a write places a device, and a notification goes to every device subscribed.
@@ -289,7 +295,7 @@ class BluezPeripheral(private val connect: () -> DBusConnection = { DBusConnecti
 
 /**
  * The desktop app's [Link] on Linux: the scoreboard's side alone, over BlueZ. It finds and follows no scoreboard, so Judge a
- * bout, Follow a bout and Film a bout do not show (DesktopPlatform.canFollow).
+ * bout, Follow a bout, Film a bout and Join a tournament do not show (DesktopPlatform.canFollow).
  */
 class HostingLink(private val hosting: ScoreboardLink<String>) :
     Link<String>,
@@ -314,6 +320,17 @@ class HostingLink(private val hosting: ScoreboardLink<String>) :
     override fun sendCall() = Unit
 
     override fun leave() = Unit
+
+    override val joined: JoinedTournament? = null
+    override var onPool: (String, Role) -> String? = { _, _ -> null }
+
+    override fun joinTournament(scoreboard: NearbyScoreboard<String>, role: Role, myName: String) = Unit
+
+    override fun joinTournamentAgain(role: Role, myName: String) = Unit
+
+    override fun leaveTournament() = Unit
+
+    override fun holdPool(key: String?) = Unit
 
     override fun leaveForeground() = hosting.leaveForeground()
 

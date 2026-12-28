@@ -3,24 +3,28 @@ package io.github.iirorantanen.hemascorepad
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.Fencer
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
+import io.github.iirorantanen.hemascorepad.bout.JoinedScoreboards
 import io.github.iirorantanen.hemascorepad.bout.JudgeList
 import io.github.iirorantanen.hemascorepad.bout.MAX_JUDGES
+import io.github.iirorantanen.hemascorepad.bout.Role
+import io.github.iirorantanen.hemascorepad.bout.Tournament
 import io.github.iirorantanen.hemascorepad.bout.WaitingJudge
 import io.github.iirorantanen.hemascorepad.bout.readAdvertised
 import io.github.iirorantanen.hemascorepad.bout.readAdvertisedName
 
-/** The line under Judges, and under Spectators, on a [device], the phone or the computer, that cannot host them. */
+/** The line under Judges, under Spectators and under Scoreboards can join on a [device], the phone or the computer, that cannot host them. */
 fun cannotHost(device: String) = "This $device cannot host judges"
 fun cannotHostSpectators(device: String) = "This $device cannot host spectators"
+fun cannotHostScoreboards(device: String) = "This $device cannot host scoreboards"
 
 /** The line in place of what was switched on or opened, where Bluetooth is off. */
 const val BLUETOOTH_OFF = "Bluetooth is off"
 
 /**
- * A scoreboard with Judges or Spectators on, as a judge's or spectator's device finds it nearby, with which of the two is
- * on. One of another release shows in both lists, as what it has on cannot be read.
+ * A scoreboard with Judges, Spectators or Scoreboards can join on, as a device finds it nearby, with which of the three is
+ * on, and whether four judges hold its places. One of another release shows in every list, as what it has on cannot be read.
  */
-class NearbyScoreboard<D>(val device: D, val number: Int, val full: Boolean, val sameRelease: Boolean, val judges: Boolean, val spectators: Boolean)
+class NearbyScoreboard<D>(val device: D, val number: Int, val full: Boolean, val sameRelease: Boolean, val judges: Boolean, val spectators: Boolean, val scoreboards: Boolean)
 
 /**
  * The scoreboard a scan result of [device] tells of: read from its [serviceData], whatever its name, or where it has none
@@ -30,7 +34,7 @@ fun <D> nearbyScoreboard(device: D, serviceData: ByteArray?, name: String?): Nea
     val data = (if (serviceData != null) readAdvertised(serviceData) else name?.let(::readAdvertisedName)) ?: return null
     // The version comes first in every release; the rest is read as this release writes it.
     val sameRelease = data.version == JUDGE_LINK_VERSION
-    // A scoreboard of another release shows in both lists, as Different release.
+    // A scoreboard of another release shows in every list, as Different release.
     return NearbyScoreboard(
         device,
         number = data.number,
@@ -38,6 +42,7 @@ fun <D> nearbyScoreboard(device: D, serviceData: ByteArray?, name: String?): Nea
         sameRelease = sameRelease,
         judges = !sameRelease || data.judgesOn,
         spectators = !sameRelease || data.spectatorsOn,
+        scoreboards = !sameRelease || data.scoreboardsOn,
     )
 }
 
@@ -74,11 +79,20 @@ data class Judging(
     val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped, hits = hits)
 }
 
+/**
+ * The tournament this scoreboard joined (ADR 0050), by the [number] of the scoreboard that hosts it, held in memory only
+ * until Leave: the identifier this device joins it with, the [role] chosen, which a pool given to it opens under, the [code]
+ * it waits under, whether the host [accepted] it, and the line that shows while it is not connected.
+ */
+data class JoinedTournament(val number: Int, val id: String, val role: Role, val code: Int? = null, val accepted: Boolean = false, val away: String? = null)
+
 /** The scoreboard's side of the [Link], which [ScoreboardLink] fills in, where each member is described. [D] is a device of the link. */
 interface Hosting<D> {
     val number: Int?
     val judgesOn: Boolean
     val spectatorsOn: Boolean
+    val scoreboardsOn: Boolean
+    val scoreboards: JoinedScoreboards<D>
     val spectators: Set<D>
     val judges: JudgeList<D>
     var onJudges: (Set<Int>) -> Unit
@@ -100,6 +114,20 @@ interface Hosting<D> {
     fun refuse(judge: WaitingJudge<D>)
 
     fun publish(bout: BoutState, onDeck: String?)
+
+    fun hostScoreboards(bout: BoutState)
+
+    fun stopScoreboards()
+
+    fun removeScoreboard(number: Int)
+
+    fun acceptScoreboard(scoreboard: WaitingJudge<D>)
+
+    fun refuseScoreboard(scoreboard: WaitingJudge<D>)
+
+    fun give(number: Int, pool: Int, text: String)
+
+    fun follow(tournament: Tournament?)
 }
 
 /**
@@ -129,6 +157,19 @@ interface Link<D> : Hosting<D> {
     fun sendCall()
 
     fun leave()
+
+    val joined: JoinedTournament?
+
+    /** Takes the shared pool a tournament's host gave this scoreboard, as text, with the role to open it under, and gives [Scoreboard.sharedPoolKey] once added, or null where it was not. */
+    var onPool: (String, Role) -> String?
+
+    fun joinTournament(scoreboard: NearbyScoreboard<D>, role: Role, myName: String)
+
+    fun joinTournamentAgain(role: Role, myName: String)
+
+    fun leaveTournament()
+
+    fun holdPool(key: String?)
 
     fun leaveForeground()
 

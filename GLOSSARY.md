@@ -9,7 +9,7 @@ What the referee operates: it keeps the bout, also between app launches, remembe
 _Avoid_: App as a name for what the referee operates, scorepad as a word for the scoreboard, session
 
 **Desktop app**:
-The scoreboard as an app for a computer running Windows, macOS or Linux, installed from an `.msi`, a `.dmg`, a `.deb` or an `.AppImage`, or built from a release's source. It draws the same screen as the Android app, in a window, and differs where a computer does: no vibration, no volume buttons, and no Film a bout. On Linux it hosts judges and spectators over Bluetooth, through BlueZ, but cannot judge or follow a bout; on Windows and macOS it has no judges and no spectators. On every system it can open a spectator window beside its main window, the one the referee scores in, whose minimising is an interruption.
+The scoreboard as an app for a computer running Windows, macOS or Linux, installed from an `.msi`, a `.dmg`, a `.deb` or an `.AppImage`, or built from a release's source. It draws the same screen as the Android app, in a window, and differs where a computer does: no vibration, no volume buttons, and no Film a bout. On Linux it hosts judges, spectators and joined scoreboards over Bluetooth, through BlueZ, but cannot judge or follow a bout or join a tournament; on Windows and macOS it hosts none of them. On every system it can open a spectator window beside its main window, the one the referee scores in, whose minimising is an interruption.
 _Avoid_: Desktop version, PC version, computer app, desktop edition
 
 **Edition**:
@@ -77,7 +77,7 @@ The text a referee sends to share a custom ruleset with another device, and that
 _Avoid_: Ruleset code, ruleset file
 
 **Shared pool**:
-The text a referee sends to hand one pool of a tournament to another scoreboard, or to hand its scores back.
+The text a referee sends to hand one pool of a tournament to another scoreboard, or to hand its scores back. A joined scoreboard is given the same text over Bluetooth, with nothing to paste.
 _Avoid_: pool code, pool file
 
 **Last exchange**:
@@ -97,7 +97,7 @@ The score below 0, from −1 to −9, set by a custom ruleset whose scores go be
 _Avoid_: Minus limit, floor, minimum score
 
 **Settings**:
-The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges and Spectators switches, in the desktop app and the Android app, and the Spectator window switch, there and in the browser version on a computer, show in the settings too, and are not remembered: they are off at every app launch, and in the browser version whenever the page loads. My name, the name a judge's device sends the scoreboard it judges, and a referee's phone with Judges on sends the judges holding a place, is a setting too, remembered between app launches and visits. The browser version shows it only with Judge a bout. Like the flash switch, it takes effect at once, also during a bout and while a pool is open: for the scoreboard a phone judges from the next join, and for a referee's judges with the next bout sent, within one second.
+The simple mode switch, the ruleset, the bout length, the count-up switch, the point cap, the flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch, the doubles switch, the warnings switch and the theme as the referee has chosen them. The bout length and the point cap can each be switched off on its own and keep their value while off, and choosing a ruleset sets both to that ruleset's defaults. They are remembered between bouts and between app launches. A change applies to the current bout while it has not begun, and from the next new bout otherwise. The flash switch, the sound switch, the volume buttons switch, the Clicker switch, the pause switch and the theme are the exceptions: they take effect at once. While a pool or a tournament is open, the simple mode switch, the ruleset, the bout length, the point cap and the doubles switch are fixed at their values when it started. The Judges and Spectators switches, in the desktop app and the Android app, and the Spectator window switch, there and in the browser version on a computer, show in the settings too, and are not remembered: they are off at every app launch, and in the browser version whenever the page loads. "Scoreboards can join" is off at every app launch too, and shows in Pool, not in the settings. My name, the name a judge's device sends the scoreboard it judges, a referee's phone with Judges on sends the judges holding a place, and a scoreboard sends the one whose tournament it joins, is a setting too, remembered between app launches and visits. The browser version shows it only with Judge a bout. Like the flash switch, it takes effect at once, also during a bout and while a pool is open: for the scoreboard a phone judges from the next join, and for a referee's judges with the next bout sent, within one second.
 _Avoid_: Preferences, options
 
 **Simple mode**:
@@ -129,7 +129,7 @@ The person operating the scoreboard from the sideline while watching the fencers
 _Avoid_: User, scorekeeper
 
 **Role**:
-What the person at a scoreboard is in a pool or tournament, chosen before it starts: Referee, Table or Tournament manager. It names the person and changes no control. It is kept with the pool or tournament and sent nowhere. A plain bout has none. The roles a scoreboard advertises over Bluetooth are something else: whether its Judges and Spectators switches are on.
+What the person at a scoreboard is in a pool or tournament, chosen before it starts: Referee, Table or Tournament manager. It names the person and changes no control. It is kept with the pool or tournament, and sent only by a scoreboard that joins a tournament, to the scoreboard that hosts it. A plain bout has none. The roles a scoreboard advertises over Bluetooth are something else: whether its Judges, Spectators and "Scoreboards can join" switches are on.
 _Avoid_: Mode, permission, account, pool manager
 
 **Table**:
@@ -156,8 +156,12 @@ _Avoid_: Viewer, audience, follower, score board view
 A view of the bout, and between a tournament's bouts of the tournament, with no controls, for a screen the fencers and the people watching can see, opened by the Spectator window switch: in the desktop app a second window, in the Android app a second screen connected to the phone or tablet, and in the browser version on a computer a second browser window. It is not a spectator: it needs no Bluetooth and is not counted under Spectators.
 _Avoid_: Second display, TV view, external display, mirror, audience view
 
+**Joined scoreboard**:
+A scoreboard that another one, which runs a tournament, has accepted into it over Bluetooth, at its request and under the role its person chose. It holds one of four places until it leaves or is removed, also while its link is down, and can be given one pool of the tournament at a time, which it runs as its own. It goes on with its own bout, judges and spectators. It is not a judge or a spectator.
+_Avoid_: Client, slave, second scoreboard, joined device, station
+
 **Judge link**:
-What a referee's scoreboard and the devices of its judges and spectators send each other over Bluetooth: the scoreboard's number, the bout, the bout on deck for spectators, the waiting codes and the calls. A release speaks one judge link. A device shows a scoreboard that speaks another as "Different release" and does not join it.
+What a referee's scoreboard and the devices of its judges and spectators, and the scoreboards that join its tournament, send each other over Bluetooth: the scoreboard's number, the bout, the bout on deck for spectators, the waiting codes, the calls, the requests of scoreboards to join, and the pools given to them. A release speaks one judge link. A device shows a scoreboard that speaks another as "Different release" and does not join it.
 _Avoid_: Protocol, connection, pairing, judge connection
 
 **Video**:
