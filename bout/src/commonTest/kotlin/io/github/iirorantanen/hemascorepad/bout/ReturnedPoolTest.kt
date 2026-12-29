@@ -215,13 +215,14 @@ class ReturnedPoolTest {
     }
 
     @Test
-    fun `End pool says that some scores have not reached the tournament while some have not`() {
+    fun `End pool says that some scores have not reached the tournament while a recorded one has not`() {
+        val clears = "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays."
         val other = joined()
+        assertEquals(clears, other.text(Question.End, scoresNotSent = true)?.body)
 
-        assertEquals(
-            "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays.\nSome scores have not reached the tournament.",
-            other.text(Question.End, scoresNotSent = true)?.body,
-        )
-        assertEquals("This clears the bout order, the scores and the pool table. The bout on the scoreboard stays.", other.text(Question.End)?.body)
+        other.fence(0, red = 2, blue = 0)
+
+        assertEquals("$clears\nSome scores have not reached the tournament.", other.text(Question.End, scoresNotSent = true)?.body)
+        assertEquals(clears, other.text(Question.End)?.body)
     }
 }
