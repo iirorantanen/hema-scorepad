@@ -24,7 +24,7 @@ Base64 holds no space, line break or character a messenger changes, so the names
 ## Consequences
 
 - Any pool can be handed over, each to its own scoreboard, and the pools not handed over still run on the first.
-- A handed-over pool's bouts neither open nor record there, and no fencer of it is withdrawn, returned or renamed, until Take back.
+- A handed-over pool's bouts neither open nor record there, and no fencer of it is withdrawn, returned or renamed, until Take back. ADR 0052 changes this for a pool that comes back over Bluetooth: its scores, names and withdrawals follow the joined scoreboard's while it is handed over, and once they are back it does not hold the elimination up.
 - The ruleset of an added shared pool is a copy in the bout (ADR 0012). It is not added to the custom rulesets.
 - The mark is there for #212, so a pool handed back finds its tournament.
 - A pool handed back is matched by the tournament's mark, the pool's letter and its count of fencers, and its names come with it by place, so a name corrected on the other scoreboard comes back with the scores (#389).

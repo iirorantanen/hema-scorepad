@@ -27,9 +27,9 @@ class JoinedScoreboardTest {
     private fun join(id: String, name: String? = null, role: Role = Role.TABLE, pool: String? = null) =
         assertIs<TournamentRequest.Join>(readTournamentRequest(joinTournamentText(id, role, pool, name.orEmpty())))
 
-    private fun JoinedScoreboards<String>.joined(device: String, name: String? = null, role: Role = Role.TABLE, pool: String? = null): JoinedScoreboards<String> {
+    private fun JoinedScoreboards<String>.joined(device: String, name: String? = null, role: Role = Role.TABLE, pool: String? = null, tournament: Tournament? = null): JoinedScoreboards<String> {
         val asked = assertNotNull(ask(join(device.lowercase(), name, role, pool), device))
-        return asked.list.waiting.singleOrNull { it.device == device }?.let { asked.accept(it.code) } ?: asked
+        return asked.list.waiting.singleOrNull { it.device == device }?.let { asked.accept(it.code, tournament) } ?: asked
     }
 
     /** What [device] reads of the pool waiting for it, part by part as a joined scoreboard asks, or null while none waits. */
@@ -42,10 +42,11 @@ class JoinedScoreboardTest {
     fun `a scoreboard asks to join with its name and role, and with no name with its role`() {
         val joined = assertNotNull(JoinedScoreboards<String>().ask(join("a", "Anna"), "A")?.ask(join("b", role = Role.REFEREE), "B"))
         val (anna, other) = joined.list.waiting
+        val tournament = host().tournament!!
 
-        assertEquals("Asking to join: Anna, Table (${anna.code})", joined.asking(anna))
-        assertEquals("Asking to join: Referee (${other.code})", joined.asking(other))
-        assertEquals("Anna, Table, code ${anna.code}", joined.askingName(anna))
+        assertEquals("Asking to join: Anna, Table (${anna.code})", joined.asking(anna, tournament))
+        assertEquals("Asking to join: Referee (${other.code})", joined.asking(other, tournament))
+        assertEquals("Anna, Table, code ${anna.code}", joined.askingName(anna, tournament))
         assertEquals(waitingText(anna.code), joined.told("A"))
         assertNull(joined.told("C"))
     }
@@ -55,8 +56,150 @@ class JoinedScoreboardTest {
         val asked = JoinedScoreboards<String>().ask(join("a", pool = "B K7M2QX"), "A")!!
         val code = asked.list.waiting.single().code
 
-        assertEquals(emptyList(), asked.accept(code).free)
-        assertEquals(listOf(1), asked.has("A", null).accept(code).free)
+        assertEquals(emptyList(), asked.accept(code, null).free)
+        assertEquals(listOf(1), asked.has("A", null).accept(code, null).free)
+    }
+
+    /** Pool B of a tournament, handed over as text, and the scoreboard that runs it. */
+    private class AsText(val host: Scoreboard) {
+        val other = Scoreboard(InMemoryBoutStore()) {}.apply { addSharedPool(host.handOver(1)!!) }
+        val key = other.sharedPoolKey!!
+        val tournament get() = host.tournament!!
+    }
+
+    @Test
+    fun `a scoreboard with a pool given as text names it as it asks, and once accepted its scores are taken`() {
+        val b = AsText(host())
+        val asked = JoinedScoreboards<String>().ask(join("a", "Anna", pool = b.key), "A")!!
+        val anna = asked.list.waiting.single()
+
+        assertEquals("Asking to join: Anna, Table · Pool B (${anna.code})", asked.asking(anna, b.tournament))
+        assertEquals("Anna, Table, Pool B, code ${anna.code}", asked.askingName(anna, b.tournament))
+        assertNull(asked.takesFrom("A"))
+
+        val joined = asked.accept(anna.code, b.tournament)
+        assertEquals(1, joined.takesFrom("A"))
+        assertEquals(JOINED_TEXT, joined.told("A"))
+        assertEquals("With Anna, Table", joined.handedOverText(1))
+        assertEquals("With Anna, Table · Disconnected", joined.drop("A").handedOverText(1))
+    }
+
+    @Test
+    fun `the first scoreboard accepted with a pool holds it, and a second one's scores are not taken, also once the first is gone`() {
+        val b = AsText(host())
+        val two = JoinedScoreboards<String>().joined("A", "Anna", pool = b.key, tournament = b.tournament).joined("B", "Bea", pool = b.key, tournament = b.tournament)
+
+        assertEquals("With Anna, Table", two.handedOverText(1))
+        assertNull(two.takesFrom("B"))
+        assertEquals(NO_MORE_TEXT, two.told("B"))
+        assertEquals(1, two.takesFrom("A"))
+        // Connecting again is no new acceptance.
+        val again = two.drop("A").drop("B").joined("B", "Bea", pool = b.key, tournament = b.tournament)
+        assertEquals(NO_MORE_TEXT, again.told("B"))
+        assertEquals("With Anna, Table · Disconnected", again.handedOverText(1))
+    }
+
+    @Test
+    fun `a scoreboard whose app was closed asks again under another identifier, and holds its pool once accepted`() {
+        val b = AsText(host())
+        val gone = JoinedScoreboards<String>().joined("A", "Anna", pool = b.key, tournament = b.tournament).drop("A")
+
+        val back = gone.joined("AGAIN", "Anna", pool = b.key, tournament = b.tournament)
+
+        assertEquals(1, back.takesFrom("AGAIN"))
+        assertEquals("With Anna, Table 2", back.handedOverText(1))
+        // Also over the link of before, not yet known to be gone.
+        val same = JoinedScoreboards<String>().joined("A", pool = b.key, tournament = b.tournament).ask(join("new", pool = b.key), "A")!!
+        assertEquals(listOf("A"), same.devices)
+    }
+
+    @Test
+    fun `a pool taken back is taken no more, also after that scoreboard connects again or the pool is handed over again`() {
+        val b = AsText(host())
+        val joined = JoinedScoreboards<String>().joined("A", "Anna", pool = b.key, tournament = b.tournament)
+        b.host.takeBack(1)
+
+        val taken = joined.following(b.tournament)
+        assertEquals(NO_MORE_TEXT, taken.told("A"))
+        assertNull(taken.takesFrom("A"))
+
+        b.host.handOver(1)
+        val again = taken.drop("A").joined("A", "Anna", pool = b.key, tournament = b.tournament)
+        assertEquals(NO_MORE_TEXT, again.told("A"))
+        assertEquals(emptyList(), again.free)
+        // It ends the pool, and can be given another.
+        assertEquals(JOINED_TEXT, again.has("A", null).told("A"))
+        assertEquals(listOf(1), again.has("A", null).free)
+    }
+
+    @Test
+    fun `a pool ended on the joined scoreboard is held no more, also where it ended while the link was down`() {
+        val b = AsText(host())
+        val joined = JoinedScoreboards<String>().joined("A", pool = b.key, tournament = b.tournament)
+
+        assertEquals(setOf(1), joined.held)
+        assertEquals(setOf(1), joined.has("A", b.key).held)
+        assertEquals(emptySet(), joined.has("A", null).held)
+        assertEquals(emptySet(), joined.drop("A").joined("A").held)
+    }
+
+    @Test
+    fun `a scoreboard that connects again by itself is taken back only in the place it holds`() {
+        val joined = JoinedScoreboards<String>().joined("A").drop("A")
+        fun again(id: String) = assertIs<TournamentRequest.Join>(readTournamentRequest(joinTournamentText(id, Role.TABLE, null, "", again = true)))
+
+        assertTrue(again("a").again)
+        assertFalse(join("a").again)
+        assertTrue(joined.takesBack(again("a")))
+        assertFalse(joined.takesBack(again("b")))
+        assertTrue(joined.takesBack(join("b")))
+    }
+
+    @Test
+    fun `a scoreboard reads which tournament it asks to join, and whether its pool is from another`() {
+        val b = AsText(host())
+
+        assertEquals(TournamentRequest.Which, readTournamentRequest(ASK_TOURNAMENT_TEXT))
+        assertFalse(fromAnotherTournament(b.key, b.tournament.whichText))
+        assertTrue(fromAnotherTournament(b.key, host().apply { handOver(0) }.tournament!!.whichText))
+        // A tournament kept by a build before the mark, with no pool handed over since.
+        assertTrue(fromAnotherTournament(b.key, b.tournament.copy(mark = null).whichText))
+        // A scoreboard that has no tournament open answers nothing: it lets the request go.
+        assertFalse(fromAnotherTournament(b.key, ""))
+        assertEquals("This pool is from another tournament", SharedPoolReading.FromAnotherTournament.line)
+    }
+
+    @Test
+    fun `a scoreboard that asks again over the same link asks once, or keeps its place`() {
+        val joined = JoinedScoreboards<String>().joined("A")
+        assertEquals(joined, joined.ask(join("a"), "A"))
+
+        val asked = joined.ask(join("b"), "B")!!
+        assertEquals(listOf("b"), asked.ask(join("b"), "B")!!.list.waiting.map { it.id })
+        assertEquals(listOf("opened again"), asked.ask(join("opened again"), "B")!!.list.waiting.map { it.id })
+    }
+
+    @Test
+    fun `a scoreboard accepted with a pool leaves the pools of the others, and holds none that is not handed over or not of the tournament`() {
+        val b = AsText(host())
+        val a = Scoreboard(InMemoryBoutStore()) {}.apply { addSharedPool(b.host.handOver(0)!!) }
+        val both = JoinedScoreboards<String>().joined("A", "Anna", pool = b.key, tournament = b.tournament).joined("B", "Bea", pool = a.sharedPoolKey, tournament = b.tournament)
+
+        assertEquals(listOf("With Bea, Table", "With Anna, Table"), listOf(0, 1).map(both::handedOverText))
+        assertEquals(both, both.accept(0, b.tournament))
+        val asked = both.ask(join("c"), "C")!!
+        assertEquals(asked, asked.accept(0, b.tournament))
+        assertNull(both.joined("C", pool = "B another", tournament = b.tournament).takesFrom("C"))
+        assertNull(both.joined("C", tournament = b.tournament).takesFrom("C"))
+        b.host.takeBack(0)
+        assertNull(JoinedScoreboards<String>().joined("C", pool = a.sharedPoolKey, tournament = b.tournament).takesFrom("C"))
+    }
+
+    @Test
+    fun `the line of a joined scoreboard's pool says whether its scores were sent, or that no more are taken`() {
+        assertEquals("Scores sent", scoresSentText('B', sent = true, noMore = false))
+        assertEquals("Scores not sent yet", scoresSentText('B', sent = false, noMore = false))
+        assertEquals("The tournament takes no more scores for Pool B", scoresSentText('B', sent = false, noMore = true))
     }
 
     @Test
@@ -152,8 +295,7 @@ class JoinedScoreboardTest {
         assertEquals("Anna, Table · Pool B", arrived.listedAs(1, host.tournament!!))
         assertEquals("Anna, Table · Pool B gone", arrived.drop("A").listedAs(1, host.tournament!!))
         assertEquals(JOINED_TEXT, arrived.told("A"))
-        // Arrived, so its link going down changes nothing of the pool.
-        assertEquals("With Anna, Table", arrived.drop("A").handedOverText(1))
+        assertEquals("With Anna, Table · Disconnected", arrived.drop("A").handedOverText(1))
         assertEquals(listOf(2), arrived.free)
 
         joining.endPool()
@@ -179,7 +321,7 @@ class JoinedScoreboardTest {
         val key = scoreboard().apply { addSharedPool(given.arriving("A")!!, Role.TABLE) }.sharedPoolKey
         val arrived = cut.joined("A", "Anna", pool = key)
         assertEquals(JOINED_TEXT, arrived.told("A"))
-        assertEquals("With Anna, Table", arrived.drop("A").handedOverText(1))
+        assertEquals("With Anna, Table · Disconnected", arrived.drop("A").handedOverText(1))
         // Ended while the link was down: not sent again.
         assertEquals(JOINED_TEXT, arrived.drop("A").joined("A", "Anna").told("A"))
     }
@@ -222,13 +364,13 @@ class JoinedScoreboardTest {
         assertEquals(TournamentRequest.Leave, readTournamentRequest(LEAVE_TEXT))
         assertEquals(TournamentRequest.Part(3, 2), readTournamentRequest(askPartText(3, 2)))
         assertEquals("Anna", join("a", "\u202EAnna").name)
-        listOf("", "5", "5 other", "6 leave", "5 part x 1", joinTournamentText("", Role.TABLE, null, ""), joinTournamentText("a", Role.TOURNAMENT_MANAGER, null, ""), joinText("a", "Anna")).forEach { assertNull(readTournamentRequest(it), it) }
+        listOf("", "5", "5 other", "6 leave", "5 part x 1", "5 scores 1 1", "5 scores 1 3 2\nx", "5 scores 1 0 2\nx", joinTournamentText("", Role.TABLE, null, ""), joinTournamentText("a", Role.TOURNAMENT_MANAGER, null, ""), joinText("a", "Anna")).forEach { assertNull(readTournamentRequest(it), it) }
     }
 
     @Test
     fun `a scoreboard is accepted once it is told so, or that a pool waits`() {
-        listOf(JOINED_TEXT, poolWaitsText(3, 2)).forEach { assertTrue(acceptedInTournament(it), it) }
-        listOf(waitingText(37), JUDGES_FULL_TEXT, "6 pool 3 2", "5 none 3 2", "5 pool 3 0").forEach { assertFalse(acceptedInTournament(it), it) }
+        listOf(JOINED_TEXT, poolWaitsText(3, 2), NO_MORE_TEXT).forEach { assertTrue(acceptedInTournament(it), it) }
+        listOf(waitingText(37), JUDGES_FULL_TEXT, LET_GO_TEXT, OVER_TEXT, "6 pool 3 2", "5 none 3 2", "5 pool 3 0").forEach { assertFalse(acceptedInTournament(it), it) }
     }
 
     @Test
@@ -266,6 +408,7 @@ class PoolReadsTest {
     private val asked = mutableListOf<String>()
     private val told = mutableListOf<String>()
     private val pools = mutableListOf<String>()
+    private val sent = mutableListOf<String>()
     private var failed = 0
     private val reads = PoolReads(
         startRead = { asked.add("read") },
@@ -273,6 +416,7 @@ class PoolReadsTest {
         startWrite = { asked.add(it) },
         take = { told += it },
         takePool = { pools += it },
+        sent = { sent += it },
         fail = { failed++ },
     )
 
@@ -351,7 +495,7 @@ class PoolReadsTest {
         reads.partRead(null)
         assertEquals(3, failed)
 
-        PoolReads({ false }, { false }, { false }, { }, { pools += it }, { failed++ }).subscribed()
+        PoolReads({ false }, { false }, { false }, { }, { pools += it }, { }, { failed++ }).subscribed()
         assertEquals(4, failed)
         assertEquals(emptyList(), pools)
     }
@@ -366,6 +510,126 @@ class PoolReadsTest {
 
         assertEquals(listOf("first second"), pools)
     }
+
+    /** The parts of a pool the host was written, in order, as it reads them. */
+    private fun written() = asked.map { readTournamentRequest(it) }.filterIsInstance<TournamentRequest.Scores>()
+
+    /** What the host gathers of the parts written. */
+    private fun gathered(parts: List<TournamentRequest.Scores> = written()) = ReturnedParts<String>().let { host -> parts.mapNotNull { host.add("A", it) } }
+
+    @Test
+    fun `a pool of eight fencers with the longest names and every bout recorded goes back whole, each part in one Bluetooth value`() {
+        val host = Scoreboard(InMemoryBoutStore()) {}.apply { startPool((10..25).map { "語".repeat(LONGEST_NAME - 2) + it }, pools = 2) }
+        val other = Scoreboard(InMemoryBoutStore()) {}.apply { addSharedPool(host.handOver(1)!!) }
+        other.pool!!.order.indices.forEach {
+            other.openPoolBout(it)
+            repeat(3) { other.handle(RefereeAction.AwardPoint(Fencer.RED)) }
+            other.recordScore()
+        }
+        val text = other.handBack()!!
+        reads.subscribed()
+        reads.send(text)
+        read(JOINED_TEXT)
+        while (sent.isEmpty()) reads.wrote(true)
+
+        assertEquals(listOf(text), sent)
+        assertEquals(listOf(text), gathered())
+        assertTrue(written().size > 1)
+        assertTrue(asked.all { it.encodeToByteArray().size <= 512 })
+        host.takeReturned(1, gathered().single())
+        assertEquals(other.pool!!.scores, host.tournament!!.pools[1].scores)
+        assertEquals(28, host.tournament!!.pools[1].scores.size)
+    }
+
+    @Test
+    fun `a pool changed while it is sent arrives as it was, then as it is, and never as a mix`() {
+        val (before, after) = listOf("a", "b").map { it.repeat(1_000) }
+        reads.subscribed()
+        reads.send(before)
+        read(JOINED_TEXT)
+        reads.wrote(true)
+        reads.send(after)
+        repeat(5) { reads.wrote(true) }
+
+        assertEquals(listOf(before, after), sent)
+        assertEquals(listOf(before, after), gathered())
+        // Nothing more goes while nothing changes.
+        val requests = asked.size
+        reads.send(after)
+        assertEquals(requests, asked.size)
+    }
+
+    @Test
+    fun `a pool cut off on its way back never counts, in part or with the parts of the next`() {
+        reads.subscribed()
+        reads.send("a".repeat(1_000))
+        read(JOINED_TEXT)
+        repeat(3) { reads.wrote(true) }
+        val (first, second, third) = written()
+
+        assertEquals(emptyList(), gathered(listOf(first, second)))
+        assertEquals(emptyList(), gathered(listOf(first, third)))
+        assertEquals(emptyList(), gathered(listOf(first, second, first, third)))
+        assertEquals(emptyList(), gathered(listOf(first, second, third.copy(number = 9))))
+        assertEquals(listOf("a".repeat(1_000)), gathered(listOf(first, second, first, second, third)))
+        // Another scoreboard's parts do not mix in, and a link that dropped starts over.
+        val host = ReturnedParts<String>()
+        listOf("A" to first, "B" to first, "A" to second).forEach { (device, part) -> assertNull(host.add(device, part)) }
+        host.drop("A")
+        assertNull(host.add("A", third))
+    }
+
+    @Test
+    fun `a pool ended and given again unchanged goes back again`() {
+        reads.subscribed()
+        reads.send("whole")
+        read(JOINED_TEXT)
+        reads.wrote(true)
+
+        reads.send(null)
+        reads.send("whole")
+        reads.wrote(true)
+
+        assertEquals(listOf("whole", "whole"), sent)
+    }
+
+    @Test
+    fun `a pool goes back only while the host takes it, and after the host was told which pool it is`() {
+        reads.subscribed()
+        reads.send("scores")
+        read(waitingText(37))
+        assertEquals(listOf("read"), asked)
+        notified(NO_MORE_TEXT)
+        assertEquals(listOf("read"), asked)
+
+        reads.send(null)
+        notified(poolWaitsText(3, 1))
+        part("3 1\nwhole")
+        reads.write(hasPoolText("B K7M2QX"))
+        reads.send("whole")
+        reads.wrote(true)
+        reads.wrote(true)
+
+        assertEquals(listOf(hasPoolText("B K7M2QX"), "5 scores 1 1 1\nwhole"), asked.takeLast(2))
+        assertEquals(listOf("whole"), sent)
+    }
+
+    /** The parts written of a pool that is [stopped] while its first part is on its way. */
+    private fun writtenUntil(stopped: () -> Unit): Int {
+        reads.subscribed()
+        reads.send("a".repeat(1_000))
+        read(JOINED_TEXT)
+        stopped()
+        reads.wrote(true)
+        assertEquals(emptyList(), sent)
+        return written().size
+    }
+
+    @Test
+    fun `a pool ended on its way back is not sent on`() = assertEquals(1, writtenUntil { reads.send(null) })
+
+    @Test
+    fun `a pool the host takes no more on its way back is not sent on`() = assertEquals(1, writtenUntil { notified(NO_MORE_TEXT) })
 
     @Test
     fun `a part the host does not have is asked for ten times at most`() {

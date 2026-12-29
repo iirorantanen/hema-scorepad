@@ -77,7 +77,7 @@ The text a referee sends to share a custom ruleset with another device, and that
 _Avoid_: Ruleset code, ruleset file
 
 **Shared pool**:
-The text a referee sends to hand one pool of a tournament to another scoreboard, or to hand its scores back. A joined scoreboard is given the same text over Bluetooth, with nothing to paste.
+The text a referee sends to hand one pool of a tournament to another scoreboard, or to hand its scores back. A joined scoreboard is given the same text over Bluetooth, and sends it back with its scores in the same way, with nothing to paste and nobody sending it.
 _Avoid_: pool code, pool file
 
 **Last exchange**:
@@ -157,11 +157,11 @@ A view of the bout, and between a tournament's bouts of the tournament, with no 
 _Avoid_: Second display, TV view, external display, mirror, audience view
 
 **Joined scoreboard**:
-A scoreboard that another one, which runs a tournament, has accepted into it over Bluetooth, at its request and under the role its person chose. It holds one of four places, also while its link is down, until it leaves, is removed or the tournament's scoreboard stops letting scoreboards join, and can be given one pool of the tournament at a time, which it runs as its own. It goes on with its own bout, judges and spectators. It is not a judge or a spectator.
+A scoreboard that another one, which runs a tournament, has accepted into it over Bluetooth, at its request and under the role its person chose. It holds one of four places, also while its link is down, until it leaves, is removed or the tournament's scoreboard stops letting scoreboards join, and can be given one pool of the tournament at a time, which it runs as its own and sends back by itself at each change. It then holds that pool: its scores are taken from no other scoreboard. It connects again by itself after its link dropped. It goes on with its own bout, judges and spectators. It is not a judge or a spectator.
 _Avoid_: Client, slave, second scoreboard, joined device, station
 
 **Judge link**:
-What a referee's scoreboard and the devices of its judges and spectators, and the scoreboards that join its tournament, send each other over Bluetooth: the scoreboard's number, the bout, for spectators also the bout on deck, the open tournament and whether the bout has begun, the waiting codes, the calls, the requests of scoreboards to join, and the pools given to them. A release speaks one judge link. A device shows a scoreboard that speaks another as "Different release" and does not join it.
+What a referee's scoreboard and the devices of its judges and spectators, and the scoreboards that join its tournament, send each other over Bluetooth: the scoreboard's number, the bout, for spectators also the bout on deck, the open tournament and whether the bout has begun, the waiting codes, the calls, the requests of scoreboards to join, the pools given to them, and those pools on their way back with their scores. A release speaks one judge link. A device shows a scoreboard that speaks another as "Different release" and does not join it.
 _Avoid_: Protocol, connection, pairing, judge connection
 
 **Video**:

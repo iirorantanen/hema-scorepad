@@ -25,13 +25,16 @@ import android.os.ParcelUuid
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.iirorantanen.hemascorepad.bout.ASK_TOURNAMENT_TEXT
 import io.github.iirorantanen.hemascorepad.bout.BoutReads
 import io.github.iirorantanen.hemascorepad.bout.DIFFERENT_RELEASE_TEXT
+import io.github.iirorantanen.hemascorepad.bout.DISCONNECTED
 import io.github.iirorantanen.hemascorepad.bout.Fencer
 import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_TEXT
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascorepad.bout.LEAVE_TEXT
+import io.github.iirorantanen.hemascorepad.bout.LET_GO_TEXT
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
@@ -41,12 +44,16 @@ import io.github.iirorantanen.hemascorepad.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
 import io.github.iirorantanen.hemascorepad.bout.LINK_TOURNAMENT
 import io.github.iirorantanen.hemascorepad.bout.MAX_JUDGES
+import io.github.iirorantanen.hemascorepad.bout.NO_MORE_TEXT
+import io.github.iirorantanen.hemascorepad.bout.OVER_TEXT
 import io.github.iirorantanen.hemascorepad.bout.PoolReads
 import io.github.iirorantanen.hemascorepad.bout.RefereeAction
 import io.github.iirorantanen.hemascorepad.bout.Role
 import io.github.iirorantanen.hemascorepad.bout.SCOREBOARDS_FULL_LINE
+import io.github.iirorantanen.hemascorepad.bout.SharedPoolReading
 import io.github.iirorantanen.hemascorepad.bout.acceptedInTournament
 import io.github.iirorantanen.hemascorepad.bout.callText
+import io.github.iirorantanen.hemascorepad.bout.fromAnotherTournament
 import io.github.iirorantanen.hemascorepad.bout.hasPoolText
 import io.github.iirorantanen.hemascorepad.bout.joinText
 import io.github.iirorantanen.hemascorepad.bout.joinTournamentText
@@ -234,17 +241,23 @@ private class BluetoothPeripheral(private val context: Context) : Peripheral<Blu
 
 /**
  * A GATT client of a scoreboard's link: it connects, writes [first] to the characteristic of its [role], then subscribes to
- * the bout, one request at a time, and from then on starts what it is asked to. It tells of each answer on the main
- * thread, until it is closed.
+ * the bout, one request at a time, and from then on starts what it is asked to. With a [question] it writes that before, and
+ * reads the answer there, which says whether it [goesOn]. It tells of each answer on the main thread, until it is closed.
  */
 @SuppressLint("MissingPermission")
 @Suppress("DEPRECATION") // The calls and callbacks with the value need API 33, and judges start at 26; Android calls these too.
-private abstract class Client(private val role: UUID, private val first: String, private val main: Handler) : BluetoothGattCallback() {
+private abstract class Client(private val role: UUID, private val first: String, private val main: Handler, private val question: String? = null) : BluetoothGattCallback() {
     private var gatt: BluetoothGatt? = null
     private var closed = false
 
-    /** Whether [first] was written, on the Bluetooth thread. */
+    /** Whether the [question] was written, and [first], on the Bluetooth thread. */
+    private var asked = false
     private var introduced = false
+
+    /** Whether the [answer] to the [question] lets this device join, on the Bluetooth thread. With false, [refused] follows. */
+    open fun goesOn(answer: String) = true
+
+    open fun refused() = Unit
 
     /** The link dropped, or was not made. */
     abstract fun dropped()
@@ -302,11 +315,16 @@ private abstract class Client(private val role: UUID, private val first: String,
     }
 
     override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-        if (!gatt.write(role, first)) gatt.disconnect()
+        if (!gatt.write(role, question ?: first)) gatt.disconnect()
     }
 
     override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
         if (introduced) return tell { wrote(status == BluetoothGatt.GATT_SUCCESS) }
+        if (question != null && !asked) {
+            asked = true
+            if (status != BluetoothGatt.GATT_SUCCESS || !gatt.readCharacteristic(characteristic)) gatt.disconnect()
+            return
+        }
         introduced = true
         // The subscription makes this device a judge, a spectator or a joined scoreboard.
         val bout = gatt.find(BOUT)
@@ -331,7 +349,13 @@ private abstract class Client(private val role: UUID, private val first: String,
     @Deprecated("Deprecated in Java")
     override fun onCharacteristicRead(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
         val value = characteristic.value?.copyOf()?.takeIf { status == BluetoothGatt.GATT_SUCCESS }
-        tell { read(characteristic.uuid, value) }
+        if (introduced) return tell { read(characteristic.uuid, value) }
+        // The answer to the question.
+        when {
+            value == null -> gatt.disconnect()
+            !goesOn(value.decodeToString()) -> tell(::refused)
+            !gatt.write(role, first) -> gatt.disconnect()
+        }
     }
 }
 
@@ -339,7 +363,7 @@ private abstract class Client(private val role: UUID, private val first: String,
  * The Bluetooth LE link between a referee's scoreboard and up to [MAX_JUDGES] judges' devices (ADR 0011), the
  * spectators' devices beside them (ADR 0036), and the scoreboards that join its tournament (ADR 0050). Hosting: the
  * [ScoreboardLink] over a [BluetoothPeripheral]. Judging, following and joining a tournament: scanning, and a [Client] of
- * the scoreboard found. Nothing is stored, and nothing reconnects by itself.
+ * the scoreboard found. Nothing is stored, and only a scoreboard that joined a tournament connects again by itself (ADR 0052).
  * Every Bluetooth callback comes back to the main thread before it changes anything.
  */
 // The screen asks for the permissions of each role before starting it, and a refusal starts none.
@@ -374,11 +398,15 @@ class JudgeLink private constructor(private val context: Context, private val ho
         if (looking == null) endScan()
     }
 
-    /** Whether a list of scoreboards is open. It and Join again share one scan, which goes on while either looks. */
+    /** Whether a list of scoreboards is open. It and what [look] looks for share one scan, which goes on while either looks. */
     private var listing = false
 
     private fun startScan() {
         nearby = emptyMap()
+        scanAgain()
+    }
+
+    private fun scanAgain() {
         endScan()
         bluetooth?.adapter?.bluetoothLeScanner?.startScan(
             listOf(ScanFilter.Builder().setServiceUuid(SERVICE).build()),
@@ -425,7 +453,7 @@ class JudgeLink private constructor(private val context: Context, private val ho
         follow(scoreboard)
     }
 
-    /** What Join again looks for: the scoreboard of [number] with a switch [on], then [follow]s it, or shows why it does not as [away]. */
+    /** What Join again, or [seek], looks for: the scoreboard of [number] with a switch [on], then [follow]s it, or shows why it does not as [away]. */
     private class Looking(
         val number: Int,
         val on: (NearbyScoreboard<BluetoothDevice>) -> Boolean,
@@ -444,15 +472,26 @@ class JudgeLink private constructor(private val context: Context, private val ho
         looked?.let { it.away(notFoundText(it.number)) }
     }
 
-    private fun look(looking: Looking) {
+    // Android stops giving a scan results after half an hour, gives none to one started sixth within 30 seconds, and has
+    // none with Bluetooth off: a scan with no end starts again each minute, which outlasts all three.
+    private val rescan = object : Runnable {
+        override fun run() {
+            scanAgain()
+            main.postDelayed(this, 60_000)
+        }
+    }
+
+    /** Looks for ten seconds, or with [noEnd] until found or [stopLooking]. */
+    private fun look(looking: Looking, noEnd: Boolean = false) {
         this.looking = looking
         startScan()
-        main.postDelayed(notFound, 10_000)
+        if (noEnd) main.postDelayed(rescan, 60_000) else main.postDelayed(notFound, 10_000)
     }
 
     private fun stopLooking() {
         looking = null
         main.removeCallbacks(notFound)
+        main.removeCallbacks(rescan)
         if (!listing) endScan()
     }
 
@@ -508,32 +547,42 @@ class JudgeLink private constructor(private val context: Context, private val ho
         val subscribed = follower?.subscribed == true
         follower?.close()
         follower = null
-        judging = judging?.let { it.copy(away = why ?: if (full && subscribed && it.disconnected) JUDGES_FULL_LINE else "Disconnected", code = null, refereeName = null) }
+        judging = judging?.let { it.copy(away = why ?: if (full && subscribed && it.disconnected) JUDGES_FULL_LINE else DISCONNECTED, code = null, refereeName = null) }
         full = false
     }
 
-    /** Drops the link and returns to this device's own bout, forgetting the identifier. */
+    /** Drops the link and returns to this device's own bout, forgetting the identifier. A tournament joined is connected to again. */
     override fun leave() {
         stopLooking()
         drop()
         judging = null
+        seek()
     }
+
+    private var inForeground = true
 
     /**
      * Leaving the foreground drops each link, as [ScoreboardLink.leaveForeground] says for the scoreboard's side; a judge's or
      * spectator's device, and a scoreboard that joined a tournament, show "Disconnected".
      */
     override fun leaveForeground() {
+        inForeground = false
         stopLooking()
         hosting.leaveForeground()
         if (judging != null) drop()
         dropTournament()
     }
 
-    override fun returnToForeground() = hosting.returnToForeground()
+    /** Back in the foreground, the scoreboard hosts again as [ScoreboardLink.returnToForeground] says, and connects to a tournament joined again. */
+    override fun returnToForeground() {
+        inForeground = true
+        hosting.returnToForeground()
+        seek()
+    }
 
     /** The app closing: every switch goes off and every judge and joined scoreboard is cleared, a judge's or spectator's device leaves the scoreboard, and the link of a tournament joined drops. */
     override fun end() {
+        inForeground = false
         hosting.stop()
         leave()
         dropTournament()
@@ -587,60 +636,117 @@ class JudgeLink private constructor(private val context: Context, private val ho
 
     override var onPool: (String, Role) -> String? = { _, _ -> null }
 
-    /** The pool this device has, as the host is told it, or null for none. */
+    /** The pool this device has, as the host is told it, or null for none, and the whole of it as a shared pool. */
     private var pool: String? = null
+    private var poolText: String? = null
+
+    /** The pool that last arrived whole at the host of the tournament joined, or null for none. */
+    private var sentText: String? = null
+
+    /** My name as it was sent last, which [seek] sends again: a change goes with the next Join again. */
+    private var sentName = ""
 
     /** The link to the scoreboard that hosts the tournament, up or being made. */
     private var joiner: Joiner? = null
 
-    /** Asks to join the tournament [scoreboard] hosts as [role], sending [myName]. */
+    /** Asks to join the tournament [scoreboard] hosts as [role], sending [myName], and the pool open here where there is one. */
     override fun joinTournament(scoreboard: NearbyScoreboard<BluetoothDevice>, role: Role, myName: String) {
         stopScan()
+        sentText = null
         val joining = JoinedTournament(scoreboard.number, UUID.randomUUID().toString(), role)
         joined = joining
-        joiner = Joiner(joining, myName).also { it.connect(context, scoreboard.device) }
+        connect(joining, scoreboard, myName)
+    }
+
+    private fun connect(joining: JoinedTournament, scoreboard: NearbyScoreboard<BluetoothDevice>, myName: String, again: Boolean = false) {
+        sentName = myName
+        joiner = Joiner(joining, myName, again).also { it.connect(context, scoreboard.device) }
     }
 
     /**
      * Looks for the scoreboard that hosts the tournament joined, and joins it with the same identifier, and the role and
-     * [myName] of now: with no acceptance while it holds this device's place. Gives up after ten seconds.
+     * [myName] of now: with no acceptance while it holds this device's place. Gives up after ten seconds, and [seek] goes on.
      */
     override fun joinTournamentAgain(myName: String) {
         dropTournament()
         val joining = joined ?: return
         joined = joining.copy(away = lookingText(joining.number))
-        look(
-            Looking(joining.number, on = { it.scoreboards }, away = { joined = joined?.copy(away = it) }) { found ->
-                joiner = Joiner(joining, myName).also { it.connect(context, found.device) }
-            },
-        )
+        val away = { why: String ->
+            joined = joined?.copy(away = why)
+            seek()
+        }
+        look(Looking(joining.number, on = { it.scoreboards }, away) { connect(joining, it, myName) })
     }
 
-    /** Takes what the host tells this device of its request and its pool. An empty text lets it go: Remove, Refuse or the hosting ended. */
+    /**
+     * Connects to the tournament joined again by itself, for as long as it takes (ADR 0052): while the host holds this
+     * device's place, as far as it told, the app is in the foreground, and this device judges, follows and films no bout.
+     */
+    private fun seek() {
+        val joining = joined ?: return
+        if (!joining.holding || !inForeground || judging != null || joiner != null || looking != null) return
+        // Also after a Join again that found nothing: this goes on looking.
+        joined = joining.copy(away = DISCONNECTED)
+        // Of another release: Join again can still be tapped.
+        val away = { why: String -> joined = joined?.copy(away = why, holding = false) }
+        look(Looking(joining.number, on = { it.scoreboards }, away) { found -> joined?.let { connect(it, found, sentName, again = true) } }, noEnd = true)
+    }
+
+    private val seeking = Runnable(::seek)
+
+    /** Drops the tournament's link, which was lost, and connects again: at once, or after a link that was never up with a pause, as Android gives a scan started too often no results. */
+    private fun lostTournament() {
+        val wasUp = joined?.accepted == true
+        dropTournament()
+        main.postDelayed(seeking, if (wasUp) 500 else 7_000)
+    }
+
+    /**
+     * Takes what the host tells this device of its request and its pool. An empty text lets it go: Refuse, or the host left
+     * the foreground, and then it holds the place of a scoreboard it accepted.
+     */
     private fun told(text: String) {
         val code = waitingCode(text)
         when {
-            text == JUDGES_FULL_TEXT -> dropTournament(SCOREBOARDS_FULL_LINE)
-            code != null -> joined = joined?.copy(code = code, accepted = false, away = null)
-            acceptedInTournament(text) -> joined = joined?.copy(code = null, accepted = true, away = null)
-            text.isEmpty() -> dropTournament()
+            text == JUDGES_FULL_TEXT -> dropForGood(SCOREBOARDS_FULL_LINE)
+            text == LET_GO_TEXT -> dropForGood()
+            text == OVER_TEXT -> {
+                joined = joined?.copy(noMore = pool != null)
+                dropForGood()
+            }
+            code != null -> joined = joined?.copy(code = code, accepted = false, holding = false, away = null)
+            acceptedInTournament(text) -> joined = joined?.copy(code = null, accepted = true, holding = true, away = null, noMore = text == NO_MORE_TEXT)
+            text.isEmpty() -> lostTournament()
         }
     }
 
     /**
-     * Tells the host of the tournament joined which pool this device has, by its [key], or null for none, once that changes.
+     * Tells the host of the tournament joined which pool this device has, by its [key], or null for none, once that changes,
+     * and sends it the [pool], the whole of it as a shared pool, at each change.
      * The [role] the pool is open under, null with none open, stays that of the next join and the next pool after End pool.
      */
-    override fun holdPool(key: String?, role: Role?) {
+    override fun holdPool(key: String?, pool: String?, role: Role?) {
         if (role != null) joined = joined?.copy(role = role)
-        if (key == pool) return
-        pool = key
-        joiner?.reads?.write(hasPoolText(key))
+        if (pool == poolText) return
+        val changed = key != this.pool
+        this.pool = key
+        poolText = pool
+        if (pool == null) sentText = null
+        joined = joined?.let { it.copy(scoresSent = pool == sentText, noMore = it.noMore && !changed) }
+        if (changed) joiner?.reads?.write(hasPoolText(key))
+        joiner?.reads?.send(pool)
+    }
+
+    /** Drops the tournament's link and shows [why], with the place not held: only Join again connects. */
+    private fun dropForGood(why: String = DISCONNECTED) {
+        joined = joined?.copy(holding = false)
+        dropTournament(why)
     }
 
     /** Drops the tournament's link and shows [why]. The pool stays as it is. */
-    private fun dropTournament(why: String = "Disconnected") {
+    private fun dropTournament(why: String = DISCONNECTED) {
         val joined = joined ?: return
+        main.removeCallbacks(seeking)
         // Only one Join again looks at a time: a judge's comes after the tournament's link is dropped. A list of scoreboards open looks on.
         if (looking != null && judging == null) stopLooking()
         joiner?.close()
@@ -659,8 +765,12 @@ class JudgeLink private constructor(private val context: Context, private val ho
         leaving?.let { main.postDelayed(it::close, 1_000) }
     }
 
-    /** This device's link to the host of the tournament it joins as [joining] says. One that is leaving goes on until it is closed, and changes nothing here. */
-    private inner class Joiner(joining: JoinedTournament, myName: String) : Client(TOURNAMENT, joinTournamentText(joining.id, joining.role, pool, myName), main) {
+    /**
+     * This device's link to the host of the tournament it joins as [joining] says, [again] by itself or not. With a pool it
+     * first asks which tournament that is, and sends no name, role or pool to another. One that is leaving goes on until it
+     * is closed, and changes nothing here.
+     */
+    private inner class Joiner(joining: JoinedTournament, myName: String, again: Boolean, private val asPool: String? = pool) : Client(TOURNAMENT, joinTournamentText(joining.id, joining.role, asPool, myName, again), main, question = asPool?.let { ASK_TOURNAMENT_TEXT }) {
         val reads = PoolReads(
             startRead = { startRead(BOUT) },
             startPartRead = { startRead(TOURNAMENT) },
@@ -670,15 +780,27 @@ class JudgeLink private constructor(private val context: Context, private val ho
                 if (this == joiner) {
                     val role = joined?.role ?: joining.role
                     val key = onPool(text, role)
-                    // A pool that does not open here, as one a later release wrote, has not arrived.
-                    if (key == null) dropTournament() else holdPool(key, role)
+                    // A pool that does not open here, as one a later release wrote, has not arrived, nor would it the next time.
+                    if (key == null) dropForGood()
+                }
+            },
+            sent = {
+                if (this == joiner) {
+                    sentText = it
+                    joined = joined?.copy(scoresSent = it == poolText)
                 }
             },
             fail = ::dropped,
-        )
+        ).also { it.send(poolText) }
+
+        override fun goesOn(answer: String) = asPool == null || !fromAnotherTournament(asPool, answer)
+
+        override fun refused() {
+            if (this == joiner) dropForGood(SharedPoolReading.FromAnotherTournament.line)
+        }
 
         override fun dropped() {
-            if (this == joiner) dropTournament()
+            if (this == joiner) lostTournament()
         }
 
         override fun subscribed() = reads.subscribed()
