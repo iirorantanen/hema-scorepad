@@ -59,11 +59,11 @@ class SharedWordsTest {
     @Test
     fun `Add shared ruleset and Add shared pool name what they add`() {
         assertEquals(
-            AddSharedText("Add shared ruleset", "The shared ruleset", "Paste the text of a shared ruleset", "Close without adding a ruleset", "Add the ruleset"),
+            PasteText("Add shared ruleset", "The shared ruleset", "Paste the text of a shared ruleset", "Close without adding a ruleset", "Add the ruleset"),
             ADD_SHARED_RULESET,
         )
         assertEquals(
-            AddSharedText("Add shared pool", "The shared pool", "Paste the text of a shared pool", "Close without adding a pool", "Add the pool"),
+            PasteText("Add shared pool", "The shared pool", "Paste the text of a shared pool", "Close without adding a pool", "Add the pool"),
             ADD_SHARED_POOL,
         )
         assertEquals("Add a pool shared from another scoreboard", addSharedPoolName(tournament = false))

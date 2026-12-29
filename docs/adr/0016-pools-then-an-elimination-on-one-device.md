@@ -19,3 +19,4 @@ What keeps the scoreboard apart from HEMA Scorecard and Hemagon still holds: it 
 - What still stays out: registration, clubs, export and publishing results online, more than four pools or 32 fencers, and pools on several devices (#46).
 - ADR 0025 supersedes "pools on several devices" above: a pool of a tournament can be handed to another scoreboard by text and run there (#208).
 - #323 and #369 supersede "export" above, for a report the referee saves as a text file. Publishing results online stays out.
+- Filling the name fields from a pasted list (#384) is not the "registration" kept out above, which means fencers signing up or a kept list of entrants: the list is stored nowhere, and only fills the fields the referee fills by hand.
