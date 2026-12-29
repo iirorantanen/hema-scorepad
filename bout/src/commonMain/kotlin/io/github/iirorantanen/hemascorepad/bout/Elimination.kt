@@ -84,8 +84,8 @@ private fun planned(seeds: Int, double: Boolean): List<Planned> {
 data class Elimination internal constructor(
     /** Seed 1 first: the top of the ranking. */
     val seeds: List<String>,
-    /** The ruleset of the tournament's start. */
-    internal val ruleset: Ruleset,
+    /** The settings of the tournament's start, with the bout length and the point cap of the elimination's own (ADR 0054). */
+    internal val settings: Settings,
     /** Each fencer's count across the bouts of their pool, by name, 0 where the ruleset has the warning limit across bouts off. Worked out from the pools. */
     internal val poolWarnings: Map<String, Int>,
     /** The recorded score of each bout, by its place. */
@@ -101,6 +101,8 @@ data class Elimination internal constructor(
     /** Whether a fencer goes out only at their second lost bout. */
     val double: Boolean = false,
 ) {
+    /** The ruleset of the tournament's start. */
+    internal val ruleset: Ruleset get() = settings.ruleset
     private val planned = planned(seeds.size, double)
     private val sources = planned.flatMap { it.bouts }
 

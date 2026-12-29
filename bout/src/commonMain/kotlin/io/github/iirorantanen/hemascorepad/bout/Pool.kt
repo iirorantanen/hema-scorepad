@@ -327,16 +327,10 @@ internal fun poolFromText(text: String?): Pool? = if (text.isNullOrEmpty()) {
     }
 }
 
-/** [changed] with the ruleset, the bout length, the point cap, the doubles switch and simple mode of the pool's start. */
-internal fun Pool.fixed(changed: Settings) = settings.fixed(changed)
-
 /** [changed] with these settings' ruleset, bout length, point cap, doubles switch and simple mode. */
-internal fun Settings.fixed(changed: Settings) = changed.copy(
-    ruleset = ruleset,
-    boutLength = boutLength,
-    timerOn = timerOn,
-    pointCap = pointCap,
-    pointCapOn = pointCapOn,
-    doublesOn = doublesOn,
-    simpleModeOn = simpleModeOn,
-)
+internal fun Settings.fixed(changed: Settings) =
+    changed.withBoutLengthAndPointCapOf(this).copy(ruleset = ruleset, doublesOn = doublesOn, simpleModeOn = simpleModeOn)
+
+/** These settings with the bout length and the point cap of [other], and their switches. */
+internal fun Settings.withBoutLengthAndPointCapOf(other: Settings) =
+    copy(boutLength = other.boutLength, timerOn = other.timerOn, pointCap = other.pointCap, pointCapOn = other.pointCapOn)

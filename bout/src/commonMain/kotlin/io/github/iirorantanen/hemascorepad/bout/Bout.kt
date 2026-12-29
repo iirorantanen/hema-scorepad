@@ -177,6 +177,9 @@ data class Settings(
             copy(ruleset = Ruleset.POINTS_ONLY, doublesOn = false, warningsOn = false, flashOn = false, soundOn = false, volumeButtonsOn = false, theme = Theme.STANDARD, simpleModeOn = false, pauseOn = false, countUpOn = false, clickerOn = false)
         }
 
+    /** The first words of [toText], the bout length and the point cap with their switches, which a stored elimination has alone (ADR 0054). */
+    internal fun boutLengthAndPointCapWords(): String = "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn"
+
     /** The settings written out as one line of a written-out bout. */
     internal fun toText(): String {
         // A custom ruleset is named CUSTOM where a built-in one is named, and its words follow the sound switch. The theme
@@ -188,7 +191,7 @@ data class Settings(
         // switch is last, after the warning cost, for the same reason, and a custom ruleset's warning limit after it, then
         // its warning limit across bouts, then whether its scores go below 0, then its losing score.
         val builtIn = Ruleset.builtIn.entries.firstOrNull { it.value == ruleset }?.key
-        return "${boutLength.inWholeNanoseconds} $timerOn $pointCap $pointCapOn ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
+        return "${boutLengthAndPointCapWords()} ${builtIn ?: "CUSTOM"} $flashOn $volumeButtonsOn $doublesOn $soundOn" +
             (if (builtIn == null) " ${ruleset.toWordsBeforeDoubles()}" else "") + " ${theme.name} $warningsOn" +
             (if (builtIn == null) " ${ruleset.doubleWords()}" else "") + " $simpleModeOn $pauseOn $countUpOn" +
             (if (builtIn == null) " ${ruleset.exchangeLimitWords()} ${ruleset.lastExchangeWord()} ${ruleset.warningCostWords()}" else "") + " $clickerOn" +

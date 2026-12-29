@@ -479,6 +479,20 @@
           <!-- The label of the choice of the elimination's format. Screen.kt words it and its choices. -->
           <p id="format-label"></p>
           <div id="format" class="row wrap" role="radiogroup" aria-labelledby="format-label"></div>
+          <!-- The elimination's own bout length and point cap, or hit points, each as in the settings. -->
+          <label class="switch"><span id="elimination-bout-length-name"></span><input type="checkbox" role="switch" id="elimination-bout-length-switch"></label>
+          <div id="elimination-bout-length-steps" class="row steps">
+            <button type="button" id="elimination-bout-length-down"></button>
+            <output id="elimination-bout-length-value"></output>
+            <button type="button" id="elimination-bout-length-up"></button>
+          </div>
+          <label class="switch" id="elimination-point-cap-row"><span id="elimination-point-cap-name"></span><input type="checkbox" role="switch" id="elimination-point-cap-switch"></label>
+          <p id="elimination-point-cap-hit-points" hidden></p>
+          <div id="elimination-point-cap-steps" class="row steps">
+            <button type="button" id="elimination-point-cap-down"></button>
+            <output id="elimination-point-cap-value"></output>
+            <button type="button" id="elimination-point-cap-up"></button>
+          </div>
           <div><button type="button" id="start-elimination"></button></div>
         </div>
         <div id="elimination-rounds"></div>

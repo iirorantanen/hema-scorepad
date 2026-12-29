@@ -67,12 +67,18 @@ fun Scoreboard.text(question: Question, scoresNotSent: Boolean = false): Questio
         QuestionText(
             "Start the elimination?",
             "The top $count of the ranking go on.\n" + "Double elimination: a fencer goes out at their second lost bout.\n".takeIf { question.double }.orEmpty() +
-                "Pool scores can no longer be recorded.",
+                "${eliminationSettings!!.boutLengthAndPointCapText()}\nPool scores can no longer be recorded.",
             "Do not start the elimination",
             "Start",
             START_ELIMINATION_NAME,
         )
     }
+}
+
+// The bout length and the point cap, or the hit points in its place, which are always on: "Bout length 3:00, point cap 10."
+private fun Settings.boutLengthAndPointCapText(): String {
+    val cap = if (inEffect.ruleset.hitPoints) "$HIT_POINTS_STEP_NAME $pointCap" else "$POINT_CAP_STEP_NAME ${if (pointCapOn) "$pointCap" else "off"}"
+    return "$BOUT_LENGTH_NAME ${if (timerOn) boutLength.reading() else "off"}, $cap."
 }
 
 /** The control in the elimination that asks to start it. */

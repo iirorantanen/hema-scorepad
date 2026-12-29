@@ -77,7 +77,7 @@ class Scoreboard(
     private var poolMet: String? = null
 
     /**
-     * The bout on the scoreboard. While a pool or tournament is open, its next settings are those [Pool.fixed] keeps, from
+     * The bout on the scoreboard. While a pool or tournament is open, its next settings are those [Settings.fixed] keeps, from
      * the first read after it starts, also in a browser tab other than the one that started it, and at launch. A pool or
      * elimination bout's [BoutState.otherBoutsWarnings] are worked out again each time the pool or tournament text changes.
      */
@@ -94,7 +94,7 @@ class Scoreboard(
                 poolMet = text
                 val tournament = readTournament(text)
                 val pools = if (tournament != null) tournament.pools else listOfNotNull(poolFromText(text))
-                val fixedBy = if (pools.isEmpty()) ownBefore else pools[0].settings
+                val fixedBy = if (pools.isEmpty()) ownBefore else settingsKept(pools, tournament?.elimination)
                 val met = fixedBy?.let { field.underPool(it.fixed(field.nextSettings)) }
                 // Saved, as every change is, so a reload after the pool ends still has the pool's settings.
                 if (met != null && met != field) {
@@ -106,6 +106,10 @@ class Scoreboard(
             return field
         }
         private set
+
+    // The settings whose [Settings.fixed] a pool or tournament open keeps: those of its start, or once the [elimination] has
+    // started the elimination's.
+    private fun settingsKept(pools: List<Pool>, elimination: Elimination?): Settings = if (elimination == null) pools[0].settings else elimination.settings
 
     // The warnings each fencer of this tab's pool bout on the scoreboard has stored with the other recorded bouts of its
     // pool that count, or of this tab's elimination bout with their pool and their other elimination bouts; none for a
@@ -233,9 +237,10 @@ class Scoreboard(
     val namesFixed: Boolean get() = pools.any { it.onScoreboard != null } || elimination?.onScoreboard != null
 
     /**
-     * Whether a pool or tournament is open, so its bouts keep the settings of its start ([Pool.fixed]): simple mode, the
-     * ruleset, the bout length and the point cap with their switches, and doubles; and no custom ruleset is saved, edited
-     * or deleted. The rest, Add shared ruleset among it, stays the referee's to change.
+     * Whether a pool or tournament is open, so its bouts keep the settings of its start ([Settings.fixed]): simple mode, the
+     * ruleset, the bout length and the point cap with their switches, once the elimination has started its own, and
+     * doubles; and no custom ruleset is saved, edited or deleted. The rest, Add shared ruleset among it, stays the
+     * referee's to change.
      */
     val settingsFixed: Boolean get() = pools.isNotEmpty()
 
@@ -258,10 +263,10 @@ class Scoreboard(
 
     fun handle(action: RefereeAction): BoutState {
         val pools = pools
-        // While a pool is open its bouts keep the settings of its start, and a pool or elimination bout's names come from it.
+        // While a pool is open its bouts keep the settings of its start, or of the elimination, and a pool or elimination bout's names come from it.
         val allowed = when {
             !settingsFixed -> action
-            action is RefereeAction.ChangeSettings -> RefereeAction.ChangeSettings(pools.first().fixed(action.settings))
+            action is RefereeAction.ChangeSettings -> RefereeAction.ChangeSettings(settingsKept(pools, elimination).fixed(action.settings))
             action is RefereeAction.SaveRuleset || action is RefereeAction.DeleteRuleset -> return bout
             action is RefereeAction.NameFencer && namesFixed -> return bout
             else -> action
@@ -487,15 +492,42 @@ class Scoreboard(
         return bout
     }
 
+    // The bout length and the point cap chosen for the elimination, with the mark of the tournament they were chosen in: the
+    // next one, also where another tab started it, has its own. Never stored, and each browser tab keeps its own.
+    // shortcut: a tournament with no mark, from a release before it, loses the choice when a pool is handed over after it.
+    private var chosenForElimination: Pair<String?, Settings>? = null
+
     /**
-     * Starts the elimination of the top [count] of the tournament's ranking, a [double] one where asked, while [Tournament.canStartElimination]. From
-     * then on the pools' bouts neither open nor record, no fencer is withdrawn or returned, and no pool is handed over.
+     * The settings the elimination of the open tournament is fenced under, or null with no tournament open: those of the
+     * tournament's start, with the bout length and the point cap [chooseEliminationSettings] chose until it starts, and those
+     * it started with from then on.
+     */
+    val eliminationSettings: Settings?
+        get() {
+            val open = tournament ?: return null
+            val chosen = chosenForElimination
+            return if (open.elimination == null && chosen != null && chosen.first == open.mark) chosen.second else settingsKept(open.pools, open.elimination)
+        }
+
+    /**
+     * Chooses the bout length and the point cap of [settings], with their switches, for the elimination of the open
+     * tournament, neither below its lowest value. Nothing else changes before Start elimination, and nothing after it.
+     */
+    fun chooseEliminationSettings(settings: Settings) {
+        val open = tournament ?: return
+        chosenForElimination = open.mark to open.pools[0].settings.withBoutLengthAndPointCapOf(settings.stepped())
+    }
+
+    /**
+     * Starts the elimination of the top [count] of the tournament's ranking, a [double] one where asked, under the
+     * [eliminationSettings], while [Tournament.canStartElimination]. From then on the pools' bouts neither open nor record,
+     * no fencer is withdrawn or returned, and no pool is handed over.
      */
     internal fun startElimination(count: Int, double: Boolean = false) {
         val open = tournament?.takeIf { it.canStartElimination(count) } ?: return
         // The pools as stored, so each fencer's pool count is their recorded bouts' alone.
         val pools = open.copy(pools = open.pools.map { it.copy(onScoreboard = null, scoreboardWarnings = emptyMap(), handedOver = false) })
-        keepTournament(pools.copy(elimination = pools.eliminationOf(count, double)))
+        keepTournament(pools.copy(elimination = pools.eliminationOf(count, double, eliminationSettings!!)))
     }
 
     /**

@@ -526,8 +526,8 @@ private fun fillTexts() {
         name(id, about.showName)
         name("close-$id", about.closeName)
     }
-    // The settings and the ruleset editor both.
-    listOf("", "ruleset-").forEach { prefix ->
+    // The settings, the ruleset editor and the elimination before it starts.
+    listOf("", "ruleset-", "elimination-").forEach { prefix ->
         text("${prefix}bout-length-name", BOUT_LENGTH_NAME)
         text("${prefix}point-cap-name", POINT_CAP_NAME)
         text("${prefix}point-cap-hit-points", HIT_POINTS_NAME)
@@ -819,13 +819,8 @@ fun showScreen(scoreboard: Scoreboard) {
     }
     showRulesetEditor(scoreboard, ::handle)
     showSharedRulesets(scoreboard, ::handle)
-    change("bout-length-down") { stepped(boutLengthSteps = -1) }
-    change("bout-length-up") { stepped(boutLengthSteps = 1) }
-    change("bout-length-switch") { copy(timerOn = !timerOn) }
+    wireBoutLengthAndPointCap("") { changed -> handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.changed())) }
     change("count-up-switch") { copy(countUpOn = !countUpOn) }
-    change("point-cap-down") { stepped(pointCapSteps = -1) }
-    change("point-cap-up") { stepped(pointCapSteps = 1) }
-    change("point-cap-switch") { copy(pointCapOn = !pointCapOn) }
     change("flash-switch") { copy(flashOn = !flashOn) }
     change("sound-switch") { copy(soundOn = !soundOn) }
     element("no-vibration-note").textContent = noVibrationNote("browser")
@@ -1229,11 +1224,8 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
         setAttribute("aria-label", bout.nextSettings.ruleset.shareDescription())
     }
     element("ruleset-copied").textContent = ""
-    drawSetting("bout-length", bout.nextSettings.timerOn, bout.nextSettings.boutLength.reading())
-    drawSteps("bout-length", BOUT_LENGTH_STEP_NAME, BOUT_LENGTH_STEP_TEXT)
+    drawBoutLengthAndPointCap("", bout.nextSettings)
     drawSetting("count-up", bout.nextSettings.countUpOn)
-    // In simple mode the bout is under Points only, whatever the referee's own ruleset.
-    drawPointCap("point-cap", bout.nextSettings.inEffect.ruleset.hitPoints, bout.nextSettings.pointCapOn, bout.nextSettings.pointCap)
     // Dimmed with the steps, as the point cap's name is by its disabled switch.
     element("point-cap-hit-points").style.color = if (fixed) "var(--disabled)" else ""
     drawSetting("flash", bout.nextSettings.flashOn)
@@ -1290,6 +1282,24 @@ private fun drawPointCap(id: String, hitPoints: Boolean, on: Boolean, value: Int
     element("$id-row").hidden = hitPoints
     element("$id-hit-points").hidden = !hitPoints
     drawSteps(id, if (hitPoints) HIT_POINTS_STEP_NAME else POINT_CAP_STEP_NAME, POINT_CAP_STEP_TEXT)
+}
+
+/** The bout length and the point cap of [settings], in the rows whose ids start with [prefix]: none for the settings' own. */
+private fun drawBoutLengthAndPointCap(prefix: String, settings: Settings) {
+    drawSetting("${prefix}bout-length", settings.timerOn, settings.boutLength.reading())
+    drawSteps("${prefix}bout-length", BOUT_LENGTH_STEP_NAME, BOUT_LENGTH_STEP_TEXT)
+    // In simple mode the bout is under Points only, whatever the referee's own ruleset.
+    drawPointCap("${prefix}point-cap", settings.inEffect.ruleset.hitPoints, settings.pointCapOn, settings.pointCap)
+}
+
+/** Has the steps and the switches of the rows [drawBoutLengthAndPointCap] draws [change] the settings shown there. */
+private fun wireBoutLengthAndPointCap(prefix: String, change: (Settings.() -> Settings) -> Unit) {
+    element("${prefix}bout-length-down").onclick = { change { stepped(boutLengthSteps = -1) } }
+    element("${prefix}bout-length-up").onclick = { change { stepped(boutLengthSteps = 1) } }
+    element("${prefix}bout-length-switch").onchange = { change { copy(timerOn = !timerOn) } }
+    element("${prefix}point-cap-down").onclick = { change { stepped(pointCapSteps = -1) } }
+    element("${prefix}point-cap-up").onclick = { change { stepped(pointCapSteps = 1) } }
+    element("${prefix}point-cap-switch").onchange = { change { copy(pointCapOn = !pointCapOn) } }
 }
 
 /** The step controls of [id], which lower and raise the [name] by [step]. */
@@ -1696,7 +1706,7 @@ private sealed interface PoolAsked {
 /**
  * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in a pool's bout order,
  * or with no pool the elimination's bout at that place, and [onChange] follows each start, record, rename, withdrawal,
- * return and end. The names entered, the count of pools, the role chosen and the count going on stay while the page is open. With a tournament
+ * return and end. The names entered, the count of pools, the role chosen, the count going on and the format stay while the page is open. With a tournament
  * open, a choice of Pool A, Pool B, …, Ranking and Elimination shows one of them.
  */
 private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) -> Unit, onChange: () -> Unit) {
@@ -1846,7 +1856,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         element(if (pool.open) "pool-title" else "new-bout").focus()
     }
 
-    // The elimination of the [tournament]: why it cannot start yet, or Fencers going on, Format and Start elimination, or once
+    // The elimination of the [tournament]: why it cannot start yet, or Fencers going on, Format, its bout length and point cap and Start elimination, or once
     // started its rounds, each bout as a pool bout shows, and the placings under the final.
     fun drawElimination(tournament: Tournament, draw: () -> Unit) {
         val elimination = tournament.elimination
@@ -1883,6 +1893,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
         FORMAT_CHOICES.forEachIndexed { index, format -> (formats.children.item(index)!!.firstElementChild as HTMLInputElement).checked = format == double }
+        scoreboard.eliminationSettings?.let { drawBoutLengthAndPointCap("elimination-", it) }
         element("start-elimination").onclick = { ask(Question.StartElimination(going, double)) }
         val rounds = element("elimination-rounds")
         rounds.clear()
@@ -2116,6 +2127,11 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         drawTableOrderChoice(element("pool-table-orders"), "pool-table-order", enabled = false) {}
     }
     redraw = { draw() }
+    // Each reads the tournament as stored now: with one another tab ended, nothing is chosen and draw shows no elimination.
+    wireBoutLengthAndPointCap("elimination-") { changed ->
+        scoreboard.eliminationSettings?.let { scoreboard.chooseEliminationSettings(it.changed()) }
+        draw()
+    }
     showTableOrderEditor(scoreboard) {
         draw()
         onChange()

@@ -253,7 +253,7 @@ class DoubleEliminationTest {
     }
 
     @Test
-    fun `Format offers Single and Double, and Start elimination's question names the double elimination, the single one's as before`() {
+    fun `Format offers Single and Double, and Start elimination's question names the double elimination, and the single one's does not`() {
         assertEquals(listOf("Single", "Double"), FORMAT_CHOICES.map(::formatText))
         val scoreboard = Scoreboard(InMemoryBoutStore()) {}.apply {
             startPool((1..6).map { "Fencer $it" }, pools = 2)
@@ -267,10 +267,10 @@ class DoubleEliminationTest {
         }
 
         assertEquals(
-            "The top 4 of the ranking go on.\nDouble elimination: a fencer goes out at their second lost bout.\nPool scores can no longer be recorded.",
+            "The top 4 of the ranking go on.\nDouble elimination: a fencer goes out at their second lost bout.\nBout length 3:00, point cap 10.\nPool scores can no longer be recorded.",
             scoreboard.text(Question.StartElimination(4, double = true))?.body,
         )
-        assertEquals("The top 4 of the ranking go on.\nPool scores can no longer be recorded.", scoreboard.text(Question.StartElimination(4))?.body)
+        assertEquals("The top 4 of the ranking go on.\nBout length 3:00, point cap 10.\nPool scores can no longer be recorded.", scoreboard.text(Question.StartElimination(4))?.body)
         scoreboard.confirm(Question.StartElimination(4, double = true))
         assertEquals("Unbeaten final", scoreboard.elimination.rounds[1].heading)
     }

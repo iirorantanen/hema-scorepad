@@ -855,36 +855,13 @@ private fun <D> SettingsDialog(
                 }
                 if (rulesetCopied) BasicText(text = SHARED_RULESET_COPIED, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
             }
-            Setting(
-                name = BOUT_LENGTH_NAME,
-                on = settings.timerOn,
-                enabled = open,
-                onSwitch = { onChange(settings.copy(timerOn = it)) },
-                value = settings.boutLength.reading(),
-                step = BOUT_LENGTH_STEP_TEXT,
-                stepName = BOUT_LENGTH_STEP_NAME,
-                onStep = { onChange(settings.stepped(boutLengthSteps = it)) },
-            )
+            BoutLengthSetting(settings, enabled = open, onChange)
             if (full) {
                 // Not fixed by a pool, as the warnings switch is not.
                 Setting(name = COUNT_UP_NAME, on = settings.countUpOn, onSwitch = { onChange(settings.copy(countUpOn = it)) })
                 BasicText(text = COUNT_UP_NOTE, style = dialogNote)
             }
-            // In simple mode the bout is under Points only, whatever the referee's own ruleset.
-            if (settings.inEffect.ruleset.hitPoints) {
-                HitPoints(settings.pointCap, enabled = open) { onChange(settings.stepped(pointCapSteps = it)) }
-            } else {
-                Setting(
-                    name = POINT_CAP_NAME,
-                    on = settings.pointCapOn,
-                    enabled = open,
-                    onSwitch = { onChange(settings.copy(pointCapOn = it)) },
-                    value = settings.pointCap.toString(),
-                    step = POINT_CAP_STEP_TEXT,
-                    stepName = POINT_CAP_STEP_NAME,
-                    onStep = { onChange(settings.stepped(pointCapSteps = it)) },
-                )
-            }
+            PointCapSetting(settings, enabled = open, onChange)
             if (full) {
                 Setting(name = "Doubles", on = settings.doublesOn, enabled = open, onSwitch = { onChange(settings.copy(doublesOn = it)) })
                 Setting(name = "Warnings", on = settings.warningsOn, onSwitch = { onChange(settings.copy(warningsOn = it)) })
@@ -1372,6 +1349,8 @@ class PoolControl(
     val tableOrderNameProblem: (name: String, editing: TableOrder?) -> String?,
     val role: BoutRole?,
     val onChangeRole: (BoutRole) -> Unit,
+    val eliminationSettings: Settings?,
+    val onChooseEliminationSettings: (Settings) -> Unit,
 ) {
     /** The lines at the top of the tournament view. */
     val viewLines: List<String> get() = listOfNotNull(onScoreboardText, onDeckText)
@@ -1427,7 +1406,7 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool, with
  * Add shared pool beside it until the elimination starts, and Export report just before it, which then saves the
  * Tournament report, and before that Tournament view, which opens the tournament view in place of the pool. A shared pool added here has Hand back before Export report.
- * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format and Start elimination, or once
+ * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format, the elimination's bout length and point cap and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
  * Only the names, the bout order and the tables scroll, so Close stays in reach, except on a phone on its side.
  * Over the link of [judges], where the version has one: Scoreboards can join on top of a tournament until the elimination
@@ -1699,6 +1678,10 @@ private fun <D> PoolDialog(
                         BasicText(text = FORMAT_LABEL, modifier = Modifier.padding(top = 12.dp), style = dialogText)
                         FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                             FORMAT_CHOICES.forEach { Choice(formatText(it), selected = it == double) { onDouble(it) } }
+                        }
+                        control.eliminationSettings?.let {
+                            BoutLengthSetting(it, enabled = true, control.onChooseEliminationSettings)
+                            PointCapSetting(it, enabled = true, control.onChooseEliminationSettings)
                         }
                         Control(START_ELIMINATION, START_ELIMINATION_NAME) { question = Question.StartElimination(going, double) }
                     }
@@ -2871,6 +2854,41 @@ private fun Setting(
     }
     // Hidden while off, where a step would change a value the referee cannot see. The value is kept while off.
     if (on && step != null) Steps(value, "−$step", stepControlName(stepName, step, up = false), "+$step", stepControlName(stepName, step, up = true), enabled, enabled && canLower, enabled && canRaise, onStep)
+}
+
+/** The bout length of the [settings], or before Start elimination of the elimination's, with its switch and its steps. */
+@Composable
+private fun BoutLengthSetting(settings: Settings, enabled: Boolean, onChange: (Settings) -> Unit) {
+    Setting(
+        name = BOUT_LENGTH_NAME,
+        on = settings.timerOn,
+        enabled = enabled,
+        onSwitch = { onChange(settings.copy(timerOn = it)) },
+        value = settings.boutLength.reading(),
+        step = BOUT_LENGTH_STEP_TEXT,
+        stepName = BOUT_LENGTH_STEP_NAME,
+        onStep = { onChange(settings.stepped(boutLengthSteps = it)) },
+    )
+}
+
+/** The point cap of the [settings], as [BoutLengthSetting] shows the bout length, or under a ruleset with hit points the hit points in its place. */
+@Composable
+private fun PointCapSetting(settings: Settings, enabled: Boolean, onChange: (Settings) -> Unit) {
+    // In simple mode the bout is under Points only, whatever the referee's own ruleset.
+    if (settings.inEffect.ruleset.hitPoints) {
+        HitPoints(settings.pointCap, enabled) { onChange(settings.stepped(pointCapSteps = it)) }
+    } else {
+        Setting(
+            name = POINT_CAP_NAME,
+            on = settings.pointCapOn,
+            enabled = enabled,
+            onSwitch = { onChange(settings.copy(pointCapOn = it)) },
+            value = settings.pointCap.toString(),
+            step = POINT_CAP_STEP_TEXT,
+            stepName = POINT_CAP_STEP_NAME,
+            onStep = { onChange(settings.stepped(pointCapSteps = it)) },
+        )
+    }
 }
 
 /**

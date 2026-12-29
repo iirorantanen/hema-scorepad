@@ -167,7 +167,7 @@ class FencedResultTest {
 
     @Test
     fun `every round heading Elimination shows is stored as a code and reads back`() {
-        val headings = Elimination((1..16).map { "Fencer $it" }, Ruleset.POINTS_ONLY, emptyMap()).rounds.map { it.heading }
+        val headings = Elimination((1..16).map { "Fencer $it" }, Settings(), emptyMap()).rounds.map { it.heading }
         val kept = headings.map { Result(emptyMap(), mapOf(Fencer.RED to 1, Fencer.BLUE to 0), null, "Points only", Instant.fromEpochMilliseconds(1), fenced = it) }
 
         assertEquals(listOf("Last 16", "Quarterfinals", "Semifinals", "Bronze match", "Final"), headings)

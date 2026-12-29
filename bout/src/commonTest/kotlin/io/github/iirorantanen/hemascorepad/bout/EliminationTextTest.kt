@@ -36,7 +36,7 @@ class EliminationTextTest {
             assertEquals(
                 QuestionText(
                     "Start the elimination?",
-                    "The top $count of the ranking go on.\nPool scores can no longer be recorded.",
+                    "The top $count of the ranking go on.\nBout length 3:00, point cap 10.\nPool scores can no longer be recorded.",
                     "Do not start the elimination",
                     "Start",
                     "Start the elimination",

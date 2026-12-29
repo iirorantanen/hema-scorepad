@@ -331,6 +331,23 @@ class TournamentLinkTest {
     }
 
     @Test
+    fun `what is sent is the same with a bout length and a point cap of the elimination's own as without`() {
+        fun sent(changed: Settings.() -> Settings) = Scoreboard(InMemoryBoutStore()) {}.run {
+            startPool((1..6).map { "Fencer $it" }, pools = 2)
+            fenceEveryPoolBout(4, 3)
+            handle(RefereeAction.NewBout)
+            chooseEliminationSettings(eliminationSettings!!.changed())
+            startElimination(4)
+            sent
+        }
+
+        val own = sent { copy(boutLength = boutLength * 2, pointCap = 15) }
+
+        assertEquals(sent { this }.head(begun = false), own.head(begun = false))
+        assertNotNull(SpectatorsDevice(own).apply { subscribe() }.apply { settle() }.shown)
+    }
+
+    @Test
     fun `the bout's text stays five lines, no device reads the new texts as a bout or a code, and the link version is 5`() {
         val scoreboard = tournament()
         scoreboard.openPoolBout(0, 0)

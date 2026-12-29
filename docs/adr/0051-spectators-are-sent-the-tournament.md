@@ -10,7 +10,7 @@ The spectator window shows the tournament view between a tournament's bouts (#37
 
 **Whether the bout has begun is sent, not worked out.** The spectator window shows the view until the bout has begun. `judgedBout` cannot always tell: a bout after an exchange that gave no points reads as one not begun. The head says so, in the same read that names the tournament.
 
-**What is left out.** The role chosen for the tournament (ADR 0048), and the mark that a pool handed back is matched by, which the view does not need. Judges and filming devices: a judge watches the exchange in progress, and the strip shows no tournament, so a filming device does not ask.
+**What is left out.** The role chosen for the tournament (ADR 0048), and the mark that a pool handed back is matched by, which the view does not need. ADR 0054 leaves out the elimination's own bout length and point cap too. Judges and filming devices: a judge watches the exchange in progress, and the strip shows no tournament, so a filming device does not ask.
 
 **`JUDGE_LINK_VERSION` stays 5.** A v1.9 device does not look for the characteristics and passes over `5 read`, as ADR 0049 describes. A v1.9 scoreboard has none of them, and a newer spectator's device then follows the bout alone. The bout's text keeps its five lines, which `judgedBout` of v1.9 needs.
 

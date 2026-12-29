@@ -25,9 +25,15 @@ private fun fingerprint(bytes: ByteArray): String = bytes.fold(-2128831035) { ha
 class SentTournament internal constructor(text: String?) {
     /**
      * The open [tournament], null for none, with the [onDeck] line at the top of its view: in the one text, so the line and
-     * the tables are never of two states. Neither the role chosen for the tournament nor its mark is sent.
+     * the tables are never of two states. Neither the role chosen for the tournament nor its mark is sent, nor
+     * a bout length and a point cap of the elimination's own, which a device of a release before them could not read.
      */
-    constructor(tournament: Tournament?, onDeck: String?) : this(tournament?.let { "${onDeck.orEmpty()}\n${it.copy(mark = null, role = null).toText()}" })
+    constructor(tournament: Tournament?, onDeck: String?) : this(
+        tournament?.let { open ->
+            val elimination = open.elimination?.copy(settings = open.pools[0].settings)
+            "${onDeck.orEmpty()}\n${open.copy(mark = null, role = null, elimination = elimination).toText()}"
+        },
+    )
 
     private val bytes = text.orEmpty().encodeToByteArray()
     private val parts = bytes.toList().chunked(PART_BYTES) { it.toByteArray() }
