@@ -3,11 +3,16 @@ package io.github.iirorantanen.hemascorepad.browser
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
+import io.github.iirorantanen.hemascorepad.bout.LINK_TOURNAMENT_HEAD
+import io.github.iirorantanen.hemascorepad.bout.LINK_TOURNAMENT_PARTS
 import io.github.iirorantanen.hemascorepad.bout.READ_TEXT
+import io.github.iirorantanen.hemascorepad.bout.Role
+import io.github.iirorantanen.hemascorepad.bout.SentTournament
 import io.github.iirorantanen.hemascorepad.bout.Settings
 import io.github.iirorantanen.hemascorepad.bout.advertisedBytes
 import io.github.iirorantanen.hemascorepad.bout.judgeText
 import io.github.iirorantanen.hemascorepad.bout.waitingText
+import kotlinx.browser.localStorage
 import kotlinx.browser.window
 import org.khronos.webgl.DataView
 import org.khronos.webgl.Int8Array
@@ -18,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import io.github.iirorantanen.hemascorepad.bout.Scoreboard as RefereesScoreboard
 
 private fun view(bytes: ByteArray) = DataView(bytes.unsafeCast<Int8Array>().buffer)
 
@@ -34,6 +40,11 @@ private class Scoreboard {
 
     /** What a read of the "On deck" line answers, or null for a scoreboard without it, as v1.9's. */
     var onDeck: String? = null
+
+    /** What the reads of the tournament answer, or null for a scoreboard without it, as v1.9's. */
+    var tournament: SentTournament? = null
+    var begun = false
+    var tournamentReads = 0
     var reads = 0
     private var listener: (dynamic) -> Unit = {}
     private val bout = json()
@@ -63,6 +74,10 @@ private class Scoreboard {
                 when (uuid) {
                     LINK_BOUT -> Promise.resolve(bout)
                     LINK_ON_DECK -> if (onDeck == null) Promise.reject(Error("No characteristic")) else Promise.resolve(line)
+                    LINK_TOURNAMENT_HEAD, in LINK_TOURNAMENT_PARTS -> {
+                        tournamentReads++
+                        tournament?.let { sent -> Promise.resolve(json("readValue" to { Promise.resolve(view(sent.read(uuid, begun))) })) } ?: Promise.reject(Error("No characteristic"))
+                    }
                     else -> Promise.resolve(other)
                 }
             },
@@ -87,7 +102,10 @@ class ReadTheBoutTest {
     @AfterTest
     fun noBluetooth() {
         js("delete navigator.bluetooth")
+        localStorage.clear()
     }
+
+    private fun tournament() = RefereesScoreboard(BoutStorage) {}.apply { startPool(List(8) { "Fencer ${it + 1}" }, 2, Role.TABLE) }.tournament
 
     @Test
     fun aJudgesOwnEmptyReadDropsNothingAndAnEmptyNotificationLetsThemGo(): Promise<Unit> {
@@ -164,6 +182,51 @@ class ReadTheBoutTest {
             assertNotNull(spectator.following?.bout)
             assertNull(spectator.following?.away)
             assertNull(spectator.following?.onDeck)
+        }
+    }
+
+    @Test
+    fun aSpectatorShowsTheTournamentUntilTheBoutBeginsAndTheBoutOnceJoinedAgain(): Promise<Unit> {
+        val spectator = Spectator {}
+        scoreboard.answer = BoutState(Settings()).judgeText()
+        scoreboard.tournament = SentTournament(tournament(), "On deck: Fencer 2 – Fencer 3")
+        spectator.choose()
+        return settle().then {
+            spectator.follow()
+        }.then { settle() }.then {
+            assertEquals(true, spectator.following?.showsTournamentView)
+            assertEquals("On deck: Fencer 2 – Fencer 3", spectator.following?.tournament?.lines?.last())
+            scoreboard.begun = true
+            scoreboard.notify(READ_TEXT)
+        }.then { settle() }.then {
+            assertEquals(false, spectator.following?.showsTournamentView)
+            scoreboard.begun = false
+            scoreboard.notify(READ_TEXT)
+        }.then { settle() }.then {
+            scoreboard.notify("")
+
+            assertEquals("Disconnected", spectator.following?.away)
+            assertEquals(true, spectator.following?.showsTournamentView)
+            // Joined again, the scoreboard has the tournament no more.
+            scoreboard.tournament = null
+            spectator.joinAgain()
+        }.then { settle() }.then {
+            assertNull(spectator.following?.away)
+            assertEquals(false, spectator.following?.showsTournamentView)
+        }
+    }
+
+    @Test
+    fun aFilmingPageAsksForNoTournament(): Promise<Unit> {
+        val spectator = Spectator {}
+        scoreboard.answer = BoutState(Settings()).judgeText()
+        scoreboard.tournament = SentTournament(tournament(), null)
+        spectator.choose(filming = true)
+        return settle().then {
+            spectator.follow()
+        }.then { settle() }.then {
+            assertNotNull(spectator.following?.bout)
+            assertEquals(0, scoreboard.tournamentReads)
         }
     }
 

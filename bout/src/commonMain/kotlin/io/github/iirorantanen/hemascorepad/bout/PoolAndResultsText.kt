@@ -144,11 +144,16 @@ fun BoutState.onScoreboardText(): String = ON_THE_SCOREBOARD + scorePair()
  * on a plain bout or with no tournament open.
  */
 fun Scoreboard.onScoreboardText(): String? {
-    val open = tournament ?: return null
-    val where = open.elimination?.let { it.onScoreboard?.let(it::heading) }
-        ?: open.pools.indexOfFirst { it.onScoreboard != null }.takeIf { it >= 0 }?.let { "Pool ${'A' + it}" }
+    val line = tournament?.onScoreboardText() ?: return null
+    return line + if (bout.begun) ", ${bout.scorePair()}" else ""
+}
+
+/** The same line while that bout has not begun, by the tournament alone, as a spectator's device words it. */
+internal fun Tournament.onScoreboardText(): String? {
+    val (where, names) = elimination?.let { open -> open.onScoreboard?.let { open.heading(it) to open.bout(it)!! } }
+        ?: pools.indices.firstNotNullOfOrNull { index -> pools[index].run { onScoreboard?.let { "Pool ${'A' + index}" to order[it] } } }
         ?: return null
-    return "$ON_THE_SCOREBOARD$where, ${plainPair(bout.names)}" + if (bout.begun) ", ${bout.scorePair()}" else ""
+    return "$ON_THE_SCOREBOARD$where, ${plainPair(names)}"
 }
 
 /** The line the questions that record a pool bout's score add when both fencers reached the warning limit, and not the double limit. */

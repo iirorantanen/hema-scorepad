@@ -4,6 +4,7 @@ import io.github.iirorantanen.hemascorepad.bout.Advertised
 import io.github.iirorantanen.hemascorepad.bout.BoutReads
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.DIFFERENT_RELEASE_TEXT
+import io.github.iirorantanen.hemascorepad.bout.FollowedTournament
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
@@ -15,6 +16,7 @@ import io.github.iirorantanen.hemascorepad.bout.lookingText
 import io.github.iirorantanen.hemascorepad.bout.notFoundText
 import io.github.iirorantanen.hemascorepad.bout.readSameRelease
 import io.github.iirorantanen.hemascorepad.bout.scoreboardText
+import io.github.iirorantanen.hemascorepad.bout.showsTournamentView
 import kotlinx.browser.window
 import org.khronos.webgl.Int8Array
 import kotlin.js.json
@@ -32,9 +34,13 @@ private fun bytesOf(view: dynamic): ByteArray = Int8Array(view.buffer, view.byte
 
 /**
  * The scoreboard followed: its [number], its bout once one arrived, the line that shows while this browser does not
- * follow it, with Join again unless [canJoinAgain] is false, and its "On deck" line, or null for none.
+ * follow it, with Join again unless [canJoinAgain] is false, its "On deck" line, or null for none, and its open [tournament],
+ * or null before any was read, and under Film a bout.
  */
-data class Following(val number: Int, val bout: BoutState? = null, val away: String? = null, val canJoinAgain: Boolean = true, val onDeck: String? = null)
+data class Following(val number: Int, val bout: BoutState? = null, val away: String? = null, val canJoinAgain: Boolean = true, val onDeck: String? = null, val tournament: FollowedTournament? = null) {
+    /** Whether the page shows the tournament view in place of the bout. */
+    val showsTournamentView: Boolean get() = bout?.showsTournamentView(tournament) == true
+}
 
 /**
  * The browser version following a referee's scoreboard in the Android app as a spectator, over Web Bluetooth (ADR 0040).
@@ -250,16 +256,26 @@ class Spectator(private val onChange: () -> Unit) {
             spectator.writeValue("$JUDGE_LINK_VERSION".encodeToByteArray())
         }.then { service.getCharacteristic(LINK_BOUT) }
     }.then { bout: dynamic ->
+        // A v1.9 scoreboard has neither the "On deck" line's characteristic nor the tournament's, and the read fails.
+        fun read(characteristic: String, came: (ByteArray?) -> Unit) {
+            device.gatt.getPrimaryService(LINK_SERVICE).then { service: dynamic -> service.getCharacteristic(characteristic) }.then { found: dynamic -> found.readValue() }
+                .then({ read: dynamic -> if (tried == attempt) came(bytesOf(read)) }, { if (tried == attempt) came(null) })
+        }
         val reads = BoutReads(webBluetooth = true, startRead = {
             bout.readValue().then({ read: dynamic -> if (tried == attempt) this.reads?.read(bytesOf(read)) }, { if (tried == attempt) this.reads?.read(null) })
             true
         }, startOnDeckRead = {
-            // A v1.9 scoreboard has no such characteristic, and the read fails.
-            device.gatt.getPrimaryService(LINK_SERVICE).then { service: dynamic -> service.getCharacteristic(LINK_ON_DECK) }.then { onDeck: dynamic -> onDeck.readValue() }
-                .then({ read: dynamic -> if (tried == attempt) this.reads?.onDeckRead(bytesOf(read)) }, { if (tried == attempt) this.reads?.onDeckRead(null) })
+            read(LINK_ON_DECK) { this.reads?.onDeckRead(it) }
             true
         }, takeOnDeck = {
             following = following?.copy(onDeck = it)
+            onChange()
+        }, startTournamentRead = { characteristic ->
+            // A filming page shows no tournament.
+            if (!filming) read(characteristic) { this.reads?.tournamentRead(it) }
+            !filming
+        }, takeTournament = {
+            following = following?.copy(tournament = it)
             onChange()
         }) { if (tried == attempt) received(it) }
         if (tried == attempt) this.reads = reads
@@ -283,7 +299,8 @@ class Spectator(private val onChange: () -> Unit) {
     }
 
     private fun show(bout: BoutState) {
-        following = following?.copy(bout = bout, away = null)
+        // Joined again: the last tournament can be old, and the bout shows until the scoreboard's has arrived whole.
+        following = following?.let { it.copy(bout = bout, away = null, tournament = it.tournament.takeIf { _ -> it.away == null }) }
         onChange()
     }
 }

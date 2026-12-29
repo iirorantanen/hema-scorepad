@@ -13,8 +13,7 @@ import io.github.iirorantanen.hemascorepad.bout.Fencer
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
-import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
-import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
+import io.github.iirorantanen.hemascorepad.bout.LINK_READ_ONLY
 import io.github.iirorantanen.hemascorepad.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
 import io.github.iirorantanen.hemascorepad.bout.LINK_TOURNAMENT
@@ -157,15 +156,15 @@ class BluezPeripheral(private val connect: () -> DBusConnection = { DBusConnecti
     // Unpowered, or blocked by rfkill, which BlueZ shows as unpowered.
     override val bluetoothOn get() = findAdapter()?.second?.get("Powered")?.value == true
 
-    private val characteristics = listOf(
-        LINK_BOUT to arrayOf("read", "notify"),
-        LINK_CALL to arrayOf("write"),
-        LINK_JUDGE to arrayOf("write"),
-        LINK_SPECTATOR to arrayOf("write"),
-        LINK_ROLES to arrayOf("read"),
-        LINK_ON_DECK to arrayOf("read"),
-        LINK_TOURNAMENT to arrayOf("read", "write"),
-    ).mapIndexed { index, (uuid, flags) -> Characteristic("$SERVICE_PATH/char$index", uuid, flags) }
+    private val characteristics = (
+        listOf(
+            LINK_BOUT to arrayOf("read", "notify"),
+            LINK_CALL to arrayOf("write"),
+            LINK_JUDGE to arrayOf("write"),
+            LINK_SPECTATOR to arrayOf("write"),
+            LINK_TOURNAMENT to arrayOf("read", "write"),
+        ) + LINK_READ_ONLY.map { it to arrayOf("read") }
+        ).mapIndexed { index, (uuid, flags) -> Characteristic("$SERVICE_PATH/char$index", uuid, flags) }
 
     private val service = object : Exported(SERVICE_PATH, SERVICE), GattService1 {
         override val properties get() = mapOf<String, Variant<*>>("UUID" to Variant(LINK_SERVICE), "Primary" to Variant(true))

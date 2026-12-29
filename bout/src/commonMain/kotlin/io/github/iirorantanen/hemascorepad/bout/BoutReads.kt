@@ -10,17 +10,24 @@ package io.github.iirorantanen.hemascorepad.bout
  * [startRead] starts a read, false where it did not start.
  *
  * A spectator's device reads [LINK_ON_DECK] after each of those reads that brought a bout (ADR 0049): [startOnDeckRead]
- * starts it, false where it did not start, as on a judge's device, and [takeOnDeck] takes the line, or null for none.
+ * starts it, false where it did not start, as on a judge's device, and [takeOnDeck] takes the line, or null for none. After
+ * the line it reads the tournament (ADR 0051), a characteristic at a time, each once nothing else waits, so the bout waits for
+ * one of them at most: [startTournamentRead] starts the read of the one it is given, false where it did not start, and [takeTournament]
+ * takes what the device then holds.
  */
 class BoutReads(
     private val webBluetooth: Boolean,
     private val startRead: () -> Boolean,
     private val startOnDeckRead: () -> Boolean = { false },
     private val takeOnDeck: (String?) -> Unit = {},
+    private val startTournamentRead: (characteristic: String) -> Boolean = { false },
+    private val takeTournament: (FollowedTournament) -> Unit = {},
     private val take: (ByteArray) -> Unit,
 ) {
+    private val tournament = TournamentReads()
     private var reading = false
     private var readingOnDeck = false
+    private var readingTournament = false
     private var writing = false
     private var readWanted = false
     private var onDeckWanted = false
@@ -61,6 +68,7 @@ class BoutReads(
         overtaken = false
         // An empty bout is no spectator's: the line would read empty too, and the last one stays.
         onDeckWanted = value != null && value.isNotEmpty()
+        if (onDeckWanted) tournament.readHead()
         notifications.forEach(::receive)
         next()
     }
@@ -69,6 +77,13 @@ class BoutReads(
     fun onDeckRead(value: ByteArray?) {
         readingOnDeck = false
         if (value != null) takeOnDeck(value.decodeToString().ifEmpty { null })
+        next()
+    }
+
+    /** The read [startTournamentRead] started came back with [value], or null where it failed, which leaves the last tournament showing. */
+    fun tournamentRead(value: ByteArray?) {
+        readingTournament = false
+        tournament.read(value)?.let(takeTournament)
         next()
     }
 
@@ -86,7 +101,7 @@ class BoutReads(
     }
 
     private fun next() {
-        if (reading || readingOnDeck || writing) return
+        if (reading || readingOnDeck || readingTournament || writing) return
         call?.let {
             call = null
             writing = it()
@@ -98,6 +113,8 @@ class BoutReads(
         } else if (onDeckWanted) {
             onDeckWanted = false
             readingOnDeck = startOnDeckRead()
+        } else {
+            tournament.wanted?.let { readingTournament = startTournamentRead(it) }
         }
     }
 }

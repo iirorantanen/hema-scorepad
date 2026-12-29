@@ -380,8 +380,8 @@ dialog button:disabled { color: var(--disabled); }
 .pool-table th, .pool-table td, #ranking-table th, #ranking-table td { padding: 4px 0; font-weight: normal; }
 .pool-table th[scope="row"], .pool-table thead th:first-child, #ranking-table th[scope="row"], #ranking-table thead th:first-child { text-align: start; overflow-wrap: anywhere; }
 .pool-table td, .pool-table thead th + th, #ranking-table td, #ranking-table thead th + th { width: 1px; white-space: nowrap; padding-inline-start: 0.375em; text-align: center; }
-/* The tournament view, as the Android app draws it, every size in em: the spectator window gives it the text size that fits.
-   In the dialog it scrolls, the rounds sideways too. */
+/* The tournament view, as the Android app draws it, every size in em: the spectator window gives it the text size that fits,
+   and so does a spectator's page where that is large enough to read. There otherwise, and in the dialog, it scrolls, the rounds sideways too. */
 #tournament-dialog { width: fit-content; max-width: calc(100% - 32px); }
 /* It stands in place of the pool, which stays open under it as it was, as the settings do under the pool. */
 dialog:has(~ #tournament-dialog[open]) { visibility: hidden; }
@@ -417,11 +417,22 @@ dialog:has(~ #tournament-dialog[open]) { visibility: hidden; }
 .view-placings li { position: relative; width: max-content; max-width: 100%; padding-top: 0.45em; break-inside: avoid; overflow-wrap: anywhere; }
 /* What a screen reader reads in place of what shows. */
 .read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* The spectator window: all of it in sight in the middle, with no scrolling. */
-.spectating { position: fixed; inset: 0; border: 16px solid var(--surface); overflow: hidden; background: var(--surface); container-type: inline-size; display: grid; justify-content: safe center; align-content: safe center; }
-.spectating .view-rounds { overflow: visible; }
-.spectating .view-placings { width: 100cqw; }
-.spectating th[scope="row"], .spectating .view-placings li { white-space: nowrap; }
+/* The spectator window, over the page, and a spectator's page, in main in place of the bout. */
+body > .tournament-view { position: fixed; inset: 0; }
+body > .tournament-view, main > .tournament-view { border: 16px solid var(--surface); background: var(--surface); }
+/* All of it in sight in the middle, with no scrolling. */
+.whole { overflow: hidden; container-type: inline-size; display: grid; justify-content: safe center; align-content: safe center; }
+.whole .view-rounds { overflow: visible; }
+.whole .view-placings { width: 100cqw; }
+.whole th[scope="row"], .whole .view-placings li { white-space: nowrap; }
+/* On a spectator's page, the whole view takes the room the line under it leaves. One that is not in sight whole is as tall as
+   it needs, and the page scrolls it by touch, mouse and keys, with the line kept in reach. */
+main.tournament { height: auto; min-height: 100%; background: var(--surface); touch-action: pan-x pan-y; }
+main.tournament:has(> .whole) { height: 100%; }
+main.tournament > .whole { flex: 1; min-height: 0; }
+main.tournament > :not(.tournament-view, #joined) { display: none; }
+main.tournament > #joined { position: sticky; bottom: 0; margin-top: auto; background: var(--surface); }
+body:has(> main.tournament) { overflow: hidden auto; }
 /* At a small size already, a name that does not fit is cut. */
 .cut .view-rounds > div { grid-template-columns: var(--cut-columns) !important; }
 .cut th[scope="row"] { max-width: calc(100cqw - 13em); overflow: hidden; text-overflow: ellipsis; }
