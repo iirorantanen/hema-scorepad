@@ -39,7 +39,7 @@ When ten seconds remain, or the time a custom ruleset sets, the scoreboard gives
 
 With "Count up" switched on in the settings, the bout timer counts up from 0:00 and runs on past the bout length. "Last exchange" shows ten seconds before the bout length, and from then on the bout timer pauses when the next point, exchange or double is entered.
 
-When a fencer reaches the point cap, 10 by default, the end-of-bout signal plays, the bout timer stops and a tap no longer starts it. Under Points only the other fencer can still be awarded points up to the point cap; under Nordic 3–2 no hit can be entered for either fencer after it. The scoreboard never declares a winner. A deduction or Undo that takes the score back below the point cap opens the bout again.
+When a fencer reaches the point cap, 10 by default, the end-of-bout signal plays, the bout timer stops and a tap no longer starts it. Under Points only the other fencer can still be awarded points up to the point cap; under Nordic 3–2 no hit can be entered for either fencer after it. The scoreboard never declares a winner. A deduction or Undo that takes the score back below the point cap opens the bout again. An extra time, described under the elimination, ends for both fencers once it is decided, and opens again only when the scores are equal or the deciding entry is undone.
 
 The bout length and the point cap can each be switched off in the settings. With both off, the scoreboard is a plain counter.
 

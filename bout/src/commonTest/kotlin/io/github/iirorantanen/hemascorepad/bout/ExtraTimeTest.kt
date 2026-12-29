@@ -118,6 +118,23 @@ class ExtraTimeTest {
     }
 
     @Test
+    fun `undoing the point that parted the scores, or the double that reached the double limit, lets an extra time start again`() {
+        val oneDouble = twoMinutes.copy(ruleset = Ruleset("One double", doubleLimit = 1, doubleLimitOn = true))
+        listOf(RefereeAction.AwardPoint(Fencer.RED), RefereeAction.RecordDouble).forEach { entry ->
+            val scoreboard = semifinal(oneDouble)
+            scoreboard.award(Fencer.RED, Fencer.BLUE)
+            scoreboard.runOut()
+            assertTrue(scoreboard.canStartExtraTime, "$entry")
+
+            scoreboard.handle(entry)
+            assertFalse(scoreboard.canStartExtraTime, "$entry")
+
+            scoreboard.handle(RefereeAction.Undo)
+            assertTrue(scoreboard.canStartExtraTime, "$entry undone")
+        }
+    }
+
+    @Test
     fun `counting up, an extra time starts while Last exchange shows and the bout timer is paused, from 0_00 and on past 1_00`() {
         val scoreboard = semifinal(twoMinutes.copy(countUpOn = true))
         scoreboard.award(Fencer.RED, Fencer.BLUE)

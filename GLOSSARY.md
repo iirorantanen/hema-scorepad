@@ -93,7 +93,7 @@ The time the bout timer counts down from, or up towards, chosen by the referee b
 _Avoid_: Duration, time limit
 
 **Point cap**:
-The score at which a bout ends, chosen by the referee before the bout. It is at least 1. With the point cap switched off, scores are not limited. Under a ruleset without hits no fencer is awarded a point above it; after one fencer reaches it, the other can still be awarded points up to it, and a bout where both reach it is a tie. Under a ruleset with hits the exchange that reaches it can take the score past it, and after that neither fencer is awarded points. Under any ruleset a double that gives points can take a score past it. Under a ruleset with hit points, its value is the hit points each fencer starts with, and it has no switch.
+The score at which a bout ends, chosen by the referee before the bout. It is at least 1. With the point cap switched off, scores are not limited. Under a ruleset without hits no fencer is awarded a point above it; after one fencer reaches it, the other can still be awarded points up to it, unless that decided an extra time, and a bout where both reach it is a tie. Under a ruleset with hits the exchange that reaches it can take the score past it, and after that neither fencer is awarded points. Under any ruleset a double that gives points can take a score past it. Under a ruleset with hit points, its value is the hit points each fencer starts with, and it has no switch.
 _Avoid_: Target score, max points, first-to
 
 **Losing score**:
