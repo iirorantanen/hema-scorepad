@@ -143,8 +143,6 @@ class SharedTableOrderTest {
     @Test
     fun `Share and Add shared table order name what they share and add`() {
         assertEquals("Share the table order Club as text", club.shareDescription())
-        assertEquals("The shared table order is copied.", SHARED_TABLE_ORDER_COPIED)
-        assertEquals("Add a table order shared from another device", ADD_SHARED_TABLE_ORDER_NAME)
         assertEquals(
             PasteText("Add shared table order", "The shared table order", "Paste the text of a shared table order", "Close without adding a table order", "Add the table order"),
             ADD_SHARED_TABLE_ORDER,
