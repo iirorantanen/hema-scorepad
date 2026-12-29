@@ -63,5 +63,9 @@ val uiWordsCheck by tasks.registering(Exec::class) {
 val emulatorScriptCheck by tasks.registering(Exec::class) {
     commandLine("sh", "scripts/emulator-test.sh")
 }
+// Fails, printing the number, when two ADRs carry the same one: two branches that each add the next ADR merge without a conflict.
+val adrNumberCheck by tasks.registering(Exec::class) {
+    commandLine("sh", "-c", "! ls docs/adr | cut -c1-4 | sort | uniq -d | grep .")
+}
 // The ktlint plugin adds the root check task after this script has run.
-tasks.matching { it.name == "check" }.configureEach { dependsOn(brandCheck, emulatorScriptCheck, npmLockCheck, releaseScriptCheck, uiWordsCheck) }
+tasks.matching { it.name == "check" }.configureEach { dependsOn(adrNumberCheck, brandCheck, emulatorScriptCheck, npmLockCheck, releaseScriptCheck, uiWordsCheck) }
