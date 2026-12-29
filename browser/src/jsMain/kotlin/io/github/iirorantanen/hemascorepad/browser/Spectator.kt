@@ -4,6 +4,7 @@ import io.github.iirorantanen.hemascorepad.bout.Advertised
 import io.github.iirorantanen.hemascorepad.bout.BoutReads
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.DIFFERENT_RELEASE_TEXT
+import io.github.iirorantanen.hemascorepad.bout.DISCONNECTED
 import io.github.iirorantanen.hemascorepad.bout.FollowedTournament
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
@@ -27,10 +28,18 @@ private val bluetooth: dynamic get() = window.navigator.asDynamic().bluetooth
 /** Whether this browser has Web Bluetooth, so Follow a bout shows in the settings. */
 val hasBluetooth: Boolean get() = bluetooth != undefined
 
-private const val DISCONNECTED = "Disconnected"
-
 /** The bytes of a value Web Bluetooth read or was notified: a ByteArray is an Int8Array in Kotlin/JS. */
 private fun bytesOf(view: dynamic): ByteArray = Int8Array(view.buffer, view.byteOffset, view.byteLength).unsafeCast<ByteArray>()
+
+/** What [device] says of itself once connected: null for another release, with no roles to read or other bytes. Rejects when the link fails. */
+internal fun readRoles(device: dynamic): dynamic = device.gatt.connect().then { server: dynamic -> server.getPrimaryService(LINK_SERVICE) }.then { service: dynamic ->
+    service.getCharacteristic(LINK_ROLES).then({ roles: dynamic ->
+        roles.readValue().then { value: dynamic -> readSameRelease(bytesOf(value)) }
+    }, { error: dynamic ->
+        // A release before the roles were readable has the service without them.
+        if (error.name == "NotFoundError") null else throw error.unsafeCast<Throwable>()
+    })
+}
 
 /**
  * The scoreboard followed: its [number], its bout once one arrived, the line that shows while this browser does not
@@ -45,10 +54,10 @@ data class Following(val number: Int, val bout: BoutState? = null, val away: Str
 /**
  * The browser version following a referee's scoreboard in the Android app as a spectator, over Web Bluetooth (ADR 0040).
  * The scoreboard is chosen in Chrome's chooser, which cannot tell scoreboards apart, so its number shows once connected.
- * Following adds a history entry, so Back leaves. Nothing is stored, and nothing reconnects by itself. Each change calls
- * [onChange].
+ * Following adds a history entry, so Back leaves. Nothing is stored, and nothing reconnects by itself. [onLink] comes before
+ * the link to a scoreboard is made, and each change calls [onChange].
  */
-class Spectator(private val onChange: () -> Unit) {
+class Spectator(private val onLink: () -> Unit = {}, private val onChange: () -> Unit) {
     /** The line under Follow a bout in the settings, or null for none. */
     var line: String? = null
         private set
@@ -71,6 +80,12 @@ class Spectator(private val onChange: () -> Unit) {
 
     /** Whether the connection of the current [attempt] has subscribed to the bout. */
     private var linked = false
+
+    /** Whether a link is up or being made, the step before Follow's included. Another part of the page can link to the same device while none is. */
+    private var hasLink = false
+
+    /** Whether this page follows a scoreboard, or holds the link of the step before Follow. */
+    val busy: Boolean get() = following != null || hasLink
 
     init {
         // Back, or Leave, which goes back, leaves the scoreboard and takes the entry following added with it.
@@ -96,6 +111,8 @@ class Spectator(private val onChange: () -> Unit) {
             onChange()
         }
         bluetooth.requestDevice(json("filters" to arrayOf(json("services" to arrayOf(LINK_SERVICE))))).then({ picked: dynamic ->
+            onLink()
+            hasLink = true
             device = picked
             line = null
             number = null
@@ -109,10 +126,11 @@ class Spectator(private val onChange: () -> Unit) {
                     !roles.spectatorsOn -> "${scoreboardText(roles.number)} has Spectators off"
                     else -> scoreboardText(roles.number)
                 }
-                if (roles?.spectatorsOn == true) number = roles.number else picked.gatt.disconnect()
+                if (roles?.spectatorsOn == true) number = roles.number else drop()
                 onChange()
             }, {
                 if (tried != attempt) return@then
+                drop()
                 line = DISCONNECTED
                 onChange()
             })
@@ -194,7 +212,8 @@ class Spectator(private val onChange: () -> Unit) {
     private fun drop() {
         attempt++
         linked = false
-        device?.gatt?.disconnect()
+        if (hasLink) device?.gatt?.disconnect()
+        hasLink = false
     }
 
     /** A link up and following dropped: the scoreboard let this browser go, Spectators went off or the referee left the foreground. */
@@ -207,16 +226,6 @@ class Spectator(private val onChange: () -> Unit) {
         onChange()
     }
 
-    /** What [device] says of itself once connected: null for another release, with no roles to read or other bytes. Rejects when the link fails. */
-    private fun readRoles(device: dynamic): dynamic = device.gatt.connect().then { server: dynamic -> server.getPrimaryService(LINK_SERVICE) }.then { service: dynamic ->
-        service.getCharacteristic(LINK_ROLES).then({ roles: dynamic ->
-            roles.readValue().then { value: dynamic -> readSameRelease(bytesOf(value)) }
-        }, { error: dynamic ->
-            // A release before the roles were readable has the service without them.
-            if (error.name == "NotFoundError") null else throw error.unsafeCast<Throwable>()
-        })
-    }
-
     /**
      * Connects to the device chosen, checks it is the scoreboard followed with Spectators on, writes the link version to
      * [LINK_SPECTATOR] and subscribes to the bout. Join again ([again]) tries again each second where the connection fails,
@@ -226,6 +235,8 @@ class Spectator(private val onChange: () -> Unit) {
         val device = device ?: return
         val number = following?.number ?: return
         // The link of the step before Follow is used where it is up: gatt.connect() answers at once while connected.
+        if (!hasLink) onLink()
+        hasLink = true
         val tried = ++attempt
         linked = false
         onChange()

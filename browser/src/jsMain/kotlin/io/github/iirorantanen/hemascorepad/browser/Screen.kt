@@ -65,6 +65,8 @@ import io.github.iirorantanen.hemascorepad.bout.HIT_POINTS_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.HIT_POINTS_WAY_NAME
 import io.github.iirorantanen.hemascorepad.bout.HIT_VALUES
 import io.github.iirorantanen.hemascorepad.bout.JOIN_AGAIN
+import io.github.iirorantanen.hemascorepad.bout.JOIN_A_TOURNAMENT
+import io.github.iirorantanen.hemascorepad.bout.JOIN_A_TOURNAMENT_NAME
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT_NAME
 import io.github.iirorantanen.hemascorepad.bout.KEEP_NAMES
@@ -76,6 +78,7 @@ import io.github.iirorantanen.hemascorepad.bout.LAST_EXCHANGE_LATER_NAME
 import io.github.iirorantanen.hemascorepad.bout.LAST_EXCHANGE_NAME
 import io.github.iirorantanen.hemascorepad.bout.LAST_EXCHANGE_TIMES
 import io.github.iirorantanen.hemascorepad.bout.LEAVE_NAME
+import io.github.iirorantanen.hemascorepad.bout.LEAVE_TOURNAMENT_NAME
 import io.github.iirorantanen.hemascorepad.bout.LONGEST_MY_NAME
 import io.github.iirorantanen.hemascorepad.bout.LONGEST_NAME
 import io.github.iirorantanen.hemascorepad.bout.LOSING_SCORES
@@ -225,6 +228,7 @@ import io.github.iirorantanen.hemascorepad.bout.hitsText
 import io.github.iirorantanen.hemascorepad.bout.joinAgainName
 import io.github.iirorantanen.hemascorepad.bout.joinScoreboardName
 import io.github.iirorantanen.hemascorepad.bout.joinedText
+import io.github.iirorantanen.hemascorepad.bout.joinedTournamentText
 import io.github.iirorantanen.hemascorepad.bout.label
 import io.github.iirorantanen.hemascorepad.bout.lastExchangeDescription
 import io.github.iirorantanen.hemascorepad.bout.lastExchangeText
@@ -258,12 +262,15 @@ import io.github.iirorantanen.hemascorepad.bout.removeHitName
 import io.github.iirorantanen.hemascorepad.bout.renameProblem
 import io.github.iirorantanen.hemascorepad.bout.reportFileName
 import io.github.iirorantanen.hemascorepad.bout.reportText
+import io.github.iirorantanen.hemascorepad.bout.roleProblem
 import io.github.iirorantanen.hemascorepad.bout.rolesFor
 import io.github.iirorantanen.hemascorepad.bout.rowName
 import io.github.iirorantanen.hemascorepad.bout.scoreText
+import io.github.iirorantanen.hemascorepad.bout.scoresSentText
 import io.github.iirorantanen.hemascorepad.bout.seededText
 import io.github.iirorantanen.hemascorepad.bout.shareDescription
 import io.github.iirorantanen.hemascorepad.bout.shareText
+import io.github.iirorantanen.hemascorepad.bout.sharedPoolKey
 import io.github.iirorantanen.hemascorepad.bout.sharedText
 import io.github.iirorantanen.hemascorepad.bout.showsTablePoints
 import io.github.iirorantanen.hemascorepad.bout.showsTournamentView
@@ -560,7 +567,7 @@ private fun fillTexts() {
     name("share-results", SHARE_RESULTS_NAME)
     name("close-results", CLOSE_RESULTS_NAME)
     // The pool, the roles, Edit names and the withdraw list.
-    listOf("pool-role-label", "shared-pool-role-label").forEach { text(it, YOUR_ROLE) }
+    listOf("pool-role-label", "shared-pool-role-label", "join-tournament-role-label").forEach { text(it, YOUR_ROLE) }
     name("change-role", CHANGE_ROLE_NAME)
     name("keep-role", KEEP_ROLE)
     text("add-fencer", ADD_FENCER)
@@ -585,6 +592,11 @@ private fun fillTexts() {
     text("add-shared-table-order", ADD_SHARED_TABLE_ORDER.title)
     name("add-shared-table-order", ADD_SHARED_TABLE_ORDER_NAME)
     text("add-shared-pool", ADD_SHARED_POOL.title)
+    text("join-a-tournament", JOIN_A_TOURNAMENT)
+    name("join-a-tournament", JOIN_A_TOURNAMENT_NAME)
+    text("join-tournament-title", JOIN_A_TOURNAMENT)
+    text("join-tournament-again", JOIN_AGAIN)
+    name("leave-tournament", LEAVE_TOURNAMENT_NAME)
     text("open-tournament-view", TOURNAMENT_VIEW)
     name("open-tournament-view", OPEN_TOURNAMENT_VIEW_NAME)
     text("tournament-title", TOURNAMENT_VIEW)
@@ -617,7 +629,9 @@ fun showScreen(scoreboard: Scoreboard) {
     lateinit var link: JudgeLink
     // Draws this browser's own bout, or the scoreboard it judges or follows, and the settings' lines of both. Set once all is wired.
     var redraw = {}
-    val spectator = Spectator { redraw() }
+    lateinit var joined: JoinedScoreboard
+    // Judging, following and filming drop the link of the tournament joined, which connects again once they end.
+    val spectator = Spectator(onLink = { joined.pause() }) { redraw() }
     // The camera of Film a bout while the filming screen shows, and whether its Swap has flipped the strip.
     var film: Film? = null
     var flipped = false
@@ -627,10 +641,16 @@ fun showScreen(scoreboard: Scoreboard) {
         drawTournamentWindow(scoreboard, it)
     }) { drawSetting("spectator-window", false) }
     // A reload loses only what a bout that has not begun leaves unstored: hits entered and an open dialog. The pool or
-    // tournament is stored. A reload while judging or following would drop the link mid-bout, and one with the spectator
-    // window open would close it.
+    // tournament is stored. A reload while judging or following would drop the link mid-bout, one with a tournament joined
+    // would cost a new pick and a new acceptance, and one with the spectator window open would close it.
     val switchRelease = switchReleaseWhen {
-        link.judging == null && spectator.following == null && !spectatorWindow.isOpen && !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null
+        link.judging == null && spectator.following == null && joined.tournament == null && !spectatorWindow.isOpen && !scoreboard.bout.begun && scoreboard.bout.hits.isEmpty() && document.querySelector("dialog[open]") == null
+    }
+
+    // Has the tournament joined have the pool as it is now. In simple mode, which hides Pool, the page leaves one it has no pool of.
+    fun holdPool() {
+        joined.holdPool(scoreboard.sharedPoolKey, scoreboard.handBack(), scoreboard.role)
+        if (scoreboard.bout.nextSettings.simpleModeOn && scoreboard.pools.isEmpty()) joined.leave()
     }
 
     // Draws this browser's own bout, here and in the spectator window, which simple mode closes.
@@ -639,6 +659,7 @@ fun showScreen(scoreboard: Scoreboard) {
         // Simple mode hides the switch.
         if (scoreboard.bout.nextSettings.simpleModeOn) spectatorWindow.close()
         spectatorWindow.drawBout()
+        holdPool()
     }
     fun handle(action: RefereeAction) {
         // While following a scoreboard, no tap, click, hold or key changes anything.
@@ -658,11 +679,24 @@ fun showScreen(scoreboard: Scoreboard) {
         switchRelease()
     }
     val settings = dialog("settings-dialog")
-    link = JudgeLink({ scoreboard.bout.nextSettings.myName }) {
+    link = JudgeLink({ scoreboard.bout.nextSettings.myName }, onLink = { joined.pause() }) {
         if (link.judging != null) settings.close()
         redraw()
     }
-    // My name shows with Judge a bout: it goes nowhere but the scoreboard judged.
+    // Draws Pool, once it is wired below.
+    var drawPool = {}
+    joined = JoinedScoreboard(
+        { scoreboard.bout.nextSettings.myName },
+        free = { document.asDynamic().visibilityState != "hidden" && !link.busy && !spectator.busy },
+        onPool = { text, role ->
+            scoreboard.addSharedPool(text, role)
+            drawPool()
+            // Tells the host which pool this page now has.
+            drawOwn()
+            scoreboard.sharedPoolKey
+        },
+    ) { redraw() }
+    // My name shows with Judge a bout: it goes nowhere but the scoreboard judged and the one whose tournament this page joins.
     element("judge-a-bout-row").hidden = webBluetooth == null
     myNameField.maxLength = LONGEST_MY_NAME
     myNameField.oninput = { handle(RefereeAction.ChangeSettings(scoreboard.bout.nextSettings.copy(myName = myNameField.value))) }
@@ -785,8 +819,9 @@ fun showScreen(scoreboard: Scoreboard) {
         val bout = opening
         if (bout == null) handle(RefereeAction.NewBout) else openPoolBout(bout.first, bout.second)
     }
-    showPool(
+    val pool = showPool(
         scoreboard,
+        joined,
         onOpen = { place, pool ->
             if (scoreboard.bout.begun) {
                 opening = place to pool
@@ -800,6 +835,7 @@ fun showScreen(scoreboard: Scoreboard) {
             switchRelease()
         },
     )
+    drawPool = pool.draw
     element("settings").onclick = { settings.showModal() }
     val licences = dialog("licences-dialog")
     element("licences").onclick = { licences.showModal() }
@@ -862,8 +898,11 @@ fun showScreen(scoreboard: Scoreboard) {
         spectator.follow()
         settings.close()
     }
-    // The settings closed without Follow keep no link to the scoreboard picked.
-    settings.addEventListener("close", { spectator.release() })
+    // The settings closed without Follow keep no link to the scoreboard picked, and a tournament joined connects again.
+    settings.addEventListener("close", {
+        spectator.release()
+        joined.seek()
+    })
     // Film a bout, only where the browser can follow and record: as Follow a bout, where Film first asks for the camera and
     // the microphone, then follows the scoreboard on the filming screen in main's place.
     element("film").hidden = !canFilm
@@ -936,6 +975,8 @@ fun showScreen(scoreboard: Scoreboard) {
             }
             element(chooseAgain).hidden = !shown || !spectator.chosen
         }
+        pool.drawJoined()
+        joined.seek()
     }
     Fencer.entries.forEach { fencer ->
         val field = nameField(fencer)
@@ -954,9 +995,15 @@ fun showScreen(scoreboard: Scoreboard) {
     // A hidden page is no longer in front of the referee: another tab or app is, the browser is minimised or the phone is locked.
     // A hidden page also gets no frames, so the bout timer has to be paused here for the time away not to count.
     // A judge's or spectator's page drops its link instead, and its own bout waits untouched. A video ends and is downloaded.
+    // The link of a tournament joined drops too, and connects again once the page shows, with the pool as another tab may have changed it.
     document.addEventListener("visibilitychange", {
-        if (document.asDynamic().visibilityState == "hidden") {
+        if (document.asDynamic().visibilityState != "hidden") {
+            holdPool()
+            joined.seek()
+        } else {
             film?.stop()
+            joined.pause()
+            pool.drawJoined()
             link.hide()
             when {
                 spectator.following != null -> spectator.pageHidden()
@@ -1709,13 +1756,17 @@ private sealed interface PoolAsked {
     data class DeleteScore(val place: Int, val pool: Int, val named: Map<Fencer, Int>?) : PoolAsked
 }
 
+/** What draws the pool dialog from outside [showPool]: all of it, and what it shows of the tournament joined alone, which leaves the focus and a hold in the bout order. */
+private class PoolDrawing(val draw: () -> Unit, val drawJoined: () -> Unit)
+
 /**
  * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in a pool's bout order,
  * or with no pool the elimination's bout at that place, and [onChange] follows each start, record, rename, withdrawal,
  * return and end. The names entered, the count of pools, the role chosen, the count going on and the format stay while the page is open. With a tournament
- * open, a choice of Pool A, Pool B, …, Ranking and Elimination shows one of them.
+ * open, a choice of Pool A, Pool B, …, Ranking and Elimination shows one of them. Join a tournament opens over it, and what it
+ * shows of the tournament [joined] is drawn at each change with the [PoolDrawing] it gives.
  */
-private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) -> Unit, onChange: () -> Unit) {
+private fun showPool(scoreboard: Scoreboard, joined: JoinedScoreboard, onOpen: (place: Int, pool: Int?) -> Unit, onChange: () -> Unit): PoolDrawing {
     val pool = dialog("pool-dialog")
     val question = dialog("pool-question")
     val entered = MutableList(FEWEST_IN_POOL) { "" }
@@ -1868,7 +1919,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     // A question of the pool, in the bout module's words. One about a change another tab has already made does not open:
     // drawn again, the control that asked may hide, and the pool's title, or New bout with the pool closed, takes the focus.
     fun ask(asking: Question) {
-        val words = scoreboard.text(asking)
+        val words = scoreboard.text(asking, scoresNotSent = joined.tournament?.scoresSent == false)
         if (words != null) return ask(words, PoolAsked.Of(asking))
         redraw()
         onChange()
@@ -1988,6 +2039,49 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             }
         }
     }
+    // Join a tournament, over the pool: what the scoreboard picked says of itself, and Join once it can be joined.
+    val joinTournament = dialog("join-tournament-dialog")
+    fun drawPicked() {
+        val problem = roleProblem(role, tournament = false)
+        element("join-tournament-role-problem").apply {
+            hidden = problem == null
+            textContent = problem.orEmpty()
+        }
+        element("join-tournament-line").textContent = joined.line.orEmpty()
+        (element("choose-scoreboard") as HTMLButtonElement).apply {
+            hidden = joined.chosen
+            disabled = problem != null
+        }
+        element("choose-scoreboard-again").hidden = !joined.chosen
+        (element("join-scoreboard") as HTMLButtonElement).apply {
+            hidden = joined.number == null
+            // The role can have gone since the pick, as with Tournament manager chosen for a start.
+            disabled = problem != null
+            joined.number?.let { setAttribute("aria-label", joinScoreboardName("Join", it)) }
+        }
+    }
+
+    // What the pool shows of the tournament joined, whose pool comes from it: nothing starts here meanwhile.
+    fun drawJoined() {
+        val tournament = joined.tournament
+        val none = scoreboard.pools.isEmpty()
+        val letter = scoreboard.pool?.letter
+        listOf("pool-entry", "start-pool").forEach { element(it).hidden = !none || tournament != null }
+        if (none) element("add-shared-pool").hidden = tournament != null
+        element("join-a-tournament").hidden = webBluetooth == null || tournament != null || !none && letter == null
+        element("joined-tournament").hidden = tournament == null
+        element("scores-sent").hidden = tournament == null || letter == null
+        if (tournament != null) {
+            element("joined-tournament-text").textContent = joinedTournamentText(tournament.number, tournament.away, tournament.code, tournament.accepted, hasPool = letter != null)
+            element("join-tournament-again").apply {
+                hidden = tournament.away == null
+                setAttribute("aria-label", joinAgainName(tournament.number))
+            }
+            element("choose-tournament-again").hidden = tournament.away == null
+            if (letter != null) element("scores-sent").textContent = scoresSentText(letter, tournament.scoresSent, tournament.noMore)
+        }
+        drawPicked()
+    }
     fun draw() {
         val pools = scoreboard.pools
         val tournament = scoreboard.tournament
@@ -1996,12 +2090,12 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         val shown = shown()
         val open = pools.getOrNull(shown)
         val showsElimination = tournament != null && shown == pools.size + 1
-        listOf("pool-entry", "start-pool").forEach { element(it).hidden = pools.isNotEmpty() }
         // Beside End tournament it takes a pool handed back, until the elimination starts.
         element("add-shared-pool").apply {
             hidden = pools.isNotEmpty() && (tournament == null || elimination != null || showsElimination)
             setAttribute("aria-label", addSharedPoolName(tournament != null))
         }
+        drawJoined()
         element("pool-title").textContent = open?.letter?.let { "Pool $it" } ?: "Pool"
         element("your-role").hidden = pools.isEmpty()
         element("your-role-text").textContent = yourRoleText(scoreboard.role)
@@ -2398,6 +2492,38 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         draw()
         if (pool.open) element("pool-title").focus()
     })
+    // Opens Join a tournament with the role of the tournament joined, or of the open pool, chosen already.
+    fun openJoinTournament() {
+        role = joined.tournament?.role ?: if (scoreboard.pools.isEmpty()) role.whereOffered(tournament = false) else scoreboard.role
+        drawRoleChoice(element("join-tournament-roles"), "join-tournament-role", tournament = false) { drawPicked() }
+        drawPicked()
+        if (!joinTournament.open) joinTournament.showModal()
+    }
+    element("join-a-tournament").onclick = { openJoinTournament() }
+    listOf("choose-scoreboard", "choose-scoreboard-again").forEach { element(it).onclick = { joined.choose() } }
+    // Join, in the dialog's form, closes the dialog after this. An open pool takes the role chosen.
+    element("join-scoreboard").onclick = {
+        role?.let {
+            if (scoreboard.pools.isNotEmpty() && scoreboard.role != it) scoreboard.changeRole(it)
+            joined.join(it)
+        }
+        draw()
+        onChange()
+    }
+    joinTournament.addEventListener("close", {
+        joined.closed()
+        // The role chosen there is the one for a start too.
+        draw()
+        if (pool.open) element("pool-title").focus()
+    })
+    element("join-tournament-again").onclick = { joined.joinAgain() }
+    element("choose-tournament-again").onclick = { joined.choose(onChosen = ::openJoinTournament) }
+    // The controls of the tournament joined go with it.
+    element("leave-tournament").onclick = {
+        joined.leave()
+        draw()
+        element("pool-title").focus()
+    }
     // Next bout in the control bar asks here too, with the pool closed. Once another tab recorded the bouts left, Next bout hides.
     element("next-bout").onclick = { ask(Question.NextBout) }
     element("record-score").onclick = { ask(Question.RecordScore) }
@@ -2436,6 +2562,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         if (pool.open && !pool.contains(document.activeElement)) element("pool-title").focus()
         if (!pool.open && question.contains(document.activeElement)) element("new-bout").focus()
     })
+    return PoolDrawing({ if (pool.open) draw() }, ::drawJoined)
 }
 
 /**

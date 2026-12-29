@@ -33,8 +33,8 @@ import io.github.iirorantanen.hemascorepad.bout.Fencer
 import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_TEXT
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
+import io.github.iirorantanen.hemascorepad.bout.JoinedTournament
 import io.github.iirorantanen.hemascorepad.bout.LEAVE_TEXT
-import io.github.iirorantanen.hemascorepad.bout.LET_GO_TEXT
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
@@ -44,14 +44,10 @@ import io.github.iirorantanen.hemascorepad.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
 import io.github.iirorantanen.hemascorepad.bout.LINK_TOURNAMENT
 import io.github.iirorantanen.hemascorepad.bout.MAX_JUDGES
-import io.github.iirorantanen.hemascorepad.bout.NO_MORE_TEXT
-import io.github.iirorantanen.hemascorepad.bout.OVER_TEXT
 import io.github.iirorantanen.hemascorepad.bout.PoolReads
 import io.github.iirorantanen.hemascorepad.bout.RefereeAction
 import io.github.iirorantanen.hemascorepad.bout.Role
-import io.github.iirorantanen.hemascorepad.bout.SCOREBOARDS_FULL_LINE
 import io.github.iirorantanen.hemascorepad.bout.SharedPoolReading
-import io.github.iirorantanen.hemascorepad.bout.acceptedInTournament
 import io.github.iirorantanen.hemascorepad.bout.callText
 import io.github.iirorantanen.hemascorepad.bout.fromAnotherTournament
 import io.github.iirorantanen.hemascorepad.bout.hasPoolText
@@ -706,18 +702,10 @@ class JudgeLink private constructor(private val context: Context, private val ho
      * the foreground, and then it holds the place of a scoreboard it accepted.
      */
     private fun told(text: String) {
-        val code = waitingCode(text)
-        when {
-            text == JUDGES_FULL_TEXT -> dropForGood(SCOREBOARDS_FULL_LINE)
-            text == LET_GO_TEXT -> dropForGood()
-            text == OVER_TEXT -> {
-                joined = joined?.copy(noMore = pool != null)
-                dropForGood()
-            }
-            code != null -> joined = joined?.copy(code = code, accepted = false, holding = false, away = null)
-            acceptedInTournament(text) -> joined = joined?.copy(code = null, accepted = true, holding = true, away = null, noMore = text == NO_MORE_TEXT)
-            text.isEmpty() -> lostTournament()
-        }
+        if (text.isEmpty()) return lostTournament()
+        val told = joined?.told(text, hasPool = pool != null) ?: return
+        joined = told
+        told.away?.let(::dropTournament)
     }
 
     /**
@@ -732,7 +720,7 @@ class JudgeLink private constructor(private val context: Context, private val ho
         this.pool = key
         poolText = pool
         if (pool == null) sentText = null
-        joined = joined?.let { it.copy(scoresSent = pool == sentText, noMore = it.noMore && !changed) }
+        joined = joined?.poolChanged(sent = pool == sentText, another = changed)
         if (changed) joiner?.reads?.write(hasPoolText(key))
         joiner?.reads?.send(pool)
     }
@@ -751,7 +739,7 @@ class JudgeLink private constructor(private val context: Context, private val ho
         if (looking != null && judging == null) stopLooking()
         joiner?.close()
         joiner = null
-        this.joined = joined.copy(code = null, accepted = false, away = why)
+        this.joined = joined.disconnected(why)
     }
 
     /** Leaves the tournament, telling the host, which frees the place, where the link is up. The pool stays on this device. */

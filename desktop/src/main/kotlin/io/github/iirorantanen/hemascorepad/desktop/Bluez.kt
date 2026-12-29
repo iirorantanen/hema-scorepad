@@ -3,13 +3,13 @@
 package io.github.iirorantanen.hemascorepad.desktop
 
 import io.github.iirorantanen.hemascorepad.Hosting
-import io.github.iirorantanen.hemascorepad.JoinedTournament
 import io.github.iirorantanen.hemascorepad.Judging
 import io.github.iirorantanen.hemascorepad.Link
 import io.github.iirorantanen.hemascorepad.NearbyScoreboard
 import io.github.iirorantanen.hemascorepad.Peripheral
 import io.github.iirorantanen.hemascorepad.ScoreboardLink
 import io.github.iirorantanen.hemascorepad.bout.Fencer
+import io.github.iirorantanen.hemascorepad.bout.JoinedTournament
 import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE

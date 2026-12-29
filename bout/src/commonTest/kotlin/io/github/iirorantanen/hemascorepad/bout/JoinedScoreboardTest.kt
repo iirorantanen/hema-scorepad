@@ -401,6 +401,43 @@ class JoinedScoreboardTest {
         assertEquals("Joined scoreboard 4821", joinedTournamentText(4821, null, null, accepted = true, hasPool = true))
         assertEquals("Disconnected", joinedTournamentText(4821, "Disconnected", null, accepted = true, hasPool = true))
     }
+
+    private val asking = JoinedTournament(4821, "a", Role.TABLE, away = "Looking for scoreboard 4821")
+
+    @Test
+    fun `a joined scoreboard waits under its code, and once accepted its place is held, also while its link is down`() {
+        val waiting = asking.told(waitingText(37), hasPool = false)!!
+        assertEquals(asking.copy(code = 37, away = null), waiting)
+        assertFalse(waiting.disconnected().holding)
+
+        val accepted = waiting.told(JOINED_TEXT, hasPool = false)!!
+        assertEquals(asking.copy(accepted = true, holding = true, away = null), accepted)
+        assertEquals(asking.copy(holding = true, away = "Disconnected"), accepted.disconnected())
+        assertTrue(accepted.told(NO_MORE_TEXT, hasPool = true)!!.noMore)
+        // Its place freed while it was away: it waits as at first.
+        assertFalse(accepted.told(waitingText(38), hasPool = false)!!.holding)
+    }
+
+    @Test
+    fun `a joined scoreboard the host lets go for good holds no place, and one let go to connect again is told nothing`() {
+        val accepted = asking.told(JOINED_TEXT, hasPool = true)!!
+
+        assertEquals(asking.copy(away = "Disconnected"), accepted.told(LET_GO_TEXT, hasPool = true))
+        assertEquals(asking.copy(away = "Full: four scoreboards"), asking.told(JUDGES_FULL_TEXT, hasPool = false))
+        assertEquals(asking.copy(away = "Disconnected", noMore = true), accepted.told(OVER_TEXT, hasPool = true))
+        assertEquals(asking.copy(away = "Disconnected"), accepted.told(OVER_TEXT, hasPool = false))
+        assertNull(accepted.told("", hasPool = true))
+    }
+
+    @Test
+    fun `the tournament takes no more of a pool until another one is open`() {
+        val noMore = asking.told(NO_MORE_TEXT, hasPool = true)!!
+
+        assertTrue(noMore.poolChanged(sent = false, another = false).noMore)
+        assertFalse(noMore.poolChanged(sent = false, another = true).noMore)
+        assertFalse(asking.poolChanged(sent = false, another = false).noMore)
+        assertTrue(asking.poolChanged(sent = true, another = false).scoresSent)
+    }
 }
 
 /** A joined scoreboard's requests, one at a time, answered by a host that keeps them in [asked]. */
@@ -410,7 +447,9 @@ class PoolReadsTest {
     private val pools = mutableListOf<String>()
     private val sent = mutableListOf<String>()
     private var failed = 0
-    private val reads = PoolReads(
+    private val reads = reads()
+
+    private fun reads(webBluetooth: Boolean = false) = PoolReads(
         startRead = { asked.add("read") },
         startPartRead = { asked.add("read part") },
         startWrite = { asked.add(it) },
@@ -418,6 +457,7 @@ class PoolReadsTest {
         takePool = { pools += it },
         sent = { sent += it },
         fail = { failed++ },
+        webBluetooth = webBluetooth,
     )
 
     private fun read(text: String) = reads.read(text.encodeToByteArray())
@@ -485,6 +525,33 @@ class PoolReadsTest {
 
         assertEquals(listOf(JOINED_TEXT), told)
         assertEquals(listOf("read", "read"), asked)
+    }
+
+    @Test
+    fun `where a read also comes as a notification, an empty read changes nothing and an empty notification still does`() {
+        val reads = reads(webBluetooth = true)
+        fun notified(text: String) = reads.notified(text.encodeToByteArray())
+        reads.subscribed()
+
+        // As Chrome gives a read: the notification just before the read is back.
+        notified("")
+        reads.read(ByteArray(0))
+        assertEquals(emptyList(), told)
+
+        notified(READ_TEXT)
+        // Told to read again, and of a newer value, while the read is on its way.
+        notified(JOINED_TEXT)
+        notified(READ_TEXT)
+        notified(waitingText(37))
+        reads.read(waitingText(37).encodeToByteArray())
+        assertEquals(listOf(JOINED_TEXT), told)
+        assertEquals(listOf("read", "read", "read"), asked)
+        notified(JOINED_TEXT)
+        reads.read(JOINED_TEXT.encodeToByteArray())
+        assertEquals(listOf(JOINED_TEXT, JOINED_TEXT), told)
+
+        notified("")
+        assertEquals("", told.last())
     }
 
     @Test

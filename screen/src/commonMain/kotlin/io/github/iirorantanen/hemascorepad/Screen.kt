@@ -189,6 +189,7 @@ import io.github.iirorantanen.hemascorepad.bout.JUDGES_FULL_LINE
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_A_BOUT_NAME
 import io.github.iirorantanen.hemascorepad.bout.JoinedScoreboards
+import io.github.iirorantanen.hemascorepad.bout.JoinedTournament
 import io.github.iirorantanen.hemascorepad.bout.JudgeList
 import io.github.iirorantanen.hemascorepad.bout.KEEP_NAMES
 import io.github.iirorantanen.hemascorepad.bout.KEEP_POOL
