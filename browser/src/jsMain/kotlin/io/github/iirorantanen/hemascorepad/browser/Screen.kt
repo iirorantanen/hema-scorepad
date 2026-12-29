@@ -1786,12 +1786,16 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     // The table order Share last copied, which the line under the controls is about.
     var copiedOrder: TableOrder? = null
 
+    // The table order the controls show chosen, which Share sends: another tab can have chosen another one since.
+    var drawnOrder = TableOrder.WINS
+
     // For every count of pools, the table order choice, Share and Edit while a custom one is chosen, New table order and Add
     // shared table order.
     fun drawTableOrderEntry() {
         element("table-order-label").textContent = TABLE_ORDER_NAME
         drawTableOrderChoice(element("table-orders"), "table-order", enabled = true) { drawTableOrderEntry() }
         val chosen = scoreboard.tableOrder
+        drawnOrder = chosen
         if (chosen != copiedOrder) element("table-order-copied").textContent = ""
         element("share-table-order").apply {
             hidden = chosen !in scoreboard.customTableOrders
@@ -2152,10 +2156,10 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         onChange()
     }
     element("share-table-order").onclick = {
-        val order = scoreboard.tableOrder
+        val order = drawnOrder
         shareOrCopy(order.sharedText()) {
             // Another table order can be chosen, or the pool closed, before the copy finishes.
-            if (pool.open && scoreboard.tableOrder == order) {
+            if (pool.open && drawnOrder == order) {
                 copiedOrder = order
                 element("table-order-copied").textContent = SHARED_TABLE_ORDER_COPIED
             }
