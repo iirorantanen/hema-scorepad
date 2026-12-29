@@ -68,7 +68,8 @@ class BoutReads(
         overtaken = false
         // An empty bout is no spectator's: the line would read empty too, and the last one stays.
         onDeckWanted = value != null && value.isNotEmpty()
-        if (onDeckWanted) tournament.readHead()
+        // Also after a read that failed: the scoreboard says to read again only after a change.
+        if (value == null || onDeckWanted) tournament.readHead()
         notifications.forEach(::receive)
         next()
     }
