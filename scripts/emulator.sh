@@ -9,7 +9,7 @@ APP=io.github.iirorantanen.hemascorepad.test # the test build that installDebug 
 ACTIVITY=$APP/io.github.iirorantanen.hemascorepad.MainActivity
 # A leading 2 addresses the second device. It has its own virtual device: the emulator runs a virtual device once, unless
 # every instance of it is read-only, and the first device keeps what it stores. A leading 11 addresses the Android 11
-# device, on a system image of its own, for what Android 8 to 11 does differently.
+# device, on a system image of its own, for what Android 8 to 11 does differently, and a leading tv an Android TV.
 LEAD=
 AVD=hema-scorepad
 PORT=5554
@@ -27,13 +27,20 @@ elif [ "${1:-}" = 11 ]; then
     IMAGE="system-images;android-30;default;x86_64"
     OWN_IMAGE=$AVD
     shift
+elif [ "${1:-}" = tv ]; then
+    LEAD=tv
+    AVD=hema-scorepad-tv
+    PORT=5560
+    IMAGE="system-images;android-34;android-tv;x86"
+    OWN_IMAGE=$AVD
+    shift
 fi
 export ANDROID_SERIAL=emulator-$PORT # keeps adb, and Gradle's install, on this emulator while another is connected
 
 create_avd() {
     # The runner's command-line tools (12.0 on 2026-12-03) have no pixel_8. pixel_7 has the same display, 1080 x 2400 at 420 dpi.
     AVDMANAGER=$SDK/cmdline-tools/latest/bin/avdmanager
-    DEVICE=$("$AVDMANAGER" list device -c | grep -x pixel_8 || echo pixel_7)
+    if [ "$LEAD" = tv ]; then DEVICE=tv_1080p; else DEVICE=$("$AVDMANAGER" list device -c | grep -x pixel_8 || echo pixel_7); fi
     echo no | "$AVDMANAGER" create avd --name "$1" --package "$IMAGE" --device "$DEVICE" >/dev/null
 }
 
@@ -160,9 +167,9 @@ adb)
     exec "$ADB" "$@"
     ;;
 *)
-    echo 'usage: scripts/emulator.sh [2 | 11] boot | install | fresh | display | tap "<text>" | shot <file.png> [full] | stop | adb <arguments>' >&2
+    echo 'usage: scripts/emulator.sh [2 | 11 | tv] boot | install | fresh | display | tap "<text>" | shot <file.png> [full] | stop | adb <arguments>' >&2
     echo "       scripts/emulator.sh compare <a.png> <b.png> | ble" >&2
-    echo "A leading 2 addresses the second device, a leading 11 the Android 11 device." >&2
+    echo "A leading 2 addresses the second device, a leading 11 the Android 11 device, a leading tv the Android TV." >&2
     exit 2
     ;;
 esac

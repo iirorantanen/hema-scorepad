@@ -19,7 +19,7 @@ HEMA Scorepad is a scoreboard for one bout of Historical European Martial Arts (
 - Doubles, switched on in the settings, are recorded with one tap and counted on the display.
 - Warnings, switched on in the settings, are recorded for a fencer with one tap and counted on that fencer's half.
 - Judges: under a ruleset with hits, Nordic 3–2 or one of the referee's own, up to four judges follow the bout with the fencers' names on their own phones, or in Chrome on a computer, connected over Bluetooth, and enter the hits they saw; each fencer's hit is the one most of the referee and the judges call, and the referee's otherwise.
-- Spectators: under every ruleset, anyone nearby can follow the bout, with the fencers' names, the scores, the bout timer and, in a pool or tournament, which bout is on deck, on their own Android phone or tablet, or in Chrome on a computer, connected over Bluetooth, with no controls; a tablet so serves as a second display. Between a tournament's bouts they see the tournament view.
+- Spectators: under every ruleset, anyone nearby can follow the bout, with the fencers' names, the scores, the bout timer and, in a pool or tournament, which bout is on deck, on their own Android phone or tablet, on a TV running Google TV or Android TV, or in Chrome on a computer, connected over Bluetooth, with no controls; a tablet or a TV so serves as a second display. On a TV the app opens on the list of nearby scoreboards: pick one with the remote. Between a tournament's bouts they see the tournament view.
 - Spectator window: the Android app can show the bout, with no controls, on a TV or a projector connected to the phone or tablet, by switching on Spectator window in the settings. The browser version on a computer can show it in a second window for a second screen, by the same switch. Between a tournament's bouts it shows the tournament view.
 - Video: a second Android phone, on a tripod, or Chrome on a computer or an Android phone, joins the bout as a spectator's phone does and films it, with the fencers' names, the scores and the bout timer drawn into the video.
 - Undo takes back the most recent entry, and the point log lists every point, deduction, exchange, double and warning that stands, and can be shared as text.
@@ -55,6 +55,14 @@ The Android app is installed from an APK. A phone that cannot install it, an iPh
 3. Allow the browser to install apps when Android asks.
 
 To get each new release without that download, install the update app [Obtainium](https://github.com/ImranR98/Obtainium) and add `https://github.com/iirorantanen/hema-scorepad` to it. Obtainium follows the releases at that address and offers each new one. Android asks once to allow Obtainium to install apps.
+
+On a TV or a box running Google TV or Android TV with Android 8.0 or newer, the same APK is installed by hand from a computer with [`adb`](https://developer.android.com/tools/adb):
+
+1. On the TV, open the settings, find the Android TV OS build under System, About, and press OK on it seven times. Then switch on USB debugging, and wireless debugging where the TV has it, under System, Developer options.
+2. On the computer, on the same network, connect to the TV's address, which its network settings show: `adb connect <address>`, or where the TV has wireless debugging, `adb pair <address>:<port>` with the code it shows and then `adb connect <address>:<port>`. Allow the computer when the TV asks.
+3. Install the APK downloaded from the latest release: `adb install hema-scorepad-<version>.apk`. The TV then lists "HEMA Scorepad" among its apps. Install the next release the same way, over the one installed.
+
+A TV only follows a bout, as a spectator. It needs a release newer than v1.9.
 
 Android lists the app as "Scorepad". The full name does not fit under a launcher icon. The icon is the head of Fiore the Boar, the mascot, on black.
 

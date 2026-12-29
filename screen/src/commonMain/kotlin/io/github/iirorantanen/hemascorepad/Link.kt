@@ -20,6 +20,9 @@ fun cannotHost(device: String) = "This $device cannot host judges"
 fun cannotHostSpectators(device: String) = "This $device cannot host spectators"
 fun cannotHostScoreboards(device: String) = "This $device cannot host scoreboards"
 
+/** The line in place of the list of scoreboards on a [device], the phone or the TV, with no Bluetooth. */
+fun noBluetooth(device: String) = "This $device has no Bluetooth"
+
 /** The line in place of what was switched on or opened, where Bluetooth is off. */
 const val BLUETOOTH_OFF = "Bluetooth is off"
 

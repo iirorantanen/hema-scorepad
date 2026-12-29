@@ -30,7 +30,13 @@ interface Platform {
     /** Whether the spectator window has no second screen to show on: with the switch on, a second line under it says so. */
     val noSecondScreen: Boolean get() = false
 
-    /** What the device is called in a line about it: the phone or the computer. */
+    /**
+     * Whether this is the Android app's main edition on a TV (ADR 0056): it then opens on the list of Follow a bout in place of this device's
+     * own bout, a remote moves a highlight between the controls, and nothing scores.
+     */
+    val onTv: Boolean get() = false
+
+    /** What the device is called in a line about it: the phone, the computer or the TV. */
     val deviceName: String get() = "phone"
 
     /** The line under About: the release number, or what a test build names in its place. */

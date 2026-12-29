@@ -13,7 +13,7 @@ The scoreboard as an app for a computer running Windows, macOS or Linux, install
 _Avoid_: Desktop version, PC version, computer app, desktop edition
 
 **Edition**:
-A variant of the Android app that installs as an app of its own. There are two: the main edition, from F-Droid and GitHub Releases, and the Play edition, from Google Play, which has no Deluxe. A phone can hold both, each with its own bout and settings.
+A variant of the Android app that installs as an app of its own. There are two: the main edition, from F-Droid and GitHub Releases, and the Play edition, from Google Play, which has no Deluxe. On a TV the main edition alone starts on the list of Follow a bout and only follows; the Play edition starts there as on a phone. A phone can hold both, each with its own bout and settings.
 _Avoid_: Version as a name for an edition, flavour, variant, Play version, free app
 
 **Bout**:
@@ -149,7 +149,7 @@ A judge whose device has asked to join the referee's scoreboard and whom the ref
 _Avoid_: Pending judge, join request as a name for the judge, PIN or pairing code for the code
 
 **Spectator**:
-A person who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth, with no controls. Between a tournament's bouts their device shows the tournament view. A spectator does not hold a judge's place and enters nothing.
+A person who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth, with no controls. The device can be a TV that shows the bout to the hall. Between a tournament's bouts their device shows the tournament view. A spectator does not hold a judge's place and enters nothing.
 _Avoid_: Viewer, audience, follower, score board view
 
 **Spectator window**:
@@ -299,6 +299,14 @@ _Avoid_: Maestro Porco as a name for the mascot (it is the name of the sketch Fi
 **Icon**:
 The picture that stands for the scoreboard in the Android launcher, on a home screen and in the store listing: Fiore's head on black.
 _Avoid_: Logo, app icon
+
+**Banner**:
+The picture a TV lists the Android app by: the icon's artwork beside the name "HEMA Scorepad", or "Test Scorepad" on the test build.
+_Avoid_: Logo, tile, TV icon
+
+**Highlight**:
+The mark on a TV of the control that OK on the remote chooses: the control filled with the text colour. The remote's arrows move it.
+_Avoid_: Cursor, selection, pointer
 
 **Store listing**:
 What F-Droid shows for the Android app: its name, a short and a full description, the icon and screenshots of the display. It is kept in the repo and read by F-Droid from the source of a release.

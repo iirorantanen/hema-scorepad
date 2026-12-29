@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Scorepad" on the TV banner, the second line of the name in every build, a path per letter drawn as strokes: a drawable holds no text. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="90dp"
+    android:viewportWidth="160"
+    android:viewportHeight="90">
+    <group android:translateX="73" android:translateY="64" android:scaleX="0.8" android:scaleY="0.8">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9,-11.5Q7.5,-14 4.5,-14Q0.5,-14 0.5,-10.7Q0.5,-8 4.5,-7.2Q9,-6.3 9,-3.4Q9,0 4.7,0Q1.2,0 0,-2.8" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M21.4,-8.3Q20.2,-10 18,-10Q14,-10 14,-5Q14,0 18,0Q20.2,0 21.4,-1.7" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M26,-5a4,5 0 1,0 8,0a4,5 0 1,0 -8,0" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M39,0V-10M39,-5.5Q39.8,-10 44,-9.8" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M49,-5H57Q57,-10 53,-10Q49,-10 49,-5Q49,0 53,0Q55.4,0 56.6,-1.8" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M62,-10V5M62,-5a4,5 0 1,0 8,0a4,5 0 1,0 -8,0" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M83,-10V0M75,-5a4,5 0 1,0 8,0a4,5 0 1,0 -8,0" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M96,-15V0M88,-5a4,5 0 1,0 8,0a4,5 0 1,0 -8,0" />
+    </group>
+</vector>

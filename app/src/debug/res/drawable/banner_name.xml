@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Test" on the TV banner of the test build, the first line of the name, drawn as src/tv/res/drawable/banner_scorepad.xml draws the second. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="90dp"
+    android:viewportWidth="160"
+    android:viewportHeight="90">
+    <group android:translateX="73" android:translateY="45" android:scaleX="1.4" android:scaleY="1.4">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M0,-14H10M5,-14V0" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M14,-5H22Q22,-10 18,-10Q14,-10 14,-5Q14,0 18,0Q20.4,0 21.6,-1.8" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M34,-8.2Q33,-10 30.6,-10Q27.4,-10 27.4,-7.6Q27.4,-5.7 30.6,-5.2Q34.2,-4.7 34.2,-2.5Q34.2,0 30.7,0Q28,0 27,-2" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M41.8,-13.5V-2.5Q41.8,0 44,0H45M39,-10H45" />
+    </group>
+</vector>

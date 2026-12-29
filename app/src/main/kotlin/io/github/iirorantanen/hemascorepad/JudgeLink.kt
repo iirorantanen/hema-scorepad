@@ -72,6 +72,9 @@ private val TOURNAMENT = UUID.fromString(LINK_TOURNAMENT)
 /** The descriptor a client writes to receive notifications, Bluetooth's own. */
 private val NOTIFICATIONS = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
+/** How often the list of scoreboards on a TV drops those gone. Android gives no results to a scan started sixth within 30 seconds. */
+private const val FRESHEN_MILLIS = 15_000L
+
 /**
  * The scoreboard's side of the link over Android's Bluetooth LE: a GATT server and an advertiser. Every callback comes
  * back to the main thread before it tells the [ScoreboardLink], but a read, answered at once.
@@ -364,10 +367,10 @@ private abstract class Client(private val role: UUID, private val first: String,
  */
 // The screen asks for the permissions of each role before starting it, and a refusal starts none.
 @SuppressLint("MissingPermission")
-class JudgeLink private constructor(private val context: Context, private val hosting: ScoreboardLink<BluetoothDevice>) :
+class JudgeLink private constructor(private val context: Context, private val onTv: Boolean, private val hosting: ScoreboardLink<BluetoothDevice>) :
     Link<BluetoothDevice>,
     Hosting<BluetoothDevice> by hosting {
-    constructor(context: Context) : this(context, ScoreboardLink(BluetoothPeripheral(context)))
+    constructor(context: Context, onTv: Boolean) : this(context, onTv, ScoreboardLink(BluetoothPeripheral(context)))
 
     private val bluetooth = context.getSystemService(BluetoothManager::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -387,11 +390,27 @@ class JudgeLink private constructor(private val context: Context, private val ho
     override fun scan() {
         listing = true
         startScan()
+        if (onTv) main.postDelayed(freshen, FRESHEN_MILLIS)
     }
 
     override fun stopScan() {
         listing = false
+        main.removeCallbacks(freshen)
         if (looking == null) endScan()
+    }
+
+    /** The addresses found since the list was last freshened. */
+    private val seen = mutableSetOf<String>()
+
+    // On a TV the list is what the app opens on, so it can stay open for hours: a scoreboard that went away leaves it, as does
+    // the old address of one that changed its address, and the scan outlasts Android's limit (see [rescan]).
+    private val freshen = object : Runnable {
+        override fun run() {
+            nearby = nearby.filterKeys(seen::contains)
+            seen.clear()
+            scanAgain()
+            main.postDelayed(this, FRESHEN_MILLIS)
+        }
     }
 
     /** Whether a list of scoreboards is open. It and what [look] looks for share one scan, which goes on while either looks. */
@@ -422,6 +441,7 @@ class JudgeLink private constructor(private val context: Context, private val ho
             val found = nearbyScoreboard(result.device, record?.getServiceData(SERVICE), record?.deviceName) ?: return
             main.post {
                 nearby = nearby + (result.device.address to found)
+                seen += result.device.address
                 val looking = looking
                 // Join again looks on while the scoreboard of that number has the switch off.
                 if (looking == null || found.number != looking.number || found.sameRelease && !looking.on(found)) return@post
@@ -564,6 +584,11 @@ class JudgeLink private constructor(private val context: Context, private val ho
     override fun leaveForeground() {
         inForeground = false
         stopLooking()
+        // Behind the TV's home screen or its screen saver the list looks for nothing.
+        if (onTv && listing) {
+            main.removeCallbacks(freshen)
+            endScan()
+        }
         hosting.leaveForeground()
         if (judging != null) drop()
         dropTournament()
@@ -572,6 +597,10 @@ class JudgeLink private constructor(private val context: Context, private val ho
     /** Back in the foreground, the scoreboard hosts again as [ScoreboardLink.returnToForeground] says, and connects to a tournament joined again. */
     override fun returnToForeground() {
         inForeground = true
+        if (onTv && listing) {
+            main.removeCallbacks(freshen)
+            freshen.run()
+        }
         hosting.returnToForeground()
         seek()
     }

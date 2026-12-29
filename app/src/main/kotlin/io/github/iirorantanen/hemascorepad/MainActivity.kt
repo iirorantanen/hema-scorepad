@@ -14,6 +14,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +25,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -46,7 +55,7 @@ class MainActivity : ComponentActivity() {
                 ScoreboardViewModel(
                     BoutStorage(getPreferences(MODE_PRIVATE)),
                     AndroidEffects(applicationContext.getSystemService(Vibrator::class.java)),
-                    JudgeLink(applicationContext),
+                    JudgeLink(applicationContext, platform.onTv),
                     SystemClock::elapsedRealtimeNanos,
                 )
             }
@@ -55,18 +64,29 @@ class MainActivity : ComponentActivity() {
 
     private val spectatorWindowSwitch: SpectatorWindowSwitch by viewModels()
 
+    private val platform by lazy { AndroidPlatform(this, spectatorWindowSwitch.on) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The referee watches the fencers, not the display: it must not dim or lock while the scoreboard is in front.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val platform = AndroidPlatform(this, spectatorWindowSwitch.on)
+        if (!platform.onTv) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             val judging = viewModel.judges?.judging
+            // A TV stays on only while it follows a bout: on the list its own screen saver may start.
+            if (platform.onTv) LocalView.current.keepScreenOn = judging?.disconnected == false
             // A spectator's display has no Leave while connected, nor has Film a bout: Back leaves.
             BackHandler(enabled = judging?.spectating == true) { viewModel.judges?.leave() }
-            ScoreboardScreen(viewModel, platform)
+            ClearOfTheEdges { ScoreboardScreen(viewModel, platform) }
             SpectatorWindow(platform)
         }
+    }
+
+    /** The [content], on a TV on black and clear of the 5% of the picture at each edge that a TV can crop. */
+    @Composable
+    private fun ClearOfTheEdges(content: @Composable () -> Unit) {
+        if (!platform.onTv) return content()
+        val picture = LocalConfiguration.current
+        Box(Modifier.fillMaxSize().background(Color.Black).padding((picture.screenWidthDp / 20f).dp, (picture.screenHeightDp / 20f).dp)) { content() }
     }
 
     /**
@@ -144,8 +164,9 @@ class MainActivity : ComponentActivity() {
 
     // The keys reach the bout before the views, so that while the clicker keys score Compose does not also move the focus.
     // Activity.dispatchKeyEvent is public; lint flags it only because androidx.core's ComponentActivity restricts its override.
+    // On a TV no key reaches this device's own bout, which never shows there, whatever its saved settings say.
     @SuppressLint("RestrictedApi")
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = (tapKey(event.keyCode)?.let { tap(it, event) } ?: score(event)) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = !platform.onTv && (tapKey(event.keyCode)?.let { tap(it, event) } ?: score(event)) || super.dispatchKeyEvent(event)
 
     private fun tapKey(keyCode: Int) = when (keyCode) {
         KeyEvent.KEYCODE_F5 -> TapKey.F5

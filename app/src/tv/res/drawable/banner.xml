@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The banner a TV lists the app by, 160 by 90 dp: the artwork of the launcher icon on its black, beside the name in two
+     lines. The first line, banner_name, is a drawable of each build, in src/release and in src/debug. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="160dp" android:height="90dp" android:drawable="@android:color/black" />
+    <item android:width="90dp" android:height="90dp" android:left="-8dp" android:gravity="left|center_vertical" android:drawable="@drawable/ic_launcher_foreground" />
+    <item android:width="160dp" android:height="90dp" android:drawable="@drawable/banner_name" />
+    <item android:width="160dp" android:height="90dp" android:drawable="@drawable/banner_scorepad" />
+</layer-list>
