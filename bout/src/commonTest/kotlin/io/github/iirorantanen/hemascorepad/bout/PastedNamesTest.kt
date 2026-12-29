@@ -38,6 +38,50 @@ class PastedNamesTest {
         assertEquals(listOf("Maximiliana Wolfeschlege"), names("Maximiliana Wolfeschlege"))
     }
 
+    @Test
+    fun `a number of three digits or more after a name is its rating and no part of the name`() {
+        // A rated name goes before Zoe, who has no rating, so a line of the list says whether a rating was read.
+        fun rated(line: String) = names("Zoe\n$line").let { (first, second) -> if (second == "Zoe") first else null }
+
+        assertEquals("Anna", rated("Anna 1480"))
+        assertEquals("Anna", rated("1. Anna 1480"))
+        assertEquals("Virtanen, Anna", rated("Virtanen, Anna, 1480.5"))
+        assertEquals("Anna", rated("Anna;1480,5"))
+        assertEquals("Anna 1480", rated("Anna 1480 1500"))
+        assertEquals("Anna", rated("Anna\t1480"))
+        assertEquals("Anna", rated("Anna\u00A01480"))
+        assertEquals("Anna", rated("Anna 100"))
+        assertEquals("Anna 1480", rated("Anna 1480, 1500"))
+    }
+
+    @Test
+    fun `any other number stays in the name`() {
+        listOf("Fencer 12", "Anna 1,480", "1480", "Anna1480", "Anna 12.500", "Anna 1480.", ", 1480", "\u0001 1480").forEach { line ->
+            assertEquals(listOf("Zoe", line.replace('\u0001', ' ').trim()), names("Zoe\n$line"))
+        }
+        assertEquals(listOf("Zoe", "1480"), names("Zoe\n1. 1480"))
+    }
+
+    @Test
+    fun `the highest rating goes first, equal ratings and names with none keep the order of the list`() {
+        assertEquals(
+            listOf("Cecilia", "Anna", "Bertil", "David", "Eva", "Frida", "Gustav", "Zoe", "Fencer 12"),
+            names("Zoe\nFrida 1000\nAnna 1480\nGustav 999\nBertil 1480.0\nFencer 12\nCecilia 1480.5\nDavid 1480\nEva 1200"),
+        )
+        assertEquals(listOf("Cecilia", "Bertil", "Anna"), names("Anna 1480\nBertil;1480,5\nCecilia,1481"))
+    }
+
+    @Test
+    fun `a rated list dealt into two pools spreads the levels over them`() {
+        val scoreboard = Scoreboard(InMemoryBoutStore()) {}
+        scoreboard.startPool(names("Anna 1200\nBertil 1500\nCecilia 1300\nDavid 1400\nEva 1100\nFilip 1000"), pools = 2)
+
+        assertEquals(
+            listOf(listOf("Bertil", "Anna", "Eva"), listOf("David", "Cecilia", "Filip")),
+            scoreboard.tournament!!.pools.map { it.names },
+        )
+    }
+
     private val noneEntered = listOf("", " ", "")
     private fun line(text: String, entered: List<String> = noneEntered) = readPastedNames(text).lineText(entered)
     private fun list(count: Int) = (1..count).joinToString("\n") { "Fencer $it" }
@@ -56,9 +100,33 @@ class PastedNamesTest {
     }
 
     @Test
+    fun `the line under the field counts the names with a rating`() {
+        val long = "Maximiliana Wolfeschlegelstein"
+        val rated = (1..8).joinToString("\n") { "Fencer $it, ${1000 + it}" }
+        val entered = listOf("Anna", "", "Bertil", " ", "Cecilia", "David", "Eva")
+
+        assertEquals("1 name, 1 with a rating, highest first", line("Anna 1480"))
+        assertEquals("3 names, 2 with a rating, highest first", line("Anna 1480\nBertil\nCecilia 1200"))
+        assertEquals(
+            "12 names, 10 with a rating, highest first, 2 cut to 24 characters, in place of the 5 entered",
+            line("$rated\n$long 1480\n$long 1500\nZoe\nFencer 12", entered),
+        )
+        assertEquals("At most 32 names for 4 pools", line((1..33).joinToString("\n") { "Fencer $it, ${1000 + it}" }))
+    }
+
+    @Test
+    fun `a rating takes nothing from the 24 characters of the name before it`() {
+        assertEquals(listOf("Maximiliana Wolfeschlege"), names("Maximiliana Wolfeschlege 1480"))
+        assertEquals("1 name, 1 with a rating, highest first", line("Maximiliana Wolfeschlege 1480"))
+    }
+
+    @Test
     fun `with no name in the list the line asks for one and the names cannot be used`() {
         listOf("", " \n ", "1.\n2)").forEach { text ->
-            assertEquals("Paste or type the names, one per line", line(text, listOf("Anna", "", "")))
+            assertEquals(
+                "Paste or type the names, one per line, with a rating after the name if there is one",
+                line(text, listOf("Anna", "", "")),
+            )
             assertFalse(readPastedNames(text).canUse)
         }
     }
