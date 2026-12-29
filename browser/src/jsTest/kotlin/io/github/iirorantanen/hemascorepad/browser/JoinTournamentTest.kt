@@ -188,9 +188,9 @@ private class Host(var number: Int = 4821, private val notifiesOneDevice: Boolea
         nearby()
     }
 
-    /** The browser's chooser gives this scoreboard from now on. */
-    fun nearby() {
-        val bluetooth = json("getAvailability" to { Promise.resolve(true) }, "requestDevice" to { _: dynamic -> Promise.resolve(device) })
+    /** The browser's chooser gives this scoreboard from now on, or the [pick] given. */
+    fun nearby(pick: () -> dynamic = { Promise.resolve(device) }) {
+        val bluetooth = json("getAvailability" to { Promise.resolve(true) }, "requestDevice" to { _: dynamic -> pick() })
         js("Object").defineProperty(window.navigator, "bluetooth", json("value" to bluetooth, "configurable" to true))
     }
 }
@@ -203,7 +203,7 @@ class JoinTournamentTest {
         own.addSharedPool(text, role)
         hold()
         own.sharedPoolKey
-    }) { draw() }
+    }, { spectator.release() }) { draw() }
     private val judge: JudgeLink = JudgeLink({ "" }, { page.pause() }) { draw() }
     private val spectator: Spectator = Spectator({ page.pause() }) { draw() }
 
@@ -435,6 +435,38 @@ class JoinTournamentTest {
             // The settings closed without Follow.
             spectator.release()
             page.seek()
+        }.then { wait(400) }.then { assertNull(page.tournament?.away) }
+    }
+
+    @Test
+    fun joiningTakesTheLinkOfAScoreboardPickedToFollowUntilFollowTakesItBack(): Promise<Unit> {
+        val host = Host()
+        spectator.choose()
+        return wait().then { page.choose() }.then { wait() }.then { page.join(Role.TABLE) }.then { wait() }.then {
+            // The settings closed without Follow.
+            spectator.release()
+            assertEquals(true, host.connected)
+            assertNotNull(page.tournament?.code)
+
+            host.accept()
+        }.then { wait() }.then { spectator.choose() }.then { wait() }.then {
+            assertEquals("Disconnected", page.tournament?.away)
+            page.joinAgain()
+        }.then { wait(400) }.then {
+            assertEquals(true, page.tournament?.accepted)
+            assertEquals(4821, spectator.number)
+            spectator.follow()
+            assertEquals("Disconnected", page.tournament?.away)
+        }
+    }
+
+    @Test
+    fun followsChooserClosedWithNoPickLetsThePageConnectAgain(): Promise<Unit> {
+        val host = Host()
+        return joined(host).then { spectator.choose() }.then { wait() }.then {
+            assertEquals("Disconnected", page.tournament?.away)
+            host.nearby { js("Promise.reject(new DOMException('', 'NotFoundError'))") }
+            spectator.choose()
         }.then { wait(400) }.then { assertNull(page.tournament?.away) }
     }
 
