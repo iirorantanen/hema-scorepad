@@ -142,6 +142,7 @@ import io.github.iirorantanen.hemascorepad.bout.SPECTATOR_WINDOW_NAME
 import io.github.iirorantanen.hemascorepad.bout.SPECTATOR_WINDOW_NOTE
 import io.github.iirorantanen.hemascorepad.bout.START_ELIMINATION
 import io.github.iirorantanen.hemascorepad.bout.START_ELIMINATION_NAME
+import io.github.iirorantanen.hemascorepad.bout.START_EXTRA_TIME
 import io.github.iirorantanen.hemascorepad.bout.START_FILMING
 import io.github.iirorantanen.hemascorepad.bout.START_FILMING_NAME
 import io.github.iirorantanen.hemascorepad.bout.START_TIMER
@@ -218,6 +219,8 @@ import io.github.iirorantanen.hemascorepad.bout.exchangeCountText
 import io.github.iirorantanen.hemascorepad.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascorepad.bout.exchangeLimitText
 import io.github.iirorantanen.hemascorepad.bout.exportReportName
+import io.github.iirorantanen.hemascorepad.bout.extraTimeAbove
+import io.github.iirorantanen.hemascorepad.bout.extraTimeText
 import io.github.iirorantanen.hemascorepad.bout.fencerFor
 import io.github.iirorantanen.hemascorepad.bout.fencerNameFieldName
 import io.github.iirorantanen.hemascorepad.bout.formatText
@@ -734,7 +737,7 @@ fun showScreen(scoreboard: Scoreboard) {
     element("double").onclick = { handle(RefereeAction.RecordDouble) }
     element("timer").onclick = { handle(RefereeAction.ToggleTimer) }
     // Part of the bout timer's tap target for a pointer; the keyboard and a screen reader start it from the bout timer.
-    element("exchange-count").onclick = { if (scoreboard.bout.settings.timerOn) element("timer").click() }
+    listOf("extra-time", "exchange-count").forEach { element(it).onclick = { if (scoreboard.bout.settings.timerOn) element("timer").click() } }
     listOf("timer-down" to false, "timer-up" to true).forEach { (id, add) ->
         element(id).onclick = {
             handle(RefereeAction.CorrectTimer(add))
@@ -810,12 +813,15 @@ fun showScreen(scoreboard: Scoreboard) {
         opening = null
         confirmation.showModal()
     }
-    fun openPoolBout(place: Int, pool: Int?) {
-        if (pool == null) scoreboard.openEliminationBout(place) else scoreboard.openPoolBout(place, pool)
+    // The bout opened, or its extra time, shows on the scoreboard.
+    fun showBout() {
         drawOwn()
-        // The bout opened shows on the scoreboard.
         listOf("pool-dialog", "settings-dialog").forEach { (element(it) as HTMLDialogElement).close() }
         switchRelease()
+    }
+    fun openPoolBout(place: Int, pool: Int?) {
+        if (pool == null) scoreboard.openEliminationBout(place) else scoreboard.openPoolBout(place, pool)
+        showBout()
     }
     element("confirm-new-bout").onclick = {
         val bout = opening
@@ -831,6 +837,10 @@ fun showScreen(scoreboard: Scoreboard) {
             } else {
                 openPoolBout(place, pool)
             }
+        },
+        onStartExtraTime = {
+            scoreboard.startExtraTime()
+            showBout()
         },
         onChange = {
             drawOwn()
@@ -1010,8 +1020,11 @@ fun showScreen(scoreboard: Scoreboard) {
             when {
                 spectator.following != null -> spectator.pageHidden()
                 link.judging == null -> {
+                    val ran = scoreboard.bout.timerRunning
                     scoreboard.leaveForeground()
                     drawOwn()
+                    // Counting up, the pause in the last exchange brings Start extra time to an open Pool.
+                    if (ran && scoreboard.canStartExtraTime) pool.draw()
                 }
             }
         }
@@ -1050,7 +1063,10 @@ fun showScreen(scoreboard: Scoreboard) {
         val timing = scoreboard.timer != null
         // While judging or following, the page's own bout timer waits, and the time does not count.
         if (awayFrom == null && link.judging == null && spectator.following == null && (scoreboard.bout.timerRunning || timing)) {
+            val ran = scoreboard.bout.timerRunning
             val bout = scoreboard.elapse((now - last).milliseconds)
+            // A bout timer that runs out while Pool is open brings Start extra time.
+            if (ran && !bout.timerRunning && scoreboard.canStartExtraTime) pool.draw()
             drawTimer(bout)
             spectatorWindow.page?.let { drawTimer(bout, it) }
             drawTimerPassed()
@@ -1198,10 +1214,13 @@ private fun draw(bout: BoutState, scoreboard: Scoreboard, judging: Judging? = nu
     // Drawn whole, as the judged bout and the page's own can share a name and differ in the rest.
     element("timer").removeAttribute("aria-label")
     drawTimer(bout, page, remote)
-    element("exchange-count").apply {
-        hidden = bout.exchangeCountText == null
-        textContent = bout.exchangeCountText.orEmpty()
-        classList.toggle("toggles-timer", !remote && bout.settings.timerOn)
+    // Only the referee's own display tells an extra time.
+    mapOf("extra-time" to bout.extraTimeText.takeIf { !remote }, "exchange-count" to bout.exchangeCountText).forEach { (id, line) ->
+        element(id).apply {
+            hidden = line == null
+            textContent = line.orEmpty()
+            classList.toggle("toggles-timer", !remote && bout.settings.timerOn)
+        }
     }
     // Of the bout drawn: the page's own, or the one followed, as its scoreboard sent it. A judge's page shows none.
     val onDeck = if (following != null) following.onDeck else scoreboard.onDeckText().takeIf { judging == null }
@@ -1763,12 +1782,12 @@ private class PoolDrawing(val draw: () -> Unit, val drawJoined: () -> Unit)
 
 /**
  * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in a pool's bout order,
- * or with no pool the elimination's bout at that place, and [onChange] follows each start, record, rename, withdrawal,
+ * or with no pool the elimination's bout at that place, [onStartExtraTime] starts an extra time, and [onChange] follows each start, record, rename, withdrawal,
  * return and end. The names entered, the count of pools, the role chosen, the count going on and the format stay while the page is open. With a tournament
  * open, a choice of Pool A, Pool B, …, Ranking and Elimination shows one of them. Join a tournament opens over it, and what it
  * shows of the tournament [joined] is drawn at each change with the [PoolDrawing] it gives.
  */
-private fun showPool(scoreboard: Scoreboard, joined: JoinedScoreboard, onOpen: (place: Int, pool: Int?) -> Unit, onChange: () -> Unit): PoolDrawing {
+private fun showPool(scoreboard: Scoreboard, joined: JoinedScoreboard, onOpen: (place: Int, pool: Int?) -> Unit, onStartExtraTime: () -> Unit, onChange: () -> Unit): PoolDrawing {
     val pool = dialog("pool-dialog")
     val question = dialog("pool-question")
     val entered = MutableList(FEWEST_IN_POOL) { "" }
@@ -2017,6 +2036,9 @@ private fun showPool(scoreboard: Scoreboard, joined: JoinedScoreboard, onOpen: (
                                     className = "note"
                                     textContent = line
                                 }
+                            }
+                            if (scoreboard.canStartExtraTime) {
+                                (appendElement("button") { textContent = START_EXTRA_TIME } as HTMLElement).onclick = { onStartExtraTime() }
                             }
                         }
                     }
@@ -2910,7 +2932,8 @@ private fun drawPointLog(bout: BoutState) {
     element("point-log-copied").textContent = ""
     val points = element("points")
     points.clear()
-    bout.log.forEach { point ->
+    bout.log.forEachIndexed { place, point ->
+        bout.extraTimeAbove(place)?.let { line -> points.appendElement("li") { textContent = line } }
         // Two short texts rather than one line, which would wrap on a narrow phone.
         points.appendElement("li") {
             appendElement("span") {

@@ -570,6 +570,15 @@ class Scoreboard(
     /** Whether the elimination bout on the scoreboard has begun and has no winner, so Record score and Next bout show unavailable. */
     val needsWinner: Boolean get() = eliminationTied == true
 
+    /**
+     * Whether Start extra time is offered: while the elimination bout on the scoreboard [needsWinner], its time has run
+     * out and no limit has ended it.
+     */
+    val canStartExtraTime: Boolean get() = needsWinner && bout.extraTimeCanStart
+
+    /** Starts an extra time, while [canStartExtraTime]: the bout timer shows 1:00, paused, without "Last exchange". Nothing else in the bout changes. */
+    fun startExtraTime(): BoutState = if (canStartExtraTime) keep(BoutUpdate(bout.withExtraTime(), emptyList())) else bout
+
     // The warnings of the bout on the scoreboard to record with it, where the ruleset counts them across bouts and the bout
     // was fenced with warnings on; else none.
     private val warningsToRecord: Map<Fencer, Int>?

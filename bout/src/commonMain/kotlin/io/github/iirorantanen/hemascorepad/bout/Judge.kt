@@ -265,7 +265,7 @@ private const val JUDGE_WORDS = 13
  * [reading] rounds it, so the text changes once a second while the bout timer runs, not at every frame.
  */
 // Seconds, and 1 or 0 for each yes or no, so the longest names of every kind still fit in one notification.
-fun BoutState.judgeText(refereeName: String = ""): String = "$JUDGE_LINK_VERSION ${timeRemaining.secondsUp} ${timerRunning.bit} ${inLastExchange.bit} ${sidesSwapped.bit} " +
+fun BoutState.judgeText(refereeName: String = ""): String = "$JUDGE_LINK_VERSION ${timeRemainingSent.secondsUp} ${timerRunning.bit} ${inLastExchange.bit} ${sidesSwapped.bit} " +
     "${score(Fencer.RED)} ${score(Fencer.BLUE)} $doubles ${warnings(Fencer.RED)} ${warnings(Fencer.BLUE)} $exchange ${(!hitsCanBeEntered).bit} ${if (settings.ruleset.exchangeLimitOn) exchangesStanding else 0}\n" +
     // The settings last, as a text cut short inside a name would still read as a bout.
     Fencer.entries.joinToString("") { names[it].orEmpty() + "\n" } + refereeName + "\n" + settings.toText()

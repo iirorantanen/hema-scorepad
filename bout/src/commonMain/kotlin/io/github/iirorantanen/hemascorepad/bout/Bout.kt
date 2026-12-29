@@ -69,7 +69,7 @@ sealed interface RefereeAction {
 
     /**
      * Corrects the paused bout timer's reading: [add] adds [TIMER_STEP], otherwise takes it off, stopping at 0:00 and at
-     * the bout length. "Last exchange" follows the corrected reading, with no signal, and nothing else in the bout
+     * the bout length, or in an extra time at 1:00. "Last exchange" follows the corrected reading, with no signal, and nothing else in the bout
      * changes. Not an entry in the point log. Does nothing when [BoutState.timerCanBeCorrected] is false.
      */
     data class CorrectTimer(val add: Boolean) : RefereeAction
@@ -257,6 +257,9 @@ private fun readMyName(lines: List<String>): String = lines.lastOrNull { it.star
 /** How far one correction moves the bout timer's reading. */
 val TIMER_STEP = 5.seconds
 
+/** The length of an extra time. */
+private val EXTRA_TIME = 1.minutes
+
 /** The most characters a fencer's name or a ruleset's name has: a half is half a phone's width. */
 const val LONGEST_NAME = 24
 
@@ -285,7 +288,7 @@ internal inline fun <T> readOrNull(read: () -> T): T? = try {
  */
 fun Duration.reading(): String = minutesAndSeconds(secondsUp)
 
-/** Whole seconds, rounded up; below zero too, where a count-up bout timer's time remaining goes past the bout length. */
+/** Whole seconds, rounded up; below zero too, where a count-up bout timer runs on past the bout length, or in an extra time past 1:00. */
 internal val Duration.secondsUp: Long get() = -(-inWholeMilliseconds).floorDiv(1000L)
 
 /** A count-up reading, as of the timer, in the bout timer's form: whole seconds passed, rounded down, with no upper limit. */
@@ -326,6 +329,8 @@ data class LoggedPoint(
      * for the referee's and the judge's number for a judge's. Empty otherwise.
      */
     val calls: Map<Int, Map<Fencer, Int>> = emptyMap(),
+    /** The extra time the entry was made in, 1 for the first, or 0 for none. */
+    val extraTime: Int = 0,
 )
 
 /** The score of a warning's fencer before the warning's cost. */
@@ -400,12 +405,13 @@ data class BoutState(
     val nextSettings: Settings = settings,
     /** Every point still standing, oldest first. The score is the last entry's score. */
     val log: List<LoggedPoint> = emptyList(),
-    /** Below zero once a count-up bout timer has run past the bout length. */
+    /** Below zero once a count-up bout timer has run past the bout length, or in an extra time past 1:00. */
     val timeRemaining: Duration = settings.boutLength,
     val timerRunning: Boolean = false,
     /**
-     * Set when the ruleset's [Ruleset.lastExchange] remains, or when counting up that long before the bout length, and kept
-     * for the rest of the bout unless a [RefereeAction.CorrectTimer] takes the reading above it.
+     * Set when the ruleset's [Ruleset.lastExchange] remains, or when counting up that long before the bout length, or in an
+     * extra time before 1:00, and kept for the rest of the bout unless a [RefereeAction.CorrectTimer] takes the reading
+     * above it or an extra time starts.
      */
     val inLastExchange: Boolean = false,
     /** The side arrangement: whether Red and Blue have swapped sides of the display. */
@@ -438,6 +444,8 @@ data class BoutState(
      * [judgedBout] rebuilds only the counts. Not written out.
      */
     val exchangesForJudge: Int? = null,
+    /** The extra times started in this bout: above 0, the bout is in the last of them until a new bout. */
+    val extraTimes: Int = 0,
 ) {
     /**
      * The rulesets the referee can choose: the built-in ones, then the custom ones in the order created, then the chosen
@@ -463,7 +471,7 @@ data class BoutState(
      * Whether the bout timer is running is left out: a bout read back is paused.
      */
     fun toText(): String = (
-        listOf(settings.toText(), nextSettings.toText(), "${timeRemaining.inWholeNanoseconds} $inLastExchange $sidesSwapped") +
+        listOf(settings.toText(), nextSettings.toText(), "${timeRemaining.inWholeNanoseconds} $inLastExchange $sidesSwapped${extraTimeWord()}") +
             log.map {
                 val time = it.timeRemaining.inWholeNanoseconds
                 when {
@@ -489,11 +497,21 @@ data class BoutState(
             listOfNotNull(nextSettings.myName.ifEmpty { null }?.let { "$MY_NAME_WORDS$it" })
         ).joinToString("\n")
 
+    /**
+     * The last word of the bout timer's line, only in a bout with an extra time (ADR 0057): the entries that stood in the
+     * point log when each started, " 12" or " 12,18". v1.9 and earlier leave it unread.
+     */
+    private fun extraTimeWord(): String =
+        if (extraTimes == 0) "" else (1..extraTimes).joinToString(",", prefix = " ") { number -> "${log.count { it.extraTime < number }}" }
+
     companion object {
         /** The bout [toText] of any release since v0.5 wrote, paused, or null when the text is not such a bout. */
         fun fromText(text: String): BoutState? = readOrNull {
             val lines = text.lines()
-            val (timeRemaining, inLastExchange, sidesSwapped) = lines[2].split(' ')
+            val timerWords = lines[2].split(' ')
+            val (timeRemaining, inLastExchange, sidesSwapped) = timerWords
+            // v1.9 and earlier wrote no fourth word: those bouts have no extra time.
+            val extraTimeStarts = if (timerWords.size > 3) timerWords[3].split(',').map { it.toInt() } else emptyList()
             val settings = readSettings(lines[0])
             // v1.7 and earlier wrote no names: those bouts have none. Only this release and later write custom rulesets, and My name.
             val (myNameLines, boutLines) = lines.drop(3).partition { it.startsWith(MY_NAME_WORDS) }
@@ -548,9 +566,10 @@ data class BoutState(
                                 exchangeEntry(entry.hits, settings.ruleset, entry.timeRemaining, red, blue).copy(red = entry.red, blue = entry.blue, calls = entry.calls)
                             !settings.ruleset.hitPoints || entry.hits.isEmpty() && !entry.double -> entry
                             else -> entry.copy(hitPointsLost = hitPointsLost(red, blue, entry))
-                        }
+                        }.copy(extraTime = extraTimeStarts.count { it <= i })
                     }
                 },
+                extraTimes = extraTimeStarts.size,
                 timeRemaining = timeRemaining.toLong().nanoseconds,
                 inLastExchange = inLastExchange.toBooleanStrict(),
                 sidesSwapped = sidesSwapped.toBooleanStrict(),
@@ -641,23 +660,34 @@ data class BoutState(
         settings.ruleset.belowZero && settings.ruleset.losingScoreOn && Fencer.entries.any { score(it) <= settings.ruleset.losingScore }
 
     /**
-     * The point cap, the double limit, the exchange limit, the warning limit or the losing score has ended the bout, or on
-     * a judge's device the referee's bout has ended, whichever way.
+     * An entry made in the extra time has left the scores unequal: the bout has ended. A double and a warning that cost
+     * nothing never do, also where undo past the start of the extra time has left the scores unequal.
      */
-    private val ended: Boolean get() = endedForJudge || reachedPointCap || reachedDoubleLimit || reachedExchangeLimit || anyAtWarningLimit || reachedLosingScore
+    internal val decidedInExtraTime: Boolean get() = extraTimes > 0 &&
+        score(Fencer.RED) != score(Fencer.BLUE) &&
+        log.any { it.extraTime == extraTimes && !it.double && !(it.warning && it.points == 0) }
 
     /**
-     * Until the point cap, the double limit, the exchange limit, the warning limit or the losing score ends the bout, on a
-     * judge's device the referee's: under a ruleset with hits, the referee or a judge can enter hits.
+     * The point cap, the double limit, the exchange limit, the warning limit, the losing score or an entry in an extra time
+     * has ended the bout, or on a judge's device the referee's bout has ended, whichever way.
+     */
+    private val ended: Boolean get() = endedForJudge || reachedPointCap || reachedDoubleLimit || reachedExchangeLimit || anyAtWarningLimit || reachedLosingScore || decidedInExtraTime
+
+    /** The log with [entry] made now. */
+    private fun logWith(entry: LoggedPoint): List<LoggedPoint> = log + entry.copy(extraTime = extraTimes)
+
+    /**
+     * Until the point cap, the double limit, the exchange limit, the warning limit, the losing score or an entry in an extra
+     * time ends the bout, on a judge's device the referee's: under a ruleset with hits, the referee or a judge can enter hits.
      */
     val hitsCanBeEntered: Boolean get() = !ended
 
     /**
      * A tap on the fencer's half awards them a point: under a ruleset without hits, before the double limit, the warning
-     * limit and the losing score, with the fencer below the point cap. A double can take a score past the point cap.
+     * limit and the losing score, and until an extra time is decided, with the fencer below the point cap. A double can take a score past the point cap.
      */
     fun pointCanBeAwarded(fencer: Fencer): Boolean =
-        settings.ruleset.hits.isEmpty() && !reachedDoubleLimit && !anyAtWarningLimit && !reachedLosingScore && pointCap?.let { score(fencer) < it } != false
+        settings.ruleset.hits.isEmpty() && !reachedDoubleLimit && !anyAtWarningLimit && !reachedLosingScore && !decidedInExtraTime && pointCap?.let { score(fencer) < it } != false
 
     /** A hold deducts a point from the fencer, or under hit points a hit point: while they have one, or always under a ruleset whose scores go below 0. */
     fun pointCanBeDeducted(fencer: Fencer): Boolean = score(fencer) > 0 || settings.ruleset.belowZero
@@ -684,25 +714,52 @@ data class BoutState(
     fun warnings(fencer: Fencer): Int = log.count { it.warning && it.fencer == fencer }
 
     /**
-     * With the doubles switch on, before the double limit, the exchange limit, the warning limit and the losing score, while
-     * either fencer can still be awarded a point; for a double that gives points, while no score has reached the point cap.
+     * With the doubles switch on, before the double limit, the exchange limit, the warning limit and the losing score, and
+     * until an extra time is decided, while either fencer can still be awarded a point; for a double that gives points, while no score has reached the point cap.
      */
     val doubleCanBeRecorded: Boolean get() = settings.doublesOn &&
         !reachedDoubleLimit &&
         !reachedExchangeLimit &&
         !anyAtWarningLimit &&
         !reachedLosingScore &&
+        !decidedInExtraTime &&
         when {
             settings.ruleset.hits.isEmpty() && settings.ruleset.doublePoints == 0 -> pointCap?.let { cap -> Fencer.entries.any { score(it) < cap } } ?: true
             else -> !reachedPointCap
         }
 
     /**
-     * The [timeRemaining] of this bout, or of an entry in its point log, as the bout timer shows it: the time remaining,
-     * or with the count-up switch on the time elapsed, rounded down, so 0:00 shows until the first second has passed.
+     * The [timeRemaining] of this bout as the bout timer shows it: the time remaining, or with the count-up switch on the
+     * time elapsed, rounded down, so 0:00 shows until the first second has passed.
      */
-    fun reading(timeRemaining: Duration): String =
-        if (settings.countUpOn) (settings.boutLength - timeRemaining).passedReading() else timeRemaining.reading()
+    fun reading(timeRemaining: Duration): String = reading(timeRemaining, timerLength)
+
+    /** The reading of [entry] in the point log, in the extra time it was made in, or in none. */
+    internal fun reading(entry: LoggedPoint): String = reading(entry.timeRemaining, lengthIn(entry.extraTime))
+
+    private fun reading(timeRemaining: Duration, length: Duration): String =
+        if (settings.countUpOn) (length - timeRemaining).passedReading() else timeRemaining.reading()
+
+    /** What the bout timer counts down from, or up towards: the bout length, or in an extra time its length. */
+    private fun lengthIn(extraTime: Int): Duration = if (extraTime > 0) EXTRA_TIME else settings.boutLength
+
+    private val timerLength: Duration get() = lengthIn(extraTimes)
+
+    /**
+     * The time remaining as a judge's or spectator's device is sent it. Counting up, that device takes it from the bout
+     * length, also in an extra time, which it is not told of.
+     */
+    internal val timeRemainingSent: Duration get() = if (settings.countUpOn) timeRemaining + settings.boutLength - timerLength else timeRemaining
+
+    /**
+     * On an elimination bout with equal scores, an extra time can start: the bout timer is on and has run out, or counting
+     * up is paused with "Last exchange" shown, and nothing else has ended the bout. The Scoreboard knows the rest.
+     */
+    internal val extraTimeCanStart: Boolean get() =
+        settings.timerOn && !timerRunning && !ended && if (settings.countUpOn) inLastExchange else timeRemaining == Duration.ZERO
+
+    /** The bout in its next extra time, with the bout timer paused at its start. */
+    internal fun withExtraTime(): BoutState = copy(timeRemaining = EXTRA_TIME, inLastExchange = false, extraTimes = extraTimes + 1)
 
     fun handle(action: RefereeAction): BoutUpdate {
         val update = take(action)
@@ -724,16 +781,10 @@ data class BoutState(
         } else {
             val red = score(Fencer.RED) + if (action.fencer == Fencer.RED) 1 else 0
             val blue = score(Fencer.BLUE) + if (action.fencer == Fencer.BLUE) 1 else 0
-            val reachesCap = score(action.fencer) + 1 == pointCap
+            val after = copy(log = logWith(LoggedPoint(action.fencer, timeRemaining, red, blue)))
             // The bout ends once: the second fencer reaching the point cap gives no second signal.
-            val alreadyEnded = reachedPointCap
-            BoutUpdate(
-                copy(
-                    log = log + LoggedPoint(action.fencer, timeRemaining, red, blue),
-                    timerRunning = timerRunning && !reachesCap,
-                ),
-                if (reachesCap && !alreadyEnded) listOf(action.fencer.signal, Signal.END_OF_BOUT) else listOf(action.fencer.signal),
-            )
+            val ends = !reachedPointCap && (after.reachedPointCap || after.decidedInExtraTime)
+            BoutUpdate(after.copy(timerRunning = timerRunning && !ends), listOf(action.fencer.signal) + listOfNotNull(Signal.END_OF_BOUT.takeIf { ends }))
         }
         is RefereeAction.DeductPoint -> if (!pointCanBeDeducted(action.fencer)) {
             BoutUpdate(this, emptyList())
@@ -756,8 +807,8 @@ data class BoutState(
             val exchangeCalls = if (judges.isEmpty()) emptyMap() else mapOf(REFEREE to hits) + calls
             val combinedHits = if (exchangeCalls.isEmpty()) hits else combined(exchangeCalls)
             val entry = exchangeEntry(combinedHits, settings.ruleset, timeRemaining, score(Fencer.RED), score(Fencer.BLUE)).copy(calls = exchangeCalls)
-            val after = copy(log = log + entry, hits = emptyMap(), calls = emptyMap(), exchange = exchange + 1)
-            // No hit can be entered past the point cap or the exchange limit, so an exchange that ends there is the first to.
+            val after = copy(log = logWith(entry), hits = emptyMap(), calls = emptyMap(), exchange = exchange + 1)
+            // No hit can be entered once the bout has ended, so an exchange that ends it is the first to.
             // Each fencer who gained gets their point signal, Red's first. Under hit points, each fencer with a hit does,
             // as no exchange is confirmed once a fencer has none left, so every hit takes some. Where the lower hit loses the
             // difference, the fencer with the higher hit does, as under higher hit minus lower, also where nothing was taken.
@@ -769,7 +820,7 @@ data class BoutState(
                 }
             }
             // Only an exchange where the lower hit loses the difference takes a score down, to the losing score.
-            val ends = after.reachedPointCap || after.reachedExchangeLimit || after.reachedLosingScore
+            val ends = after.reachedPointCap || after.reachedExchangeLimit || after.reachedLosingScore || after.decidedInExtraTime
             BoutUpdate(
                 after.copy(timerRunning = timerRunning && !ends),
                 scored.map { it.signal } + listOfNotNull(Signal.END_OF_BOUT.takeIf { ends }),
@@ -784,7 +835,7 @@ data class BoutState(
             val double = LoggedPoint(null, timeRemaining, red, blue, points = points, double = true)
             // Empty unless under hit points, where scores go down.
             val entry = double.copy(hitPointsLost = hitPointsLost(score(Fencer.RED), score(Fencer.BLUE), double))
-            val after = copy(log = log + entry, hits = emptyMap(), calls = emptyMap(), exchange = exchange + 1)
+            val after = copy(log = logWith(entry), hits = emptyMap(), calls = emptyMap(), exchange = exchange + 1)
             // A double that gives no points can follow one fencer reaching the point cap, whose end was given then.
             val ends = after.reachedDoubleLimit || after.reachedExchangeLimit || (!reachedPointCap && after.reachedPointCap)
             BoutUpdate(after.copy(timerRunning = timerRunning && !ends), listOf(Signal.DOUBLE) + listOfNotNull(Signal.END_OF_BOUT.takeIf { ends }))
@@ -796,7 +847,7 @@ data class BoutState(
                 deducting(action.fencer, warningCost(action.fencer)) { it.copy(warning = true) }
             } else {
                 val entry = LoggedPoint(action.fencer, timeRemaining, score(Fencer.RED), score(Fencer.BLUE), points = 0, warning = true)
-                BoutUpdate(copy(log = log + entry), emptyList())
+                BoutUpdate(copy(log = logWith(entry)), emptyList())
             }
             // The warning that reaches the limit in a bout not yet ended ends it, once, also where it took the last hit point.
             if (ended || !update.state.reachedWarningLimit(action.fencer) || Signal.END_OF_BOUT in update.signals) {
@@ -832,8 +883,8 @@ data class BoutState(
         } else {
             // Counting up, adding to the reading takes from the time remaining.
             val step = if (action.add != settings.countUpOn) TIMER_STEP else -TIMER_STEP
-            // A count-up reading past the bout length can only be stepped down, and need not reach it.
-            val remaining = (timeRemaining + step).coerceIn(minOf(Duration.ZERO, timeRemaining), settings.boutLength)
+            // A count-up reading past the bout length, or in an extra time past 1:00, can only be stepped down, and need not reach it.
+            val remaining = (timeRemaining + step).coerceIn(minOf(Duration.ZERO, timeRemaining), timerLength)
             val corrected = copy(timeRemaining = remaining, inLastExchange = remaining <= settings.ruleset.lastExchange)
             // A correction back to the full bout length of a bout with no entry leaves it not begun, so a change stored
             // during it applies now, as after undo. change() keeps the hits entered unless that change scores differently.
@@ -886,15 +937,14 @@ data class BoutState(
 
     /**
      * The bout after an entry that takes [points], or as many hit points, from [fencer], made by [kind] from an entry of those
-     * points with the score after it: one deduction signal, and where it takes the last hit point, or reaches the losing
-     * score, of a bout not yet ended, the end.
+     * points with the score after it: one deduction signal, and where it takes the last hit point, reaches the losing
+     * score or decides an extra time, of a bout not yet ended, the end.
      */
     private fun deducting(fencer: Fencer, points: Int = 1, kind: (LoggedPoint) -> LoggedPoint): BoutUpdate {
         val red = score(Fencer.RED) - if (fencer == Fencer.RED) points else 0
         val blue = score(Fencer.BLUE) - if (fencer == Fencer.BLUE) points else 0
-        val after = copy(log = log + kind(LoggedPoint(fencer, timeRemaining, red, blue, points = points)))
-        // A deduction ends the bout where it takes the last hit point, or reaches the losing score, in a bout not yet ended.
-        val ends = !ended && (after.reachedPointCap || after.reachedLosingScore)
+        val after = copy(log = logWith(kind(LoggedPoint(fencer, timeRemaining, red, blue, points = points))))
+        val ends = !ended && (after.reachedPointCap || after.reachedLosingScore || after.decidedInExtraTime)
         // Ending the bout clears the hits entered, as no exchange is confirmed after the end; undo does not bring them back.
         return BoutUpdate(
             after.copy(timerRunning = timerRunning && !ends, hits = if (ends) emptyMap() else hits),
@@ -934,13 +984,13 @@ data class BoutState(
         return BoutUpdate(update, emptyList())
     }
 
-    /** False while the point log is empty and the bout timer has not run, or has been corrected back to the bout length. */
-    val begun: Boolean get() = log.isNotEmpty() || timerRunning || timeRemaining != settings.boutLength
+    /** False while the point log is empty and the bout timer has not run, or has been corrected back to the bout length. Always true in an extra time. */
+    val begun: Boolean get() = log.isNotEmpty() || timerRunning || extraTimes > 0 || timeRemaining != settings.boutLength
 
     /**
      * A tap would start the bout timer: it is switched on, has time left or counts up, and neither a score has reached the point cap
      * or the losing score nor the doubles the double limit nor the exchanges the exchange limit nor a fencer's warnings the warning
-     * limit, any of which ends the bout. A deduction or an undo that opens the bout again lets it be started again.
+     * limit nor an entry decided an extra time, any of which ends the bout. A deduction or an undo that opens the bout again lets it be started again.
      */
     val timerCanBeStarted: Boolean get() = settings.timerOn && (timeRemaining > Duration.ZERO || settings.countUpOn) && !ended
 
@@ -949,11 +999,11 @@ data class BoutState(
 
     /**
      * Whether a [RefereeAction.CorrectTimer] that adds, or with [add] false takes off, moves the reading: while
-     * [timerCorrectionOffered], a reading below the bout length to add and above 0:00 to take off.
+     * [timerCorrectionOffered], a reading below the bout length, or in an extra time below 1:00, to add and above 0:00 to take off.
      */
     fun timerCanBeCorrected(add: Boolean): Boolean {
         if (!timerCorrectionOffered) return false
-        return if (add != settings.countUpOn) timeRemaining < settings.boutLength else timeRemaining > Duration.ZERO
+        return if (add != settings.countUpOn) timeRemaining < timerLength else timeRemaining > Duration.ZERO
     }
 
     // A fresh state under the [chosen] settings in effect, so nothing else can carry over; only the side arrangement, the
@@ -973,7 +1023,7 @@ data class BoutState(
     /** Time has passed. The bout never reads a clock; the caller says how much. */
     fun elapse(elapsed: Duration): BoutUpdate {
         if (!timerRunning) return BoutUpdate(this, emptyList())
-        // Counting up, it runs on past the bout length, with the time remaining below zero.
+        // Counting up, it runs on past the bout length, or in an extra time past 1:00, with the time remaining below zero.
         val remaining = (timeRemaining - elapsed).let { if (settings.countUpOn) it else it.coerceAtLeast(Duration.ZERO) }
         val last = remaining <= settings.ruleset.lastExchange
         // Given once, on reaching the ruleset's last-exchange time, so pause and resume do not repeat it.

@@ -178,8 +178,13 @@ button {
 .timer-step:disabled { color: var(--disabled); }
 #last-exchange { color: var(--last-exchange); font-size: 1.5rem; }
 /* Directly below the reading, with no dead strip: the bout timer's padding is the gap. */
-#exchange-count { margin: 0; padding: 0 16px 8px; text-align: center; }
-#exchange-count.toggles-timer { cursor: pointer; }
+.below-reading { margin: 0; padding: 0 16px 8px; text-align: center; }
+.below-reading.toggles-timer { cursor: pointer; }
+/* On a phone in landscape the line "Extra time" takes its height from the bout timer's spacing, not from the halves: with
+   "Last exchange" and "Exchanges 3 of 8" too, the zones would be too low for their digits. */
+@media (orientation: landscape) and (height < 480px) {
+  #bout-timer:has(~ #extra-time:not([hidden])) #timer { padding-block: 0; line-height: 1; }
+}
 /* One line, so a long one is cut rather than taking height from the halves. */
 #on-deck { margin: 0; padding: 0 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The line of the scoreboard judged, wrapping where long, with Join again and Leave at its end. */
