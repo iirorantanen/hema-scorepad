@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -126,7 +127,6 @@ import io.github.iirorantanen.hemascorepad.bout.AS_TEXT
 import io.github.iirorantanen.hemascorepad.bout.AS_TEXT_NAME
 import io.github.iirorantanen.hemascorepad.bout.AboutLink
 import io.github.iirorantanen.hemascorepad.bout.AboutText
-import io.github.iirorantanen.hemascorepad.bout.AddSharedText
 import io.github.iirorantanen.hemascorepad.bout.BELOW_ZERO_NAME
 import io.github.iirorantanen.hemascorepad.bout.BOUTS_NOT_COUNTED
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_NAME
@@ -221,6 +221,8 @@ import io.github.iirorantanen.hemascorepad.bout.ONE_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.OPEN_POOL_NAME
 import io.github.iirorantanen.hemascorepad.bout.OPEN_SETTINGS_NAME
 import io.github.iirorantanen.hemascorepad.bout.OPEN_TOURNAMENT_VIEW_NAME
+import io.github.iirorantanen.hemascorepad.bout.PASTE_NAMES
+import io.github.iirorantanen.hemascorepad.bout.PASTE_NAMES_NAME
 import io.github.iirorantanen.hemascorepad.bout.PAUSE_TIMER_NAME
 import io.github.iirorantanen.hemascorepad.bout.PAUSE_TIMER_NOTE
 import io.github.iirorantanen.hemascorepad.bout.PLACINGS_HEADING
@@ -229,6 +231,7 @@ import io.github.iirorantanen.hemascorepad.bout.POINT_CAP_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.POINT_LOG_COPIED
 import io.github.iirorantanen.hemascorepad.bout.POOL_TABLE_HEADING
+import io.github.iirorantanen.hemascorepad.bout.PasteText
 import io.github.iirorantanen.hemascorepad.bout.Pool
 import io.github.iirorantanen.hemascorepad.bout.PoolRow
 import io.github.iirorantanen.hemascorepad.bout.Question
@@ -360,6 +363,7 @@ import io.github.iirorantanen.hemascorepad.bout.picture
 import io.github.iirorantanen.hemascorepad.bout.placingText
 import io.github.iirorantanen.hemascorepad.bout.pointLogTitle
 import io.github.iirorantanen.hemascorepad.bout.points
+import io.github.iirorantanen.hemascorepad.bout.readPastedNames
 import io.github.iirorantanen.hemascorepad.bout.readSharedRuleset
 import io.github.iirorantanen.hemascorepad.bout.reading
 import io.github.iirorantanen.hemascorepad.bout.recordScoreName
@@ -702,7 +706,7 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
                 showSettings = false
             }) { showPool = false }
             editing != null -> RulesetEditor(bout, editing, volumeButtonsScore, { rulesetEditing = it }, onAction) { rulesetEditing = null }
-            addingSharedRuleset -> AddShared(
+            addingSharedRuleset -> PasteDialog(
                 ADD_SHARED_RULESET,
                 read = { bout.readSharedRuleset(it).let { reading -> reading.line to (reading is SharedRulesetReading.Adds) } },
                 volumeButtonsScore,
@@ -1403,7 +1407,7 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
 
 /**
  * The pool, in place of the settings. With no pool open: the count of pools, 1 to 4, the choice of a role, a name field per
- * fencer, 3 to 8 per pool, and Start pool, or Start tournament for more than one pool, unavailable with a line saying why
+ * fencer, 3 to 8 per pool, Paste names, which fills them from a list, and Start pool, or Start tournament for more than one pool, unavailable with a line saying why
  * while the names cannot start one or no role is chosen. With a pool open: the role with Change, then the bout order, each bout by its names in
  * their colours with its recorded score, or dimmed and "Not counted", and the bout on the scoreboard with its score and
  * Record score; then the pool table, Edit names, Withdraw a fencer, Export report, which saves the Pool report through the
@@ -1495,10 +1499,12 @@ private fun <D> PoolDialog(
     }
     // The pool Hand over asks where to send, while a scoreboard that joined can be given one.
     var handingOver by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Paste names opens in place of the pool, with no pool open.
+    var pastingNames by rememberSaveable { mutableStateOf(false) }
     // The table order editor opens in place of the pool, with no pool open.
     var tableOrderEditing by rememberSaveable(stateSaver = tableOrderEditingSaver) { mutableStateOf<TableOrderEditing?>(null) }
     if (addingShared && (pools.isEmpty() || tournament != null && elimination == null)) {
-        AddShared(
+        PasteDialog(
             ADD_SHARED_POOL,
             read = { control.onReadShared(it).let { reading -> reading.line to reading.canAdd } },
             volumeButtonsScore,
@@ -1514,6 +1520,18 @@ private fun <D> PoolDialog(
                 control.onAddShared(it, role)
             },
         ) { addingShared = false }
+        return
+    }
+    if (pastingNames && pools.isEmpty()) {
+        PasteDialog(
+            PASTE_NAMES,
+            read = { readPastedNames(it).let { pasted -> pasted.lineText(entered) to pasted.canUse } },
+            volumeButtonsScore,
+            // The list scrolls in its field, so the line under it stays in sight.
+            maxLines = 8,
+            capitalization = KeyboardCapitalization.Words,
+            onAdd = { onEnter(readPastedNames(it).fields) },
+        ) { pastingNames = false }
         return
     }
     tableOrderEditing?.takeIf { pools.isEmpty() }?.let { editing ->
@@ -1647,7 +1665,10 @@ private fun <D> PoolDialog(
                             }
                         }
                     }
-                    if (entered.size < MOST_IN_POOL * count) Control(ADD_FENCER, ADD_FENCER) { onEnter(entered + "") }
+                    FlowRow {
+                        if (entered.size < MOST_IN_POOL * count) Control(ADD_FENCER, ADD_FENCER) { onEnter(entered + "") }
+                        Control(PASTE_NAMES.title, PASTE_NAMES_NAME) { pastingNames = true }
+                    }
                     if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
                 } else if (showsElimination && elimination == null) {
                     val waiting = tournament?.let { it.handedOverText ?: it.waitText() }
@@ -2669,18 +2690,20 @@ private fun TableOrderEditor(editing: TableOrderEditing, control: PoolControl, v
 }
 
 /**
- * Add shared ruleset, in place of the settings, or Add shared pool, in place of the pool, in their [words]: a field for the
- * pasted text, the line [read] makes of it, the [choice] Add also needs, if any, and Add, available while [read] says the
- * text holds one to add and nothing is left to choose, which [waitsFor] then says. Cancel, a tap outside and back return
- * without adding.
+ * Add shared ruleset, in place of the settings, or Add shared pool or Paste names, in place of the pool, in their [words]: a
+ * field for the pasted text, which scrolls past [maxLines], the line [read] makes of it, the [choice] Add also needs, if
+ * any, and Add, or Use names, available while [read] says the text holds what it takes and nothing is left to choose, which
+ * [waitsFor] then says. Cancel, a tap outside and back return without adding.
  */
 @Composable
-private fun AddShared(
-    words: AddSharedText,
+private fun PasteDialog(
+    words: PasteText,
     read: (String) -> Pair<String, Boolean>,
     volumeButtonsScore: Boolean,
     waitsFor: (String) -> String? = { null },
     choice: @Composable () -> Unit = {},
+    maxLines: Int = Int.MAX_VALUE,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.Unspecified,
     onAdd: (String) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -2688,7 +2711,8 @@ private fun AddShared(
     val (line, adds) = read(text)
     val problem = waitsFor(text)
     ScoreboardDialog(volumeButtonsScore, onClose) {
-        Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
+        // Above the on-screen keyboard, so the line and the controls scroll into sight also on a phone on its side.
+        Column(Modifier.imePadding().fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = words.title, style = dialogTitle)
             BasicTextField(
                 value = text,
@@ -2701,7 +2725,9 @@ private fun AddShared(
                     .padding(horizontal = 8.dp, vertical = 12.dp)
                     .semantics { contentDescription = words.field },
                 textStyle = dialogText.copy(fontSize = 14.sp),
+                keyboardOptions = KeyboardOptions(capitalization = capitalization),
                 minLines = 3,
+                maxLines = maxLines,
                 cursorBrush = SolidColor(palette.text),
             )
             BasicText(
@@ -2713,7 +2739,7 @@ private fun AddShared(
             if (problem != null) BasicText(text = problem, modifier = Modifier.padding(top = 12.dp), style = dialogNote)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Control("Cancel", words.cancel, onClick = onClose)
-                Control("Add", words.add, enabled = adds && problem == null) {
+                Control(words.confirm, words.add, enabled = adds && problem == null) {
                     onAdd(text)
                     onClose()
                 }

@@ -437,7 +437,7 @@
           </div>
         </div>
         <div id="pool-names"></div>
-        <div><button id="add-fencer"></button></div>
+        <div><button id="add-fencer"></button><button type="button" id="paste-names"></button></div>
         <!-- Why Start pool is unavailable, while it is. -->
         <p id="pool-problem" class="note"></p>
       </div>
@@ -555,6 +555,18 @@
     <form method="dialog">
       <button id="cancel-shared-pool">Cancel</button>
       <button id="confirm-shared-pool">Add</button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the pool with no pool open. Screen.kt words it from the bout module, shows what the list reads as, and puts the names into the pool's name fields. -->
+<dialog id="paste-names-dialog" aria-labelledby="paste-names-title">
+  <div>
+    <h1 id="paste-names-title" tabindex="-1" autofocus></h1>
+    <textarea id="paste-names-text" rows="8" autocomplete="off" autocapitalize="words" spellcheck="false"></textarea>
+    <p id="paste-names-line" class="note" role="status"></p>
+    <form method="dialog">
+      <button id="cancel-paste-names">Cancel</button>
+      <button type="button" id="confirm-paste-names"></button>
     </form>
   </div>
 </dialog>

@@ -171,13 +171,14 @@ fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
 }
 
 /**
- * The words of Add shared ruleset and of Add shared pool: the control's text and the dialog's [title], the screen reader
- * name of its [field], the [prompt] under an empty field, and the screen reader names of its [cancel] and its [add].
+ * The words of Add shared ruleset, of Add shared pool and of Paste names: the control's text and the dialog's [title], the
+ * screen reader name of its [field], the [prompt] under an empty field, the screen reader names of its [cancel] and its
+ * [add], and the text of the control [add] names, [confirm].
  */
-data class AddSharedText(val title: String, val field: String, val prompt: String, val cancel: String, val add: String)
+data class PasteText(val title: String, val field: String, val prompt: String, val cancel: String, val add: String, val confirm: String = "Add")
 
 private fun addSharedText(what: String) =
-    AddSharedText("Add shared $what", "The shared $what", "Paste the text of a shared $what", "Close without adding a $what", "Add the $what")
+    PasteText("Add shared $what", "The shared $what", "Paste the text of a shared $what", "Close without adding a $what", "Add the $what")
 
 /** The words of Add shared ruleset, in the settings. */
 val ADD_SHARED_RULESET = addSharedText("ruleset")

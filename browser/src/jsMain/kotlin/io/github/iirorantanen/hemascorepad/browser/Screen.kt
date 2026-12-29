@@ -96,6 +96,8 @@ import io.github.iirorantanen.hemascorepad.bout.ONE_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.OPEN_POOL_NAME
 import io.github.iirorantanen.hemascorepad.bout.OPEN_SETTINGS_NAME
 import io.github.iirorantanen.hemascorepad.bout.OPEN_TOURNAMENT_VIEW_NAME
+import io.github.iirorantanen.hemascorepad.bout.PASTE_NAMES
+import io.github.iirorantanen.hemascorepad.bout.PASTE_NAMES_NAME
 import io.github.iirorantanen.hemascorepad.bout.PAUSE_TIMER_NAME
 import io.github.iirorantanen.hemascorepad.bout.PAUSE_TIMER_NOTE
 import io.github.iirorantanen.hemascorepad.bout.PLACINGS_HEADING
@@ -241,6 +243,7 @@ import io.github.iirorantanen.hemascorepad.bout.picture
 import io.github.iirorantanen.hemascorepad.bout.placingText
 import io.github.iirorantanen.hemascorepad.bout.pointLogTitle
 import io.github.iirorantanen.hemascorepad.bout.points
+import io.github.iirorantanen.hemascorepad.bout.readPastedNames
 import io.github.iirorantanen.hemascorepad.bout.readSharedRuleset
 import io.github.iirorantanen.hemascorepad.bout.reading
 import io.github.iirorantanen.hemascorepad.bout.recordScoreName
@@ -557,6 +560,13 @@ private fun fillTexts() {
     name("change-role", CHANGE_ROLE_NAME)
     name("keep-role", KEEP_ROLE)
     text("add-fencer", ADD_FENCER)
+    text("paste-names", PASTE_NAMES.title)
+    name("paste-names", PASTE_NAMES_NAME)
+    text("paste-names-title", PASTE_NAMES.title)
+    name("paste-names-text", PASTE_NAMES.field)
+    name("cancel-paste-names", PASTE_NAMES.cancel)
+    text("confirm-paste-names", PASTE_NAMES.confirm)
+    name("confirm-paste-names", PASTE_NAMES.add)
     text("pool-handed-over", HANDED_OVER_NOTE)
     text("pool-table-heading", POOL_TABLE_HEADING)
     text("start-elimination", START_ELIMINATION)
@@ -2158,6 +2168,26 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         entered.add("")
         drawNames()
         if (entered.size >= MOST_IN_POOL * count) element("pool-title").focus()
+    }
+    val pasteNames = dialog("paste-names-dialog")
+    val namesField = element("paste-names-text") as HTMLTextAreaElement
+    fun drawPasted() {
+        val pasted = readPastedNames(namesField.value)
+        element("paste-names-line").textContent = pasted.lineText(entered)
+        (element("confirm-paste-names") as HTMLButtonElement).disabled = !pasted.canUse
+    }
+    namesField.oninput = { drawPasted() }
+    element("paste-names").onclick = {
+        namesField.value = ""
+        drawPasted()
+        pasteNames.showModal()
+    }
+    element("confirm-paste-names").onclick = {
+        entered.clear()
+        entered.addAll(readPastedNames(namesField.value).fields)
+        pasteNames.close()
+        draw()
+        element("pool-title").focus()
     }
     element("start-pool").onclick = {
         // The Scoreboard starts nothing while a pool is open, as one another tab started: draw then shows that pool.
