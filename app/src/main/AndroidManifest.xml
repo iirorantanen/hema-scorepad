@@ -5,7 +5,8 @@
     <!-- No INTERNET: the app sends nothing over the internet. Sharing the point log goes through the share sheet, which needs none.
          The three Bluetooth permissions are asked for only to connect judges, spectators and the scoreboards of a tournament,
          when Judges, Spectators or Scoreboards can join is switched on or Judge a bout, Follow a bout, Film a bout or Join a
-         tournament is opened, never at launch. Scanning finds scoreboards, never a location.
+         tournament is opened, never at launch but on a TV, where the main edition opens on the list of Follow a bout (ADR 0056).
+         Scanning finds scoreboards, never a location.
          On Android 8 to 11, BLUETOOTH and BLUETOOTH_ADMIN are granted at install, and the location permission, which Android
          requires there for a Bluetooth LE scan, is asked for only when one of those four is opened, to find scoreboards; the
          app never reads the location. -->

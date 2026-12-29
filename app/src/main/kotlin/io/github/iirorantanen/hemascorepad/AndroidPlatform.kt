@@ -174,13 +174,21 @@ class AndroidPlatform(private val activity: Activity, override val spectatorWind
             val refused = filmingPermissions.firstOrNull { granted[it.first] != true }
             if (refused == null) onReady() else onProblem("Filming needs the ${refused.second} permission")
         }
-        if (onTv) WhenBluetoothGoesOff { onProblem(BLUETOOTH_OFF) }
         val onBluetooth = { if (filming) askToFilm.launch(filmingPermissions.map { it.first }.toTypedArray()) else onReady() }
         // Before Android 12 a Bluetooth LE scan needs the location permission, and finds nothing with Location off.
+        val permissions = if (Build.VERSION.SDK_INT < 31) arrayOf(Manifest.permission.ACCESS_FINE_LOCATION) else arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        if (onTv) {
+            WhenBluetoothSwitches { on ->
+                // Without the permissions the line about them stays, as Bluetooth alone would not help.
+                if (permissions.all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+                    if (on) onBluetooth() else onProblem(BLUETOOTH_OFF)
+                }
+            }
+        }
         return if (Build.VERSION.SDK_INT < 31) {
-            rememberBluetooth(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), noBluetooth(deviceName), onProblem, "Finding scoreboards needs the location permission", onBluetooth)
+            rememberBluetooth(permissions, noBluetooth(deviceName), onProblem, "Finding scoreboards needs the location permission", onBluetooth)
         } else {
-            rememberBluetooth(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), noBluetooth(deviceName), onProblem, onReady = onBluetooth)
+            rememberBluetooth(permissions, noBluetooth(deviceName), onProblem, onReady = onBluetooth)
         }
     }
 
@@ -296,15 +304,18 @@ private val filmingPermissions = listOfNotNull(
     (Manifest.permission.WRITE_EXTERNAL_STORAGE to "storage").takeIf { Build.VERSION.SDK_INT < 29 },
 )
 
-/** Calls [onOff] when Bluetooth is switched off while shown: on a TV the list of scoreboards stays open, where a phone's is opened again. */
+/** Calls [onSwitch] with whether Bluetooth is on when it is switched on or off while shown: on a TV the list of scoreboards stays open, where a phone's is opened again. */
 @Composable
-private fun WhenBluetoothGoesOff(onOff: () -> Unit) {
+private fun WhenBluetoothSwitches(onSwitch: (on: Boolean) -> Unit) {
     val context = LocalContext.current
-    val currentOnOff by rememberUpdatedState(onOff)
+    val currentOnSwitch by rememberUpdatedState(onSwitch)
     DisposableEffect(Unit) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_OFF) currentOnOff()
+                when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                    BluetoothAdapter.STATE_ON -> currentOnSwitch(true)
+                    BluetoothAdapter.STATE_OFF -> currentOnSwitch(false)
+                }
             }
         }
         context.registerReceiver(receiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
