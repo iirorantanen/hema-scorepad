@@ -64,6 +64,7 @@ internal fun BoutState.announcement(action: RefereeAction, update: BoutUpdate): 
                 after.reachedDoubleLimit -> "Double limit reached"
                 // The point cap, or a fencer's last hit point, reached at the exchange limit is said as itself.
                 after.reachedExchangeLimit && !after.reachedPointCap -> "Exchange limit reached"
+                after.decidedInExtraTime && !after.reachedPointCap -> "Decided in extra time"
                 settings.ruleset.hitPoints -> "No hit points left"
                 else -> "Point cap reached"
             }

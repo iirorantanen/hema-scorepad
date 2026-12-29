@@ -75,6 +75,10 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
     var needsWinnerText by mutableStateOf(scoreboard.needsWinnerText())
         private set
 
+    /** Whether Start extra time is offered, as Compose state. */
+    var canStartExtraTime by mutableStateOf(scoreboard.canStartExtraTime)
+        private set
+
     /** Whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard, as Compose state. */
     var namesFixed by mutableStateOf(scoreboard.namesFixed)
         private set
@@ -141,6 +145,7 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
         tournament = scoreboard.tournament
         canRecordScore = scoreboard.canRecordScore
         needsWinnerText = scoreboard.needsWinnerText()
+        canStartExtraTime = scoreboard.canStartExtraTime
         namesFixed = scoreboard.namesFixed
         settingsFixed = scoreboard.settingsFixed
         settingsNote = scoreboard.settingsNote
@@ -261,6 +266,11 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
         drawPools()
     }
 
+    fun startExtraTime() {
+        bout = scoreboard.startExtraTime()
+        drawPools()
+    }
+
     /** The words of [question], or null while it no longer applies. */
     fun questionText(question: Question): QuestionText? = scoreboard.text(question, scoresNotSent = judges?.joined?.scoresSent == false)
 
@@ -352,8 +362,11 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
         // Away while the timer runs, the time is counted on coming back: Android sends no frame then, and a computer does.
         if (awayFrom != null) return
         lastFrame?.let {
+            val ran = bout.timerRunning
             bout = scoreboard.elapse((nanos - it).nanoseconds)
             timer = scoreboard.timer
+            // A bout timer that runs out while Pool is open brings Start extra time.
+            if (ran && !bout.timerRunning) canStartExtraTime = scoreboard.canStartExtraTime
         }
         lastFrame = nanos.takeIf { bout.timerRunning || timer != null }
     }
@@ -394,7 +407,7 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform, spectat
         viewModel.announcement,
         viewModel::handle,
         KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
-        PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel.onScoreboardText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::handOverTo, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem, viewModel::sharedTableOrderReading, viewModel::addSharedTableOrder, viewModel.role, viewModel::changeRole, viewModel.eliminationSettings, viewModel::chooseEliminationSettings),
+        PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel.onScoreboardText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel.canStartExtraTime, viewModel::startExtraTime, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::handOverTo, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem, viewModel::sharedTableOrderReading, viewModel::addSharedTableOrder, viewModel.role, viewModel::changeRole, viewModel.eliminationSettings, viewModel::chooseEliminationSettings),
         viewModel.judges,
         TimerControl(viewModel.timer, viewModel::startTimer, viewModel::stopTimer),
         platform,

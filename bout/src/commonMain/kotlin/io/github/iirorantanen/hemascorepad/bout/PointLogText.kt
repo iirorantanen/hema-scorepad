@@ -64,7 +64,7 @@ fun scoreText(score: Int): String = if (score < 0) "−${-score}" else "$score"
 private fun scoreLine(red: Int, blue: Int, space: Char = ' ') = "Red$space${scoreText(red)}$space– Blue$space${scoreText(blue)}"
 
 /** The bout timer reading an entry starts with, and two spaces, or nothing with the bout timer off. */
-private fun BoutState.entryReading(entry: LoggedPoint) = if (settings.timerOn) "${reading(entry.timeRemaining)}  " else ""
+private fun BoutState.entryReading(entry: LoggedPoint) = if (settings.timerOn) "${reading(entry)}  " else ""
 
 /**
  * An entry as the point log shows it: the reading, the label, and for an exchange its hits and each of its calls on
@@ -75,6 +75,13 @@ fun BoutState.entryText(entry: LoggedPoint): String =
     entryReading(entry) + entry.label().replace(" +", " +").replace(" −", " −") +
         (if (entry.hits.isEmpty() && entry.calls.isEmpty()) "" else "\nHits: ${entry.hits.hitsText()}") +
         entry.callLines().joinToString("") { "\n$it" }
+
+/** The line above the entry at [place] in the point log where it is the first made in an extra time, "Extra time" or "Extra time 2", or null. */
+fun BoutState.extraTimeAbove(place: Int): String? {
+    val extraTime = log[place].extraTime
+    val before = if (place > 0) log[place - 1].extraTime else 0
+    return if (extraTime > before) extraTimeText(extraTime) else null
+}
 
 /**
  * The score after an entry, as the point log shows it beside the entry: "Red 1 – Blue 0". The no-break spaces leave the
@@ -91,7 +98,7 @@ internal fun Map<Fencer, String>.sharedScoreLine(score: (Fencer) -> String): Str
 
 /**
  * The bout as the text the referee shares from the point log: the settings it started with, the bout length with "counted up" after it in a count-up bout, the score with each name entered, the count of
- * doubles with doubles on, each fencer's count of warnings with warnings on, then each entry still standing, oldest first. Hits not yet confirmed are left out.
+ * doubles with doubles on, each fencer's count of warnings with warnings on, then each entry still standing, oldest first, with [extraTimeAbove] on a line of its own. Hits not yet confirmed are left out.
  */
 fun BoutState.shareText(): String {
     val header = listOfNotNull(
@@ -100,10 +107,10 @@ fun BoutState.shareText(): String {
         (settings.boutLength.reading() + if (settings.countUpOn) " counted up" else "").takeIf { settings.timerOn },
         if (settings.ruleset.hitPoints) "hit points ${settings.pointCap}" else "point cap ${settings.pointCap}".takeIf { settings.pointCapOn },
     ).joinToString(", ")
-    val entries = log.map { entry ->
+    val entries = log.mapIndexed { place, entry ->
         // An exchange combined to no hit has its brackets too, for its calls.
         val hits = if (entry.hits.isEmpty() && entry.calls.isEmpty()) "" else " (${(listOf(entry.hits.hitsText()) + entry.callLines()).joinToString("; ")})"
-        "${entryReading(entry)}${entry.label()}$hits  ·  ${scoreLine(entry.red, entry.blue)}"
+        listOfNotNull(extraTimeAbove(place), "${entryReading(entry)}${entry.label()}$hits  ·  ${scoreLine(entry.red, entry.blue)}").joinToString("\n")
     }
     return (
         listOfNotNull(

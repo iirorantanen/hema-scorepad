@@ -17,7 +17,7 @@ A variant of the Android app that installs as an app of its own. There are two: 
 _Avoid_: Version as a name for an edition, flavour, variant, Play version, free app
 
 **Bout**:
-One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, when the exchanges reach the exchange limit, when a fencer's warnings reach the warning limit or, in a pool or an elimination, the warning limit across bouts, when a fencer's score reaches the losing score, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap.
+One sparring match between two fencers, with its own score and bout timer. It ends when a fencer reaches the point cap, when the doubles reach the double limit, when the exchanges reach the exchange limit, when a fencer's warnings reach the warning limit or, in a pool or an elimination, the warning limit across bouts, when a fencer's score reaches the losing score, or when the last exchange finishes, whichever comes first. Under a ruleset with hit points, a fencer with no hit points left ends it in place of the point cap. An elimination bout whose time runs out on equal scores can go on in an extra time, which ends when an entry parts the scores.
 _Avoid_: Match, fight, round
 
 **Exchange**:
@@ -81,11 +81,15 @@ The text a referee sends to hand one pool of a tournament to another scoreboard,
 _Avoid_: pool code, pool file
 
 **Last exchange**:
-The final exchange of a bout, called by the referee when ten seconds remain on the bout timer, or the time a custom ruleset sets, 15 or 20 seconds, or that long before the bout length when it counts up. It is fought to its finish, whether that comes before or after the bout timer reaches zero.
+The final exchange of a bout, called by the referee when ten seconds remain on the bout timer, or the time a custom ruleset sets, 15 or 20 seconds, or that long before the bout length when it counts up. It is fought to its finish, whether that comes before or after the bout timer reaches zero. Each extra time has its own, called the same time before its end.
 _Avoid_: Final pass, overtime, sudden death
 
+**Extra time**:
+One more minute on the bout timer for an elimination bout whose time has run out on equal scores, started by the referee, with the score and the point log going on. The first point, exchange, deduction or warning that costs points made in it that parts the scores ends the bout. One that runs out on equal scores can be followed by another, "Extra time 2". None starts once a limit has ended the bout, or with the bout timer off.
+_Avoid_: Overtime, sudden death, extension
+
 **Bout length**:
-The time the bout timer counts down from, or up towards, chosen by the referee before the bout. It is at least 30 seconds. With the bout timer off, there is no countdown and no last exchange is signalled.
+The time the bout timer counts down from, or up towards, chosen by the referee before the bout. It is at least 30 seconds. An extra time is no part of it, and lasts 1:00 whatever it is. With the bout timer off, there is no countdown and no last exchange is signalled.
 _Avoid_: Duration, time limit
 
 **Point cap**:
@@ -197,7 +201,7 @@ A mark the referee gives one fencer for conduct, outside any exchange, recorded 
 _Avoid_: Card, caution, penalty
 
 **Point log**:
-The list of entries that still stand in a bout: each point awarded, each deduction, each double, each warning and, under a ruleset with hits, each exchange with its hits and the points it gave, or under a custom ruleset where the lower hit loses the difference the points it took. Every entry has the bout timer reading at that moment and the score after it. An undone entry is not in it, so it always matches the score.
+The list of entries that still stand in a bout: each point awarded, each deduction, each double, each warning and, under a ruleset with hits, each exchange with its hits and the points it gave, or under a custom ruleset where the lower hit loses the difference the points it took. Every entry has the bout timer reading at that moment and the score after it. The line "Extra time" stands above the first entry made in one, and is no entry. An undone entry is not in it, so it always matches the score.
 _Avoid_: History, event log, score history
 
 **Undo**:
@@ -205,7 +209,7 @@ Taking back the most recent entry in the point log, whole, as if it had never be
 _Avoid_: Revert, correction, remove point
 
 **Signal**:
-Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap or the losing score, the doubles reach the double limit or the exchanges reach the exchange limit. Under a ruleset with hit points, a Red point means Red's hit took hit points from Blue, and the end of the bout comes when a fencer has none left. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
+Something the scoreboard gives to tell the referee what happened without them reading the display. There are six: a Red point, a Blue point, a deduction, a double, the last exchange, and the end of the bout when a fencer reaches the point cap or the losing score, the doubles reach the double limit, the exchanges reach the exchange limit or an entry decides an extra time. Under a ruleset with hit points, a Red point means Red's hit took hit points from Blue, and the end of the bout comes when a fencer has none left. Each is given as a vibration and, with the flash switched on, as a flash. With the sound switched on, the last exchange and the end of the bout are also given as a sound.
 _Avoid_: Alert, notification, haptic
 
 **Announcement**:
@@ -229,7 +233,7 @@ The form of a signal the fencers can hear, from the phone's speaker: one tone pe
 _Avoid_: Buzzer, beep, alert
 
 **Bout timer**:
-A countdown from the bout length, or with the count-up switch a count from 0:00 that runs on past the bout length and pauses at each point, exchange or double entered during the last exchange. It keeps running while points are awarded otherwise, until the referee pauses it or the scoreboard leaves the foreground, unless the pause switch is on, which pauses it at each entry in the point log and each hit entered. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length; a count-up reading past the bout length can only be stepped down. Once a score has reached the point cap or the losing score, or under hit points a fencer has none left, or the doubles have reached the double limit, it cannot be started, until a deduction or an undo opens the bout again: every score back below the point cap and above the losing score, or under hit points every fencer with some left, and the doubles below the double limit. A bout brought back at the next app launch has it paused.
+A countdown from the bout length, or with the count-up switch a count from 0:00 that runs on past the bout length and pauses at each point, exchange or double entered during the last exchange. It keeps running while points are awarded otherwise, until the referee pauses it or the scoreboard leaves the foreground, unless the pause switch is on, which pauses it at each entry in the point log and each hit entered. While it is paused, the referee can correct its reading in steps of 5 seconds, between 0:00 and the bout length; a count-up reading past the bout length can only be stepped down. In an extra time it counts from or towards 1:00 in place of the bout length, and once an entry has decided the extra time it cannot be started, until a deduction or an undo opens the bout again. Once a score has reached the point cap or the losing score, or under hit points a fencer has none left, or the doubles have reached the double limit, it cannot be started, until a deduction or an undo opens the bout again: every score back below the point cap and above the losing score, or under hit points every fencer with some left, and the doubles below the double limit. A bout brought back at the next app launch has it paused.
 _Avoid_: Clock, stopwatch
 
 **Timer**:
@@ -237,7 +241,7 @@ A timer apart from the bout timer that the referee starts from the point log, wh
 _Avoid_: Injury break, break, stopwatch, clock
 
 **Timer correction**:
-Moving the reading of the paused bout timer by 5 seconds with the steps either side of it, "−5" and "+5", shown while the bout timer is paused. It stops at 0:00 and at the bout length, is not an entry in the point log, and undo does not take it back.
+Moving the reading of the paused bout timer by 5 seconds with the steps either side of it, "−5" and "+5", shown while the bout timer is paused. It stops at 0:00 and at the bout length, or in an extra time at 1:00, is not an entry in the point log, and undo does not take it back.
 _Avoid_: Adjustment, timer edit
 
 **Half**:
@@ -289,7 +293,7 @@ The final score of a bout that had begun, with the fencers' names, kept on the d
 _Avoid_: History, record, match
 
 **Begun**:
-A bout has begun once an entry stands in its point log, or its bout timer has run or its reading has been corrected away from the bout length. A new bout has not begun. Undo can take a bout whose bout timer has not run back to not begun, and so can a correction of the paused bout timer to the full bout length while the point log is empty.
+A bout has begun once an entry stands in its point log, or its bout timer has run or its reading has been corrected away from the bout length. A new bout has not begun. Undo can take a bout whose bout timer has not run back to not begun, and so can a correction of the paused bout timer to the full bout length while the point log is empty. A bout in an extra time has always begun.
 _Avoid_: Started, in progress, underway
 
 **Fiore the Boar**:
@@ -397,7 +401,7 @@ The text file the referee exports of an open tournament: its placings once they 
 _Avoid_: Results, export file
 
 **Elimination**:
-The bouts after a tournament's pools, in which the top 4, 8 or 16 of the ranking fence in rounds and the winner of each bout goes on, up to the final. A bout lost by one fencer at a warning limit is won by the other, whatever the score. It is single, a fencer going out at their first lost bout, unless it is a double elimination. It can have its own bout length and point cap, chosen before it starts; its ruleset is the tournament's.
+The bouts after a tournament's pools, in which the top 4, 8 or 16 of the ranking fence in rounds and the winner of each bout goes on, up to the final. A bout lost by one fencer at a warning limit is won by the other, whatever the score. One whose time runs out on equal scores can go on in an extra time. It is single, a fencer going out at their first lost bout, unless it is a double elimination. It can have its own bout length and point cap, chosen before it starts; its ruleset is the tournament's.
 _Avoid_: Bracket, knockout, direct elimination, DE
 
 **Double elimination**:

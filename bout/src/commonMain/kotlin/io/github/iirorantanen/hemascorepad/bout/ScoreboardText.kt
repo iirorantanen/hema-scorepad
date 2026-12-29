@@ -33,6 +33,15 @@ val BoutState.timerName: String get() = "Bout timer ${reading(timeRemaining)}"
 val BoutState.exchangeCountText: String? get() =
     if (settings.ruleset.exchangeLimitOn) "Exchanges $exchangesStanding of ${settings.ruleset.exchangeLimit}" else null
 
+/** The line directly below the bout timer's reading in an extra time, "Extra time", or "Extra time 2" in the second, or null before one. */
+val BoutState.extraTimeText: String? get() = if (extraTimes > 0) extraTimeText(extraTimes) else null
+
+/** The [number]th extra time: "Extra time", or from the second on "Extra time 2". */
+internal fun extraTimeText(number: Int): String = if (number == 1) "Extra time" else "Extra time $number"
+
+/** The control under [needsWinnerText] that starts an extra time, as it reads and as a screen reader names it. */
+const val START_EXTRA_TIME = "Start extra time"
+
 /** The question before New bout clears the bout. */
 val NEW_BOUT_QUESTION = QuestionText(
     "Start a new bout?",

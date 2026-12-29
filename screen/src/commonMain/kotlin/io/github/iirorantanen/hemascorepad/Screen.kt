@@ -274,6 +274,7 @@ import io.github.iirorantanen.hemascorepad.bout.SIMPLE_MODE_NOTE
 import io.github.iirorantanen.hemascorepad.bout.SPECTATOR_WINDOW_NAME
 import io.github.iirorantanen.hemascorepad.bout.START_ELIMINATION
 import io.github.iirorantanen.hemascorepad.bout.START_ELIMINATION_NAME
+import io.github.iirorantanen.hemascorepad.bout.START_EXTRA_TIME
 import io.github.iirorantanen.hemascorepad.bout.START_TIMER
 import io.github.iirorantanen.hemascorepad.bout.STOP_TIMER_LABEL
 import io.github.iirorantanen.hemascorepad.bout.STOP_TIMER_NAME
@@ -346,6 +347,8 @@ import io.github.iirorantanen.hemascorepad.bout.exchangeCountText
 import io.github.iirorantanen.hemascorepad.bout.exchangeLimitDescription
 import io.github.iirorantanen.hemascorepad.bout.exchangeLimitText
 import io.github.iirorantanen.hemascorepad.bout.exportReportName
+import io.github.iirorantanen.hemascorepad.bout.extraTimeAbove
+import io.github.iirorantanen.hemascorepad.bout.extraTimeText
 import io.github.iirorantanen.hemascorepad.bout.fencerNameFieldName
 import io.github.iirorantanen.hemascorepad.bout.formatText
 import io.github.iirorantanen.hemascorepad.bout.handBackName
@@ -660,7 +663,7 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
             )
         }
         // Below the halves so a thumb reaches it one-handed, above the controls so it clears the home-swipe edge.
-        if (bout.settings.timerOn) Timer(bout, onAction) else bout.exchangeCountText?.let { ExchangeCount(it, Modifier.padding(8.dp)) }
+        if (bout.settings.timerOn) Timer(bout, onAction) else bout.exchangeCountText?.let { LineBelowReading(it, Modifier.padding(8.dp)) }
         // One line, so a long one is cut rather than taking height from the halves. While following, the referee's line alone.
         (if (judging == null) pool.onDeckText else judging.onDeck)?.let {
             BasicText(
@@ -1377,7 +1380,8 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
  * is offered; starting a pool or a tournament, opening a bout at a place in a pool's order, and deleting the recorded
  * score at a place in a pool's order; Next bout's screen reader name, or null while it does not show; Record score's in the control bar, or null while it does not show there; the line naming the bout on deck, or null; the tournament view's line naming the tournament's bout on the scoreboard, or null; the words of a question of the pool,
  * or null once it no longer applies, and confirming it; renaming a pool's fencers;
- * the line saying the elimination bout on the scoreboard needs a winner, or null; opening a bout of the elimination;
+ * the line saying the elimination bout on the scoreboard needs a winner, or null; whether an extra time can start, and
+ * starting it; opening a bout of the elimination;
  * whether the fencers' names are fixed, as for a pool or elimination bout on the scoreboard; and the fencer Record or Next
  * bout asks whether to withdraw after the warning limit disqualified them, and its answer; handing a pool of the tournament
  * to another scoreboard, which gives its shared pool text, or to the joined scoreboard of a number, taking it back, and adding a shared pool from its text, or taking
@@ -1400,6 +1404,8 @@ class PoolControl(
     val onConfirm: (Question) -> Unit,
     val onRename: (from: List<String>, names: List<String>) -> Unit,
     val needsWinnerText: String?,
+    val canStartExtraTime: Boolean,
+    val onStartExtraTime: () -> Unit,
     val onOpenElimination: (place: Int) -> Unit,
     val namesFixed: Boolean,
     val settingsFixed: Boolean,
@@ -1698,7 +1704,7 @@ private fun <D> PoolDialog(
         return
     }
     // On a phone on its side the title, the role, the choice of pools and the controls leave the bouts no height: all of the pool scrolls.
-    val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+    val short = isShortDisplay()
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
         Column(Modifier.fillMaxWidth().background(palette.surface).then(if (short) Modifier.verticalScroll(scroll) else Modifier).padding(16.dp)) {
             BasicText(text = pool?.letter?.let { "Pool $it" } ?: "Pool", style = dialogTitle)
@@ -1821,6 +1827,12 @@ private fun <D> PoolDialog(
                                     }
                                 }
                                 control.needsWinnerText?.let { BasicText(text = it, style = dialogNote) }
+                                if (control.canStartExtraTime) {
+                                    Control(START_EXTRA_TIME, START_EXTRA_TIME) {
+                                        control.onStartExtraTime()
+                                        onOpened()
+                                    }
+                                }
                             }
                         }
                     }
@@ -3159,7 +3171,8 @@ private fun PointLog(bout: BoutState, volumeButtonsScore: Boolean, onAction: (Re
         Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = bout.pointLogTitle, style = dialogTitle)
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
-                log.forEach { point ->
+                log.forEachIndexed { place, point ->
+                    bout.extraTimeAbove(place)?.let { BasicText(text = it, modifier = Modifier.padding(top = 12.dp), style = dialogText) }
                     // Two short texts rather than one line, which would wrap on a narrow phone. The score sits beside the
                     // entry while no word of the entry has to break, and otherwise on a line of its own under it, at the end.
                     Layout(
@@ -3212,13 +3225,17 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
     val running = bout.timerRunning
     // A judge's device takes no tap on the bout timer, so it gets no correction either.
     val corrects = bout.timerCorrectionOffered && !LocalJudging.current
+    // Not in the spectator window, nor on a judge's or spectator's device, which is not told of an extra time.
+    val extraTime = bout.extraTimeText.takeIf { !LocalSpectatorWindow.current }
+    // On a phone on its side the line "Extra time" takes its height from the bout timer's spacing and reading, not from the scores and the zones.
+    val tight = extraTime != null && isShortDisplay()
     Column(
         // clickable comes before the padding so the whole bar is the tap target.
         Modifier
             .fillMaxWidth()
             .togglesTimer(bout, LocalJudging.current, onAction)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(8.dp),
+            .padding(horizontal = 8.dp, vertical = if (tight) 0.dp else 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Inside the timer's tap target, so it adds no dead strip between the halves and the timer.
@@ -3246,7 +3263,7 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
                 // Dimmed while paused: the reading alone takes up to a second to show a start.
                 style = TextStyle(
                     color = if (running) palette.text else palette.disabled,
-                    fontSize = 56.sp,
+                    fontSize = if (tight) 48.sp else 56.sp,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                     textAlign = TextAlign.Center,
@@ -3258,16 +3275,21 @@ private fun Timer(bout: BoutState, onAction: (RefereeAction) -> Unit) {
                 }
             }
         }
-        bout.exchangeCountText?.let { ExchangeCount(it) }
+        extraTime?.let { LineBelowReading(it) }
+        bout.exchangeCountText?.let { LineBelowReading(it) }
     }
 }
 
+/** A display too low for all of its parts at their usual size, as a phone's on its side. */
+@Composable
+private fun isShortDisplay(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+
 /**
- * "Exchanges 3 of 8" under an exchange limit: read on focus only, as each exchange is already announced with the score.
+ * "Extra time", or "Exchanges 3 of 8" under an exchange limit: read on focus only, as each exchange is already announced with the score.
  * A node of its own, so the bout timer's name does not hide it and the paused reading's live region does not say it.
  */
 @Composable
-private fun ExchangeCount(text: String, modifier: Modifier = Modifier) {
+private fun LineBelowReading(text: String, modifier: Modifier = Modifier) {
     BasicText(
         text,
         modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).semantics(mergeDescendants = true) {},

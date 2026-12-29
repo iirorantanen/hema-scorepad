@@ -46,8 +46,9 @@
     <button id="timer"><span id="last-exchange" hidden></span><span></span></button>
     <button id="timer-up" class="timer-step" hidden>+5</button>
   </div>
-  <!-- "Exchanges 3 of 8" under an exchange limit. A tap on it starts and pauses the bout timer. Screen.kt writes it. -->
-  <p id="exchange-count" hidden></p>
+  <!-- "Extra time" in an extra time, and "Exchanges 3 of 8" under an exchange limit. A tap on either starts and pauses the bout timer. Screen.kt writes them. -->
+  <p id="extra-time" class="below-reading" hidden></p>
+  <p id="exchange-count" class="below-reading" hidden></p>
   <!-- The bout on deck, while a pool or elimination bout is on the scoreboard and one follows it. Screen.kt writes it. -->
   <p id="on-deck" hidden></p>
   <!-- The tournament view in place of all of the above while the page follows a scoreboard, between a tournament's bouts. Screen.kt draws it. -->
