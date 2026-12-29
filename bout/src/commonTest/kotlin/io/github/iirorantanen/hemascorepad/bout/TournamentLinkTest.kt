@@ -15,6 +15,9 @@ private class SpectatorsDevice(var scoreboard: SentTournament, var begun: Boolea
     /** What a read of a characteristic of the tournament answers, which a test can spoil. */
     var answer: (String) -> ByteArray? = { scoreboard.read(it, begun) }
 
+    /** What a read of the bout answers, null for one that fails. */
+    var boutAnswer: ByteArray? = BoutState(Settings()).judgeText().encodeToByteArray()
+
     /** The request on its way: the characteristic it reads. */
     var asked: String? = null
         private set
@@ -40,7 +43,7 @@ private class SpectatorsDevice(var scoreboard: SentTournament, var begun: Boolea
         when (characteristic) {
             LINK_BOUT -> {
                 boutReads++
-                reader.read(BoutState(Settings()).judgeText().encodeToByteArray())
+                reader.read(boutAnswer)
             }
             LINK_ON_DECK -> reader.onDeckRead(ByteArray(0))
             else -> reader.tournamentRead(answer(characteristic))
@@ -224,6 +227,20 @@ class TournamentLinkTest {
             assertTrue(device.settle() < 100)
             assertEquals(4, device.shown!!.pools.size)
         }
+    }
+
+    @Test
+    fun `a read of the bout that failed does not keep a change of the tournament off the display`() {
+        val device = SpectatorsDevice(tournament().sent)
+        device.subscribe()
+        device.settle()
+
+        device.scoreboard = tournament(8, 2).sent
+        device.boutAnswer = null
+        device.tell()
+        device.settle()
+
+        assertEquals(2, device.shown!!.pools.size)
     }
 
     @Test
