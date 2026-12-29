@@ -150,7 +150,7 @@ fun waitingCode(text: String): Int? {
 /** What the scoreboard sends a waiting judge's device it lets go because every number is held. */
 const val JUDGES_FULL_TEXT = "$JUDGE_LINK_VERSION full"
 
-/** What the scoreboard notifies a judge's or spectator's device to have it read [LINK_BOUT], which answers with that device's own value (ADR 0043), and a spectator's [LINK_ON_DECK] too. */
+/** What the scoreboard notifies a judge's or spectator's device to have it read [LINK_BOUT], which answers with that device's own value (ADR 0043), and a spectator's [LINK_ON_DECK] and [LINK_TOURNAMENT_HEAD] too. */
 const val READ_TEXT = "$JUDGE_LINK_VERSION read"
 
 /**
@@ -305,7 +305,7 @@ fun judgedBout(text: String): BoutState? = readOrNull {
     )
 }
 
-private val Boolean.bit: Int get() = if (this) 1 else 0
+internal val Boolean.bit: Int get() = if (this) 1 else 0
 
 private fun readBit(word: String): Boolean = when (word) {
     "1" -> true

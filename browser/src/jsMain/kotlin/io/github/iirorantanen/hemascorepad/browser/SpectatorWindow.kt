@@ -43,7 +43,7 @@ class SpectatorWindow(private val draw: (Document) -> Unit, private val onClose:
                     it.body!!.append(it.importNode(main, true))
                     it.body!!.appendElement("div") {
                         id = "tournament-view"
-                        className = "tournament-view spectating"
+                        className = "tournament-view whole"
                     }
                 }
                 // The tournament view takes the size that fits the window.

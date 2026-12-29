@@ -2,6 +2,7 @@ package io.github.iirorantanen.hemascorepad
 
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.Fencer
+import io.github.iirorantanen.hemascorepad.bout.FollowedTournament
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascorepad.bout.JoinedScoreboards
 import io.github.iirorantanen.hemascorepad.bout.JudgeList
@@ -11,6 +12,7 @@ import io.github.iirorantanen.hemascorepad.bout.Tournament
 import io.github.iirorantanen.hemascorepad.bout.WaitingJudge
 import io.github.iirorantanen.hemascorepad.bout.readAdvertised
 import io.github.iirorantanen.hemascorepad.bout.readAdvertisedName
+import io.github.iirorantanen.hemascorepad.bout.showsTournamentView
 
 /** The line under Judges, under Spectators and under Scoreboards can join on a [device], the phone or the computer, that cannot host them. */
 fun cannotHost(device: String) = "This $device cannot host judges"
@@ -55,7 +57,7 @@ fun <D> nearbyScoreboard(device: D, serviceData: ByteArray?, name: String?): Nea
  * bout, held in memory only, until the link drops. A [spectating] device follows the bout in the referee's side arrangement,
  * and enters nothing. A [filming] one is a spectator's device under Film a bout (ADR 0038), whose Swap leaves the strip
  * [flipped] against the referee's side arrangement. A spectating device alone gets [onDeck], the referee's "On deck" line,
- * or null for none.
+ * or null for none, and one not filming the open [tournament], held in memory only, or null before any was read.
  */
 data class Judging(
     val number: Int,
@@ -72,8 +74,12 @@ data class Judging(
     val sent: Boolean = false,
     val code: Int? = null,
     val onDeck: String? = null,
+    val tournament: FollowedTournament? = null,
 ) {
     val disconnected: Boolean get() = away != null
+
+    /** Whether the display shows the tournament view in place of the bout. */
+    val showsTournamentView: Boolean get() = bout?.showsTournamentView(tournament) == true
 
     /** The bout as the judge's display shows it, with the judge's hits, or null before the first arrived. */
     val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped, hits = hits)
@@ -113,7 +119,7 @@ interface Hosting<D> {
 
     fun refuse(judge: WaitingJudge<D>)
 
-    fun publish(bout: BoutState, onDeck: String?)
+    fun publish(bout: BoutState, onDeck: String?, tournament: Tournament? = null)
 
     fun hostScoreboards(bout: BoutState)
 

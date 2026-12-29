@@ -36,7 +36,7 @@ import io.github.iirorantanen.hemascorepad.bout.LINK_BOUT
 import io.github.iirorantanen.hemascorepad.bout.LINK_CALL
 import io.github.iirorantanen.hemascorepad.bout.LINK_JUDGE
 import io.github.iirorantanen.hemascorepad.bout.LINK_ON_DECK
-import io.github.iirorantanen.hemascorepad.bout.LINK_ROLES
+import io.github.iirorantanen.hemascorepad.bout.LINK_READ_ONLY
 import io.github.iirorantanen.hemascorepad.bout.LINK_SERVICE
 import io.github.iirorantanen.hemascorepad.bout.LINK_SPECTATOR
 import io.github.iirorantanen.hemascorepad.bout.LINK_TOURNAMENT
@@ -46,7 +46,6 @@ import io.github.iirorantanen.hemascorepad.bout.RefereeAction
 import io.github.iirorantanen.hemascorepad.bout.Role
 import io.github.iirorantanen.hemascorepad.bout.SCOREBOARDS_FULL_LINE
 import io.github.iirorantanen.hemascorepad.bout.acceptedInTournament
-import io.github.iirorantanen.hemascorepad.bout.advertisedBytes
 import io.github.iirorantanen.hemascorepad.bout.callText
 import io.github.iirorantanen.hemascorepad.bout.hasPoolText
 import io.github.iirorantanen.hemascorepad.bout.joinText
@@ -66,9 +65,6 @@ private val JUDGE = UUID.fromString(LINK_JUDGE)
 private val SPECTATOR = UUID.fromString(LINK_SPECTATOR)
 private val ON_DECK = UUID.fromString(LINK_ON_DECK)
 private val TOURNAMENT = UUID.fromString(LINK_TOURNAMENT)
-
-/** What the scoreboard advertises, as [advertisedBytes] writes it, for any device to read: a browser cannot read a scan response. */
-private val ADVERTISED = UUID.fromString(LINK_ROLES)
 
 /** The descriptor a client writes to receive notifications, Bluetooth's own. */
 private val NOTIFICATIONS = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
@@ -109,13 +105,14 @@ private class BluetoothPeripheral(private val context: Context) : Peripheral<Blu
         val call = BluetoothGattCharacteristic(CALL, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE)
         val judge = BluetoothGattCharacteristic(JUDGE, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE)
         val spectator = BluetoothGattCharacteristic(SPECTATOR, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE)
-        val advertised = BluetoothGattCharacteristic(ADVERTISED, BluetoothGattCharacteristic.PROPERTY_READ, BluetoothGattCharacteristic.PERMISSION_READ)
-        val onDeck = BluetoothGattCharacteristic(ON_DECK, BluetoothGattCharacteristic.PROPERTY_READ, BluetoothGattCharacteristic.PERMISSION_READ)
         val tournament = BluetoothGattCharacteristic(
             TOURNAMENT,
             BluetoothGattCharacteristic.PROPERTY_READ or BluetoothGattCharacteristic.PROPERTY_WRITE,
             BluetoothGattCharacteristic.PERMISSION_READ or BluetoothGattCharacteristic.PERMISSION_WRITE,
         )
+        val readable = LINK_READ_ONLY.map {
+            BluetoothGattCharacteristic(UUID.fromString(it), BluetoothGattCharacteristic.PROPERTY_READ, BluetoothGattCharacteristic.PERMISSION_READ)
+        }
         server = bluetooth.openGattServer(context, serverCallback)?.apply {
             addService(
                 BluetoothGattService(SERVICE.uuid, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
@@ -123,9 +120,8 @@ private class BluetoothPeripheral(private val context: Context) : Peripheral<Blu
                     addCharacteristic(call)
                     addCharacteristic(judge)
                     addCharacteristic(spectator)
-                    addCharacteristic(advertised)
-                    addCharacteristic(onDeck)
                     addCharacteristic(tournament)
+                    readable.forEach(::addCharacteristic)
                 },
             )
         }
@@ -550,6 +546,9 @@ class JudgeLink private constructor(private val context: Context, private val ho
             startRead = { startRead(BOUT) },
             startOnDeckRead = { judging.spectating && startRead(ON_DECK) },
             takeOnDeck = { this@JudgeLink.judging = this@JudgeLink.judging?.copy(onDeck = it) },
+            // The strip shows no tournament.
+            startTournamentRead = { judging.spectating && !judging.filming && startRead(UUID.fromString(it)) },
+            takeTournament = { this@JudgeLink.judging = this@JudgeLink.judging?.copy(tournament = it) },
             take = ::take,
         )
 
@@ -566,7 +565,11 @@ class JudgeLink private constructor(private val context: Context, private val ho
 
         override fun notified(value: ByteArray) = reads.notified(value)
 
-        override fun read(characteristic: UUID, value: ByteArray?) = if (characteristic == ON_DECK) reads.onDeckRead(value) else reads.read(value)
+        override fun read(characteristic: UUID, value: ByteArray?) = when (characteristic) {
+            BOUT -> reads.read(value)
+            ON_DECK -> reads.onDeckRead(value)
+            else -> reads.tournamentRead(value)
+        }
 
         override fun wrote(succeeded: Boolean) {
             // A call the scoreboard did not get can be sent again.
@@ -712,6 +715,8 @@ class JudgeLink private constructor(private val context: Context, private val ho
             hits = if (sameExchange) judging.hits else emptyMap(),
             sent = sameExchange && judging.sent,
             code = null,
+            // Joined again: the last tournament can be old, and the bout shows until the scoreboard's has arrived whole.
+            tournament = judging.tournament.takeUnless { judging.disconnected },
         )
     }
 }

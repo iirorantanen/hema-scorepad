@@ -603,7 +603,8 @@ private fun fillTexts() {
  * Draws the bout the Scoreboard holds on the page in index.html, turns taps into referee actions, and passes on
  * elapsed time and the page becoming hidden. Holds no scoring rules. While the page judges a scoreboard, it draws that
  * scoreboard's bout instead, with no settings, where only the zones, Confirm and Swap take a tap, and its own bout waits untouched. While it
- * follows a scoreboard as a spectator, it draws that scoreboard's bout, where nothing of the bout takes a tap.
+ * follows a scoreboard as a spectator, it draws that scoreboard's bout, where nothing of the bout takes a tap, and between a
+ * tournament's bouts the tournament view.
  */
 fun showScreen(scoreboard: Scoreboard) {
     fillTexts()
@@ -896,6 +897,9 @@ fun showScreen(scoreboard: Scoreboard) {
     }
     element("film-join-again").onclick = { spectator.joinAgain() }
     element("film-leave").onclick = { spectator.goBack() }
+    val followedView = FollowedView()
+    // The tournament view takes the size that fits the window.
+    window.addEventListener("resize", { followedView.draw(spectator.following) })
     redraw = {
         val judging = link.judging
         val following = spectator.following
@@ -918,6 +922,7 @@ fun showScreen(scoreboard: Scoreboard) {
                 switchRelease()
             }
         }
+        followedView.draw(following)
         element("judge-a-bout-problem").textContent = link.problem.orEmpty()
         // The steps show under the control that opened Chrome's chooser: Follow a bout, or Film a bout.
         val number = spectator.number
@@ -1498,12 +1503,12 @@ private fun drawPoolTable(table: Element, pool: Pool) {
 }
 
 /**
- * Draws the tournament view in [view], shown already as it is measured: the bout on the scoreboard and the one on deck, then
- * the [tournament]'s pools' tables, or from Start elimination its rounds and its placings. It has no control.
+ * Draws the tournament view in [view], shown already as it is measured: the [lines] naming the bout on the scoreboard and the
+ * one on deck, then the [tournament]'s pools' tables, or from Start elimination its rounds and its placings. It has no control.
  */
-private fun drawTournamentView(view: HTMLElement, scoreboard: Scoreboard, tournament: Tournament) {
+private fun drawTournamentView(view: HTMLElement, lines: List<String>, tournament: Tournament) {
     view.clear()
-    listOfNotNull(scoreboard.onScoreboardText(), scoreboard.onDeckText()).forEach { line -> view.appendElement("p") { textContent = line } }
+    lines.forEach { line -> view.appendElement("p") { textContent = line } }
     val elimination = tournament.elimination
     if (elimination == null) {
         view.appendElement("div") {
@@ -1600,11 +1605,37 @@ private fun Element.appendRounds(elimination: Elimination) {
     }
 }
 
-// The text sizes the tournament view is tried at in the spectator window, as the Android app's: the first a 15th of the
-// window's shorter side, each 5% below the one before, and the one from which on a name that does not fit is cut.
+/** The lines at the top of the tournament view of this scoreboard's own tournament. */
+private val Scoreboard.viewLines: List<String> get() = listOfNotNull(onScoreboardText(), onDeckText())
+
+// The text sizes the tournament view is tried at where it can show whole, as the Android app's: the first a 15th of the
+// shorter side of its room, each 5% below the one before, and the one from which on a name that does not fit is cut.
 private const val LARGEST_VIEW_TEXT = 1 / 15.0
 private const val VIEW_SIZES = 80
 private const val CUTS_NAMES_FROM = 35
+
+/**
+ * Gives the tournament view drawn in [view] the largest text size at which all of it is in sight, and says whether there is
+ * one. With a [least] size in pixels, none smaller is tried and no name is cut.
+ */
+private fun fitView(view: HTMLElement, least: Double? = null): Boolean {
+    val largest = minOf(view.clientWidth, view.clientHeight) * LARGEST_VIEW_TEXT
+    fun size(step: Int) = largest * 0.95.pow(step)
+    fun fits(step: Int): Boolean {
+        val cut = least == null && step >= CUTS_NAMES_FROM
+        view.style.fontSize = "${maxOf(size(step), least ?: 0.0)}px"
+        view.classList.toggle("cut", cut)
+        return view.scrollHeight <= view.clientHeight && (cut || view.scrollWidth <= view.clientWidth)
+    }
+    // A smaller size never fits worse, so halving the steps finds the largest that fits.
+    var low = 0
+    var high = if (least == null) VIEW_SIZES else (0 until VIEW_SIZES).count { size(it) > least }
+    while (low < high) {
+        val step = (low + high) / 2
+        if (fits(step)) high = step else low = step + 1
+    }
+    return fits(high)
+}
 
 /**
  * In the spectator window's [page], the tournament view in the bout's place while the bout rules have it show, all of it at
@@ -1616,21 +1647,43 @@ private fun drawTournamentWindow(scoreboard: Scoreboard, page: Document) {
     val view = element("tournament-view", page)
     view.hidden = tournament == null
     if (tournament == null) return
-    drawTournamentView(view, scoreboard, tournament)
-    val largest = minOf(view.clientWidth, view.clientHeight) * LARGEST_VIEW_TEXT
-    fun fits(step: Int): Boolean {
-        view.style.fontSize = "${largest * 0.95.pow(step)}px"
-        view.classList.toggle("cut", step >= CUTS_NAMES_FROM)
-        return view.scrollHeight <= view.clientHeight && (step >= CUTS_NAMES_FROM || view.scrollWidth <= view.clientWidth)
+    drawTournamentView(view, scoreboard.viewLines, tournament)
+    fitView(view)
+}
+
+/**
+ * The tournament view in the bout's place on a page that follows a scoreboard: all of it in sight where its text then is at
+ * least as large as in the view that opens from the pool, and else at that size, with the page scrolling.
+ */
+private class FollowedView {
+    /** What the view was last drawn of, or null while it does not show. Drawn only once this changes: drawing would stop a scroll under way. */
+    private var drawn: List<Any?>? = null
+
+    /** Draws the tournament of the scoreboard the page is [following], if its view shows, and leaves the view where it is scrolled. */
+    fun draw(following: Following?) {
+        val followed = following?.takeIf { it.showsTournamentView }?.tournament
+        val tournament = followed?.tournament
+        // The style sheet hides the bout.
+        document.querySelector("main")!!.classList.toggle("tournament", tournament != null)
+        val view = element("followed-tournament")
+        view.hidden = tournament == null
+        // The line under the view takes room too. The root element's height, as the window's changes while a phone's address bar goes.
+        val drawing = tournament?.let { listOf(followed, following?.away, window.innerWidth, document.documentElement!!.clientHeight) }
+        if (drawing == drawn) return
+        drawn = drawing
+        if (tournament == null) return
+        val top = window.scrollY
+        val left = view.querySelector(".view-rounds")?.scrollLeft ?: 0.0
+        view.style.fontSize = ""
+        view.classList.add("whole")
+        drawTournamentView(view, followed.lines, tournament)
+        if (!fitView(view, least = window.getComputedStyle(document.body!!).fontSize.removeSuffix("px").toDouble())) {
+            view.style.fontSize = ""
+            view.classList.remove("whole")
+        }
+        window.scrollTo(0.0, top)
+        view.querySelector(".view-rounds")?.scrollLeft = left
     }
-    // A smaller size never fits worse, so halving the steps finds the largest that fits.
-    var low = 0
-    var high = VIEW_SIZES
-    while (low < high) {
-        val step = (low + high) / 2
-        if (fits(step)) high = step else low = step + 1
-    }
-    fits(high)
 }
 
 /** What the pool's question dialog asks: a [Question] of the pool, or to delete the recorded score [DeleteScore.named] at [DeleteScore.place]. */
@@ -2208,7 +2261,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
             element("pool-title").focus()
         } else {
             tournamentView.showModal()
-            drawTournamentView(element("tournament-view"), scoreboard, open)
+            drawTournamentView(element("tournament-view"), scoreboard.viewLines, open)
         }
     }
     // Downloads the Pool report or the Tournament report, sending nothing anywhere. The pool or tournament is read from the

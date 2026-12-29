@@ -523,7 +523,7 @@ private val LocalSpectatorWindow = staticCompositionLocalOf { false }
  * Draws the bout and the [flash] showing, and turns taps into referee actions. Holds no scoring rules. While this device
  * judges a scoreboard, it draws that scoreboard's bout instead, with no flash and no settings, where only the zones and
  * Confirm, which make the judge's call, and Swap take a tap. While it follows one as a spectator, nothing takes a tap but
- * Join again and Leave once disconnected. The [platform] is the version of the scoreboard this runs in, and [judges] its
+ * Join again and Leave once disconnected, and between a tournament's bouts it draws the tournament view. The [platform] is the version of the scoreboard this runs in, and [judges] its
  * link to judges and spectators, or null where it has none. In the [spectatorWindow], it draws this
  * scoreboard's own bout as a spectator's display does, with the "On deck" line, and between a tournament's bouts the
  * tournament view.
@@ -537,7 +537,7 @@ fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: 
     CompositionLocalProvider(LocalPlatform provides platform, LocalPalette provides theme.palette, LocalJudging provides (judging != null || spectatorWindow), LocalSpectating provides (judging?.spectating == true || spectatorWindow), LocalSpectatorWindow provides spectatorWindow) {
         val tournament = pool.tournament
         if (spectatorWindow && tournament != null && bout.showsTournamentView(tournament)) {
-            TournamentWindow(tournament, pool)
+            FittedView(tournament, pool.viewLines, Modifier.fillMaxSize().background(palette.surface).safeDrawingPadding(), scrolls = false)
         } else if (spectatorWindow) {
             // No flash, a signal for the referee, and no announcement, which the main window alone makes.
             ThemedScreen<D>(bout, null, "", {}, results, pool, null, timer)
@@ -545,6 +545,8 @@ fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: 
             ThemedScreen(bout, flash, announcement, onAction, results, pool, judges, timer)
         } else if (judging.filming) {
             platform.FilmABout(judging, judges)
+        } else if (judging.showsTournamentView) {
+            FollowedView(judging, judges)
         } else {
             // A placeholder of 0–0 under Nordic 3–2 until the scoreboard's bout, with its own ruleset, arrives within a second of joining.
             val judged = judging.shown ?: BoutState(Settings(ruleset = Ruleset.NORDIC_3_2, timerOn = false))
@@ -1365,7 +1367,10 @@ class PoolControl(
     val tableOrderNameProblem: (name: String, editing: TableOrder?) -> String?,
     val role: BoutRole?,
     val onChangeRole: (BoutRole) -> Unit,
-)
+) {
+    /** The lines at the top of the tournament view. */
+    val viewLines: List<String> get() = listOfNotNull(onScoreboardText, onDeckText)
+}
 
 // What the pool asks about besides its questions and the bout at a place in the order.
 private const val ASK_EDIT_NAMES = -5
@@ -1937,8 +1942,11 @@ private fun PoolTable(pool: Pool) {
     }
 }
 
-/** The lines a name takes in the tournament view: one in the spectator window, cut where it does not fit, and in a dialog as many as it needs. */
-private val nameLines: Int @Composable get() = if (LocalSpectatorWindow.current) 1 else Int.MAX_VALUE
+/** True where the tournament view is drawn whole, with no scrolling, as in the spectator window. */
+private val LocalWholeView = staticCompositionLocalOf { false }
+
+/** The lines a name takes in the tournament view: one where the view is whole, cut where it does not fit, and elsewhere as many as it needs. */
+private val nameLines: Int @Composable get() = if (LocalWholeView.current) 1 else Int.MAX_VALUE
 
 // Between two pools, two columns of placings and two rounds, whose lines take it.
 private val viewGap = 24.dp
@@ -1958,69 +1966,102 @@ private fun TournamentViewDialog(tournament: Tournament, control: PoolControl, s
         Column(Modifier.sizeIn(maxWidth = display.width - 32.dp, maxHeight = display.height - 64.dp).background(palette.surface).padding(16.dp)) {
             BasicText(text = TOURNAMENT_VIEW, style = dialogTitle)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                TournamentPicture(tournament, control, scoreboards, width = display.width - 64.dp, cut = false)
+                TournamentPicture(tournament, control.viewLines, width = display.width - 64.dp, scoreboards = scoreboards)
             }
             Control("Close", CLOSE_TOURNAMENT_VIEW_NAME, modifier = Modifier.align(Alignment.End).padding(top = 12.dp), onClick = onDismiss)
         }
     }
 }
 
-// The text sizes the tournament view is tried at in the spectator window: the first a 15th of the screen's shorter side,
-// whatever its density, and each 5% below the one before.
+/**
+ * The tournament view on a spectator's device, in place of the bout and with no control. Under it, once disconnected, the
+ * line of the scoreboard joined.
+ */
+@Composable
+private fun FollowedView(judging: Judging, judges: Link<*>) {
+    val followed = judging.tournament ?: return
+    val tournament = followed.tournament ?: return
+    Column(Modifier.fillMaxSize().background(palette.surface).safeDrawingPadding()) {
+        FittedView(tournament, followed.lines, Modifier.fillMaxWidth().weight(1f), scrolls = true)
+        if (judging.disconnected) JoinedLine(judging, judges)
+    }
+}
+
+// The text sizes the tournament view is tried at where it can show whole: the first a 15th of the shorter side of its room,
+// whatever the density, and each 5% below the one before.
 private const val LARGEST_TEXT = 1 / 15f
 private const val SIZES = 80
 
 // From this size on, about 12 pixels on a screen of 1920 by 1080, a name that does not fit is cut rather than all of the text made smaller.
 private const val CUTS_NAMES_FROM = 35
 
-/** The tournament view in the spectator window, all of it at the largest size that fits, with no control and no scrolling. */
+/**
+ * The tournament view, all of it at the largest size that fits, with no control. In the spectator window it never scrolls.
+ * One that [scrolls] does so, at the size of the referee's view, where its text would be smaller than there.
+ */
 @Composable
-private fun TournamentWindow(tournament: Tournament, control: PoolControl) {
+private fun FittedView(tournament: Tournament, lines: List<String>, modifier: Modifier, scrolls: Boolean) {
     val text = dialogText
-    SubcomposeLayout(Modifier.fillMaxSize().background(palette.surface).safeDrawingPadding().padding(16.dp)) { constraints ->
+    SubcomposeLayout(modifier.padding(16.dp)) { constraints ->
         val largest = minOf(constraints.maxWidth, constraints.maxHeight) * LARGEST_TEXT / text.fontSize.toPx()
 
+        fun scale(step: Int) = largest * 0.95f.pow(step)
+
+        // Of a view that scrolls, the last size tried is the referee's view's own.
+        val sizes = if (scrolls) (0 until SIZES).count { scale(it) > 1 } + 1 else SIZES
+
+        fun cuts(step: Int) = !scrolls && step >= CUTS_NAMES_FROM
+
         fun picture(step: Int) = subcompose(step) {
-            CompositionLocalProvider(LocalDensity provides Density(density * largest * 0.95f.pow(step), fontScale)) {
-                TournamentPicture(tournament, control, scoreboards = null, width = with(LocalDensity.current) { constraints.maxWidth.toDp() }, cut = step >= CUTS_NAMES_FROM)
+            CompositionLocalProvider(LocalWholeView provides true, LocalDensity provides Density(density * if (scrolls) maxOf(scale(step), 1f) else scale(step), fontScale)) {
+                TournamentPicture(tournament, lines, width = with(LocalDensity.current) { constraints.maxWidth.toDp() }, cut = cuts(step))
             }
         }.single().measure(Constraints())
         // A smaller size never fits worse, so halving the steps finds the largest that fits.
         var fits: Placeable? = null
         var low = 0
-        var high = SIZES
+        var high = sizes
         while (low < high) {
             val step = (low + high) / 2
             val picture = picture(step)
-            if (picture.height <= constraints.maxHeight && (picture.width <= constraints.maxWidth || step >= CUTS_NAMES_FROM)) {
+            if (picture.height <= constraints.maxHeight && (picture.width <= constraints.maxWidth || cuts(step))) {
                 fits = picture
                 high = step
             } else {
                 low = step + 1
             }
         }
-        val shown = fits ?: picture(SIZES)
+        // Composed under one key, so a change of the tournament leaves the view where it is scrolled.
+        val shown = fits ?: if (scrolls) {
+            subcompose("scrolled") {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    TournamentPicture(tournament, lines, width = constraints.maxWidth.toDp())
+                }
+            }.single().measure(constraints)
+        } else {
+            picture(SIZES)
+        }
         layout(constraints.maxWidth, constraints.maxHeight) { shown.place((constraints.maxWidth - shown.width) / 2, (constraints.maxHeight - shown.height) / 2) }
     }
 }
 
 /**
- * The picture of the [tournament] for a [width]: the bout on the scoreboard and the one on deck, then its pools' tables, or
- * from Start elimination its rounds and its placings. In the spectator window, the names keep their whole width, which can
- * be more than the [width], unless they are [cut]. The [scoreboards] name who has a pool; the window has none, so no
- * joined scoreboard's name shows to the hall.
+ * The picture of the [tournament] for a [width]: the [lines] naming the bout on the scoreboard and the one on deck, then its
+ * pools' tables, or from Start elimination its rounds and its placings. Where the view is whole, the names keep their whole
+ * width, which can be more than the [width], unless they are [cut]. The [scoreboards] name who has a pool; the spectator
+ * window and a spectator's device have none, so no joined scoreboard's name shows to the hall.
  */
 @Composable
-private fun TournamentPicture(tournament: Tournament, control: PoolControl, scoreboards: JoinedScoreboards<*>?, width: Dp, cut: Boolean) {
+private fun TournamentPicture(tournament: Tournament, lines: List<String>, width: Dp, cut: Boolean = false, scoreboards: JoinedScoreboards<*>? = null) {
     val elimination = tournament.elimination
     Column {
-        listOfNotNull(control.onScoreboardText, control.onDeckText).forEach {
+        lines.forEach {
             BasicText(text = it, modifier = Modifier.widthIn(max = width).padding(top = 8.dp), style = dialogText)
         }
         if (elimination == null) {
             PoolTables(tournament.pools, scoreboards, width, cut)
         } else {
-            if (LocalSpectatorWindow.current) {
+            if (LocalWholeView.current) {
                 Rounds(elimination, width.takeIf { cut })
             } else {
                 Box(Modifier.padding(top = 12.dp).widthIn(max = width).horizontalScroll(rememberScrollState())) { Rounds(elimination, null) }
@@ -2041,7 +2082,7 @@ private fun PoolTables(pools: List<Pool>, scoreboards: JoinedScoreboards<*>?, wi
         val lines = columnWidths(listOf(listOf(pool.recordedCountText()), listOf(handedOverText(index))))
         maxOf((names + counts).fold(0.dp, Dp::plus), lines.single())
     }.max()
-    val each = if (cut || !LocalSpectatorWindow.current) minOf(natural, width) else natural
+    val each = if (cut || !LocalWholeView.current) minOf(natural, width) else natural
     val across = columnsAcross(width, each).coerceAtMost(pools.size)
     pools.indices.chunked(across).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(viewGap)) {

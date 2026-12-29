@@ -149,7 +149,7 @@ A judge whose device has asked to join the referee's scoreboard and whom the ref
 _Avoid_: Pending judge, join request as a name for the judge, PIN or pairing code for the code
 
 **Spectator**:
-A person who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth, with no controls. A spectator does not hold a judge's place and enters nothing.
+A person who follows the bout on their own device, connected to the referee's scoreboard over Bluetooth, with no controls. Between a tournament's bouts their device shows the tournament view. A spectator does not hold a judge's place and enters nothing.
 _Avoid_: Viewer, audience, follower, score board view
 
 **Spectator window**:
@@ -161,7 +161,7 @@ A scoreboard that another one, which runs a tournament, has accepted into it ove
 _Avoid_: Client, slave, second scoreboard, joined device, station
 
 **Judge link**:
-What a referee's scoreboard and the devices of its judges and spectators, and the scoreboards that join its tournament, send each other over Bluetooth: the scoreboard's number, the bout, the bout on deck for spectators, the waiting codes, the calls, the requests of scoreboards to join, and the pools given to them. A release speaks one judge link. A device shows a scoreboard that speaks another as "Different release" and does not join it.
+What a referee's scoreboard and the devices of its judges and spectators, and the scoreboards that join its tournament, send each other over Bluetooth: the scoreboard's number, the bout, for spectators also the bout on deck, the open tournament and whether the bout has begun, the waiting codes, the calls, the requests of scoreboards to join, and the pools given to them. A release speaks one judge link. A device shows a scoreboard that speaks another as "Different release" and does not join it.
 _Avoid_: Protocol, connection, pairing, judge connection
 
 **Video**:
@@ -373,7 +373,7 @@ The text file the referee exports of an open single pool, or of an added shared 
 _Avoid_: Results, export file
 
 **Tournament view**:
-One picture of an open tournament with no controls but Close: its pools' tables, then its elimination's rounds as columns, then its placings, with the bout on the scoreboard and the bout on deck at the top. Opened from Pool, and shown by the spectator window between bouts.
+One picture of an open tournament with no controls but Close: its pools' tables, then its elimination's rounds as columns, then its placings, with the bout on the scoreboard and the bout on deck at the top. Opened from Pool, and shown between bouts, with no control, by the spectator window and by spectators' devices.
 _Avoid_: Bracket, overview, dashboard
 
 **Tournament report**:
