@@ -40,13 +40,20 @@ Done when `git status --short --branch` in the place of work shows the new branc
 ### 4. Build
 
 - A change to a bout rule is built test-first with the `tdd` skill. The seam is agreed: the public bout state of the Scoreboard in the `bout` module, as `CODING_STANDARDS.md` describes under "Tests state referee-visible behaviour". Take it as confirmed.
-- A change to a screen, the build or the docs gets no new test. Step 5 checks it.
+- A change to a screen, the build or the docs gets no new test. Step 6 checks it.
 - A statement the ticket asks to be checked is checked against the code or the build's output before it is written.
 - The docs change in the same change, as `CLAUDE.md` says under README.
+- After a change in the `bout` module, `./gradlew :bout:boutCoverage` names each line and branch that no bout test runs, in less time than the whole check, which fails on them too.
 
 Done when `./gradlew ktlintFormat check` passes and each acceptance criterion holds. `ktlintFormat` puts a new import in its place, which the check alone fails on.
 
-### 5. Check what a referee sees
+### 5. Review once
+
+Run the `code-review` skill of the mattpocock-skills plugin, `mattpocock-skills:code-review`, which is the review the pull request gets. Nothing is committed yet, so the diff is `git diff origin/development` in the working tree, after `git add <file>` on each new file: `git stash`, which the pictures of step 6 can need, fails after `git add -N`. The spec is the ticket and the standards are `CODING_STANDARDS.md`. Fix each finding that is right, then repeat `./gradlew ktlintFormat check`. Keep each finding that is rejected, with the reason, for step 7. The review runs once, before step 6, so that its fixes are in the build the pictures show.
+
+Done when every finding is fixed or kept with its reason.
+
+### 6. Check what a referee sees
 
 The paths in `git diff --name-only origin/development` choose the checks:
 
@@ -57,15 +64,9 @@ The paths in `git diff --name-only origin/development` choose the checks:
 | `bout/` and it changes what a display shows | Both of the above | |
 | Docs only | None | |
 
-Save a picture of each display the change alters to `build/ticket-<number>/`. Where the change alters a display that existed, save it before and after. Read every picture as an image and judge it as a referee on the sideline would: text legible against its background, nothing clipped or overlapping, the new control in reach. A defect found here is fixed in step 4 and checked again.
+Save a picture of each display the change alters to `build/ticket-<number>/`. Where the change alters a display that existed, save it before and after. Read every picture as an image and judge it as a referee on the sideline would: text legible against its background, nothing clipped or overlapping, the new control in reach. A defect found here is fixed as in step 4 and checked again, with no second review: the pull request gets one.
 
 Done when every acceptance criterion a referee can see has a picture that shows it, and each picture has been read.
-
-### 6. Review once
-
-Run the `code-review` skill of the mattpocock-skills plugin, `mattpocock-skills:code-review`, which is the review the pull request gets. Nothing is committed yet, so the diff is `git diff origin/development` in the working tree, after `git add -N <file>` on each new file. The spec is the ticket and the standards are `CODING_STANDARDS.md`. Fix each finding that is right, then repeat `./gradlew ktlintFormat check` and the checks of step 5 that the fixes touch. Keep each finding that is rejected, with the reason, for step 7. The review runs once.
-
-Done when every finding is fixed or kept with its reason.
 
 ### 7. Commit and hand over
 
