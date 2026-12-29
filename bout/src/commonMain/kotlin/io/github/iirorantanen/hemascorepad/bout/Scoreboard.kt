@@ -355,6 +355,18 @@ class Scoreboard(
     }
 
     /**
+     * What Add shared table order makes of [text], the whole shared text or its table order line alone. A table order whose
+     * name is on the device with other values, Wins included, gets the name plus " 2", or the next free number.
+     */
+    fun sharedTableOrderReading(text: String): SharedTableOrderReading = readSharedTableOrder(text, listOf(TableOrder.WINS) + customTableOrders)
+
+    /** Adds the shared table order in [text], as [sharedTableOrderReading] reads it, last among the custom ones. The chosen one stays chosen. */
+    fun addSharedTableOrder(text: String) {
+        val kept = kept
+        (sharedTableOrderReading(text) as? SharedTableOrderReading.Adds)?.let { keepTableOrders(kept.chosen, kept.custom + it.order) }
+    }
+
+    /**
      * Starts a pool of [names] as entered, or with more than one [pools] a tournament of them dealt into the pools, when
      * none is open and [startProblem] finds no problem, with a copy of the settings for the next new bout. A pool, or each pool of a tournament, takes a copy of the chosen [tableOrder].
      */

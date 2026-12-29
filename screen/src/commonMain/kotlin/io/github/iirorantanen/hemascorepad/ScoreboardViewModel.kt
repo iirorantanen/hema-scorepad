@@ -242,6 +242,13 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
 
     fun tableOrderNameProblem(name: String, editing: TableOrder?): String? = scoreboard.tableOrderNameProblem(name, editing)
 
+    fun sharedTableOrderReading(text: String) = scoreboard.sharedTableOrderReading(text)
+
+    fun addSharedTableOrder(text: String) {
+        scoreboard.addSharedTableOrder(text)
+        drawPools()
+    }
+
     fun openPoolBout(place: Int, pool: Int) {
         bout = scoreboard.openPoolBout(place, pool)
         results = scoreboard.results
@@ -387,7 +394,7 @@ fun ScoreboardScreen(viewModel: ScoreboardViewModel, platform: Platform, spectat
         viewModel.announcement,
         viewModel::handle,
         KeptResults(viewModel.results, viewModel::deleteResult, viewModel::deleteAllResults),
-        PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel.onScoreboardText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::handOverTo, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem, viewModel.role, viewModel::changeRole, viewModel.eliminationSettings, viewModel::chooseEliminationSettings),
+        PoolControl(viewModel.pools, viewModel.tournament, viewModel.canRecordScore, viewModel::startPool, viewModel::openPoolBout, viewModel::deleteRecordedScore, viewModel.nextBoutName, viewModel.recordScoreName, viewModel.onDeckText, viewModel.onScoreboardText, viewModel::questionText, viewModel::confirm, viewModel::rename, viewModel.needsWinnerText, viewModel::openEliminationBout, viewModel.namesFixed, viewModel.settingsFixed, viewModel.settingsNote, viewModel.withdrawalAsked, viewModel::answerWithdrawal, viewModel::handOver, viewModel::handOverTo, viewModel::takeBack, viewModel::addSharedPool, viewModel::sharedPoolReading, viewModel::handBack, viewModel.tableOrders, viewModel.tableOrder, viewModel.customTableOrders, viewModel::chooseTableOrder, viewModel::saveTableOrder, viewModel::deleteTableOrder, viewModel::tableOrderNameProblem, viewModel::sharedTableOrderReading, viewModel::addSharedTableOrder, viewModel.role, viewModel::changeRole, viewModel.eliminationSettings, viewModel::chooseEliminationSettings),
         viewModel.judges,
         TimerControl(viewModel.timer, viewModel::startTimer, viewModel::stopTimer),
         platform,

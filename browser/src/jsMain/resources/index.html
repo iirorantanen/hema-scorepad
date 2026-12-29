@@ -428,15 +428,21 @@
         <!-- The label of the choice of a role. Screen.kt words it and puts a choice per role here, and in Add shared pool. -->
         <p id="pool-role-label"></p>
         <div id="pool-roles" class="row wrap" role="radiogroup" aria-labelledby="pool-role-label"></div>
-        <!-- For every count of pools: the table order choice, Edit while a custom one is chosen, and New table order, which open the
-             table order editor over the pool. Screen.kt words them from the bout module and puts a choice per table order here. -->
+        <!-- For every count of pools: the table order choice, Share and Edit while a custom one is chosen, New table order, which
+             opens the table order editor over the pool as Edit does, and Add shared table order. Screen.kt words them from the
+             bout module and puts a choice per table order here. -->
         <div id="table-order-entry">
           <p id="table-order-label"></p>
           <div id="table-orders" class="row wrap" role="radiogroup" aria-labelledby="table-order-label"></div>
           <div class="row wrap">
+            <button type="button" id="share-table-order" hidden>Share</button>
             <button type="button" id="edit-table-order" hidden>Edit</button>
             <button type="button" id="new-table-order"></button>
+            <button type="button" id="add-shared-table-order"></button>
           </div>
+          <!-- Where the browser has no share sheet, Share copies the shared table order and Screen.kt says so here. Never
+               hidden, so a screen reader announces the text. -->
+          <p id="table-order-copied" class="note" role="status"></p>
         </div>
         <div id="pool-names"></div>
         <div><button id="add-fencer"></button><button type="button" id="paste-names"></button></div>
@@ -553,6 +559,18 @@
     <form method="dialog">
       <button id="keep-table-order">Cancel</button>
       <button id="confirm-delete-table-order">Delete</button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the pool with no pool open. Screen.kt shows what the pasted text reads as, and makes Add available while it is a table order to add. -->
+<dialog id="shared-table-order-dialog" aria-labelledby="shared-table-order-title">
+  <div>
+    <h1 id="shared-table-order-title" tabindex="-1" autofocus></h1>
+    <textarea id="shared-table-order-text" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p id="shared-table-order-line" class="note" role="status"></p>
+    <form method="dialog">
+      <button id="cancel-shared-table-order">Cancel</button>
+      <button id="confirm-shared-table-order">Add</button>
     </form>
   </div>
 </dialog>

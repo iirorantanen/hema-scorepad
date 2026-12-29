@@ -113,11 +113,7 @@ sealed interface SharedRulesetReading {
  * gets the name plus " 2", or the next free number, cut where the name would pass [LONGEST_NAME] characters.
  */
 fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
-    // The last line with the mark, as the naming line before it may start with a name that does.
-    val line = text.lines().map { it.trim() }.lastOrNull { it.startsWith(SHARED_RULESET_MARK) }
-        ?: return SharedRulesetReading.NotASharedRuleset
-    // A messenger can double a space or make it a tab or a non-breaking one.
-    val words = line.split(' ', '\t', Typography.nbsp).filter { it.isNotEmpty() }
+    val words = markedWords(text, SHARED_RULESET_MARK) ?: return SharedRulesetReading.NotASharedRuleset
     val version = words[0].removePrefix(SHARED_RULESET_MARK).toIntOrNull()
     if (version != null && version > SHARED_RULESET_VERSION) return SharedRulesetReading.NeedsNewerRelease
     // Version 1 has no double rules, version 2 has them whole after the name, version 3 the exchange limit after them,
@@ -163,21 +159,37 @@ fun BoutState.readSharedRuleset(text: String): SharedRulesetReading {
         require(rules.size >= RULESET_WORDS + tail.size)
         readRuleset(rules.take(RULESET_WORDS - 1) + name + stored)
     } ?: return SharedRulesetReading.NotASharedRuleset
-    // The first name that is free, or that an equal ruleset already has, so pasting the same text again adds nothing.
-    val named = generateSequence(1) { it + 1 }
-        .map { n -> ruleset.copy(label = if (n == 1) ruleset.label else "${cutName(ruleset.label, LONGEST_NAME - " $n".length)} $n") }
-        .first { named -> named in held || held.none { it.label == named.label } }
+    val named = numbered(ruleset.label, held, { it.label }) { ruleset.copy(label = it) }
     return if (named in held) SharedRulesetReading.AlreadyOnDevice(named) else SharedRulesetReading.Adds(named)
 }
 
 /**
- * The words of Add shared ruleset, of Add shared pool and of Paste names: the control's text and the dialog's [title], the
+ * The words of the line of [text] that starts with a shared text's [mark], or null when none does: the last such line, as
+ * the naming line before it may start with a name that does. A messenger can double a space or make it a tab or a
+ * non-breaking one.
+ */
+internal fun markedWords(text: String, mark: String): List<String>? {
+    val line = text.lines().map { it.trim() }.lastOrNull { it.startsWith(mark) } ?: return null
+    return line.split(' ', '\t', Typography.nbsp).filter { it.isNotEmpty() }
+}
+
+/**
+ * What [named] makes of [name], or of it with " 2" or the next free number, cut where that would pass [LONGEST_NAME]
+ * characters: the first whose name none of [held] has, or that is equal to one of them, so pasting the same text again
+ * adds nothing.
+ */
+internal fun <T> numbered(name: String, held: List<T>, nameOf: (T) -> String, named: (String) -> T): T = generateSequence(1) { it + 1 }
+    .map { n -> named(if (n == 1) name else "${cutName(name, LONGEST_NAME - " $n".length)} $n") }
+    .first { made -> made in held || held.none { nameOf(it) == nameOf(made) } }
+
+/**
+ * The words of Add shared ruleset, of Add shared pool, of Add shared table order and of Paste names: the control's text and the dialog's [title], the
  * screen reader name of its [field], the [prompt] under an empty field, the screen reader names of its [cancel] and its
  * [add], and the text of the control [add] names, [confirm].
  */
 data class PasteText(val title: String, val field: String, val prompt: String, val cancel: String, val add: String, val confirm: String = "Add")
 
-private fun addSharedText(what: String) =
+internal fun addSharedText(what: String) =
     PasteText("Add shared $what", "The shared $what", "Paste the text of a shared $what", "Close without adding a $what", "Add the $what")
 
 /** The words of Add shared ruleset, in the settings. */

@@ -123,6 +123,8 @@ import io.github.iirorantanen.hemascorepad.bout.ADD_HIT_VALUE
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_POOL
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_RULESET
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_RULESET_NAME
+import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_TABLE_ORDER
+import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_TABLE_ORDER_NAME
 import io.github.iirorantanen.hemascorepad.bout.AS_TEXT
 import io.github.iirorantanen.hemascorepad.bout.AS_TEXT_NAME
 import io.github.iirorantanen.hemascorepad.bout.AboutLink
@@ -252,6 +254,7 @@ import io.github.iirorantanen.hemascorepad.bout.SEND_THE_CALL
 import io.github.iirorantanen.hemascorepad.bout.SENT
 import io.github.iirorantanen.hemascorepad.bout.SHARED_POOL_COPIED
 import io.github.iirorantanen.hemascorepad.bout.SHARED_RULESET_COPIED
+import io.github.iirorantanen.hemascorepad.bout.SHARED_TABLE_ORDER_COPIED
 import io.github.iirorantanen.hemascorepad.bout.SHARE_POINT_LOG_NAME
 import io.github.iirorantanen.hemascorepad.bout.SHARE_RESULTS_NAME
 import io.github.iirorantanen.hemascorepad.bout.SHOW_POINT_LOG_NAME
@@ -268,6 +271,7 @@ import io.github.iirorantanen.hemascorepad.bout.SWAP_NAME
 import io.github.iirorantanen.hemascorepad.bout.Settings
 import io.github.iirorantanen.hemascorepad.bout.SharedPoolReading
 import io.github.iirorantanen.hemascorepad.bout.SharedRulesetReading
+import io.github.iirorantanen.hemascorepad.bout.SharedTableOrderReading
 import io.github.iirorantanen.hemascorepad.bout.Signal
 import io.github.iirorantanen.hemascorepad.bout.TABLE_ORDER_NAME
 import io.github.iirorantanen.hemascorepad.bout.TABLE_ORDER_NAME_FIELD
@@ -1311,7 +1315,7 @@ private fun ConfirmDeleteResult(all: Boolean, volumeButtonsScore: Boolean, onCon
  * to another scoreboard, which gives its shared pool text, or to the joined scoreboard of a number, taking it back, and adding a shared pool from its text, or taking
  * a pool of the tournament handed back, as the Scoreboard reads the text; handing a shared pool back, which gives its text;
  * the table orders to choose from, the one of the pool open or chosen, the custom ones, choosing, saving and deleting
- * one, and why a name cannot be saved; and the role in the pool or tournament open, or null, and changing it.
+ * one, why a name cannot be saved, and what a shared table order's text reads as and adding it; and the role in the pool or tournament open, or null, and changing it.
  */
 class PoolControl(
     val pools: List<Pool>,
@@ -1347,6 +1351,8 @@ class PoolControl(
     val onSaveTableOrder: (order: TableOrder, replacing: TableOrder?) -> Unit,
     val onDeleteTableOrder: (TableOrder) -> Unit,
     val tableOrderNameProblem: (name: String, editing: TableOrder?) -> String?,
+    val onReadSharedTableOrder: (text: String) -> SharedTableOrderReading,
+    val onAddSharedTableOrder: (text: String) -> Unit,
     val role: BoutRole?,
     val onChangeRole: (BoutRole) -> Unit,
     val eliminationSettings: Settings?,
@@ -1468,6 +1474,8 @@ private fun <D> PoolDialog(
     fun share(text: String) {
         sharedPoolCopied = platform.share(text)
     }
+    // Whether Share copied the shared table order, where the device has no share sheet, until the pool closes or the chosen one changes.
+    var tableOrderCopied by remember(control.tableOrder) { mutableStateOf(false) }
     // Export report's save dialog: a cancel saves nothing and shows nothing; a failed write shows REPORT_NOT_SAVED.
     var reportNotSaved by rememberSaveable { mutableStateOf(false) }
     // Taken when the dialog opens, so the file's name and its "Exported" line give the same day.
@@ -1499,6 +1507,8 @@ private fun <D> PoolDialog(
     var pastingNames by rememberSaveable { mutableStateOf(false) }
     // The table order editor opens in place of the pool, with no pool open.
     var tableOrderEditing by rememberSaveable(stateSaver = tableOrderEditingSaver) { mutableStateOf<TableOrderEditing?>(null) }
+    // Add shared table order opens in place of the pool, with no pool open.
+    var addingSharedTableOrder by rememberSaveable { mutableStateOf(false) }
     if (addingShared && (pools.isEmpty() || tournament != null && elimination == null)) {
         PasteDialog(
             ADD_SHARED_POOL,
@@ -1532,6 +1542,15 @@ private fun <D> PoolDialog(
     }
     tableOrderEditing?.takeIf { pools.isEmpty() }?.let { editing ->
         TableOrderEditor(editing, control, volumeButtonsScore, { tableOrderEditing = it }) { tableOrderEditing = null }
+        return
+    }
+    if (addingSharedTableOrder && pools.isEmpty()) {
+        PasteDialog(
+            ADD_SHARED_TABLE_ORDER,
+            read = { control.onReadSharedTableOrder(it).let { reading -> reading.line to (reading is SharedTableOrderReading.Adds) } },
+            volumeButtonsScore,
+            onAdd = control.onAddSharedTableOrder,
+        ) { addingSharedTableOrder = false }
         return
     }
     question?.let { open ->
@@ -1651,9 +1670,14 @@ private fun <D> PoolDialog(
                     TableOrderChoice(control)
                     val chosen = control.tableOrder
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        if (chosen in control.customTableOrders) Control("Edit", chosen.editDescription()) { tableOrderEditing = TableOrderEditing(chosen, chosen) }
+                        if (chosen in control.customTableOrders) {
+                            Control("Share", chosen.shareDescription()) { tableOrderCopied = platform.share(chosen.sharedText()) }
+                            Control("Edit", chosen.editDescription()) { tableOrderEditing = TableOrderEditing(chosen, chosen) }
+                        }
                         Control(NEW_TABLE_ORDER, chosen.newDescription()) { tableOrderEditing = TableOrderEditing(chosen.copy(label = ""), replacing = null) }
+                        Control(ADD_SHARED_TABLE_ORDER.title, ADD_SHARED_TABLE_ORDER_NAME) { addingSharedTableOrder = true }
                     }
+                    if (tableOrderCopied) BasicText(text = SHARED_TABLE_ORDER_COPIED, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = dialogNote)
                     entered.forEachIndexed { index, _ ->
                         PoolNameField(entered, index, onEnter) {
                             if (entered.size > FEWEST_IN_POOL) {
@@ -2733,7 +2757,7 @@ private fun TableOrderEditor(editing: TableOrderEditing, control: PoolControl, v
 }
 
 /**
- * Add shared ruleset, in place of the settings, or Add shared pool or Paste names, in place of the pool, in their [words]: a
+ * Add shared ruleset, in place of the settings, or Add shared pool, Add shared table order or Paste names, in place of the pool, in their [words]: a
  * field for the pasted text, which scrolls past [maxLines], the line [read] makes of it, the [choice] Add also needs, if
  * any, and Add, or Use names, available while [read] says the text holds what it takes and nothing is left to choose, which
  * [waitsFor] then says. Cancel, a tap outside and back return without adding.
