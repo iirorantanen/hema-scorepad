@@ -31,5 +31,5 @@ A part is answered to the device that asked, from the pool given to its own plac
 ## Consequences
 
 - The fencers' names of a pool go over Bluetooth to a scoreboard the referee accepted and gave that pool. The privacy text, the store listing and the behaviour reference say so.
-- The scores come back as text until #378, and the browser version joins with #379.
+- The scores come back as text until #378, and the browser version joins with #379: how it does is ADR 0055.
 - A scoreboard's place is held by the identifier it sent, as a judge's is, until it leaves, is removed or "Scoreboards can join" switches off. An app closed on the joining side holds its place as gone until Remove.

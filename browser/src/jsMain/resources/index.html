@@ -193,7 +193,7 @@
              chooser of scoreboards to judge. Screen.kt words the label and sets the most characters of the name. -->
         <div id="judge-a-bout-row" hidden>
           <p><label for="my-name" id="my-name-label"></label><input id="my-name" dir="auto" lang="" autocomplete="off" autocapitalize="words" spellcheck="false"></p>
-          <p class="note">Sent to the scoreboard you judge.</p>
+          <p class="note">Sent to the scoreboard you judge or whose tournament you join.</p>
           <div><button id="judge-a-bout"></button></div>
           <p id="judge-a-bout-problem" class="note" role="status"></p>
         </div>
@@ -419,6 +419,15 @@
 <dialog id="pool-dialog" aria-labelledby="pool-title">
   <div>
     <h1 id="pool-title" tabindex="-1" autofocus>Pool</h1>
+    <!-- While this page has joined a tournament: what it waits for, or why it is not connected, then with Join again and Choose
+         again, and Leave; and with a pool whether its scores arrived. Screen.kt writes them. -->
+    <div id="joined-tournament" class="row wrap" hidden>
+      <span id="joined-tournament-text" role="status"></span>
+      <button type="button" id="join-tournament-again"></button>
+      <button type="button" id="choose-tournament-again">Choose again</button>
+      <button type="button" id="leave-tournament">Leave</button>
+    </div>
+    <p id="scores-sent" class="note" role="status" hidden></p>
     <div id="your-role" class="row" hidden><span id="your-role-text"></span><button type="button" id="change-role">Change</button></div>
     <div id="pool-choice" class="row wrap" role="radiogroup" aria-label="Pool, ranking or elimination" hidden></div>
     <div class="scroll">
@@ -513,6 +522,7 @@
       <button type="button" id="take-back"></button>
       <button type="button" id="hand-back"></button>
       <button type="button" id="add-shared-pool"></button>
+      <button type="button" id="join-a-tournament"></button>
       <button type="button" id="open-tournament-view"></button>
       <button type="button" id="export-report"></button>
       <button type="button" id="end-pool"></button>
@@ -589,6 +599,24 @@
     <form method="dialog">
       <button id="cancel-shared-pool">Cancel</button>
       <button id="confirm-shared-pool">Add</button>
+    </form>
+  </div>
+</dialog>
+<!-- Opens over the pool in a browser with Web Bluetooth, with no pool open or an added shared pool. Choose scoreboard waits for a
+     role and opens Chrome's chooser; the line, Join and Choose again show once a scoreboard is picked. Screen.kt words it. -->
+<dialog id="join-tournament-dialog" aria-labelledby="join-tournament-title">
+  <div>
+    <h1 id="join-tournament-title" tabindex="-1" autofocus></h1>
+    <p id="join-tournament-role-label"></p>
+    <div id="join-tournament-roles" class="row wrap" role="radiogroup" aria-labelledby="join-tournament-role-label"></div>
+    <!-- What Choose scoreboard still waits for. -->
+    <p id="join-tournament-role-problem" class="note" role="status"></p>
+    <p id="join-tournament-line" class="note" role="status"></p>
+    <form method="dialog">
+      <button type="button" id="choose-scoreboard">Choose scoreboard</button>
+      <button id="join-scoreboard" hidden>Join</button>
+      <button type="button" id="choose-scoreboard-again" hidden>Choose again</button>
+      <button id="close-join-tournament">Close</button>
     </form>
   </div>
 </dialog>

@@ -78,11 +78,22 @@ private const val ADVERTISED = LINK_ROLES
 
 const val NO_BLUETOOTH = "Bluetooth is off or missing"
 
-private val DataView.bytes: ByteArray get() = Int8Array(buffer, byteOffset, byteLength).unsafeCast<ByteArray>()
+internal val DataView.bytes: ByteArray get() = Int8Array(buffer, byteOffset, byteLength).unsafeCast<ByteArray>()
 
 /** Calls [onDone] with what the promise gives, or [onFail] when it, or [onDone], fails. */
-private fun <T> Promise<T>.next(onFail: () -> Unit, onDone: (T) -> Unit) {
+internal fun <T> Promise<T>.next(onFail: () -> Unit, onDone: (T) -> Unit) {
     then(onDone).catch { onFail() }
+}
+
+/** Opens the browser's chooser for a scoreboard, and gives [onPicked] the one picked. Closing it with no pick changes nothing. */
+internal fun chooseScoreboard(onNoBluetooth: () -> Unit, onPicked: (BluetoothDevice) -> Unit) {
+    val bluetooth = webBluetooth ?: return
+    bluetooth.getAvailability().next(onNoBluetooth) { available ->
+        if (!available) return@next onNoBluetooth()
+        // The chooser closed with no pick rejects as cancelled; any other refusal is Chrome finding no Bluetooth to use.
+        bluetooth.requestDevice(json("filters" to arrayOf(json("services" to arrayOf(SERVICE)))))
+            .then(onPicked, { error -> if ("cancel" !in error.message.orEmpty()) onNoBluetooth() })
+    }
 }
 
 /**
@@ -116,10 +127,10 @@ data class Judging(
 /**
  * The Web Bluetooth link of a judge's page to a referee's scoreboard in the Android app (ADR 0039): the browser's chooser,
  * then a GATT client that reads what the scoreboard advertises, joins it with [myName] as it is at that join, follows the
- * bout and writes the judge's call. Nothing is stored, and nothing reconnects by itself. [onChange] follows each change of
- * [judging] and [problem].
+ * bout and writes the judge's call. Nothing is stored, and nothing reconnects by itself. [onLink] comes before the link to a
+ * scoreboard picked is made, and [onChange] follows each change of [judging] and [problem].
  */
-class JudgeLink(private val myName: () -> String, private val onChange: () -> Unit) {
+class JudgeLink(private val myName: () -> String, private val onLink: () -> Unit = {}, private val onChange: () -> Unit) {
     /** The scoreboard this page judges, or null for its own bout. */
     var judging: Judging? = null
         private set
@@ -133,6 +144,9 @@ class JudgeLink(private val myName: () -> String, private val onChange: () -> Un
 
     /** Whether a link is up or being made, which a drop then ends. */
     private var linked = false
+
+    /** Whether this page judges a scoreboard, or connects to one picked. */
+    val busy: Boolean get() = judging != null || linked
 
     /** Whether Join again found the scoreboard with every number held, so that a link it drops before the bout arrives held no place for this judge. */
     private var full = false
@@ -155,23 +169,17 @@ class JudgeLink(private val myName: () -> String, private val onChange: () -> Un
 
     /** Opens the browser's chooser for a scoreboard, and joins the one picked. Closing it with no pick changes nothing. */
     @OptIn(ExperimentalUuidApi::class)
-    fun choose() {
-        val bluetooth = webBluetooth ?: return
-        val noBluetooth = {
-            problem = NO_BLUETOOTH
-            onChange()
-        }
-        bluetooth.getAvailability().next(noBluetooth) { available ->
-            if (!available) return@next noBluetooth()
-            // The chooser closed with no pick rejects as cancelled; any other refusal is Chrome finding no Bluetooth to use.
-            bluetooth.requestDevice(json("filters" to arrayOf(json("services" to arrayOf(SERVICE))))).then({ device ->
-                problem = null
-                onChange()
-                // Only the device of the link being made or up: one left a moment ago can still report its drop.
-                device.addEventListener("gattserverdisconnected", { if (device == this.device) dropped() })
-                connect(device, Uuid.random().toString(), number = null)
-            }, { error -> if ("cancel" !in error.message.orEmpty()) noBluetooth() })
-        }
+    fun choose() = chooseScoreboard({
+        problem = NO_BLUETOOTH
+        onChange()
+    }) { device ->
+        onLink()
+        linked = true
+        problem = null
+        onChange()
+        // Only the device of the link being made or up: one left a moment ago can still report its drop.
+        device.addEventListener("gattserverdisconnected", { if (device == this.device) dropped() })
+        connect(device, Uuid.random().toString(), number = null)
     }
 
     /**

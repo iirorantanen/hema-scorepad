@@ -7,7 +7,8 @@ package io.github.iirorantanen.hemascorepad.bout
  * read, and gives [takePool] the pool once every part arrived: one cut off on its way gives nothing. The pool this
  * scoreboard has goes back the same way, a write per part, while the host takes it (ADR 0052), and [sent] gets each that
  * arrived whole. [startRead], [startPartRead] and [startWrite] start a request, false where it did not start. A request that
- * fails calls [fail], as joining again then sorts out what each side has.
+ * fails calls [fail], as joining again then sorts out what each side has. Over [webBluetooth], as in Chrome, a read of
+ * [LINK_BOUT] also comes as a notification, which is told apart as [BoutReads] does.
  */
 class PoolReads(
     private val startRead: () -> Boolean,
@@ -17,6 +18,7 @@ class PoolReads(
     private val takePool: (String) -> Unit,
     private val sent: (String) -> Unit,
     private val fail: () -> Unit,
+    private val webBluetooth: Boolean = false,
 ) {
     private enum class Request { READ, WRITE, ASK_PART, READ_PART, SEND_PART }
 
@@ -61,6 +63,18 @@ class PoolReads(
 
     /** The host notified [value]. */
     fun notified(value: ByteArray) {
+        if (request == Request.READ && webBluetooth) {
+            held += value
+            return
+        }
+        receive(value)
+        next()
+    }
+
+    /** The notifications during a read over [webBluetooth], which wait for it. */
+    private val held = mutableListOf<ByteArray>()
+
+    private fun receive(value: ByteArray) {
         val text = value.decodeToString()
         if (text == READ_TEXT) {
             readWanted = true
@@ -68,15 +82,19 @@ class PoolReads(
             if (request == Request.READ) overtaken = true
             told(text)
         }
-        next()
     }
 
     /** The read of [LINK_BOUT] came back with [value], or null where it failed. An empty one, or one a notification overtook, changes nothing. */
     fun read(value: ByteArray?) {
         if (value == null) return fail()
         request = null
-        if (value.isNotEmpty() && !overtaken) told(value.decodeToString())
+        // The last notification with the read's value is the read itself.
+        if (held.lastOrNull().contentEquals(value)) held.removeAt(held.lastIndex)
+        val notifications = held.toList()
+        held.clear()
+        if (value.isNotEmpty() && !overtaken && notifications.isEmpty()) told(value.decodeToString())
         overtaken = false
+        notifications.forEach(::receive)
         next()
     }
 

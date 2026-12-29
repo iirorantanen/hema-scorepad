@@ -326,6 +326,51 @@ data class JoinedScoreboards<D> internal constructor(
 const val DISCONNECTED = "Disconnected"
 
 /**
+ * The tournament this scoreboard joined (ADR 0050), by the [number] of the scoreboard that hosts it, held in memory only
+ * until Leave: the identifier this device joins it with, the [role] chosen last, which a pool given to it opens under, the [code]
+ * it waits under, whether the host [accepted] it, and the line that shows while it is not connected. While the host is
+ * [holding] its place, as far as it told, this device connects again by itself (ADR 0052). Of the pool this device has:
+ * whether everything recorded in it was [scoresSent] and arrived, and whether the tournament takes [noMore] of it.
+ */
+data class JoinedTournament(
+    val number: Int,
+    val id: String,
+    val role: Role,
+    val code: Int? = null,
+    val accepted: Boolean = false,
+    val away: String? = null,
+    val holding: Boolean = false,
+    val scoresSent: Boolean = false,
+    val noMore: Boolean = false,
+) {
+    /** This tournament with its link down, which shows [why]. The place stays held where the host holds it. */
+    fun disconnected(why: String = DISCONNECTED): JoinedTournament = copy(code = null, accepted = false, away = why)
+
+    /** This tournament with its link down for good, which shows [why]: only Join again connects. */
+    fun letGo(why: String = DISCONNECTED): JoinedTournament = disconnected(why).copy(holding = false)
+
+    /** This tournament once the pool of this device changed, or is [another] pool or none: [sent] where the host has it as it is now. */
+    fun poolChanged(sent: Boolean, another: Boolean): JoinedTournament = copy(scoresSent = sent, noMore = noMore && !another)
+
+    /**
+     * This tournament once the host told [text] on [LINK_BOUT], while this device [hasPool] or not: with a line [away], the
+     * host let it go for good, and the link is to drop. Null for any other text, as the empty one that lets this device go
+     * with the place held where it was.
+     */
+    fun told(text: String, hasPool: Boolean): JoinedTournament? {
+        val code = waitingCode(text)
+        return when {
+            text == JUDGES_FULL_TEXT -> letGo(SCOREBOARDS_FULL_LINE)
+            text == LET_GO_TEXT -> letGo()
+            text == OVER_TEXT -> letGo().copy(noMore = hasPool)
+            code != null -> copy(code = code, accepted = false, holding = false, away = null)
+            acceptedInTournament(text) -> copy(code = null, accepted = true, holding = true, away = null, noMore = text == NO_MORE_TEXT)
+            else -> null
+        }
+    }
+}
+
+/**
  * The line in Pool of a scoreboard that joined a tournament and has its pool of [letter]: whether everything recorded was
  * [sent] and arrived, or that the tournament takes [noMore].
  */

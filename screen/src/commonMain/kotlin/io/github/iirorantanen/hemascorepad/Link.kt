@@ -5,6 +5,7 @@ import io.github.iirorantanen.hemascorepad.bout.Fencer
 import io.github.iirorantanen.hemascorepad.bout.FollowedTournament
 import io.github.iirorantanen.hemascorepad.bout.JUDGE_LINK_VERSION
 import io.github.iirorantanen.hemascorepad.bout.JoinedScoreboards
+import io.github.iirorantanen.hemascorepad.bout.JoinedTournament
 import io.github.iirorantanen.hemascorepad.bout.JudgeList
 import io.github.iirorantanen.hemascorepad.bout.MAX_JUDGES
 import io.github.iirorantanen.hemascorepad.bout.Role
@@ -84,25 +85,6 @@ data class Judging(
     /** The bout as the judge's display shows it, with the judge's hits, or null before the first arrived. */
     val shown: BoutState? get() = bout?.copy(sidesSwapped = sidesSwapped ?: bout.sidesSwapped, hits = hits)
 }
-
-/**
- * The tournament this scoreboard joined (ADR 0050), by the [number] of the scoreboard that hosts it, held in memory only
- * until Leave: the identifier this device joins it with, the [role] chosen last, which a pool given to it opens under, the [code]
- * it waits under, whether the host [accepted] it, and the line that shows while it is not connected. While the host is
- * [holding] its place, as far as it told, this device connects again by itself (ADR 0052). Of the pool this device has:
- * whether everything recorded in it was [scoresSent] and arrived, and whether the tournament takes [noMore] of it.
- */
-data class JoinedTournament(
-    val number: Int,
-    val id: String,
-    val role: Role,
-    val code: Int? = null,
-    val accepted: Boolean = false,
-    val away: String? = null,
-    val holding: Boolean = false,
-    val scoresSent: Boolean = false,
-    val noMore: Boolean = false,
-)
 
 /** The scoreboard's side of the [Link], which [ScoreboardLink] fills in, where each member is described. [D] is a device of the link. */
 interface Hosting<D> {
