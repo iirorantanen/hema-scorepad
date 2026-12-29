@@ -66,7 +66,7 @@ scripts/emulator.sh fresh
 
 It erases everything the app stored, launches the app as after a first install and reads the display. Done when it prints `Success` and `Status: ok` and exits 0.
 
-After it, Simple mode is on, which hides every setting but the bout length and the point cap. Tap Simple mode, the first row of the settings, to switch it off and reach a setting it hides.
+After it, Simple mode is on, which hides every setting but the bout length and the point cap. Tap Simple mode, the first row of the settings, to switch it off and reach a setting it hides: `scripts/emulator.sh tap "Settings" && scripts/emulator.sh tap "Simple mode"`.
 
 - `the display is not at 0-0`: something else is on the display, a system dialog for example. Step 5 reads it.
 - `Failed`: the erase did not happen. Seen once, on 2026-11-25, with a build an earlier session had installed; after `scripts/emulator.sh install` the erase succeeded. The cause is unknown.
@@ -81,7 +81,7 @@ scripts/emulator.sh display
 
 Each score carries its fencer in the description (`[42,401][495,1631] 1|Red 1`), and the bout timer its reading (`3:00|Bout timer 3:00`). Done when the lines for Red, Blue and the bout timer are printed.
 
-As a screenshot, read as an image. A relative path is taken from the repo root, and `build/` is ignored by git. The screenshot is saved at half the display's size, so a pixel in it is two in the bounds above; `full` as the last argument keeps the display's size, for a measurement in pixels:
+As a screenshot, read as an image. A relative path is taken from the repo root, its folder is made when it does not exist, and `build/` is ignored by git. The screenshot is saved at half the display's size, so a pixel in it is two in the bounds above; `full` as the last argument keeps the display's size, for a measurement in pixels:
 
 ```bash
 scripts/emulator.sh shot build/display.png
@@ -98,10 +98,21 @@ Done when it prints `identical`. `differs in [x1,y1][x2,y2]` gives the box that 
 ## 6. Tap
 
 ```bash
-scripts/emulator.sh adb shell input tap <x> <y>
+scripts/emulator.sh tap "Judge a bout"
 ```
 
-The point comes from the bounds in step 5: a tap inside the `[x1,y1][x2,y2]` of a score lands on that fencer's half. Bounds change with rotation, so they are read again after step 7. Done when step 5 shows what the tap changed.
+The text is the whole text of an element, or its whole description, as step 5 prints it: `"Settings"` for the line `⚙|Settings`, `"Red 0"` for Red's half at 0. An element further down or up in what scrolls is scrolled to first. Done when it prints the element's line and step 5 shows what the tap changed.
+
+- `more than one element is "My name"`: the refusal lists them, and nothing was tapped. The form `text|description` tells a label from its field: `"|My name"` is the field.
+- `no element is "…"`: the refusal prints the display. It comes at once where nothing scrolls, and after up to half a minute in the full settings.
+
+`tap` and `display` wait until the display is still, so calls joined with `&&` need no `sleep` between them. An `adb` command waits for nothing: a key press straight after a tap can arrive before the tap has opened anything.
+
+Two elements with the same text and description, such as the `1` of the first pool and of the first fencer, are told apart by their place alone. The point comes from the bounds in step 5, and bounds change with rotation, so they are read again after step 7:
+
+```bash
+scripts/emulator.sh adb shell input tap <x> <y>
+```
 
 ## 7. Rotate
 
@@ -194,7 +205,7 @@ A leading `2` addresses the second device, a phone like the first: Android 36, 1
 scripts/emulator.sh 2 boot
 scripts/emulator.sh 2 install
 scripts/emulator.sh 2 display
-scripts/emulator.sh 2 adb shell input tap <x> <y>
+scripts/emulator.sh 2 tap "<text>"
 scripts/emulator.sh 2 stop
 ```
 

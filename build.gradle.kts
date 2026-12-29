@@ -59,5 +59,9 @@ val releaseScriptCheck by tasks.registering(Exec::class) {
 val uiWordsCheck by tasks.registering(Exec::class) {
     commandLine("python3", "scripts/ui-words.py")
 }
+// Fails when "tap" of scripts/emulator.sh, run against a stand-in for adb, taps the wrong place or misses an element.
+val emulatorScriptCheck by tasks.registering(Exec::class) {
+    commandLine("sh", "scripts/emulator-test.sh")
+}
 // The ktlint plugin adds the root check task after this script has run.
-tasks.matching { it.name == "check" }.configureEach { dependsOn(brandCheck, npmLockCheck, releaseScriptCheck, uiWordsCheck) }
+tasks.matching { it.name == "check" }.configureEach { dependsOn(brandCheck, emulatorScriptCheck, npmLockCheck, releaseScriptCheck, uiWordsCheck) }

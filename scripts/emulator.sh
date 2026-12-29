@@ -37,6 +37,16 @@ create_avd() {
     echo no | "$AVDMANAGER" create avd --name "$1" --package "$IMAGE" --device "$DEVICE" >/dev/null
 }
 
+# The display, one XML node per line.
+nodes() {
+    "$ADB" exec-out uiautomator dump /dev/tty | tr '>' '\n'
+}
+
+# From those, one line per element: its bounds, its text and, after the |, its description for a screen reader.
+elements() {
+    sed -nE 's/.* text="([^"]*)".* content-desc="([^"]*)".* bounds="([^"]*)".*/\3 \1|\2/p' | grep -v ' |$'
+}
+
 case "${1:-}" in
 boot)
     # In GitHub Actions, steps 1 and 2 of docs/agents/emulator.md, about 35 seconds, on the first boot of a run only:
@@ -69,11 +79,54 @@ fresh)
     [ "$(scripts/emulator.sh $LEAD display | grep -cE '\|(Red|Blue) 0$')" = 2 ] || { echo "the display is not at 0-0" >&2; exit 1; }
     ;;
 display)
-    # One line per element: its bounds, its text and, after the |, its description for a screen reader.
-    "$ADB" exec-out uiautomator dump /dev/tty | tr '>' '\n' |
-        sed -nE 's/.* text="([^"]*)".* content-desc="([^"]*)".* bounds="([^"]*)".*/\3 \1|\2/p' | grep -v ' |$'
+    nodes | elements
+    ;;
+tap)
+    # Taps the middle of the one element whose text, description or "text|description" is $2. One not on the display is
+    # scrolled to, down to the end and then up to the start. The dump waits until the display is still, so no sleep is needed.
+    [ -n "${2:-}" ] || { echo 'usage: scripts/emulator.sh [2 | 11] tap "<text>"' >&2; exit 2; }
+    WAY=down
+    BEFORE=
+    for _ in $(seq 40); do
+        NODES=$(nodes)
+        SHOWN=$(printf '%s\n' "$NODES" | elements) || { echo "the display could not be read" >&2; exit 1; }
+        FOUND=$(printf '%s\n' "$SHOWN" | WANTED=$2 awk '{
+            label = substr($0, index($0, " ") + 1); wanted = ENVIRON["WANTED"]; end = length(label) - length(wanted)
+            if (label == wanted || index(label, wanted "|") == 1 || substr(label, end) == "|" wanted) print
+        }')
+        case "$FOUND" in
+        "") ;;
+        *"
+"*)
+            printf 'more than one element is "%s"; name one as "text|description", or tap its bounds:\n%s\n' "$2" "$FOUND" >&2
+            exit 1
+            ;;
+        *)
+            printf '%s\n' "$FOUND"
+            exec "$ADB" shell input tap $(printf '%s\n' "$FOUND" | awk -F '[][,]+' '{ print int(($2 + $4) / 2), int(($3 + $5) / 2) }')
+            ;;
+        esac
+        if [ "$SHOWN" = "$BEFORE" ]; then
+            [ $WAY = down ] || break
+            WAY=up
+        fi
+        BEFORE=$SHOWN
+        # A drag over most of the height of what scrolls. Without the pauses the list is flung on, past elements never shown.
+        DRAG=$(printf '%s\n' "$NODES" | grep 'scrollable="true"' | tail -1 | sed -E 's/.* bounds="([^"]*)".*/\1/' |
+            awk -F '[][,]+' -v way=$WAY '{
+                x = int(($2 + $4) / 2); edge = int(($5 - $3) / 16); from = $5 - edge; to = $3 + edge
+                if (way == "up") { from = $3 + edge; to = $5 - edge }
+                e = "input motionevent"
+                print e, "DOWN", x, from, "&& sleep 0.2 &&", e, "MOVE", x, to, "&& sleep 0.2 &&", e, "UP", x, to
+            }')
+        [ -n "$DRAG" ] || break
+        "$ADB" shell "$DRAG"
+    done
+    printf 'no element is "%s". The display:\n%s\n' "$2" "$SHOWN" >&2
+    exit 1
     ;;
 shot)
+    mkdir -p "$(dirname "$2")"
     "$ADB" exec-out screencap -p >"$2"
     # Half size unless "full": compare and pixel measurements need the display's own pixels.
     [ "${3:-}" = full ] || java -Djava.awt.headless=true scripts/Half.java "$2"
@@ -107,7 +160,7 @@ adb)
     exec "$ADB" "$@"
     ;;
 *)
-    echo "usage: scripts/emulator.sh [2 | 11] boot | install | fresh | display | shot <file.png> [full] | stop | adb <arguments>" >&2
+    echo 'usage: scripts/emulator.sh [2 | 11] boot | install | fresh | display | tap "<text>" | shot <file.png> [full] | stop | adb <arguments>' >&2
     echo "       scripts/emulator.sh compare <a.png> <b.png> | ble" >&2
     echo "A leading 2 addresses the second device, a leading 11 the Android 11 device." >&2
     exit 2
