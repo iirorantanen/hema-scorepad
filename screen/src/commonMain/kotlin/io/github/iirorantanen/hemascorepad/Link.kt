@@ -88,9 +88,21 @@ data class Judging(
 /**
  * The tournament this scoreboard joined (ADR 0050), by the [number] of the scoreboard that hosts it, held in memory only
  * until Leave: the identifier this device joins it with, the [role] chosen last, which a pool given to it opens under, the [code]
- * it waits under, whether the host [accepted] it, and the line that shows while it is not connected.
+ * it waits under, whether the host [accepted] it, and the line that shows while it is not connected. While the host is
+ * [holding] its place, as far as it told, this device connects again by itself (ADR 0052). Of the pool this device has:
+ * whether everything recorded in it was [scoresSent] and arrived, and whether the tournament takes [noMore] of it.
  */
-data class JoinedTournament(val number: Int, val id: String, val role: Role, val code: Int? = null, val accepted: Boolean = false, val away: String? = null)
+data class JoinedTournament(
+    val number: Int,
+    val id: String,
+    val role: Role,
+    val code: Int? = null,
+    val accepted: Boolean = false,
+    val away: String? = null,
+    val holding: Boolean = false,
+    val scoresSent: Boolean = false,
+    val noMore: Boolean = false,
+)
 
 /** The scoreboard's side of the [Link], which [ScoreboardLink] fills in, where each member is described. [D] is a device of the link. */
 interface Hosting<D> {
@@ -103,6 +115,8 @@ interface Hosting<D> {
     val judges: JudgeList<D>
     var onJudges: (Set<Int>) -> Unit
     var onCall: (Int, String) -> Unit
+    var onReturned: (Int, String) -> Unit
+    var onEnded: (Int) -> Unit
     val cannotHost: Boolean
 
     fun host(bout: BoutState)
@@ -175,7 +189,7 @@ interface Link<D> : Hosting<D> {
 
     fun leaveTournament()
 
-    fun holdPool(key: String?, role: Role?)
+    fun holdPool(key: String?, pool: String?, role: Role?)
 
     fun leaveForeground()
 

@@ -163,7 +163,7 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
             viewModelScope.launch {
                 snapshotFlow { Triple(pools, tournament, bout.nextSettings.simpleModeOn) }.collect { (pools, tournament, simpleModeOn) ->
                     judges.follow(tournament)
-                    judges.holdPool(scoreboard.sharedPoolKey, scoreboard.role)
+                    judges.holdPool(scoreboard.sharedPoolKey, scoreboard.handBack(), scoreboard.role)
                     if (simpleModeOn && pools.isEmpty()) judges.leaveTournament()
                 }
             }
@@ -171,6 +171,12 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
                 addSharedPool(text, role)
                 scoreboard.sharedPoolKey
             }
+            // No bout, signal or question of this scoreboard changes with a pool that comes back.
+            judges.onReturned = { pool, text ->
+                scoreboard.takeReturned(pool, text)
+                drawPools()
+            }
+            judges.onEnded = ::takeBack
             judges.onJudges = { handle(RefereeAction.ConnectJudges(it)) }
             judges.onCall = { judge, text -> handle(RefereeAction.SendCall(judge, text)) }
         }
@@ -238,7 +244,7 @@ class ScoreboardViewModel(store: BoutStore, effects: DeviceEffects, val judges: 
     }
 
     /** The words of [question], or null while it no longer applies. */
-    fun questionText(question: Question): QuestionText? = scoreboard.text(question)
+    fun questionText(question: Question): QuestionText? = scoreboard.text(question, scoresNotSent = judges?.joined?.scoresSent == false)
 
     fun confirm(question: Question) {
         // Next bout opens a bout and keeps a result, and End of a shared pool brings back the referee's own settings.

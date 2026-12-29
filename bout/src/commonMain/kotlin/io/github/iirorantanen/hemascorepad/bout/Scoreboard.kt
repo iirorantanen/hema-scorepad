@@ -181,6 +181,7 @@ class Scoreboard(
     val tournament: Tournament?
         get() = readTournament(stored)?.let { open ->
             open.copy(
+                cameBack = open.pools.indices.filter { open.pools[it].handedOver }.mapNotNull { index -> cameBack[open.mark to index]?.let { index to it } }.toMap(),
                 pools = own(open.pools, eliminating = open.elimination != null),
                 elimination = open.elimination?.let { elimination ->
                     // A bout whose next round another tab recorded no longer records, as it no longer opens.
@@ -192,6 +193,9 @@ class Scoreboard(
                 },
             )
         }
+
+    // The pools that came back over the link since they were handed over, by the tournament's mark and their index, as [Tournament.cameBack] has them.
+    private var cameBack = mapOf<Pair<String?, Int>, Pool>()
 
     private fun keepPool(pool: Pool?) = keepStored(pool?.toText().orEmpty(), listOfNotNull(pool), null)
 
@@ -384,6 +388,7 @@ class Scoreboard(
         val open = tournament?.takeIf { it.elimination == null } ?: return null
         if (open.pools.getOrNull(pool)?.handedOver != false) return null
         val marked = open.copy(mark = open.mark ?: newMark())
+        cameBack = cameBack - (marked.mark to pool)
         keepTournament(marked.copy(pools = marked.pools.mapIndexed { index, it -> if (index == pool) it.copy(handedOver = true, onScoreboard = null) else it }))
         return marked.sharedPoolText(pool)
     }
@@ -424,26 +429,46 @@ class Scoreboard(
             }
             is SharedPoolReading.HandedBack -> if (elimination == null) {
                 val pools = pools
-                val pool = pools[reading.index]
-                val back = reading.pool
-                keepRenamed(
-                    pools,
-                    reading.index,
-                    pool.copy(
-                        names = back.names,
-                        scores = back.scores,
-                        lostByBoth = back.lostByBoth,
-                        lostBy = back.lostBy,
-                        warnings = back.warnings,
-                        // The other scoreboard's simple mode can differ: keep them only where this pool counts them.
-                        doubles = back.doubles.takeIf { pool.countsDoubles }.orEmpty(),
-                        withdrawn = back.withdrawn,
-                        handedOver = false,
-                        onScoreboard = pool.onScoreboard?.takeIf { place -> back.order[place].values.none { it in back.withdrawn } },
-                    ),
-                )
+                keepRenamed(pools, reading.index, pools[reading.index].with(reading.pool).copy(handedOver = false))
+                takeCameBack()
             }
             else -> {}
+        }
+    }
+
+    // The pool with the names, the recorded scores and the withdrawals of [back], the same pool as another scoreboard has it.
+    private fun Pool.with(back: Pool) = copy(
+        names = back.names,
+        scores = back.scores,
+        lostByBoth = back.lostByBoth,
+        lostBy = back.lostBy,
+        warnings = back.warnings,
+        // The other scoreboard's simple mode can differ: keep them only where this pool counts them.
+        doubles = back.doubles.takeIf { countsDoubles }.orEmpty(),
+        withdrawn = back.withdrawn,
+        onScoreboard = onScoreboard?.takeIf { place -> back.order[place].values.none { it in back.withdrawn } },
+    )
+
+    /**
+     * Takes the [index]th pool of the open tournament as the joined scoreboard that has it sent it over the link, the shared
+     * pool [text] (ADR 0052): as [addSharedPool] takes one handed back, but the pool stays handed over. Nothing changes for a
+     * pool that is not handed over, nor once the elimination has started, nor for a text that is not that pool.
+     */
+    fun takeReturned(index: Int, text: String) {
+        val open = tournament ?: return
+        if (open.pools.getOrNull(index)?.handedOver != true || (open.readHandedBackPool(text) as? SharedPoolReading.HandedBack)?.index != index) return
+        cameBack = cameBack + ((open.mark to index) to (readSharedPool(text) as SharedPoolReading.Adds).pool)
+        takeCameBack()
+    }
+
+    // Keeps each pool that came back over the link as it came, with its names once none is alike to one in another pool: a
+    // name changed in one pool can let another take its own, so as often as there can be pools.
+    private fun takeCameBack() = repeat(MOST_POOLS) {
+        for (index in tournament?.cameBack.orEmpty().keys) {
+            val open = tournament!!
+            val pool = open.pools[index]
+            val taken = pool.with(open.handedBack(index, open.cameBack.getValue(index)).pool)
+            if (taken != pool) keepRenamed(open.pools, index, taken)
         }
     }
 
@@ -464,12 +489,12 @@ class Scoreboard(
 
     /**
      * Starts the elimination of the top [count] of the tournament's ranking, a [double] one where asked, while [Tournament.canStartElimination]. From
-     * then on the pools' bouts neither open nor record, and no fencer is withdrawn or returned.
+     * then on the pools' bouts neither open nor record, no fencer is withdrawn or returned, and no pool is handed over.
      */
     internal fun startElimination(count: Int, double: Boolean = false) {
         val open = tournament?.takeIf { it.canStartElimination(count) } ?: return
         // The pools as stored, so each fencer's pool count is their recorded bouts' alone.
-        val pools = open.copy(pools = open.pools.map { it.copy(onScoreboard = null, scoreboardWarnings = emptyMap()) })
+        val pools = open.copy(pools = open.pools.map { it.copy(onScoreboard = null, scoreboardWarnings = emptyMap(), handedOver = false) })
         keepTournament(pools.copy(elimination = pools.eliminationOf(count, double)))
     }
 
@@ -739,6 +764,7 @@ class Scoreboard(
         val renaming = pools.getOrNull(pool)?.takeIf { !it.handedOver } ?: return
         if (names.size != from.size || renameProblem(pools, pool, names) != null) return
         keepRenamed(pools, pool, renaming.renamed(names.map { cleanedName(it)!! }))
+        takeCameBack()
     }
 
     // Keeps [changed] in place of the [index]th of the [pools], with its names, by place, in the tournament's too and in the

@@ -329,7 +329,7 @@ class HostingLink(private val hosting: ScoreboardLink<String>) :
 
     override fun leaveTournament() = Unit
 
-    override fun holdPool(key: String?, role: Role?) = Unit
+    override fun holdPool(key: String?, pool: String?, role: Role?) = Unit
 
     override fun leaveForeground() = hosting.leaveForeground()
 

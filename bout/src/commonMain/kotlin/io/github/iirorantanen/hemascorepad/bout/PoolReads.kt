@@ -4,9 +4,10 @@ package io.github.iirorantanen.hemascorepad.bout
  * A joined scoreboard's requests to the scoreboard that hosts the tournament, one at a time, as a GATT client runs them
  * (ADR 0050). It reads [LINK_BOUT] once after subscribing and again on [READ_TEXT], as [BoutReads] does, and gives [take]
  * what it is told there. Told that a pool waits, it asks for each part in turn on [LINK_TOURNAMENT], a write and then a
- * read, and gives [takePool] the pool once every part arrived: one cut off on its way gives nothing. [startRead],
- * [startPartRead] and [startWrite] start a request, false where it did not start. A request that fails calls [fail], as
- * joining again then sorts out what each side has.
+ * read, and gives [takePool] the pool once every part arrived: one cut off on its way gives nothing. The pool this
+ * scoreboard has goes back the same way, a write per part, while the host takes it (ADR 0052), and [sent] gets each that
+ * arrived whole. [startRead], [startPartRead] and [startWrite] start a request, false where it did not start. A request that
+ * fails calls [fail], as joining again then sorts out what each side has.
  */
 class PoolReads(
     private val startRead: () -> Boolean,
@@ -14,9 +15,10 @@ class PoolReads(
     private val startWrite: (String) -> Boolean,
     private val take: (String) -> Unit,
     private val takePool: (String) -> Unit,
+    private val sent: (String) -> Unit,
     private val fail: () -> Unit,
 ) {
-    private enum class Request { READ, WRITE, ASK_PART, READ_PART }
+    private enum class Request { READ, WRITE, ASK_PART, READ_PART, SEND_PART }
 
     /** The request on its way, or null. */
     private var request: Request? = null
@@ -33,6 +35,22 @@ class PoolReads(
     /** The transfer that arrived last: the host can still name it until it knows. */
     private var arrived: Int? = null
     private var misses = 0
+
+    /** The pool on its way back, in its [number]th sending, as it was when that started: a later change goes in the next one. */
+    private class Leaving(val number: Int, val text: String) {
+        val parts = poolParts(text)
+        var written = 0
+    }
+
+    private var leaving: Leaving? = null
+    private var sendings = 0
+
+    /** The pool the host is to have, or null for none, and the one it has over this link. */
+    private var pool: String? = null
+    private var hostHas: String? = null
+
+    /** Whether the host takes this scoreboard's pool, as far as it told. */
+    private var taken = false
 
     /** The subscription to [LINK_BOUT] succeeded. */
     fun subscribed() {
@@ -68,12 +86,30 @@ class PoolReads(
         next()
     }
 
+    /** Has the host have [pool], this scoreboard's as a shared pool, or null for none, now and each time this is called with another. */
+    fun send(pool: String?) {
+        this.pool = pool
+        // Ended here: the same pool, given again, goes back again.
+        if (pool == null) {
+            leaving = null
+            hostHas = null
+        }
+        next()
+    }
+
     /** The write on its way came back. */
     fun wrote(succeeded: Boolean) {
         if (!succeeded) return fail()
-        val asked = request == Request.ASK_PART
+        val done = request
         request = null
-        if (asked) start(Request.READ_PART, startPartRead) else next()
+        if (done == Request.ASK_PART) return start(Request.READ_PART, startPartRead)
+        val pool = leaving
+        if (done == Request.SEND_PART && pool != null && ++pool.written == pool.parts.size) {
+            leaving = null
+            hostHas = pool.text
+            sent(pool.text)
+        }
+        next()
     }
 
     /** The read of the part asked for came back with [value], or null where it failed. */
@@ -107,6 +143,8 @@ class PoolReads(
             arriving = Arriving(waits.first, waits.second)
             misses = 0
         }
+        taken = acceptedInTournament(text) && text != NO_MORE_TEXT
+        if (!taken) leaving = null
         take(text)
     }
 
@@ -117,14 +155,19 @@ class PoolReads(
 
     private fun next() {
         if (!subscribed || request != null) return
-        val pool = arriving
+        val arriving = arriving
+        val leaving = leaving ?: pool?.takeIf { taken && it != hostHas && writes.isEmpty() }?.let { Leaving(++sendings, it) }
         when {
             writes.isNotEmpty() -> writes.removeAt(0).let { text -> start(Request.WRITE) { startWrite(text) } }
             readWanted -> {
                 readWanted = false
                 start(Request.READ, startRead)
             }
-            pool != null -> start(Request.ASK_PART) { startWrite(askPartText(pool.transfer, pool.parts.size + 1)) }
+            arriving != null -> start(Request.ASK_PART) { startWrite(askPartText(arriving.transfer, arriving.parts.size + 1)) }
+            leaving != null -> {
+                this.leaving = leaving
+                start(Request.SEND_PART) { startWrite(scoresText(leaving.number, leaving.written + 1, leaving.parts.size, leaving.parts[leaving.written])) }
+            }
         }
     }
 

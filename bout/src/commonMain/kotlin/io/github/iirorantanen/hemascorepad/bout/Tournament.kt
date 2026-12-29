@@ -27,17 +27,31 @@ data class Tournament internal constructor(
     internal val mark: String? = null,
     /** The role at this scoreboard, or null for a tournament stored without one, as v1.9 stored it. */
     internal val role: Role? = null,
+    /**
+     * By its index, each pool [Pool.handedOver] that came back from a joined scoreboard over the link (ADR 0052), as it last
+     * came, with its own names. The Scoreboard sets it. Not written out, so after a launch none has.
+     */
+    internal val cameBack: Map<Int, Pool> = emptyMap(),
 ) {
     /**
-     * "Pool B is with another scoreboard", naming the first pool [Pool.handedOver], or null while none is. The elimination
-     * does not start while one is.
+     * "Pool B is with another scoreboard", naming the first pool [Pool.handedOver] that has not come back over the link, or
+     * null while there is none. The elimination does not start while there is one. A pool that came back holds it up only
+     * while one of its bouts that count is not recorded ([poolsRecorded]).
      */
     val handedOverText: String?
-        get() = handedOverTexts.firstOrNull()
+        get() = pools.indices.firstOrNull { pools[it].handedOver && it !in cameBack }?.let(::handedOverText)
 
     /** "Pool B is with another scoreboard" for each pool [Pool.handedOver], in pool order. */
     internal val handedOverTexts: List<String>
-        get() = pools.indices.filter { pools[it].handedOver }.map { "Pool ${'A' + it} is with another scoreboard" }
+        get() = pools.indices.filter { pools[it].handedOver }.map(::handedOverText)
+
+    private fun handedOverText(index: Int) = "Pool ${'A' + index} is with another scoreboard"
+
+    /**
+     * "The names stay as they are: Anna is also in Pool A", while a name of the [index]th pool as it last came back over the
+     * link is alike to one in another pool, so that the pool keeps its names here. Otherwise null.
+     */
+    fun namesStayText(index: Int): String? = cameBack[index]?.let { back -> handedBack(index, back).takeIf { it.namesStay }?.namesLine }
 
     /** The table order of every pool, the copy taken at Start tournament (ADR 0032). */
     val tableOrder: TableOrder get() = pools[0].tableOrder
@@ -62,7 +76,7 @@ data class Tournament internal constructor(
     /** The counts of [ELIMINATION_SIZES] no larger than the fencers not withdrawn. */
     val goingOnChoices: List<Int> get() = ranking.count { !it.row.withdrawn }.let { fencers -> ELIMINATION_SIZES.filter { it <= fencers } }
 
-    /** Whether the elimination of the top [count] can start: none has, every pool bout is recorded, no pool is with another scoreboard and [count] is offered. */
+    /** Whether the elimination of the top [count] can start: none has, every pool bout is recorded, no pool is with another scoreboard but one that came back over the link, and [count] is offered. */
     internal fun canStartElimination(count: Int) = elimination == null && poolsRecorded && handedOverText == null && count in goingOnChoices
 
     /** The elimination of the top [count] of the ranking, leaving out withdrawn fencers, seeded in its order, a [double] one where asked. */

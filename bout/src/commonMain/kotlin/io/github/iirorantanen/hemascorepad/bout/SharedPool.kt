@@ -44,9 +44,9 @@ sealed interface SharedPoolReading {
     /**
      * Pool [index] of the open tournament handed back, A for 0: Add replaces that pool's recorded scores, withdrawals and
      * names with the [pool]'s and ends its hand-over. [namesLine] says which names change, or why none does though the
-     * text has others; null where the text has the pool's own.
+     * text has others ([namesStay]); null where the text has the pool's own.
      */
-    data class HandedBack internal constructor(val index: Int, internal val pool: Pool, private val namesLine: String?) : SharedPoolReading {
+    data class HandedBack internal constructor(val index: Int, internal val pool: Pool, internal val namesLine: String?, internal val namesStay: Boolean = false) : SharedPoolReading {
         override val line
             get() = "Pool ${'A' + index}: ${pool.names.size} fencers, ${pool.scores.size} of ${pool.order.size} bouts recorded" + namesLine?.let { "\n$it" }.orEmpty()
     }
@@ -96,7 +96,7 @@ internal fun Tournament.readHandedBackPool(text: String): SharedPoolReading = wh
         val index = reading.from.letter - 'A'
         val names = pools.getOrNull(index)?.names
         if (reading.from.mark == mark && names?.size == reading.pool.names.size) {
-            handedBack(index, names, reading.pool)
+            handedBack(index, reading.pool)
         } else {
             SharedPoolReading.FromAnotherTournament
         }
@@ -104,13 +104,16 @@ internal fun Tournament.readHandedBackPool(text: String): SharedPoolReading = wh
     else -> reading
 }
 
-// The [index]th pool, whose names are [names], handed back as [back]: with the names of [back] by place, or with [names]
-// where one of [back]'s is alike to a name in another pool.
-private fun Tournament.handedBack(index: Int, names: List<String>, back: Pool): SharedPoolReading.HandedBack {
+/**
+ * The [index]th pool handed back as [back], of as many fencers: with the names of [back] by place, or with the pool's own
+ * where one of [back]'s is alike to a name in another pool.
+ */
+internal fun Tournament.handedBack(index: Int, back: Pool): SharedPoolReading.HandedBack {
+    val names = pools[index].names
     // Alike as [poolNamesProblem] has it, so a tournament kept reads again.
     val poolOf = (pools.indices - index).flatMap { at -> pools[at].names.map { it.lowercase() to 'A' + at } }.toMap()
     back.names.firstOrNull { it.lowercase() in poolOf }?.let { alike ->
-        return SharedPoolReading.HandedBack(index, back.renamed(names), "The names stay as they are: ${isolatedName(alike)} is also in Pool ${poolOf[alike.lowercase()]}")
+        return SharedPoolReading.HandedBack(index, back.renamed(names), "The names stay as they are: ${isolatedName(alike)} is also in Pool ${poolOf[alike.lowercase()]}", namesStay = true)
     }
     val changes = names.zip(back.names).filter { (from, to) -> from != to }.joinToString { (from, to) -> "${isolatedName(from)} becomes ${isolatedName(to)}" }
     return SharedPoolReading.HandedBack(index, back, changes.ifEmpty { null })

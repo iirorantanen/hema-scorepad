@@ -39,15 +39,17 @@ private fun Scoreboard.changeablePoolOf(name: String): Pool? =
  * open pool, already withdrawn or whose pool cannot withdraw one
  * ([Pool.canWithdraw]), Return for a fencer not withdrawn in an open pool, and Start elimination with no tournament, once
  * its elimination has started, while a pool bout that counts is not recorded ([Tournament.poolsRecorded]) or a pool is
- * with another scoreboard ([Tournament.handedOverText]), and for a count not in [Tournament.goingOnChoices].
+ * with another scoreboard ([Tournament.handedOverText]), and for a count not in [Tournament.goingOnChoices]. End says so
+ * where this scoreboard joined a tournament and has [scoresNotSent] to it.
  */
-fun Scoreboard.text(question: Question): QuestionText? = when (question) {
+fun Scoreboard.text(question: Question, scoresNotSent: Boolean = false): QuestionText? = when (question) {
     Question.End -> pools.takeIf { it.isNotEmpty() }?.let {
         val open = tournament != null
         val body = if (open) {
             "This clears the pools, their scores and pool tables, the ranking and the elimination. The bout on the scoreboard stays."
         } else {
-            "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays."
+            "This clears the bout order, the scores and the pool table. The bout on the scoreboard stays." +
+                "\nSome scores have not reached the tournament.".takeIf { scoresNotSent }.orEmpty()
         }
         QuestionText("${endPoolName(open)}?", body, "Keep the ${poolWord(open)}", endPoolText(open), endPoolName(open))
     }
