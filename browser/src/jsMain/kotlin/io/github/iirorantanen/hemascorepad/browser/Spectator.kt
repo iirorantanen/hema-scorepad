@@ -108,8 +108,9 @@ class Spectator(private val onLink: () -> Unit = {}, private val onChange: () ->
             line = null
             number = null
             this.filming = filming
-            onChange()
         }
+        // Also with the steps as they were: the link dropped leaves a tournament joined free to connect again.
+        onChange()
         bluetooth.requestDevice(json("filters" to arrayOf(json("services" to arrayOf(LINK_SERVICE))))).then({ picked: dynamic ->
             onLink()
             hasLink = true

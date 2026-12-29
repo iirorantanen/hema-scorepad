@@ -695,6 +695,8 @@ fun showScreen(scoreboard: Scoreboard) {
             drawOwn()
             scoreboard.sharedPoolKey
         },
+        // A scoreboard picked under Follow a bout or Film a bout lets its link go, and Follow or Film makes it again.
+        onLink = { spectator.release() },
     ) { redraw() }
     // My name shows with Judge a bout: it goes nowhere but the scoreboard judged and the one whose tournament this page joins.
     element("judge-a-bout-row").hidden = webBluetooth == null

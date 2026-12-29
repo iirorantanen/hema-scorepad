@@ -41,12 +41,14 @@ private const val LEAVING_MS = 1_000
  * connects again by itself while it is [free]: shown, and neither judging nor following a bout. Nothing is stored.
  *
  * [onPool] takes the shared pool the tournament gave this scoreboard, as text, with the role to open it under, and gives
- * [io.github.iirorantanen.hemascorepad.bout.sharedPoolKey] once added, or null where it was not. Each change calls [onChange].
+ * [io.github.iirorantanen.hemascorepad.bout.sharedPoolKey] once added, or null where it was not. [onLink] comes before the
+ * referee links to a scoreboard: one picked, Join and Join again. Each change calls [onChange].
  */
 class JoinedScoreboard(
     private val myName: () -> String,
     private val free: () -> Boolean,
     private val onPool: (String, Role) -> String?,
+    private val onLink: () -> Unit,
     private val onChange: () -> Unit,
 ) {
     /** The tournament this page joined, or null. */
@@ -104,6 +106,7 @@ class JoinedScoreboard(
         onChosen()
         onChange()
     }) { device ->
+        onLink()
         pause()
         forgetPicked()
         picked = device
@@ -151,6 +154,7 @@ class JoinedScoreboard(
     fun join(role: Role) {
         val device = picked ?: return
         val number = number ?: return
+        onLink()
         forgetPicked()
         reaching = false
         this.device = device
@@ -165,6 +169,7 @@ class JoinedScoreboard(
     /** Looks for the scoreboard of the tournament joined for ten seconds, and joins it with the same identifier and the role and name of now. */
     fun joinAgain() {
         val joining = tournament ?: return
+        onLink()
         drop()
         lookingUntil = Date.now() + LOOKING_MS
         sentName = myName()
