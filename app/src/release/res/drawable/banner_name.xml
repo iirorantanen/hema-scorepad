@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "HEMA" on the TV banner, the first line of the name, drawn as src/tv/res/drawable/banner_scorepad.xml draws the second. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="90dp"
+    android:viewportWidth="160"
+    android:viewportHeight="90">
+    <group android:translateX="73" android:translateY="45" android:scaleX="1.4" android:scaleY="1.4">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M0,0V-14M9,0V-14M0,-7H9" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M22,0H14V-14H22M14,-7H21" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M27,0V-14L33,-5L39,-14V0" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44,0L49.5,-14L55,0M46,-5H53" />
+    </group>
+</vector>

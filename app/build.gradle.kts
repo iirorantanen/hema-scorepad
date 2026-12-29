@@ -96,6 +96,14 @@ android {
         }
     }
 
+    // The main edition and its test build have a TV entry and its banner, each with its own name on it. The Play edition has none (ADR 0056).
+    sourceSets {
+        listOf("release", "debug").forEach {
+            getByName(it).manifest.srcFile("src/tv/AndroidManifest.xml")
+            getByName(it).res.directories += "src/tv/res"
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

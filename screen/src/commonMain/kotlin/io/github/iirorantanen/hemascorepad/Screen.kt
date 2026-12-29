@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -70,10 +71,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -532,7 +541,7 @@ private val LocalSpectatorWindow = staticCompositionLocalOf { false }
  * Join again and Leave once disconnected, and between a tournament's bouts it draws the tournament view. The [platform] is the version of the scoreboard this runs in, and [judges] its
  * link to judges and spectators, or null where it has none. In the [spectatorWindow], it draws this
  * scoreboard's own bout as a spectator's display does, with the "On deck" line, and between a tournament's bouts the
- * tournament view.
+ * tournament view. On a TV the list of Follow a bout takes the place of this device's own bout.
  */
 @Composable
 fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: (RefereeAction) -> Unit, results: KeptResults, pool: PoolControl, judges: Link<D>?, timer: TimerControl, platform: Platform, spectatorWindow: Boolean = false) {
@@ -547,6 +556,8 @@ fun <D> Screen(bout: BoutState, flash: Signal?, announcement: String, onAction: 
         } else if (spectatorWindow) {
             // No flash, a signal for the referee, and no announcement, which the main window alone makes.
             ThemedScreen<D>(bout, null, "", {}, results, pool, null, timer)
+        } else if (platform.onTv && judges != null && judging == null) {
+            TvStart(judges)
         } else if (judges == null || judging == null) {
             ThemedScreen(bout, flash, announcement, onAction, results, pool, judges, timer)
         } else if (judging.filming) {
@@ -757,8 +768,9 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
  */
 @Composable
 fun JoinedLine(judging: Judging, judges: Link<*>, leave: Boolean = true) {
+    // On a TV one press of OK joins again.
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        Modifier.fillMaxWidth().padding(start = 16.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).keepsTvFocus(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -770,6 +782,16 @@ fun JoinedLine(judging: Judging, judges: Link<*>, leave: Boolean = true) {
         if (judging.disconnected) Control(JOIN_AGAIN, joinAgainName(judging.number), onClick = judges::joinAgain)
         if (leave) Control("Leave", LEAVE_NAME, onClick = judges::leave)
     }
+}
+
+/** On a TV, puts the remote's highlight on the first control in this group whenever none in it has the focus. */
+@Composable
+private fun Modifier.keepsTvFocus(): Modifier {
+    if (!platform.onTv) return this
+    val requester = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) { if (!focused) requester.requestFocus() }
+    return onFocusChanged { focused = it.hasFocus }.focusRequester(requester).focusGroup()
 }
 
 /**
@@ -1086,6 +1108,7 @@ private enum class Joining(val title: String, val verb: String, val on: (NearbyS
  * Joining as a spectator, Follow a bout instead: the scoreboards with Spectators on, never full, and a tap follows one as a spectator.
  * Film a bout is Follow a bout that first asks for what filming needs too, and a refusal shows its line in place of the list.
  * Join a tournament, in place of the pool, has the choice of a [role] above the list, and joins none before one is chosen.
+ * On a TV, where Follow a bout is what the app opens on, it is no dialog, and what keeps it from looking can be tried again.
  */
 @Composable
 private fun <D> FindScoreboard(
@@ -1102,7 +1125,11 @@ private fun <D> FindScoreboard(
     val noRole = if (tournament) roleProblem(role, tournament = false) else null
     var problem by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
-    val start = platform.rememberFinding(filming = joining == Joining.FILM, onProblem = { problem = it }) { ready = true }
+    val platform = platform
+    val start = platform.rememberFinding(filming = joining == Joining.FILM, onProblem = { problem = it }) {
+        problem = null
+        ready = true
+    }
     val locationOn = platform.locationOn()
     LaunchedEffect(Unit) { start() }
     // A scan started with Location off finds nothing even once it is on, so each switch on starts a new one.
@@ -1113,12 +1140,19 @@ private fun <D> FindScoreboard(
         }
     }
     DisposableEffect(Unit) { onDispose { judges.stopScan() } }
-    ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        Column(Modifier.fillMaxWidth().background(palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
+    val frame: @Composable (@Composable () -> Unit) -> Unit = { list -> if (platform.onTv) list() else ScoreboardDialog(volumeButtonsScore, onDismiss, content = list) }
+    frame {
+        Column(Modifier.fillMaxWidth().background(if (platform.onTv) palette.background else palette.surface).verticalScroll(rememberScrollState()).padding(16.dp)) {
             BasicText(text = joining.title, style = dialogTitle)
             if (tournament) RoleChoice(tournament = false, role, onRole)
             noRole?.let { BasicText(text = it, modifier = Modifier.padding(top = 12.dp), style = dialogNote) }
-            problem?.let { BasicText(text = it, modifier = Modifier.padding(top = 12.dp), style = dialogNote) }
+            problem?.let {
+                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(text = it, modifier = Modifier.weight(1f, fill = false), style = dialogNote)
+                    // On a phone the list is closed and opened again.
+                    if (platform.onTv && it != noBluetooth(platform.deviceName)) Control("Try again", "Ask again", onClick = start)
+                }
+            }
             // With Location off its line takes the place of the list.
             val noLocation = ready && !locationOn
             // None before the permissions are given: a refusal leaves no scoreboard of an earlier look to tap.
@@ -1138,20 +1172,40 @@ private fun <D> FindScoreboard(
                     scoreboard.full && joining == Joining.JUDGE -> JUDGES_FULL_LINE
                     else -> null
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Control(scoreboardText(scoreboard.number), joinScoreboardName(joining.verb, scoreboard.number), enabled = why == null && noRole == null) {
-                        when (joining) {
-                            Joining.JUDGE -> judges.join(scoreboard, myName)
-                            Joining.FOLLOW, Joining.FILM -> judges.spectate(scoreboard, filming = joining == Joining.FILM)
-                            Joining.TOURNAMENT -> role?.let { judges.joinTournament(scoreboard, it, myName) }
+                // The focus stays on its scoreboard when another one appears above it.
+                key(scoreboard.device) {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Control(scoreboardText(scoreboard.number), joinScoreboardName(joining.verb, scoreboard.number), enabled = why == null && noRole == null) {
+                            when (joining) {
+                                Joining.JUDGE -> judges.join(scoreboard, myName)
+                                Joining.FOLLOW, Joining.FILM -> judges.spectate(scoreboard, filming = joining == Joining.FILM)
+                                Joining.TOURNAMENT -> role?.let { judges.joinTournament(scoreboard, it, myName) }
+                            }
+                            onJoined()
                         }
-                        onJoined()
+                        why?.let { BasicText(text = it, style = dialogNote) }
                     }
-                    why?.let { BasicText(text = it, style = dialogNote) }
                 }
             }
         }
     }
+}
+
+/**
+ * What a TV opens on (ADR 0056), in place of this device's own bout: the list of Follow a bout, and below it, always in
+ * sight, the release number, and Licences, Privacy and Manual, each opening over the list.
+ */
+@Composable
+private fun <D> TvStart(judges: Link<D>) {
+    var text by rememberSaveable { mutableStateOf<AboutText?>(null) }
+    Column(Modifier.fillMaxSize().background(palette.background).keepsTvFocus()) {
+        Box(Modifier.weight(1f)) { FindScoreboard(judges, Joining.FOLLOW, myName = "", volumeButtonsScore = false, onJoined = {}) {} }
+        BasicText(text = platform.release, modifier = Modifier.padding(horizontal = 16.dp), style = dialogNote)
+        FlowRow(Modifier.padding(horizontal = 12.dp)) {
+            AboutText.entries.forEach { about -> Control(about.title, about.showName) { text = about } }
+        }
+    }
+    text?.let { SettingsTextDialog(it, volumeButtonsScore = false) { text = null } }
 }
 
 /** The field where the referee enters the fencer's name. Each change reaches the bout at once. Dimmed and unchangeable unless [enabled]. */
@@ -1202,20 +1256,33 @@ val AboutText.file get() = when (this) {
     AboutText.MANUAL -> "manual.txt"
 }
 
-/** The licence texts, the privacy text or the manual. Only the text scrolls. */
+/** The licence texts, the privacy text or the manual. Only the text scrolls, on a TV with the remote's arrows, while Close keeps the focus. */
 @Composable
 private fun SettingsTextDialog(settingsText: AboutText, volumeButtonsScore: Boolean, onDismiss: () -> Unit) {
     val platform = platform
     val text = remember(settingsText) { platform.text(settingsText) }
+    val scroll = rememberScrollState()
+    // A few lines at once and with no animation, which the repeats of a held arrow would each cut short.
+    val step = with(LocalDensity.current) { 80.dp.toPx() }
+    val scrollsWithArrows = Modifier.onPreviewKeyEvent {
+        val way = when (it.key) {
+            Key.DirectionDown -> 1
+            Key.DirectionUp -> -1
+            else -> 0
+        }
+        if (way != 0 && it.type == KeyEventType.KeyDown) scroll.dispatchRawDelta(way * step)
+        way != 0
+    }
     ScoreboardDialog(volumeButtonsScore, onDismiss) {
-        Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
+        // A dialog fills a TV's height: the padding outside keeps it clear of the edges a TV can crop.
+        Column((if (platform.onTv) Modifier.padding(vertical = 32.dp).then(scrollsWithArrows) else Modifier).fillMaxWidth().background(palette.surface).padding(16.dp)) {
             BasicText(text = settingsText.title, style = dialogTitle)
             BasicText(
                 text = text,
-                modifier = Modifier.weight(1f, fill = false).padding(top = 12.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f, fill = false).padding(top = 12.dp).verticalScroll(scroll),
                 style = dialogText.copy(fontSize = 14.sp),
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth().keepsTvFocus(), horizontalArrangement = Arrangement.End) {
                 Control("Close", settingsText.closeName, onClick = onDismiss)
             }
         }
@@ -2009,7 +2076,8 @@ private fun FollowedView(judging: Judging, judges: Link<*>) {
     val followed = judging.tournament ?: return
     val tournament = followed.tournament ?: return
     Column(Modifier.fillMaxSize().background(palette.surface).safeDrawingPadding()) {
-        FittedView(tournament, followed.lines, Modifier.fillMaxWidth().weight(1f), scrolls = true)
+        // A TV has no touch to scroll with, so it shows all of the view, as the spectator window does.
+        FittedView(tournament, followed.lines, Modifier.fillMaxWidth().weight(1f), scrolls = !platform.onTv)
         if (judging.disconnected) JoinedLine(judging, judges)
     }
 }
@@ -3014,6 +3082,9 @@ private fun ConfirmNewBout(begun: Boolean, volumeButtonsScore: Boolean, onConfir
 /** A text control. In a dialog it has a grey outline, so it does not look like a label or a value; in the control bar it has none. */
 @Composable
 fun Control(label: String, onClickLabel: String, enabled: Boolean = true, outlined: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // The remote's highlight on a TV: filled with the text colour, as a chosen choice is.
+    var focused by remember { mutableStateOf(false) }
+    val highlit = focused && platform.onTv
     BasicText(
         text = label,
         // 18sp text plus the vertical padding keeps the tap target about 48dp high, and the minimum
@@ -3021,12 +3092,24 @@ fun Control(label: String, onClickLabel: String, enabled: Boolean = true, outlin
         // across a 320dp phone at font scale 1.0, measured on 2026-11-30. The padding outside an outline keeps two outlines apart.
         modifier = modifier
             .then(if (outlined) Modifier.padding(4.dp) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .then(if (highlit) Modifier.background(palette.text) else Modifier)
             .clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
             .then(if (outlined) Modifier.border(1.dp, palette.disabled) else Modifier)
             .padding(horizontal = 8.dp, vertical = 12.dp)
             .defaultMinSize(minWidth = 32.dp),
         // An unavailable control is dimmed.
-        style = TextStyle(color = if (enabled) palette.dim else palette.disabled, fontSize = 18.sp, textAlign = TextAlign.Center),
+        style = TextStyle(
+            color = if (highlit) {
+                palette.background
+            } else if (enabled) {
+                palette.dim
+            } else {
+                palette.disabled
+            },
+            fontSize = 18.sp,
+            textAlign = TextAlign.Center,
+        ),
     )
 }
 

@@ -2,7 +2,7 @@
 
 The sequence for checking on a device what the app looks like and what it does. Commands run from the repo root.
 
-From step 3 on, every command is a verb of `scripts/emulator.sh`. The script reads the SDK path from `local.properties` and keeps adb on the emulator while a phone is plugged in. `scripts/emulator.sh adb <arguments>` runs any other adb command the same way. `local.properties has no sdk.dir` from the script means stop and report it, as the Gradle build needs the same line. A second device runs beside the first for checks between two devices: step 12. An Android 11 device checks what Android 8 to 11 does differently: step 13.
+From step 3 on, every command is a verb of `scripts/emulator.sh`. The script reads the SDK path from `local.properties` and keeps adb on the emulator while a phone is plugged in. `scripts/emulator.sh adb <arguments>` runs any other adb command the same way. `local.properties has no sdk.dir` from the script means stop and report it, as the Gradle build needs the same line. A second device runs beside the first for checks between two devices: step 12. An Android 11 device checks what Android 8 to 11 does differently: step 13. An Android TV shows what the app does on a TV: step 14.
 
 ## 1. Emulator and system image, once per machine
 
@@ -274,6 +274,30 @@ scripts/emulator.sh 11 adb shell settings put secure location_mode 3
 ```
 
 Done when `scripts/emulator.sh 11 adb shell getprop ro.build.version.sdk` prints `30`.
+
+## 14. The TV
+
+A leading `tv` addresses an Android TV, on which the app opens on the list of Follow a bout (ADR 0056):
+
+```bash
+scripts/emulator.sh tv boot
+scripts/emulator.sh tv install
+scripts/emulator.sh tv display
+scripts/emulator.sh tv shot build/tv.png
+scripts/emulator.sh tv stop
+```
+
+It is `emulator-5560`, with the virtual device `hema-scorepad-tv` on the system image `system-images;android-34;android-tv;x86`, 1920 by 1080 at 320 dpi. In GitHub Actions its first boot downloads that image, as the Android 11 device's does. Elsewhere the image is a download like step 1's, after a yes, with that name in place of step 1's. `fresh` does not serve it: it looks for a bout at 0–0, which a TV never shows. `scripts/emulator.sh tv adb shell pm clear io.github.iirorantanen.hemascorepad.test` erases what the app stored.
+
+The remote is its keys, never `tap`, which a TV has none of:
+
+```bash
+scripts/emulator.sh tv adb shell input keyevent KEYCODE_DPAD_UP      # and _DOWN, _LEFT, _RIGHT
+scripts/emulator.sh tv adb shell input keyevent KEYCODE_DPAD_CENTER  # OK
+scripts/emulator.sh tv adb shell input keyevent KEYCODE_BACK
+```
+
+`display` does not say which control has the highlight; a screenshot shows it. The TV finds and follows a scoreboard on the first device over Bluetooth LE: `scripts/emulator.sh tv adb shell cmd bluetooth_manager enable`, then switch Spectators on in the first device's settings. The app is in the TV launcher's Apps tab, by its banner. Whether the screen is kept on: `scripts/emulator.sh tv adb shell dumpsys window | grep mHoldScreenWindow` names the app's window, or `null`.
 
 ## What the emulator cannot show
 
