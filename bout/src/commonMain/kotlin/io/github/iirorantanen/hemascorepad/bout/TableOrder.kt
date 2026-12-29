@@ -92,10 +92,11 @@ internal fun perBout(count: Int, fenced: Int): Double = if (fenced == 0) 0.0 els
 internal val TableOrder.valid: Boolean
     get() = cleanedName(label) == label && listOf(win, tie, loss).all { it in TABLE_POINTS } && thenBy.size == THEN_BY_KEYS
 
-private const val TABLE_ORDER_WORDS = 4 + THEN_BY_KEYS
+internal const val TABLE_ORDER_WORDS = 4 + THEN_BY_KEYS
 
 // A table order as one line of words: the table points of a win, a tie and a loss, the keys, then the name with "%" and
 // plain spaces escaped, so it is one word. A line of any other count of words is not read (ADR 0030).
+// A shared table order holds the same words, so a change to them takes its next version mark too (ADR 0053).
 internal fun TableOrder.toWords(): String = "$win $tie $loss ${thenBy.joinToString(" ") { it.name }} ${label.replace("%", "%25").replace(" ", "%20")}"
 
 /** The table order [toWords] wrote; throws for any other text. */

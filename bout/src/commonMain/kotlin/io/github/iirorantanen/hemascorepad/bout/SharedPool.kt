@@ -74,9 +74,7 @@ fun addProblem(reading: SharedPoolReading, role: Role?): String? = if (reading i
 
 /** Reads [text], the whole shared pool text or its pool line alone. */
 fun readSharedPool(text: String): SharedPoolReading {
-    val line = text.lines().map { it.trim() }.lastOrNull { it.startsWith(SHARED_POOL_MARK) } ?: return SharedPoolReading.NotASharedPool
-    // A messenger can double a space or make it a tab or a non-breaking one.
-    val words = line.split(' ', '\t', Typography.nbsp).filter { it.isNotEmpty() }
+    val words = markedWords(text, SHARED_POOL_MARK) ?: return SharedPoolReading.NotASharedPool
     val version = words[0].removePrefix(SHARED_POOL_MARK).toIntOrNull() ?: return SharedPoolReading.NotASharedPool
     if (version > SHARED_POOL_VERSION) return SharedPoolReading.NeedsNewerRelease
     return readOrNull {

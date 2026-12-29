@@ -356,6 +356,10 @@ _Avoid_: Pool points, match points
 A table order the referee created, as a **Custom ruleset** is: named, its name unique on the device among all table orders, "Wins" included, and kept on the device apart from the bout. A pool keeps a copy of its custom table order, so editing or deleting the table order changes no open pool or tournament.
 _Avoid_: Own table order, user table order
 
+**Shared table order**:
+The text a referee sends to share a custom table order with another device, and that the other device adds by paste. It holds the table order only.
+_Avoid_: Table order code, table order file
+
 **Withdrawal**:
 A fencer leaving an open pool before it ends, by the referee's choice. The withdrawn fencer's bouts not yet fenced are not fenced. While every bout of theirs has a recorded score, all of them count in the pool table; while any has none, none of them counts, for anyone. The referee can return the fencer to the pool while it is open.
 _Avoid_: Retire, drop out, forfeit, abandon, scratch

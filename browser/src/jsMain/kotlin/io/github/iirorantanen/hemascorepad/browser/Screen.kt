@@ -5,6 +5,8 @@ import io.github.iirorantanen.hemascorepad.bout.ADD_HIT_VALUE
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_POOL
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_RULESET
 import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_RULESET_NAME
+import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_TABLE_ORDER
+import io.github.iirorantanen.hemascorepad.bout.ADD_SHARED_TABLE_ORDER_NAME
 import io.github.iirorantanen.hemascorepad.bout.AboutLink
 import io.github.iirorantanen.hemascorepad.bout.AboutText
 import io.github.iirorantanen.hemascorepad.bout.BELOW_ZERO_NAME
@@ -126,6 +128,7 @@ import io.github.iirorantanen.hemascorepad.bout.SEND_THE_CALL
 import io.github.iirorantanen.hemascorepad.bout.SENT
 import io.github.iirorantanen.hemascorepad.bout.SHARED_POOL_COPIED
 import io.github.iirorantanen.hemascorepad.bout.SHARED_RULESET_COPIED
+import io.github.iirorantanen.hemascorepad.bout.SHARED_TABLE_ORDER_COPIED
 import io.github.iirorantanen.hemascorepad.bout.SHARE_POINT_LOG_NAME
 import io.github.iirorantanen.hemascorepad.bout.SHARE_RESULTS_NAME
 import io.github.iirorantanen.hemascorepad.bout.SHOW_POINT_LOG_NAME
@@ -149,6 +152,7 @@ import io.github.iirorantanen.hemascorepad.bout.Scoreboard
 import io.github.iirorantanen.hemascorepad.bout.Settings
 import io.github.iirorantanen.hemascorepad.bout.SharedPoolReading
 import io.github.iirorantanen.hemascorepad.bout.SharedRulesetReading
+import io.github.iirorantanen.hemascorepad.bout.SharedTableOrderReading
 import io.github.iirorantanen.hemascorepad.bout.TABLE_ORDER_NAME
 import io.github.iirorantanen.hemascorepad.bout.TABLE_ORDER_NAME_FIELD
 import io.github.iirorantanen.hemascorepad.bout.TABLE_POINTS
@@ -543,7 +547,7 @@ private fun fillTexts() {
     name("save-ruleset", SAVE_RULESET)
     name("keep-ruleset", KEEP_RULESET)
     name("confirm-delete-ruleset", DELETE_RULESET)
-    listOf("ruleset" to ADD_SHARED_RULESET, "pool" to ADD_SHARED_POOL).forEach { (what, words) ->
+    listOf("ruleset" to ADD_SHARED_RULESET, "pool" to ADD_SHARED_POOL, "table-order" to ADD_SHARED_TABLE_ORDER).forEach { (what, words) ->
         text("shared-$what-title", words.title)
         name("shared-$what-text", words.field)
         name("cancel-shared-$what", words.cancel)
@@ -578,6 +582,8 @@ private fun fillTexts() {
     text("hand-over", HAND_OVER)
     text("take-back", TAKE_BACK)
     text("hand-back", HAND_BACK)
+    text("add-shared-table-order", ADD_SHARED_TABLE_ORDER.title)
+    name("add-shared-table-order", ADD_SHARED_TABLE_ORDER_NAME)
     text("add-shared-pool", ADD_SHARED_POOL.title)
     text("open-tournament-view", TOURNAMENT_VIEW)
     name("open-tournament-view", OPEN_TOURNAMENT_VIEW_NAME)
@@ -1777,11 +1783,20 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         }
     }
 
-    // For every count of pools, the table order choice, Edit while a custom one is chosen, and New table order.
+    // The table order Share last copied, which the line under the controls is about.
+    var copiedOrder: TableOrder? = null
+
+    // For every count of pools, the table order choice, Share and Edit while a custom one is chosen, New table order and Add
+    // shared table order.
     fun drawTableOrderEntry() {
         element("table-order-label").textContent = TABLE_ORDER_NAME
         drawTableOrderChoice(element("table-orders"), "table-order", enabled = true) { drawTableOrderEntry() }
         val chosen = scoreboard.tableOrder
+        if (chosen != copiedOrder) element("table-order-copied").textContent = ""
+        element("share-table-order").apply {
+            hidden = chosen !in scoreboard.customTableOrders
+            setAttribute("aria-label", chosen.shareDescription())
+        }
         element("edit-table-order").apply {
             hidden = chosen !in scoreboard.customTableOrders
             setAttribute("aria-label", chosen.editDescription())
@@ -2136,6 +2151,36 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
         draw()
         onChange()
     }
+    element("share-table-order").onclick = {
+        val order = scoreboard.tableOrder
+        shareOrCopy(order.sharedText()) {
+            // Another table order can be chosen, or the pool closed, before the copy finishes.
+            if (pool.open && scoreboard.tableOrder == order) {
+                copiedOrder = order
+                element("table-order-copied").textContent = SHARED_TABLE_ORDER_COPIED
+            }
+        }
+    }
+    pool.addEventListener("close", { element("table-order-copied").textContent = "" })
+    val sharedTableOrder = dialog("shared-table-order-dialog")
+    val tableOrderField = element("shared-table-order-text") as HTMLTextAreaElement
+    fun drawTableOrderReading() {
+        val reading = scoreboard.sharedTableOrderReading(tableOrderField.value)
+        element("shared-table-order-line").textContent = if (tableOrderField.value.isBlank()) ADD_SHARED_TABLE_ORDER.prompt else reading.line
+        (element("confirm-shared-table-order") as HTMLButtonElement).disabled = reading !is SharedTableOrderReading.Adds
+    }
+    tableOrderField.oninput = { drawTableOrderReading() }
+    element("add-shared-table-order").onclick = {
+        tableOrderField.value = ""
+        drawTableOrderReading()
+        sharedTableOrder.showModal()
+    }
+    // Add, in the dialog's form, closes the dialog after this.
+    element("confirm-shared-table-order").onclick = {
+        scoreboard.addSharedTableOrder(tableOrderField.value)
+        draw()
+        onChange()
+    }
     val editNames = dialog("edit-names-dialog")
     // The pool's names as the referee changes them, and the pool shown when Edit names opened, with its names then.
     val editing = mutableListOf<String>()
@@ -2299,14 +2344,7 @@ private fun showPool(scoreboard: Scoreboard, onOpen: (place: Int, pool: Int?) ->
     // ruleset. The Scoreboard reads the stored tournament first, so a pool another tab handed over is not handed over again.
     val copied = element("pool-copied")
     fun share(text: String?) {
-        if (text == null) return
-        val navigator = window.navigator.asDynamic()
-        // The promise rejects when the referee closes the share sheet without sharing, or the browser refuses the copy: nothing to do then.
-        if (navigator.share != undefined) {
-            navigator.share(json("text" to text)).catch { }
-        } else {
-            navigator.clipboard.writeText(text).then { copied.textContent = SHARED_POOL_COPIED }.catch { }
-        }
+        if (text != null) shareOrCopy(text) { copied.textContent = SHARED_POOL_COPIED }
     }
     element("hand-over").onclick = {
         share(scoreboard.handOver(shown()))
@@ -2538,6 +2576,17 @@ private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
     }
 }
 
+/** Hands [text] to the browser's share sheet or, where it has none, copies it and then calls [onCopied]. */
+private fun shareOrCopy(text: String, onCopied: () -> Unit) {
+    val navigator = window.navigator.asDynamic()
+    // The promise rejects when the referee closes the share sheet without sharing, or the browser refuses the copy: nothing to do then.
+    if (navigator.share != undefined) {
+        navigator.share(json("text" to text)).catch { }
+    } else {
+        navigator.clipboard.writeText(text).then { onCopied() }.catch { }
+    }
+}
+
 /**
  * Wires Share, which hands the chosen custom ruleset to the browser's share sheet or, where it has none, copies it and
  * says so, and Add shared ruleset, which opens over the settings and passes the pasted text to [handle] on Add.
@@ -2545,14 +2594,7 @@ private fun drawResults(results: List<Result>, onAsk: (Result) -> Unit) {
 private fun showSharedRulesets(scoreboard: Scoreboard, handle: (RefereeAction) -> Unit) {
     val copied = element("ruleset-copied")
     element("share-ruleset").onclick = {
-        val text = scoreboard.bout.nextSettings.ruleset.sharedText()
-        val navigator = window.navigator.asDynamic()
-        // The promise rejects when the referee closes the share sheet without sharing, or the browser refuses the copy: nothing to do then.
-        if (navigator.share != undefined) {
-            navigator.share(json("text" to text)).catch { }
-        } else {
-            navigator.clipboard.writeText(text).then { copied.textContent = SHARED_RULESET_COPIED }.catch { }
-        }
+        shareOrCopy(scoreboard.bout.nextSettings.ruleset.sharedText()) { copied.textContent = SHARED_RULESET_COPIED }
     }
     element("settings-dialog").addEventListener("close", { copied.textContent = "" })
     val sharedRuleset = dialog("shared-ruleset-dialog")
