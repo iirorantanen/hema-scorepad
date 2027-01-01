@@ -1,0 +1,8 @@
+Pool, HEMA Scorepad
+Exported 2027-01-01
+
+Pool table
+Table order: Wins
+1. Anna: W 1, T 0, L 0, + 4, − 2, ± +2
+2. Cecilia: W 0, T 0, L 0, + 0, − 0, ± 0
+3. Bertil: W 0, T 0, L 1, + 2, − 4, ± −2

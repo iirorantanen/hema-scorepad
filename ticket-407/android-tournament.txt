@@ -1,0 +1,21 @@
+Tournament, HEMA Scorepad
+Exported 2027-01-01
+
+Ranking
+Table order: Wins
+1. Anna, Pool A: B 1, W 1, T 0, L 0, + 2, − 1, ± +1
+2. Bertil, Pool B: B 0, W 0, T 0, L 0, + 0, − 0, ± 0
+3. Cecilia, Pool B: B 0, W 0, T 0, L 0, + 0, − 0, ± 0
+4. Eva, Pool A: B 0, W 0, T 0, L 0, + 0, − 0, ± 0
+5. Frida, Pool B: B 0, W 0, T 0, L 0, + 0, − 0, ± 0
+6. David, Pool A: B 1, W 0, T 0, L 1, + 1, − 2, ± −1
+
+Pool A
+Anna – David 2–1
+David – Eva, not recorded
+Anna – Eva, not recorded
+
+Pool B
+Bertil – Cecilia, not recorded
+Cecilia – Frida, not recorded
+Bertil – Frida, not recorded
