@@ -29,8 +29,8 @@ android {
         targetSdk = 36
         // Literals, one per line: F-Droid reads them from this file without running Gradle (ADR 0005). Those of the latest
         // release: scripts/release.sh raises both, commits and tags, which .github/workflows/release.yml checks.
-        versionCode = 18
-        versionName = "1.9"
+        versionCode = 19
+        versionName = "1.10"
         manifestPlaceholders["label"] = "Scorepad"
         buildConfigField("String", "COMMIT", "null")
         // The edition (GLOSSARY.md): false in the main edition, true in the Play edition, which has no Deluxe (ADR 0008).
