@@ -25,8 +25,12 @@ class TournamentReportTest {
         recordScore()
     }
 
-    private fun tournament(order: TableOrder? = null, names: List<String> = this.names, pools: Int = 2) = Scoreboard(InMemoryBoutStore()) {}.apply {
+    private fun tournament(order: TableOrder? = null, names: List<String> = this.names, pools: Int = 2, ruleset: Ruleset? = null) = Scoreboard(InMemoryBoutStore()) {}.apply {
         order?.let(::saveTableOrder)
+        ruleset?.let {
+            handle(RefereeAction.SaveRuleset(it))
+            handle(RefereeAction.ChangeSettings(bout.nextSettings.copy(ruleset = it, warningsOn = true, simpleModeOn = false)))
+        }
         startPool(names, pools)
     }
 
@@ -41,7 +45,7 @@ class TournamentReportTest {
     private val Scoreboard.report get() = tournament!!.reportText(date)
 
     // Six fencers in two pools, Pool A: Anna, David, Eva; Pool B: Bertil, Cecilia, Frida; every pool bout recorded.
-    private fun fencedPools() = tournament(names = names.take(6)).apply {
+    private fun fencedPools(ruleset: Ruleset? = null) = tournament(names = names.take(6), ruleset = ruleset).apply {
         fence("Anna", "David", 2, 2)
         fence("David", "Eva", 1, 0)
         fence("Anna", "Eva", 0, 3)
@@ -60,13 +64,23 @@ class TournamentReportTest {
         "5. Cecilia, Pool B: B 2, W 0, T 1, L 1, + 5, − 6, ± −1\n" +
         "6. Anna, Pool A: B 2, W 0, T 1, L 1, + 2, − 5, ± −3\n"
 
+    // The pool bouts of [fencedPools].
+    private val fencedBouts = "\nPool A\nAnna – David 2–2\nDavid – Eva 1–0\nAnna – Eva 0–3\n" +
+        "\nPool B\nBertil – Cecilia 5–4\nCecilia – Frida 1–1\nBertil – Frida 0–1\n"
+
+    // Opens the elimination bout at [place], fences it to its scores and records it.
+    private fun Scoreboard.fenceEliminationBout(place: Int, red: Int, blue: Int) {
+        openEliminationBout(place)
+        award(Fencer.RED, red)
+        award(Fencer.BLUE, blue)
+        recordScore()
+    }
+
     // Records each elimination bout that opens, won 1–0 on Red, until the placings show.
     private fun Scoreboard.fenceElimination() {
         while (tournament!!.placings == null) {
             val elimination = tournament!!.elimination!!
-            openEliminationBout(elimination.places.first { elimination.opens(it) && it !in elimination.scores })
-            award(Fencer.RED, 1)
-            recordScore()
+            fenceEliminationBout(elimination.places.first { elimination.opens(it) && it !in elimination.scores }, 1, 0)
         }
     }
 
@@ -76,7 +90,10 @@ class TournamentReportTest {
         assertEquals(
             head + "Ranking\nTable order: Wins\n" +
                 "1. Anna, Pool A: $zero\n2. Bertil, Pool B: $zero\n3. Cecilia, Pool B: $zero\n4. David, Pool A: $zero\n" +
-                "5. Eva, Pool A: $zero\n6. Frida, Pool B: $zero\n7. Gustav, Pool B: $zero\n",
+                "5. Eva, Pool A: $zero\n6. Frida, Pool B: $zero\n7. Gustav, Pool B: $zero\n" +
+                "\nPool A\nAnna – David, not recorded\nDavid – Eva, not recorded\nAnna – Eva, not recorded\n" +
+                "\nPool B\nBertil – Gustav, not recorded\nCecilia – Frida, not recorded\nBertil – Frida, not recorded\n" +
+                "Cecilia – Gustav, not recorded\nFrida – Gustav, not recorded\nBertil – Cecilia, not recorded\n",
             tournament().report,
         )
     }
@@ -84,7 +101,7 @@ class TournamentReportTest {
     @Test
     fun `the report mid-pools under Wins gives the ranking from the bouts recorded so far`() {
         val scoreboard = tournament().apply { fenceAcrossSizes() }
-        val before = scoreboard.tournament
+        val before = Triple(scoreboard.tournament, scoreboard.bout, scoreboard.results)
         assertEquals(
             head + "Ranking\nTable order: Wins\n" +
                 "1. Cecilia, Pool B: B 1, W 1, T 0, L 0, + 5, − 0, ± +5\n" +
@@ -93,11 +110,14 @@ class TournamentReportTest {
                 "4. David, Pool A: B 1, W 0, T 1, L 0, + 3, − 3, ± 0\n" +
                 "5. Eva, Pool A: B 0, W 0, T 0, L 0, + 0, − 0, ± 0\n" +
                 "6. Frida, Pool B: B 1, W 0, T 0, L 1, + 1, − 5, ± −4\n" +
-                "7. Gustav, Pool B: B 1, W 0, T 0, L 1, + 1, − 5, ± −4\n",
+                "7. Gustav, Pool B: B 1, W 0, T 0, L 1, + 1, − 5, ± −4\n" +
+                "\nPool A\nAnna – David 3–3\nDavid – Eva, not recorded\nAnna – Eva, not recorded\n" +
+                "\nPool B\nBertil – Gustav 5–1\nCecilia – Frida, not recorded\nBertil – Frida 5–1\n" +
+                "Cecilia – Gustav, not recorded\nFrida – Gustav, not recorded\nBertil – Cecilia 0–5\n",
             scoreboard.report,
         )
-        // Exporting changes nothing in the tournament.
-        assertEquals(before, scoreboard.tournament)
+        // Exporting changes nothing in the tournament, the bout on the scoreboard or the kept results.
+        assertEquals(before, Triple(scoreboard.tournament, scoreboard.bout, scoreboard.results))
     }
 
     @Test
@@ -123,7 +143,7 @@ class TournamentReportTest {
             fenceAcrossSizes()
             withdraw("Anna")
         }.report
-        assertEquals("7. Anna, Pool A, withdrawn: bouts not counted", report.lines().dropLast(1).last())
+        assertEquals("7. Anna, Pool A, withdrawn: bouts not counted", report.substringBefore("\n\nPool A\n").lines().last())
     }
 
     @Test
@@ -138,6 +158,27 @@ class TournamentReportTest {
     }
 
     @Test
+    fun `a pool with another scoreboard says so over its bouts as they stand here, and handed back has the scores it came with`() {
+        val scoreboard = tournament(names = names.take(6)).apply { fence("Cecilia", "Frida", 2, 0) }
+        val other = Scoreboard(InMemoryBoutStore()) {}.apply {
+            addSharedPool(scoreboard.handOver(1)!!)
+            openPoolBout(0)
+            award(Fencer.BLUE, 4)
+            recordScore()
+        }
+        val poolA = "\n\nPool A\nAnna – David, not recorded\nDavid – Eva, not recorded\nAnna – Eva, not recorded\n"
+        fun boutsOfB() = scoreboard.report.substringAfter("$poolA\nPool B\n")
+        assertEquals("With another scoreboard\nBertil – Cecilia, not recorded\nCecilia – Frida 2–0\nBertil – Frida, not recorded\n", boutsOfB())
+
+        // Over the link the scores come back while the pool stays with the other scoreboard.
+        scoreboard.takeReturned(1, other.handBack()!!)
+        assertEquals("With another scoreboard\nBertil – Cecilia 0–4\nCecilia – Frida 2–0\nBertil – Frida, not recorded\n", boutsOfB())
+
+        scoreboard.addSharedPool(other.handBack()!!)
+        assertEquals("Bertil – Cecilia 0–4\nCecilia – Frida 2–0\nBertil – Frida, not recorded\n", boutsOfB())
+    }
+
+    @Test
     fun `once a single elimination's placings show the report gives them before the ranking`() {
         val scoreboard = fencedPools().apply {
             startElimination(4)
@@ -145,21 +186,81 @@ class TournamentReportTest {
         }
         // Seeds Eva, David, Frida, Bertil: each bout won on Red, by the higher seed.
         assertEquals(
-            head + "Placings\n1. Eva\n2. David\n3. Frida\n4. Bertil\n5. Cecilia\n6. Anna\n\n" + fencedRanking,
+            head + "Placings\n1. Eva\n2. David\n3. Frida\n4. Bertil\n5. Cecilia\n6. Anna\n\n" + fencedRanking + fencedBouts +
+                "\nSemifinals\nEva – Bertil 1–0\nDavid – Frida 1–0\n\nBronze match\nFrida – Bertil 1–0\n\nFinal\nEva – David 1–0\n",
             scoreboard.report,
         )
     }
 
     @Test
-    fun `once a double elimination's placings show the report gives them before the ranking`() {
+    fun `an elimination part way leaves out each bout with a fencer not yet known, and a round with no other bout`() {
+        // Every pool bout won 1–0 on Red seeds the eight in the order entered.
+        val scoreboard = tournament(names = names + "Hilda").apply {
+            pools.forEachIndexed { index, pool ->
+                pool.order.indices.forEach { place ->
+                    openPoolBout(place, index)
+                    award(Fencer.RED, 1)
+                    recordScore()
+                }
+            }
+            handle(RefereeAction.NewBout)
+        }
+        assertEquals("Frida – Gustav 1–0\nBertil – Cecilia 1–0\n", scoreboard.report.substringAfter("Cecilia – Gustav 1–0\n"))
+        scoreboard.startElimination(8)
+        fun rounds() = scoreboard.report.substringAfter("Bertil – Cecilia 1–0\n")
+        assertEquals("\nQuarterfinals\nAnna – Hilda, not recorded\nDavid – Eva, not recorded\nCecilia – Frida, not recorded\nBertil – Gustav, not recorded\n", rounds())
+
+        scoreboard.fenceEliminationBout(0, 4, 2)
+        scoreboard.fenceEliminationBout(1, 0, 3)
+        // Points of the bout on the scoreboard with no recorded score are not in the report.
+        scoreboard.openEliminationBout(2)
+        scoreboard.award(Fencer.RED, 2)
+        assertEquals(
+            "\nQuarterfinals\nAnna – Hilda 4–2\nDavid – Eva 0–3\nCecilia – Frida, not recorded\nBertil – Gustav, not recorded\n" +
+                "\nSemifinals\nAnna – Eva, not recorded\n",
+            rounds(),
+        )
+    }
+
+    @Test
+    fun `an elimination bout lost at the warning limit says who lost it, and undone below the limit and recorded again its score alone`() {
+        val limit = Ruleset("Two", warningLimit = 2, warningLimitOn = true)
+        listOf(limit to "lost by Bertil", limit.copy(warningLimitDisqualifies = true) to "Bertil disqualified").forEach { (ruleset, lost) ->
+            val scoreboard = fencedPools(ruleset).apply {
+                startElimination(4)
+                openEliminationBout(0)
+                award(Fencer.RED, 1)
+                award(Fencer.BLUE, 3)
+                repeat(2) { handle(RefereeAction.RecordWarning(Fencer.BLUE)) }
+                recordScore()
+            }
+            assertEquals("Eva – Bertil 1–3, $lost\nDavid – Frida, not recorded\n", scoreboard.report.substringAfter("\n\nSemifinals\n"))
+            scoreboard.handle(RefereeAction.Undo)
+            scoreboard.recordScore()
+            assertEquals("Eva – Bertil 1–3\nDavid – Frida, not recorded\n", scoreboard.report.substringAfter("\n\nSemifinals\n"))
+        }
+    }
+
+    @Test
+    fun `once a double elimination's placings show the report gives them before the ranking, and the final's second bout only while it is needed`() {
         val scoreboard = fencedPools().apply {
             startElimination(4, double = true)
             fenceElimination()
         }
+        val beforeFinal = "\nSemifinals\nEva – Bertil 1–0\nDavid – Frida 1–0\n\nUnbeaten final\nEva – David 1–0\n" +
+            "\nSecond chance 1\nFrida – Bertil 1–0\n\nSecond chance final\nDavid – Frida 1–0\n"
         assertEquals(
-            head + "Placings\n" + scoreboard.tournament!!.placings!!.mapIndexed { index, name -> placingText(index + 1, name) + "\n" }.joinToString("") + "\n" + fencedRanking,
+            head + "Placings\n" + scoreboard.tournament!!.placings!!.mapIndexed { index, name -> placingText(index + 1, name) + "\n" }.joinToString("") + "\n" + fencedRanking +
+                fencedBouts + beforeFinal + "\nFinal\nEva – David 1–0\n",
             scoreboard.report,
         )
+
+        // David, from the second chance, wins the final.
+        val final = scoreboard.tournament!!.elimination!!.rounds.last().places.single()
+        scoreboard.fenceEliminationBout(final, 0, 2)
+        assertEquals(beforeFinal + "\nFinal\nEva – David 0–2\n\nFinal, second bout\nEva – David, not recorded\n", scoreboard.report.substringAfter(fencedBouts))
+        scoreboard.fenceEliminationBout(final + 1, 3, 1)
+        assertEquals(beforeFinal + "\nFinal\nEva – David 0–2\n\nFinal, second bout\nEva – David 3–1\n", scoreboard.report.substringAfter(fencedBouts))
     }
 
     @Test
