@@ -15,7 +15,8 @@ internal fun PoolRow.reportCounts(heads: List<String>, counts: List<String>): St
 
 /**
  * The Tournament report exported on [date], yyyy-mm-dd: the placings once they show, then the ranking with its table
- * order, a line per pool with another scoreboard, and per fencer the counts under the ranking's column names.
+ * order, a line per pool with another scoreboard, and per fencer the counts under the ranking's column names, then the
+ * bouts of each pool under its name and those of each round of a started elimination under its heading.
  */
 fun Tournament.reportText(date: String): String {
     val heads = listOfNotNull("B", "TP".takeIf { showsTablePoints }, "W", "T", "L", "+", "−", "±")
@@ -23,6 +24,20 @@ fun Tournament.reportText(date: String): String {
     val rankingLines = ranking.mapIndexed { index, ranked ->
         "${placingText(index + 1, ranked.row.name)}, ${ranked.noteText()}: ${ranked.row.reportCounts(heads, countTexts(ranked.row))}"
     }
-    return (listOf("Tournament, HEMA Scorepad", "Exported $date", "") + placingLines + "Ranking" + "Table order: ${tableOrder.label}" + handedOverTexts + rankingLines)
-        .joinToString("\n", postfix = "\n")
+    return (
+        listOf("Tournament, HEMA Scorepad", "Exported $date", "") + placingLines + "Ranking" + "Table order: ${tableOrder.label}" + handedOverTexts + rankingLines +
+            reportPools() + elimination?.reportRounds().orEmpty()
+        ).joinToString("\n", postfix = "\n")
+}
+
+// Per pool an empty line, its name, a line where it is with another scoreboard, and a line per bout.
+private fun Tournament.reportPools(): List<String> = pools.indices.flatMap { index ->
+    val pool = pools[index]
+    listOfNotNull("", "Pool ${'A' + index}", HANDED_OVER_NOTE.takeIf { pool.handedOver }) + pool.reportBouts()
+}
+
+// Per round an empty line, its heading and a line per bout. A bout with a fencer not yet known is left out, and so is a round with no other.
+private fun Elimination.reportRounds(): List<String> = rounds.flatMap { round ->
+    val bouts = round.places.mapNotNull { place -> bout(place)?.let { reportBout(it, recordedText(place)) } }
+    if (bouts.isEmpty()) bouts else listOf("", round.heading) + bouts
 }

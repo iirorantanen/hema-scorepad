@@ -389,7 +389,7 @@ A number the referee gives after a fencer's name in Paste names, which orders th
 _Avoid_: Ranking (the ranking is across a tournament's pools), seed, score
 
 **Pool report**:
-The text file the referee exports of an open single pool, or of an added shared pool: its pool table from the bouts recorded so far.
+The text file the referee exports of an open single pool, or of an added shared pool: its pool table from the bouts recorded so far, then its bouts with their recorded scores.
 _Avoid_: Results, export file
 
 **Tournament view**:
@@ -397,7 +397,7 @@ One picture of an open tournament with no controls but Close: its pools' tables,
 _Avoid_: Bracket, overview, dashboard
 
 **Tournament report**:
-The text file the referee exports of an open tournament: its placings once they show, then its ranking from the bouts recorded so far.
+The text file the referee exports of an open tournament: its placings once they show, then its ranking from the bouts recorded so far, then the bouts of its pools and its elimination with their recorded scores.
 _Avoid_: Results, export file
 
 **Elimination**:

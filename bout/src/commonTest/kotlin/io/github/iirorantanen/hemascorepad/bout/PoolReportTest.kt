@@ -12,9 +12,10 @@ class PoolReportTest {
 
     private val threeAWin = TableOrder("Three a win", win = 3, tie = 1, loss = 0, thenBy = listOf(TableKey.DIFFERENCE, TableKey.NOTHING, TableKey.NOTHING))
 
-    // A scoreboard with a pool of [names] open under [order], doubles and warnings on, and a warning limit across bouts where [across].
-    private fun pool(order: TableOrder? = null, across: Boolean = false) = Scoreboard(InMemoryBoutStore()) {}.apply {
-        val ruleset = Ruleset("Club", warningLimitAcrossBoutsOn = across)
+    private val across = Ruleset("Club", warningLimitAcrossBoutsOn = true)
+
+    // A scoreboard with a pool of [names] open under [order] and [ruleset], doubles and warnings on.
+    private fun pool(order: TableOrder? = null, ruleset: Ruleset = Ruleset("Club")) = Scoreboard(InMemoryBoutStore()) {}.apply {
         handle(RefereeAction.SaveRuleset(ruleset))
         handle(RefereeAction.ChangeSettings(bout.nextSettings.copy(ruleset = ruleset, doublesOn = true, warningsOn = true, simpleModeOn = false)))
         order?.let(::saveTableOrder)
@@ -43,12 +44,21 @@ class PoolReportTest {
         recordScore()
     }
 
+    // The bouts of [fenceAll], without the doubles and the warnings.
+    private val fencedBouts = "\nBouts\nAnna – Bertil 5–2\nBertil – Cecilia 4–1\nAnna – Cecilia 4–2\n"
+
     private val Scoreboard.report get() = pool!!.reportText(date)
 
+    private val Scoreboard.reportedBouts get() = report.substringAfter("\n\nBouts\n").lines().dropLast(1)
+
     @Test
-    fun `the report of a pool just started has every count 0, in the order entered`() {
+    fun `the report of a pool just started has every count 0, in the order entered, and every bout not recorded, in the bout order`() {
         val zero = "W 0, T 0, L 0, + 0, − 0, ± 0"
-        assertEquals(head + "Table order: Wins\n1. Anna: $zero\n2. Bertil: $zero\n3. Cecilia: $zero\n", pool().report)
+        assertEquals(
+            head + "Table order: Wins\n1. Anna: $zero\n2. Bertil: $zero\n3. Cecilia: $zero\n" +
+                "\nBouts\nAnna – Bertil, not recorded\nBertil – Cecilia, not recorded\nAnna – Cecilia, not recorded\n",
+            pool().report,
+        )
     }
 
     @Test
@@ -59,10 +69,22 @@ class PoolReportTest {
             head + "Table order: Wins\n" +
                 "1. Anna: W 2, T 0, L 0, + 9, − 4, ± +5\n" +
                 "2. Bertil: W 1, T 0, L 1, + 6, − 6, ± 0\n" +
-                "3. Cecilia: W 0, T 0, L 2, + 3, − 8, ± −5\n",
+                "3. Cecilia: W 0, T 0, L 2, + 3, − 8, ± −5\n" + fencedBouts,
             scoreboard.report,
         )
         assertEquals(before, Triple(scoreboard.pool, scoreboard.bout, scoreboard.results))
+    }
+
+    @Test
+    fun `a pool part way gives the recorded scores, Red first, and the bout on the scoreboard as not recorded, whatever its points`() {
+        val scoreboard = pool()
+        scoreboard.fence("Anna", "Bertil", 2, 4)
+        scoreboard.recordScore()
+        scoreboard.fence("Bertil", "Cecilia", 3, 1)
+        val bouts = listOf("Anna – Bertil 2–4", "Bertil – Cecilia, not recorded", "Anna – Cecilia, not recorded")
+        assertEquals(bouts, scoreboard.reportedBouts)
+        scoreboard.handle(RefereeAction.Undo)
+        assertEquals(bouts, scoreboard.reportedBouts)
     }
 
     @Test
@@ -71,7 +93,7 @@ class PoolReportTest {
             head + "Table order: Three a win\n" +
                 "1. Anna: TP 6, W 2, T 0, L 0, + 9, − 4, ± +5\n" +
                 "2. Bertil: TP 3, W 1, T 0, L 1, + 6, − 6, ± 0\n" +
-                "3. Cecilia: TP 0, W 0, T 0, L 2, + 3, − 8, ± −5\n",
+                "3. Cecilia: TP 0, W 0, T 0, L 2, + 3, − 8, ± −5\n" + fencedBouts,
             pool(threeAWin).fenceAll().report,
         )
     }
@@ -82,30 +104,53 @@ class PoolReportTest {
             head + "Table order: Three a win\n" +
                 "1. Anna: TP 6, W 2, T 0, L 0, + 9, − 4, ± +5, D 1\n" +
                 "2. Bertil: TP 3, W 1, T 0, L 1, + 6, − 6, ± 0, D 2\n" +
-                "3. Cecilia: TP 0, W 0, T 0, L 2, + 3, − 8, ± −5, D 1\n",
+                "3. Cecilia: TP 0, W 0, T 0, L 2, + 3, − 8, ± −5, D 1\n" + fencedBouts,
             pool(threeAWin.copy(thenBy = listOf(TableKey.FEWEST_DOUBLES, TableKey.NOTHING, TableKey.NOTHING))).fenceAll().report,
         )
     }
 
     @Test
     fun `a withdrawn fencer whose bouts count reads withdrawn, with their counts`() {
-        val report = pool().fenceAll().apply { withdraw("Bertil") }.report
-        assertEquals("2. Bertil, withdrawn: W 1, T 0, L 1, + 6, − 6, ± 0", report.lines()[6])
+        val scoreboard = pool().fenceAll().apply { withdraw("Bertil") }
+        assertEquals("2. Bertil, withdrawn: W 1, T 0, L 1, + 6, − 6, ± 0", scoreboard.report.lines()[6])
+        assertEquals(listOf("Anna – Bertil 5–2", "Bertil – Cecilia 4–1", "Anna – Cecilia 4–2"), scoreboard.reportedBouts)
     }
 
     @Test
-    fun `a withdrawn fencer whose bouts do not count goes last and reads withdrawn, bouts not counted`() {
-        val report = pool(threeAWin).apply {
+    fun `a withdrawn fencer whose bouts do not count goes last and reads withdrawn, bouts not counted, as does each bout, recorded or not`() {
+        val scoreboard = pool(threeAWin).apply {
             fence("Anna", "Bertil", 5, 2)
             recordScore()
             withdraw("Anna")
-        }.report
-        assertEquals("3. Anna, withdrawn: bouts not counted", report.lines()[7])
+        }
+        assertEquals("3. Anna, withdrawn: bouts not counted", scoreboard.report.lines()[7])
+        assertEquals(listOf("Anna – Bertil, not counted", "Bertil – Cecilia, not recorded", "Anna – Cecilia, not counted"), scoreboard.reportedBouts)
+    }
+
+    @Test
+    fun `a bout lost at a limit says who lost it, and undone below the limit and recorded again its score alone`() {
+        val limits = Ruleset("Limits", warningLimit = 2, warningLimitOn = true, doubleLimit = 2, doubleLimitOn = true)
+        val scoreboard = pool(ruleset = limits).apply {
+            fence("Anna", "Bertil", 4, 2, doubles = 2)
+            recordScore()
+            fence("Anna", "Cecilia", 3, 1, warned = listOf("Anna", "Anna"))
+            recordScore()
+        }
+        assertEquals(listOf("Anna – Bertil 4–2, lost by both", "Bertil – Cecilia, not recorded", "Anna – Cecilia 3–1, lost by Anna"), scoreboard.reportedBouts)
+        scoreboard.handle(RefereeAction.Undo)
+        scoreboard.recordScore()
+        assertEquals("Anna – Cecilia 3–1", scoreboard.reportedBouts.last())
+
+        val disqualifying = pool(ruleset = limits.copy(warningLimitDisqualifies = true)).apply {
+            fence("Bertil", "Cecilia", 0, 2, warned = listOf("Cecilia", "Cecilia"))
+            recordScore()
+        }
+        assertEquals("Bertil – Cecilia 0–2, Cecilia disqualified", disqualifying.reportedBouts[1])
     }
 
     @Test
     fun `a count of warnings across bouts follows the name, after withdrawn`() {
-        val scoreboard = pool(across = true).fenceAll()
+        val scoreboard = pool(ruleset = across).fenceAll()
         assertEquals("1. Anna, 2 warnings: W 2, T 0, L 0, + 9, − 4, ± +5", scoreboard.report.lines()[5])
         assertEquals("2. Bertil: W 1, T 0, L 1, + 6, − 6, ± 0", scoreboard.report.lines()[6])
         scoreboard.withdraw("Anna")
@@ -114,7 +159,7 @@ class PoolReportTest {
 
     @Test
     fun `the warnings of the pool bout on the scoreboard are in the count, its score is not, and undo takes one out`() {
-        val scoreboard = pool(across = true)
+        val scoreboard = pool(ruleset = across)
         scoreboard.fence("Anna", "Bertil", 3, 0, warned = listOf("Anna", "Anna"))
         assertEquals("1. Anna, 2 warnings: W 0, T 0, L 0, + 0, − 0, ± 0", scoreboard.report.lines()[5])
         scoreboard.handle(RefereeAction.Undo)
@@ -130,7 +175,8 @@ class PoolReportTest {
         }
         val zero = "W 0, T 0, L 0, + 0, − 0, ± 0"
         assertEquals(
-            "Pool B, HEMA Scorepad\nExported $date\n\nPool table\nTable order: Wins\n1. Bertil: $zero\n2. Cecilia: $zero\n3. Frida: $zero\n",
+            "Pool B, HEMA Scorepad\nExported $date\n\nPool table\nTable order: Wins\n1. Bertil: $zero\n2. Cecilia: $zero\n3. Frida: $zero\n" +
+                "\nBouts\nBertil – Cecilia, not recorded\nCecilia – Frida, not recorded\nBertil – Frida, not recorded\n",
             other.report,
         )
     }
