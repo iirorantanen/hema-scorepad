@@ -15,6 +15,7 @@ import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_NAME
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.BRONZE_MATCH
+import io.github.iirorantanen.hemascorepad.bout.BRONZE_MATCH_AT_FIRST
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.CAMERA_PICTURE_NAME
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_RULESET
@@ -1800,7 +1801,7 @@ private fun showPool(scoreboard: Scoreboard, joined: JoinedScoreboard, onOpen: (
     // The elimination's format, single at first.
     var double = FORMAT_CHOICES.first()
     // Whether a single elimination has a bronze match, on at first.
-    var bronzeMatch = true
+    var bronzeMatch = BRONZE_MATCH_AT_FIRST
     // The pool shown, the count of pools for the ranking, or one more for the elimination.
     var chosen = 0
 
