@@ -284,7 +284,7 @@ class EliminationTest {
         scoreboard.fence(2, 0, 1)
 
         val top = listOf(2, 4, 3, 1).map { scoreboard.seed(it) }
-        assertEquals(top + ranking.drop(4), scoreboard.tournament!!.placings)
+        assertEquals(top + ranking.drop(4), scoreboard.tournament!!.placings!!.map { it.name })
         assertEquals(ranking.take(4).toSet(), top.toSet())
     }
 
@@ -298,7 +298,7 @@ class EliminationTest {
 
         val quarterfinals = listOf(5, 6, 7, 16)
         val last16 = listOf(1, 9, 10, 11, 12, 13, 14, 15)
-        assertEquals((listOf(2, 4, 3, 8) + quarterfinals + last16).map { scoreboard.seed(it) }, scoreboard.tournament!!.placings)
+        assertEquals((listOf(2, 4, 3, 8) + quarterfinals + last16).map { scoreboard.seed(it) }, scoreboard.tournament!!.placings!!.map { it.name })
     }
 
     @Test
@@ -310,7 +310,7 @@ class EliminationTest {
         // Every bout won on Red, by the higher seed, so the fencers of the elimination are placed in seed order.
         (0..7).forEach { scoreboard.fence(it, 1, 0) }
 
-        assertEquals(scoreboard.elimination.seeds + ranking[0] + ranking[9], scoreboard.tournament!!.placings)
+        assertEquals(scoreboard.elimination.seeds + ranking[0] + ranking[9], scoreboard.tournament!!.placings!!.map { it.name })
     }
 
     @Test

@@ -20,7 +20,7 @@ internal fun PoolRow.reportCounts(heads: List<String>, counts: List<String>): St
  */
 fun Tournament.reportText(date: String): String {
     val heads = listOfNotNull("B", "TP".takeIf { showsTablePoints }, "W", "T", "L", "+", "−", "±")
-    val placingLines = placings?.let { placed -> listOf(PLACINGS_HEADING) + placed.mapIndexed { index, name -> placingText(index + 1, name) } + "" }.orEmpty()
+    val placingLines = placings?.let { placed -> listOf(PLACINGS_HEADING) + placed.map { it.text } + "" }.orEmpty()
     val rankingLines = ranking.mapIndexed { index, ranked ->
         "${placingText(index + 1, ranked.row.name)}, ${ranked.noteText()}: ${ranked.row.reportCounts(heads, countTexts(ranked.row))}"
     }

@@ -345,7 +345,7 @@ Storing the score of the pool or elimination bout on the scoreboard as that bout
 _Avoid_: Save result, submit
 
 **Next bout**:
-Recording the score of the pool bout on the scoreboard and opening the first bout of the bout order with no recorded score, once the referee confirms. In a tournament, when the bout's pool has none left, it opens the first such bout of the first pool, from Pool A, that has one. In the control bar while that bout has begun and another bout has no recorded score. During the elimination it records the elimination bout on the scoreboard and opens the first bout of the elimination, round by round, then the bronze match, then the final, or in a double elimination each unbeaten round and the second chance it feeds, then the finals, whose two fencers are known and that has no recorded score; it can be pressed only once the bout has a winner.
+Recording the score of the pool bout on the scoreboard and opening the first bout of the bout order with no recorded score, once the referee confirms. In a tournament, when the bout's pool has none left, it opens the first such bout of the first pool, from Pool A, that has one. In the control bar while that bout has begun and another bout has no recorded score. During the elimination it records the elimination bout on the scoreboard and opens the first bout of the elimination, round by round, then the bronze match, then the final, from the semifinals straight to the final where there is no bronze match, or in a double elimination each unbeaten round and the second chance it feeds, then the finals, whose two fencers are known and that has no recorded score; it can be pressed only once the bout has a winner.
 _Avoid_: Next match, continue
 
 **On deck**:
@@ -429,11 +429,11 @@ The elimination's last bout, between the semifinals' winners. In a double elimin
 _Avoid_: Gold match, final bout, grand final
 
 **Bronze match**:
-The bout between the semifinals' losers, for third place. A double elimination has none.
+The bout between the semifinals' losers, for third place. A single elimination has none where the referee switched it off before Start elimination, and a double elimination has none.
 _Avoid_: Third-place match, small final, repechage
 
 **Placings**:
-The order of a tournament's fencers once the final and the bronze match are recorded: the final's winner and loser, the bronze match's winner and loser, then the fencers out in each earlier round, the latest round first and each round in seed order, then the fencers who did not go on in the order of the ranking. In a double elimination, once the final's last bout is recorded: its winner and loser, then the fencers out in each second-chance round, the second-chance final first and each round in seed order, then the fencers who did not go on. A withdrawn fencer is never placed above a fencer of the elimination.
+The order of a tournament's fencers once the final and the bronze match are recorded: the final's winner and loser, the bronze match's winner and loser, then the fencers out in each earlier round, the latest round first and each round in seed order, then the fencers who did not go on in the order of the ranking. In a single elimination without a bronze match, once the final is recorded: its winner and loser, then the semifinals' losers, both third, in seed order, then from fifth the others as above. In a double elimination, once the final's last bout is recorded: its winner and loser, then the fencers out in each second-chance round, the second-chance final first and each round in seed order, then the fencers who did not go on. A withdrawn fencer is never placed above a fencer of the elimination.
 _Avoid_: Results, final standings
 
 **Ranking**:

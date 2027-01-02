@@ -14,6 +14,7 @@ import io.github.iirorantanen.hemascorepad.bout.BOUTS_NOT_COUNTED
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_NAME
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_STEP_TEXT
+import io.github.iirorantanen.hemascorepad.bout.BRONZE_MATCH
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.CAMERA_PICTURE_NAME
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_RULESET
@@ -251,7 +252,7 @@ import io.github.iirorantanen.hemascorepad.bout.onScoreboardText
 import io.github.iirorantanen.hemascorepad.bout.pairText
 import io.github.iirorantanen.hemascorepad.bout.passedReading
 import io.github.iirorantanen.hemascorepad.bout.picture
-import io.github.iirorantanen.hemascorepad.bout.placingText
+import io.github.iirorantanen.hemascorepad.bout.pictureHeight
 import io.github.iirorantanen.hemascorepad.bout.pointLogTitle
 import io.github.iirorantanen.hemascorepad.bout.points
 import io.github.iirorantanen.hemascorepad.bout.readPastedNames
@@ -1619,7 +1620,7 @@ private fun drawTournamentView(view: HTMLElement, lines: List<String>, tournamen
         view.appendElement("h2") { textContent = PLACINGS_HEADING }
         val list = view.appendElement("ol") {
             className = "view-placings"
-            placings.forEachIndexed { index, name -> appendElement("li") { appendRead("Place ${index + 1}, $name", "span").textContent = placingText(index + 1, name) } }
+            placings.forEach { placing -> appendElement("li") { appendRead(placing.said, "span").textContent = placing.text } }
         }.unsafeCast<HTMLElement>()
         // As many columns as the width holds of the longest placing, in em as the text size can change after this.
         val size = window.getComputedStyle(list).fontSize.removeSuffix("px").toDouble()
@@ -1647,7 +1648,7 @@ private fun Element.appendRounds(elimination: Elimination) {
     fun template(round: String) = (0..columns).joinToString(" 1.35em ") { round }
     appendElement("div") {
         if (elimination.lostBy.isNotEmpty()) className = "score-below"
-        setAttribute("style", "--rows: ${at.values.maxOf { it.second } + 0.5}; --cut-columns: ${template("minmax(0, auto)")}; grid-template-columns: ${template("max-content")}")
+        setAttribute("style", "--rows: ${elimination.pictureHeight};--cut-columns: ${template("minmax(0, auto)")}; grid-template-columns: ${template("max-content")}")
         picture.forEach { round ->
             appendElement("section") {
                 appendElement("h2") {
@@ -1783,7 +1784,7 @@ private class PoolDrawing(val draw: () -> Unit, val drawJoined: () -> Unit)
 /**
  * Wires the pool of index.html, which opens over the settings. [onOpen] opens the bout at a place in a pool's bout order,
  * or with no pool the elimination's bout at that place, [onStartExtraTime] starts an extra time, and [onChange] follows each start, record, rename, withdrawal,
- * return and end. The names entered, the count of pools, the role chosen, the count going on and the format stay while the page is open. With a tournament
+ * return and end. The names entered, the count of pools, the role chosen, the count going on, the format and whether there is a bronze match stay while the page is open. With a tournament
  * open, a choice of Pool A, Pool B, …, Ranking and Elimination shows one of them. Join a tournament opens over it, and what it
  * shows of the tournament [joined] is drawn at each change with the [PoolDrawing] it gives.
  */
@@ -1798,6 +1799,8 @@ private fun showPool(scoreboard: Scoreboard, joined: JoinedScoreboard, onOpen: (
     var goingOn = 8
     // The elimination's format, single at first.
     var double = FORMAT_CHOICES.first()
+    // Whether a single elimination has a bronze match, on at first.
+    var bronzeMatch = true
     // The pool shown, the count of pools for the ranking, or one more for the elimination.
     var chosen = 0
 
@@ -1947,7 +1950,7 @@ private fun showPool(scoreboard: Scoreboard, joined: JoinedScoreboard, onOpen: (
         element(if (pool.open) "pool-title" else "new-bout").focus()
     }
 
-    // The elimination of the [tournament]: why it cannot start yet, or Fencers going on, Format, its bout length and point cap and Start elimination, or once
+    // The elimination of the [tournament]: why it cannot start yet, or Fencers going on, Format, for a single one Bronze match, its bout length and point cap and Start elimination, or once
     // started its rounds, each bout as a pool bout shows, and the placings under the final.
     fun drawElimination(tournament: Tournament, draw: () -> Unit) {
         val elimination = tournament.elimination
@@ -1984,8 +1987,15 @@ private fun showPool(scoreboard: Scoreboard, joined: JoinedScoreboard, onOpen: (
             }
         }
         FORMAT_CHOICES.forEachIndexed { index, format -> (formats.children.item(index)!!.firstElementChild as HTMLInputElement).checked = format == double }
+        element("bronze-match-row").hidden = double
+        element("bronze-match-name").textContent = BRONZE_MATCH
+        drawSetting("bronze-match", bronzeMatch)
+        element("bronze-match-switch").onchange = {
+            bronzeMatch = !bronzeMatch
+            draw()
+        }
         scoreboard.eliminationSettings?.let { drawBoutLengthAndPointCap("elimination-", it) }
-        element("start-elimination").onclick = { ask(Question.StartElimination(going, double)) }
+        element("start-elimination").onclick = { ask(Question.StartElimination(going, double, bronzeMatch)) }
         val rounds = element("elimination-rounds")
         rounds.clear()
         if (elimination == null) return
@@ -2050,12 +2060,12 @@ private fun showPool(scoreboard: Scoreboard, joined: JoinedScoreboard, onOpen: (
             rounds.appendElement("table") {
                 id = "placings"
                 appendElement("tbody") {
-                    placings.forEachIndexed { index, name ->
+                    placings.forEach { placing ->
                         appendElement("tr") {
                             appendElement("th") {
                                 setAttribute("scope", "row")
-                                setAttribute("aria-label", "Place ${index + 1}, $name")
-                                textContent = placingText(index + 1, name)
+                                setAttribute("aria-label", placing.said)
+                                textContent = placing.text
                             }
                         }
                     }

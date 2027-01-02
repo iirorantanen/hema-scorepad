@@ -115,6 +115,8 @@ class TournamentViewTest {
         assertEquals(listOf("Quarterfinals", "Semifinals", "Unbeaten final"), picture.filter { it.bouts.all { bout -> bout.row <= 4.0 } }.map { it.heading })
         assertEquals(listOf(0, 1, 2, 3), listOf("Second chance 1", "Second chance 2", "Second chance 3", "Second chance final").map { rounds.getValue(it).column })
         assertEquals(4, rounds.getValue("Final").column)
+        // Down to the second bout of the second chance, below the four of the first round and a heading.
+        assertEquals(7.0, elimination(8, double = true).elimination.pictureHeight)
         // Each winner of Second chance 1 goes straight on: the crossed bouts stand level.
         assertEquals(rounds.getValue("Second chance 2").bouts.map { it.row }, rounds.getValue("Second chance 1").bouts.map { it.row })
     }

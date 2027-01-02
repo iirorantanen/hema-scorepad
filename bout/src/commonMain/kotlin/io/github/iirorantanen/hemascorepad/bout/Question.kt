@@ -2,7 +2,8 @@ package io.github.iirorantanen.hemascorepad.bout
 
 /**
  * A question of the pool, which [Scoreboard.confirm] confirms: end the pool or the tournament, record the score, Next bout,
- * withdraw a fencer or return one, or start the elimination with a count going on, a double one where asked.
+ * withdraw a fencer or return one, or start the elimination with a count going on, a double one where asked, or a single
+ * one with or without a bronze match.
  */
 sealed interface Question {
     data object End : Question
@@ -15,7 +16,8 @@ sealed interface Question {
 
     data class Return(val name: String) : Question
 
-    data class StartElimination(val count: Int, val double: Boolean = false) : Question
+    /** [bronzeMatch] is the switch's value, which a [double] elimination leaves unread. */
+    data class StartElimination(val count: Int, val double: Boolean = false, val bronzeMatch: Boolean = true) : Question
 }
 
 /** The words of a [Question]: its [title], the [body] under it or none, Cancel's screen reader name [cancel], and the confirm's [confirm] text and screen reader [confirmName]. */
@@ -67,6 +69,7 @@ fun Scoreboard.text(question: Question, scoresNotSent: Boolean = false): Questio
         QuestionText(
             "Start the elimination?",
             "The top $count of the ranking go on.\n" + "Double elimination: a fencer goes out at their second lost bout.\n".takeIf { question.double }.orEmpty() +
+                "No bronze match: the losers of the semifinals are both third.\n".takeUnless { question.double || question.bronzeMatch }.orEmpty() +
                 "${eliminationSettings!!.boutLengthAndPointCapText()}\nPool scores can no longer be recorded.",
             "Do not start the elimination",
             "Start",

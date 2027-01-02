@@ -280,7 +280,7 @@ class WarningLimitInEliminationTest {
         assertEquals("Cecilia", scoreboard.elimination.winner(2))
         scoreboard.fence(3, points = mapOf("Bertil" to 5, "David" to 1))
 
-        assertEquals(listOf("Bertil", "David", "Cecilia", "Anna"), scoreboard.tournament!!.placings!!.take(4))
+        assertEquals(listOf("Bertil", "David", "Cecilia", "Anna"), scoreboard.tournament!!.placings!!.take(4).map { it.name })
     }
 
     @Test
@@ -292,7 +292,7 @@ class WarningLimitInEliminationTest {
         scoreboard.fence(3, points = mapOf("Anna" to 5, "Bertil" to 1), warnings = mapOf("Anna" to 1))
 
         assertEquals("5–1, Anna disqualified", scoreboard.elimination.recordedText(3))
-        assertEquals(listOf("Bertil", "Anna", "David", "Cecilia"), scoreboard.tournament!!.placings!!.take(4))
+        assertEquals(listOf("Bertil", "Anna", "David", "Cecilia"), scoreboard.tournament!!.placings!!.take(4).map { it.name })
         // The ranking and the placings show no counts.
         assertTrue(scoreboard.tournament!!.ranking.none { "warning" in it.noteText() })
     }

@@ -29,13 +29,16 @@ private const val SECOND_CHANCE = "Second chance"
 
 internal const val SECOND_CHANCE_FINAL = "$SECOND_CHANCE final"
 
+/** The bronze match's heading, and the name of the switch for it under [FORMAT_LABEL]. */
+const val BRONZE_MATCH = "Bronze match"
+
 /**
  * The rounds of [seeds] fencers in the order of their places. Single: the rounds up to the semifinals, each half the one
- * before, the bronze match and the final. Double: each unbeaten round, then the second-chance rounds it feeds, up to the
+ * before, with a [bronzeMatch] that bout, and the final. Double: each unbeaten round, then the second-chance rounds it feeds, up to the
  * unbeaten final and the second-chance final, then the final and its second bout. Every bout's fencers come from
  * earlier places.
  */
-private fun planned(seeds: Int, double: Boolean): List<Planned> {
+private fun planned(seeds: Int, double: Boolean, bronzeMatch: Boolean): List<Planned> {
     val rounds = mutableListOf<Planned>()
     fun add(heading: String, bouts: List<Pair<From, From>>, shown: Int = 0): List<Int> {
         val start = rounds.sumOf { it.bouts.size }
@@ -68,7 +71,7 @@ private fun planned(seeds: Int, double: Boolean): List<Planned> {
         add("Final", listOf(final), shown = 2)
         add("Final, second bout", listOf(final), shown = 2)
     } else {
-        add("Bronze match", pairs(lost(unbeaten)))
+        if (bronzeMatch) add(BRONZE_MATCH, pairs(lost(unbeaten)))
         add("Final", pairs(won(unbeaten)))
     }
     return rounds
@@ -76,7 +79,7 @@ private fun planned(seeds: Int, double: Boolean): List<Planned> {
 
 /**
  * The bouts after a tournament's pools: the [seeds] fence in rounds up to the final. In a single elimination the winner
- * of each bout goes on, and the semifinals' losers fence a bronze match. In a [double] one a fencer goes out at their
+ * of each bout goes on, and the semifinals' losers fence a bronze match, unless it was switched off. In a [double] one a fencer goes out at their
  * second lost bout: the losers of the unbeaten rounds fence on in the second chance, and the final, between the unbeaten
  * final's winner and the second-chance final's, has a second bout where the fencer from the second chance wins the
  * first. A bout's place counts from the first round's first bout, in the order of [planned].
@@ -100,18 +103,20 @@ data class Elimination internal constructor(
     internal val scoreboardWarnings: Map<String, Int> = emptyMap(),
     /** Whether a fencer goes out only at their second lost bout. */
     val double: Boolean = false,
+    /** Whether the semifinals' losers fence a bronze match: in a single elimination unless it was switched off (ADR 0058), never in a [double] one. */
+    internal val bronzeMatch: Boolean = !double,
 ) {
     /** The ruleset of the tournament's start. */
     internal val ruleset: Ruleset get() = settings.ruleset
-    private val planned = planned(seeds.size, double)
+    private val planned = planned(seeds.size, double, bronzeMatch)
     private val sources = planned.flatMap { it.bouts }
 
     /** The places of every bout, in the order Next bout takes them, the final's second bout among them also while it is not needed. */
     internal val places: IntRange = sources.indices
 
-    // The final's first bout, and in a double elimination its second, the last place; in a single one the bronze match.
+    // The final's first bout, in a double elimination followed by its second, the last place; and the bronze match, or null for none.
     private val final = if (double) places.last - 1 else places.last
-    private val bronze = places.last - 1
+    private val bronze = (places.last - 1).takeIf { bronzeMatch }
 
     // Each bout's fencers, worked out once: a fencer comes from the bouts before theirs.
     private val worked = places.map { place -> lazy { entrantsOf(place) } }
@@ -132,7 +137,7 @@ data class Elimination internal constructor(
 
     /**
      * The rounds the count of seeds has, in the order shown. Single: "Last 16", "Quarterfinals", "Semifinals", "Bronze
-     * match", "Final". Double: the unbeaten rounds up to "Unbeaten final", "Second chance 1", … "Second chance final",
+     * match" where there is one, "Final". Double: the unbeaten rounds up to "Unbeaten final", "Second chance 1", … "Second chance final",
      * "Final", and "Final, second bout" while it is needed.
      */
     val rounds: List<Round> = planned.indices
@@ -199,7 +204,8 @@ data class Elimination internal constructor(
      * The seeds by the round each reached, once the final is decided; otherwise null. Every earlier bout then has a
      * recorded score. Single: the final's winner and loser, the bronze match's, then the losers of each round before the
      * semifinals, the latest round first and each in seed order, once the final and the bronze match have a recorded
-     * score. Double: the winner and loser of the final's last bout, then the losers of each second-chance round, the
+     * score; without a bronze match, the final's two, then the losers of each round before it, the semifinals' first, once
+     * the final has a recorded score. Double: the winner and loser of the final's last bout, then the losers of each second-chance round, the
      * latest round first and each in seed order, once that bout has a recorded score.
      */
     internal val byRoundReached: List<String>?
@@ -212,11 +218,16 @@ data class Elimination internal constructor(
             } else {
                 null
             }
-        } else if (final in scores && bronze in scores) {
-            listOfNotNull(winner(final), loser(final), winner(bronze), loser(bronze)) +
-                rounds.dropLast(3).reversed().flatMap { round -> round.places.mapNotNull(::loser).sortedBy(seeds::indexOf) }
         } else {
-            null
+            val last = listOfNotNull(final, bronze)
+            if (last.all { it in scores }) {
+                // The bronze match places the semifinals' losers, so their round counts here only without one.
+                val earlier = rounds.dropLast(if (bronzeMatch) 3 else 1)
+                last.flatMap { listOfNotNull(winner(it), loser(it)) } +
+                    earlier.reversed().flatMap { round -> round.places.mapNotNull(::loser).sortedBy(seeds::indexOf) }
+            } else {
+                null
+            }
         }
 
     // [name]'s count from their pool and the warnings stored with their recorded bouts up to the one at [through], other

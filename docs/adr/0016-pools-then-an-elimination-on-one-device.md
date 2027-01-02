@@ -6,6 +6,7 @@ A **Tournament** is two to four pools run together on one phone, one bout at a t
 
 - ADR 0032 supersedes this order of the ranking: the ranking follows the tournament's table order, each count per bout fenced; under "Wins" it is the order above.
 - ADR 0054 supersedes the bout length and the point cap fixed for the whole tournament: the elimination can have its own, fixed at Start elimination.
+- ADR 0058 supersedes "a final and a bronze match" where the referee switches the bronze match off before Start elimination: the elimination then ends in a final alone.
 
 What keeps the scoreboard apart from HEMA Scorecard and Hemagon still holds: it is fully mobile and needs no internet connection. A single pool stays as ADR 0013 describes it, and the tournament is free, not Deluxe (`GLOSSARY.md`).
 
