@@ -165,7 +165,7 @@ class TableOrderInTournamentTest {
             custom.award(Fencer.RED, 1)
             custom.recordScore()
         }
-        assertEquals(ranking.drop(4), custom.tournament!!.placings!!.drop(4))
+        assertEquals(ranking.drop(4), custom.tournament!!.placings!!.drop(4).map { it.name })
     }
 
     @Test

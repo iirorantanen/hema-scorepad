@@ -5,6 +5,15 @@ const val MOST_POOLS = 4
 /** A fencer's row in the ranking: the letter of their [pool], A for Pool A, and their [row] of its pool table. */
 data class RankingRow(val pool: Char, val row: PoolRow)
 
+/** A fencer's row in the [Tournament.placings]: their [place], from 1, which two can share, and their [name]. */
+data class Placing(val place: Int, val name: String) {
+    /** The row as it shows: "1. Anna". */
+    val text: String get() = placingText(place, name)
+
+    /** The row as a screen reader reads it: "Place 1, Anna". */
+    val said: String get() = "Place $place, $name"
+}
+
 /** The letters of the pools of a tournament: A for Pool A, up to that of the last of [MOST_POOLS]. */
 internal val poolLetters = 'A' until 'A' + MOST_POOLS
 
@@ -79,23 +88,33 @@ data class Tournament internal constructor(
     /** Whether the elimination of the top [count] can start: none has, every pool bout is recorded, no pool is with another scoreboard but one that came back over the link, and [count] is offered. */
     internal fun canStartElimination(count: Int) = elimination == null && poolsRecorded && handedOverText == null && count in goingOnChoices
 
-    /** The elimination of the top [count] of the ranking, leaving out withdrawn fencers, seeded in its order, a [double] one where asked, under [settings]. */
-    internal fun eliminationOf(count: Int, double: Boolean, settings: Settings) =
-        eliminationOf(ranking.filterNot { it.row.withdrawn }.map { it.row.name }.take(count), double, settings)
+    /** The elimination of the top [count] of the ranking, leaving out withdrawn fencers, seeded in its order, a [double] one where asked, or a single one with or without a [bronzeMatch], under [settings]. */
+    internal fun eliminationOf(count: Int, double: Boolean, bronzeMatch: Boolean, settings: Settings) =
+        eliminationOf(ranking.filterNot { it.row.withdrawn }.map { it.row.name }.take(count), double, bronzeMatch, settings)
 
     /** The elimination of [seeds] under the pools' settings with the bout length and the point cap of [settings], carrying each fencer's count across the bouts of their pool. */
-    internal fun eliminationOf(seeds: List<String>, double: Boolean, settings: Settings) =
-        Elimination(seeds, pools[0].settings.withBoutLengthAndPointCapOf(settings), pools.flatMap { it.table }.associate { it.name to it.warnings }, double = double)
+    internal fun eliminationOf(seeds: List<String>, double: Boolean, bronzeMatch: Boolean, settings: Settings) = Elimination(
+        seeds,
+        pools[0].settings.withBoutLengthAndPointCapOf(settings),
+        pools.flatMap { it.table }.associate { it.name to it.warnings },
+        double = double,
+        bronzeMatch = bronzeMatch && !double,
+    )
 
     /**
      * Every fencer of the tournament, once the final is decided: those of the elimination by the round each reached
      * (single: the final's winner and loser, the bronze match's winner and loser, then the fencers out in each earlier
-     * round; double: the final's winner and loser, then the fencers out in each second-chance round), the latest round
+     * round; without a bronze match the semifinals' losers, both third, in its place; double: the final's winner and loser, then the fencers out in each second-chance round), the latest round
      * first and each in seed order, then the fencers who did not go on, withdrawn fencers among them, in the order of the
      * ranking. Otherwise null.
      */
-    val placings: List<String>?
-        get() = elimination?.byRoundReached?.let { placed -> placed + ranking.map { it.row.name }.filterNot(placed::contains) }
+    val placings: List<Placing>?
+        get() = elimination?.byRoundReached?.let { placed ->
+            val sharedThird = !elimination.double && !elimination.bronzeMatch
+            (placed + ranking.map { it.row.name }.filterNot(placed::contains)).mapIndexed { index, name ->
+                Placing(if (index == 3 && sharedThird) 3 else index + 1, name)
+            }
+        }
 
     internal companion object {
         /**
@@ -116,7 +135,8 @@ data class Tournament internal constructor(
 // "tournament" on the first line, with a space and the tournament's mark after it where it has one (ADR 0025), so a release that reads only a pool reads no pool, then a line "name <name>" per
 // fencer in the order entered, then per pool a line "pool" and its pool text. Once the elimination has started, a line
 // "elimination", the place of its bout on the scoreboard or "-", for a double elimination a line "format double", which
-// an elimination stored without it, single, does not have, for one whose bout length, point cap or a switch of them is not
+// an elimination stored without it, single, does not have, for a single one without a bronze match a line "format single
+// no-bronze" in its place (ADR 0058), for one whose bout length, point cap or a switch of them is not
 // the tournament's a line "settings" with the four, as the settings begin (ADR 0054), then a line "seed <name>" per seed from seed 1, and a line
 // "score <place> <red> <blue>" per recorded score, with " red" or " blue" for a bout lost by that fencer at a warning
 // limit, and last, for a bout with [Elimination.warnings], "warnings:<red>,<blue>", as a pool bout's (ADR 0022, ADR 0023).
@@ -127,6 +147,7 @@ private const val TOURNAMENT_WORD = "tournament"
 private const val POOL_WORD = "pool"
 private const val ELIMINATION_WORD = "elimination"
 private const val DOUBLE_LINE = "format double"
+private const val WITHOUT_BRONZE_MATCH_LINE = "format single no-bronze"
 private const val ELIMINATION_SETTINGS_WORD = "settings"
 
 internal fun Tournament.toText(): String = (
@@ -134,7 +155,8 @@ internal fun Tournament.toText(): String = (
         pools.flatMap { listOf(POOL_WORD, it.toText()) } +
         elimination?.let { elimination ->
             val own = elimination.settings.boutLengthAndPointCapWords().takeIf { it != pools[0].settings.boutLengthAndPointCapWords() }
-            listOfNotNull(ELIMINATION_WORD, "${elimination.onScoreboard ?: "-"}", DOUBLE_LINE.takeIf { elimination.double }, own?.let { "$ELIMINATION_SETTINGS_WORD $it" }) +
+            val format = if (elimination.double) DOUBLE_LINE else WITHOUT_BRONZE_MATCH_LINE.takeUnless { elimination.bronzeMatch }
+            listOfNotNull(ELIMINATION_WORD, "${elimination.onScoreboard ?: "-"}", format, own?.let { "$ELIMINATION_SETTINGS_WORD $it" }) +
                 elimination.seeds.map { "seed $it" } +
                 elimination.scores.map { (place, score) -> scoreLine(place, score, elimination.lostBy[place]?.lostWord, elimination.warnings[place]) }
         }.orEmpty() +
@@ -167,8 +189,8 @@ internal fun tournamentFromText(text: String?): Tournament? = if (text == null |
 // Throws for text that is not an elimination of the tournament's names.
 private fun Tournament.eliminationFromText(text: String): Elimination {
     val lines = text.lines()
-    val double = lines.getOrNull(1) == DOUBLE_LINE
-    val afterFormat = lines.drop(if (double) 2 else 1)
+    val format = lines.getOrNull(1).takeIf { it == DOUBLE_LINE || it == WITHOUT_BRONZE_MATCH_LINE }
+    val afterFormat = lines.drop(if (format != null) 2 else 1)
     val settingsLines = afterFormat.takeWhile { it.startsWith("$ELIMINATION_SETTINGS_WORD ") }.also { require(it.size <= 1) }
     // Four words alone, which readSettings reads as those of v1.2.
     val own = settingsLines.map { line -> readSettings(line.removePrefix("$ELIMINATION_SETTINGS_WORD ").also { require(it.split(' ').size == 4) }) }
@@ -177,7 +199,7 @@ private fun Tournament.eliminationFromText(text: String): Elimination {
     val seeds = seedLines.map { it.removePrefix("seed ") }
     require(seeds.size in ELIMINATION_SIZES && seeds.distinct() == seeds && names.containsAll(seeds))
     val recorded = scoreLines.map { readScoreLine(it, lostWords.keys).also { line -> require(line.doubles == null) } }.associateBy { it.place }
-    return eliminationOf(seeds, double, settings).copy(
+    return eliminationOf(seeds, double = format == DOUBLE_LINE, bronzeMatch = format != WITHOUT_BRONZE_MATCH_LINE, settings).copy(
         scores = recorded.mapValues { it.value.score },
         onScoreboard = lines[0].takeIf { it != "-" }?.toInt(),
         lostBy = recorded.mapNotNull { (place, line) -> lostWords[line.end]?.let { place to it } }.toMap(),

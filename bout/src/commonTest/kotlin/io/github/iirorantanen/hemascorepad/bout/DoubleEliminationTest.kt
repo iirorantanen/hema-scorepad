@@ -153,7 +153,7 @@ class DoubleEliminationTest {
 
         assertEquals("Final", scoreboard.elimination.rounds.last().heading)
         assertFalse(scoreboard.elimination.opens(second))
-        assertEquals((1..4).map { scoreboard.seed(it) }, scoreboard.tournament!!.placings!!.take(4))
+        assertEquals((1..4).map { scoreboard.seed(it) }, scoreboard.tournament!!.placings!!.take(4).map { it.name })
     }
 
     @Test
@@ -167,7 +167,7 @@ class DoubleEliminationTest {
         scoreboard.fence(second, red = 0, blue = 2)
 
         assertFalse(scoreboard.elimination.opens(final))
-        assertEquals(listOf(2, 1, 3, 4).map { scoreboard.seed(it) }, scoreboard.tournament!!.placings!!.take(4))
+        assertEquals(listOf(2, 1, 3, 4).map { scoreboard.seed(it) }, scoreboard.tournament!!.placings!!.take(4).map { it.name })
     }
 
     @Test
@@ -228,7 +228,7 @@ class DoubleEliminationTest {
 
         scoreboard.fenceRound("Final")
 
-        assertEquals((1..8).map { scoreboard.seed(it) } + ranking.drop(8), scoreboard.tournament!!.placings)
+        assertEquals((1..8).map { scoreboard.seed(it) } + ranking.drop(8), scoreboard.tournament!!.placings!!.map { it.name })
     }
 
     @Test

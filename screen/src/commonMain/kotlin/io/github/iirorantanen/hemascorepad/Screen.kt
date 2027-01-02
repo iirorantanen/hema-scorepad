@@ -143,6 +143,7 @@ import io.github.iirorantanen.hemascorepad.bout.BOUTS_NOT_COUNTED
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_NAME
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_STEP_TEXT
+import io.github.iirorantanen.hemascorepad.bout.BRONZE_MATCH
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_RULESET
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_TABLE_ORDER
@@ -244,6 +245,7 @@ import io.github.iirorantanen.hemascorepad.bout.POINT_CAP_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.POINT_LOG_COPIED
 import io.github.iirorantanen.hemascorepad.bout.POOL_TABLE_HEADING
 import io.github.iirorantanen.hemascorepad.bout.PasteText
+import io.github.iirorantanen.hemascorepad.bout.Placing
 import io.github.iirorantanen.hemascorepad.bout.Pool
 import io.github.iirorantanen.hemascorepad.bout.PoolRow
 import io.github.iirorantanen.hemascorepad.bout.Question
@@ -377,7 +379,7 @@ import io.github.iirorantanen.hemascorepad.bout.onScoreboardText
 import io.github.iirorantanen.hemascorepad.bout.pairText
 import io.github.iirorantanen.hemascorepad.bout.passedReading
 import io.github.iirorantanen.hemascorepad.bout.picture
-import io.github.iirorantanen.hemascorepad.bout.placingText
+import io.github.iirorantanen.hemascorepad.bout.pictureHeight
 import io.github.iirorantanen.hemascorepad.bout.pointLogTitle
 import io.github.iirorantanen.hemascorepad.bout.points
 import io.github.iirorantanen.hemascorepad.bout.readPastedNames
@@ -602,6 +604,8 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
     var goingOn by rememberSaveable { mutableStateOf(8) }
     // The elimination's format, single at first, here for the same reason.
     var doubleElimination by rememberSaveable { mutableStateOf(FORMAT_CHOICES.first()) }
+    // Whether a single elimination has a bronze match, on at first, here for the same reason.
+    var bronzeMatch by rememberSaveable { mutableStateOf(true) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     // While its list of scoreboards is open: Judge a bout, Follow a bout or Film a bout.
@@ -723,7 +727,7 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
             text != null -> SettingsTextDialog(text, volumeButtonsScore) { settingsText = null }
             showResults -> ResultsDialog(results, volumeButtonsScore) { showResults = false }
             // A bout opened from the pool shows on the scoreboard.
-            showPool -> PoolDialog(bout, pool, judges, poolNames, { poolNames = it }, poolCount, { poolCount = it }, role, { role = it }, goingOn, { goingOn = it }, doubleElimination, { doubleElimination = it }, volumeButtonsScore, onOpened = {
+            showPool -> PoolDialog(bout, pool, judges, poolNames, { poolNames = it }, poolCount, { poolCount = it }, role, { role = it }, goingOn, { goingOn = it }, doubleElimination, { doubleElimination = it }, bronzeMatch, { bronzeMatch = it }, volumeButtonsScore, onOpened = {
                 showPool = false
                 showSettings = false
             }) { showPool = false }
@@ -1456,7 +1460,7 @@ private val questionSaver = Saver<Question?, String>(
             Question.NextBout -> "NextBout"
             is Question.Withdraw -> "Withdraw ${question.name}"
             is Question.Return -> "Return ${question.name}"
-            is Question.StartElimination -> "StartElimination ${question.count}" + " double".takeIf { question.double }.orEmpty()
+            is Question.StartElimination -> "StartElimination ${question.count}" + " double".takeIf { question.double }.orEmpty() + " no-bronze".takeUnless { question.bronzeMatch }.orEmpty()
         }
     },
     restore = { saved ->
@@ -1465,7 +1469,7 @@ private val questionSaver = Saver<Question?, String>(
             saved == "RecordScore" -> Question.RecordScore
             saved == "NextBout" -> Question.NextBout
             saved.startsWith("Withdraw ") -> Question.Withdraw(saved.removePrefix("Withdraw "))
-            saved.startsWith("StartElimination ") -> saved.split(' ').let { Question.StartElimination(it[1].toInt(), double = it.getOrNull(2) == "double") }
+            saved.startsWith("StartElimination ") -> saved.split(' ').let { Question.StartElimination(it[1].toInt(), double = "double" in it, bronzeMatch = "no-bronze" !in it) }
             else -> Question.Return(saved.removePrefix("Return "))
         }
     },
@@ -1486,7 +1490,7 @@ private val enteredNamesSaver = listSaver<List<String>, String>(save = { it }, r
  * Ranking shows one of them: a pool as a pool alone shows, or the ranking, and End tournament in place of End pool, with
  * Add shared pool beside it until the elimination starts, and Export report just before it, which then saves the
  * Tournament report, and before that Tournament view, which opens the tournament view in place of the pool. A shared pool added here has Hand back before Export report.
- * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format, the elimination's bout length and point cap and Start elimination, or once
+ * Elimination, last in that choice, shows why it cannot start yet, or Fencers going on, Format, for a single one Bronze match, the elimination's bout length and point cap and Start elimination, or once
  * started its rounds, each bout as a pool bout shows, and the placings under the final.
  * Only the names, the bout order and the tables scroll, so Close stays in reach, except on a phone on its side.
  * Over the link of [judges], where the version has one: Scoreboards can join on top of a tournament until the elimination
@@ -1508,6 +1512,8 @@ private fun <D> PoolDialog(
     onGoingOn: (Int) -> Unit,
     double: Boolean,
     onDouble: (Boolean) -> Unit,
+    bronzeMatch: Boolean,
+    onBronzeMatch: (Boolean) -> Unit,
     volumeButtonsScore: Boolean,
     onOpened: () -> Unit,
     onDismiss: () -> Unit,
@@ -1777,11 +1783,12 @@ private fun <D> PoolDialog(
                         FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
                             FORMAT_CHOICES.forEach { Choice(formatText(it), selected = it == double) { onDouble(it) } }
                         }
+                        if (!double) Setting(BRONZE_MATCH, on = bronzeMatch, onSwitch = onBronzeMatch)
                         control.eliminationSettings?.let {
                             BoutLengthSetting(it, enabled = true, control.onChooseEliminationSettings)
                             PointCapSetting(it, enabled = true, control.onChooseEliminationSettings)
                         }
-                        Control(START_ELIMINATION, START_ELIMINATION_NAME) { question = Question.StartElimination(going, double) }
+                        Control(START_ELIMINATION, START_ELIMINATION_NAME) { question = Question.StartElimination(going, double, bronzeMatch) }
                     }
                 } else if (showsElimination && elimination != null) {
                     elimination.rounds.forEach { round ->
@@ -1838,7 +1845,7 @@ private fun <D> PoolDialog(
                     }
                     tournament.placings?.let { placings ->
                         Heading(PLACINGS_HEADING)
-                        placings.forEachIndexed { index, name -> Placing(index + 1, name) }
+                        placings.forEach { PlacingRow(it) }
                     }
                 } else if (pool == null) {
                     Heading("Ranking")
@@ -2257,7 +2264,7 @@ private fun Rounds(elimination: Elimination, width: Dp?) {
     val at = picture.flatMap { round -> round.bouts.map { it.place to (round.column to row * it.row.toFloat()) } }.toMap()
     Box(
         Modifier
-            .size(lefts.last() - viewGap, row * (picture.flatMap { it.bouts }.maxOf { it.row }.toFloat() + 0.5f))
+            .size(lefts.last() - viewGap, row * elimination.pictureHeight.toFloat())
             .semantics { isTraversalGroup = true }
             .drawBehind {
                 at.forEach { (place, from) ->
@@ -2319,27 +2326,26 @@ private fun Rounds(elimination: Elimination, width: Dp?) {
 
 /** The [placings], in as many columns as the [width] holds, each read to its end before the next. */
 @Composable
-private fun Placings(placings: List<String>, width: Dp) {
+private fun Placings(placings: List<Placing>, width: Dp) {
     Heading(PLACINGS_HEADING)
-    val texts = placings.mapIndexed { index, name -> placingText(index + 1, name) }
-    val each = minOf(columnWidths(texts.map(::listOf)).single(), width)
+    val each = minOf(columnWidths(placings.map { listOf(it.text) }).single(), width)
     val across = columnsAcross(width, each)
     Row(horizontalArrangement = Arrangement.spacedBy(viewGap)) {
         // Rounded up, so no placing is left over.
-        placings.indices.chunked((placings.size + across - 1) / across).forEach { column ->
+        placings.chunked((placings.size + across - 1) / across).forEach { column ->
             Column(Modifier.width(each).semantics { isTraversalGroup = true }) {
-                column.forEach { Placing(it + 1, placings[it]) }
+                column.forEach { PlacingRow(it) }
             }
         }
     }
 }
 
-/** The row of [Placings] and of Elimination in the pool at [place], from 1. */
+/** The row of [placing] in [Placings] and in Elimination in the pool. */
 @Composable
-private fun Placing(place: Int, name: String) {
+private fun PlacingRow(placing: Placing) {
     BasicText(
-        text = placingText(place, name),
-        modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { contentDescription = "Place $place, $name" },
+        text = placing.text,
+        modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { contentDescription = placing.said },
         style = dialogText,
         maxLines = nameLines,
         overflow = TextOverflow.Ellipsis,

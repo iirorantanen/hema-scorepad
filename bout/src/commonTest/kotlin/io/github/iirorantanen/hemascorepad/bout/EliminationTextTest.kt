@@ -103,7 +103,7 @@ class EliminationTextTest {
         (1..3).forEach { scoreboard.fence(it, 1, 0) }
         assertEquals(
             listOf("1. Fencer 1", "2. Fencer 2", "3. Fencer 3", "4. Fencer 4", "5. Fencer 5", "6. Fencer 6"),
-            scoreboard.tournament!!.placings!!.mapIndexed { index, name -> placingText(index + 1, name) },
+            scoreboard.tournament!!.placings!!.map { it.text },
         )
     }
 }

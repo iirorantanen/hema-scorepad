@@ -250,7 +250,7 @@ class TournamentReportTest {
         val beforeFinal = "\nSemifinals\nEva – Bertil 1–0\nDavid – Frida 1–0\n\nUnbeaten final\nEva – David 1–0\n" +
             "\nSecond chance 1\nFrida – Bertil 1–0\n\nSecond chance final\nDavid – Frida 1–0\n"
         assertEquals(
-            head + "Placings\n" + scoreboard.tournament!!.placings!!.mapIndexed { index, name -> placingText(index + 1, name) + "\n" }.joinToString("") + "\n" + fencedRanking +
+            head + "Placings\n" + scoreboard.tournament!!.placings!!.map { it.text + "\n" }.joinToString("") + "\n" + fencedRanking +
                 fencedBouts + beforeFinal + "\nFinal\nEva – David 1–0\n",
             scoreboard.report,
         )

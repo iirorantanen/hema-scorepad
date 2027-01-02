@@ -27,7 +27,8 @@ data class PicturedRound(val heading: String, val column: Int, val bouts: List<P
 /**
  * Where each bout of the elimination stands in the tournament view, in the order of [Elimination.rounds]: a bout in the
  * column after those its fencers won, midway between them, so no line from a bout to the one its winner goes on to crosses
- * another. The second chance stands below the unbeaten rounds, and the bronze match under the final.
+ * another. The second chance stands below the unbeaten rounds, and the bronze match, where there is one,
+ * under the final.
  */
 val Elimination.picture: List<PicturedRound>
     get() {
@@ -47,12 +48,26 @@ val Elimination.picture: List<PicturedRound>
         }
         val last = rounds.last().places.last
         stand(last)
-        if (!double) {
+        if (bronzeMatch) {
             val bronze = last - 1
-            rows[bronze] = rows.getValue(last) + 1.5
+            rows[bronze] = rows.getValue(last) + BRONZE_MATCH_BELOW_FINAL
             columns[bronze] = columns.getValue(last)
         }
         return rounds.map { round ->
             PicturedRound(round.heading, columns.getValue(round.places.first), round.places.map { PicturedBout(it, rows.getValue(it)) }.sortedBy { it.row })
         }
+    }
+
+// How far the bronze match stands under the final, in heights of a bout.
+private const val BRONZE_MATCH_BELOW_FINAL = 1.5
+
+/**
+ * The height of the [picture], in heights of a bout. A single elimination without a bronze match keeps the space for it,
+ * so what stands below the picture does not move.
+ */
+val Elimination.pictureHeight: Double
+    get() {
+        val picture = picture
+        val lowest = picture.flatMap { round -> round.bouts.map { it.row } }.max()
+        return (if (double) lowest else maxOf(lowest, picture.last().bouts.last().row + BRONZE_MATCH_BELOW_FINAL)) + 0.5
     }

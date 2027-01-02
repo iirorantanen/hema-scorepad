@@ -531,15 +531,15 @@ class Scoreboard(
     }
 
     /**
-     * Starts the elimination of the top [count] of the tournament's ranking, a [double] one where asked, under the
-     * [eliminationSettings], while [Tournament.canStartElimination]. From then on the pools' bouts neither open nor record,
-     * no fencer is withdrawn or returned, and no pool is handed over.
+     * Starts the elimination of the top [count] of the tournament's ranking, a [double] one where asked, or a single
+     * one with or without a [bronzeMatch], under the [eliminationSettings], while [Tournament.canStartElimination]. From
+     * then on the pools' bouts neither open nor record, no fencer is withdrawn or returned, and no pool is handed over.
      */
-    internal fun startElimination(count: Int, double: Boolean = false) {
+    internal fun startElimination(count: Int, double: Boolean = false, bronzeMatch: Boolean = true) {
         val open = tournament?.takeIf { it.canStartElimination(count) } ?: return
         // The pools as stored, so each fencer's pool count is their recorded bouts' alone.
         val pools = open.copy(pools = open.pools.map { it.copy(onScoreboard = null, scoreboardWarnings = emptyMap(), handedOver = false) })
-        keepTournament(pools.copy(elimination = pools.eliminationOf(count, double, eliminationSettings!!)))
+        keepTournament(pools.copy(elimination = pools.eliminationOf(count, double, bronzeMatch, eliminationSettings!!)))
     }
 
     /**
@@ -696,7 +696,7 @@ class Scoreboard(
      * has begun: the first bout of that pool, other than it, with no recorded score and that [Pool.counts]; with none, in
      * a tournament, the first such bout of the first other pool, from Pool A, that has one and is not with another
      * scoreboard. Once this scoreboard's elimination bout on the scoreboard has begun: the first bout of the elimination,
-     * round by round, then the bronze match, then the final, or in a double elimination each unbeaten round and then the
+     * round by round, then the bronze match where there is one, then the final, or in a double elimination each unbeaten round and then the
      * second-chance rounds it feeds, then the second-chance final, the final and its second bout while it is needed
      * ([Elimination.places]), whose two fencers are known once that bout is recorded and
      * that has no recorded score. Who wins does not change which bout it is, so it is known also while [needsWinner], when
@@ -754,7 +754,7 @@ class Scoreboard(
             Question.NextBout -> nextBout()
             is Question.Withdraw -> if (withdrawalAsked == question.name) answerWithdrawal(true) else withdraw(question.name)
             is Question.Return -> returnToPool(question.name)
-            is Question.StartElimination -> startElimination(question.count, question.double)
+            is Question.StartElimination -> startElimination(question.count, question.double, question.bronzeMatch)
         }
         return bout
     }
