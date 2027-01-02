@@ -270,6 +270,9 @@ val FORMAT_CHOICES = listOf(false, true)
 /** A choice of [FORMAT_LABEL]: "Single", or "Double" for a [double] elimination. */
 fun formatText(double: Boolean): String = if (double) "Double" else "Single"
 
+/** Whether the switch [BRONZE_MATCH] is on at first. */
+const val BRONZE_MATCH_AT_FIRST = true
+
 /** The heading over [Tournament.placings]. */
 const val PLACINGS_HEADING = "Placings"
 

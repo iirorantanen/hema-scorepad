@@ -144,6 +144,7 @@ import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_NAME
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_STEP_NAME
 import io.github.iirorantanen.hemascorepad.bout.BOUT_LENGTH_STEP_TEXT
 import io.github.iirorantanen.hemascorepad.bout.BRONZE_MATCH
+import io.github.iirorantanen.hemascorepad.bout.BRONZE_MATCH_AT_FIRST
 import io.github.iirorantanen.hemascorepad.bout.BoutState
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_RULESET
 import io.github.iirorantanen.hemascorepad.bout.CANCEL_TABLE_ORDER
@@ -605,7 +606,7 @@ private fun <D> ThemedScreen(bout: BoutState, flash: Signal?, announcement: Stri
     // The elimination's format, single at first, here for the same reason.
     var doubleElimination by rememberSaveable { mutableStateOf(FORMAT_CHOICES.first()) }
     // Whether a single elimination has a bronze match, on at first, here for the same reason.
-    var bronzeMatch by rememberSaveable { mutableStateOf(true) }
+    var bronzeMatch by rememberSaveable { mutableStateOf(BRONZE_MATCH_AT_FIRST) }
     var rulesetEditing by rememberSaveable(stateSaver = rulesetEditingSaver) { mutableStateOf<RulesetEditing?>(null) }
     var addingSharedRuleset by rememberSaveable { mutableStateOf(false) }
     // While its list of scoreboards is open: Judge a bout, Follow a bout or Film a bout.
